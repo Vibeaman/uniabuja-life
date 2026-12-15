@@ -14,12 +14,20 @@ export const SKIN_TONES = [
   { id: 'deep', name: 'Deep', color: '#5a3418' }, { id: 'brown', name: 'Brown', color: '#8d5524' },
   { id: 'warm', name: 'Warm', color: '#a0672f' }, { id: 'golden', name: 'Golden', color: '#c68642' },
 ];
+// Body type and height are free choices and only change how your character looks.
+export const BODY_TYPES = [
+  { id: 'slim', name: 'Slim' }, { id: 'average', name: 'Average' }, { id: 'athletic', name: 'Athletic' },
+  { id: 'curvy', name: 'Curvy' }, { id: 'plus', name: 'Plus-size' },
+];
+export const HEIGHTS = [{ id: 'short', name: 'Short' }, { id: 'average', name: 'Average' }, { id: 'tall', name: 'Tall' }];
 export const outfitById = (id) => OUTFITS.find((o) => o.id === id);
 export function normaliseAppearance(a = {}) {
   return {
     outfit: outfitById(a?.outfit)?.id || 'campus',
     hair: HAIRSTYLES.some((h) => h.id === a?.hair) ? a.hair : 'short',
     skin: SKIN_TONES.some((t) => t.id === a?.skin) ? a.skin : 'brown',
+    body: BODY_TYPES.some((b) => b.id === a?.body) ? a.body : 'average',
+    height: HEIGHTS.some((h) => h.id === a?.height) ? a.height : 'average',
   };
 }
 export function ensureWardrobe(s) {
@@ -41,7 +49,8 @@ export function changeAppearance(s, category, id) {
     s.appearance.outfit = id;
     return { ok: true, changed: true, cost, msg: cost ? `${outfit.name} bought and equipped. It is yours to keep.` : `${outfit.name} equipped.` };
   }
-  const options = category === 'hair' ? HAIRSTYLES : category === 'skin' ? SKIN_TONES : [];
+  const lists = { hair: HAIRSTYLES, skin: SKIN_TONES, body: BODY_TYPES, height: HEIGHTS };
+  const options = Object.hasOwn(lists, category) ? lists[category] : [];
   const option = options.find((o) => o.id === id);
   if (!option) return { ok: false, msg: 'That style is not available.' };
   const changed = s.appearance[category] !== id;

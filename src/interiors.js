@@ -261,7 +261,10 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     // People.
     const people = (floor.people || []).map(([x, z, rot, pose, role], i) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
-      const ch = makeCharacter({ shirt: SHIRTS[n], skin: SKINS[(i + fi) % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(n + 4) % SHIRTS.length] });
+      const ch = makeCharacter({
+        shirt: SHIRTS[n], skin: SKINS[(i + fi) % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(n + 4) % SHIRTS.length],
+        body: ['average', 'slim', 'athletic', 'curvy', 'plus'][(n + i) % 5], height: ['average', 'tall', 'short'][(n * 2 + i) % 3], hairStyle: ['short', 'braids', 'afro', 'locs'][(n + fi) % 4],
+      });
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
       if (pose === 'lie') { ch.rotation.set(-Math.PI / 2, 0, 0); ch.position.set(x, 0.92, z + 0.72); }

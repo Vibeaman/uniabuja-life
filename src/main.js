@@ -11,7 +11,7 @@ import { drawMinimap as paintMinimap, mapColor } from './minimap.js';
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, ensureWardrobe, changeAppearance, outfitById } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, ensureWardrobe, changeAppearance, outfitById } from './wardrobe.js';
 import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
@@ -725,7 +725,11 @@ function renderPhone() {
       }).join('') + '<h3 class="ph-section">Hair · free</h3><div class="ph-chips">' +
       HAIRSTYLES.map((o) => `<button data-hair="${o.id}" class="${a.hair === o.id ? 'on' : ''}" aria-pressed="${a.hair === o.id}">${o.name}</button>`).join('') +
       '</div><h3 class="ph-section">Skin tone · free</h3><div class="ph-chips">' +
-      SKIN_TONES.map((o) => `<button data-skin="${o.id}" class="${a.skin === o.id ? 'on' : ''}" aria-pressed="${a.skin === o.id}"><i class="skin-swatch" style="background:${o.color}"></i>${o.name}</button>`).join('') + '</div>';
+      SKIN_TONES.map((o) => `<button data-skin="${o.id}" class="${a.skin === o.id ? 'on' : ''}" aria-pressed="${a.skin === o.id}"><i class="skin-swatch" style="background:${o.color}"></i>${o.name}</button>`).join('') + '</div>' +
+      '<h3 class="ph-section">Body type · free</h3><div class="ph-chips">' +
+      BODY_TYPES.map((o) => `<button data-body="${o.id}" class="${a.body === o.id ? 'on' : ''}" aria-pressed="${a.body === o.id}">${o.name}</button>`).join('') +
+      '</div><h3 class="ph-section">Height · free</h3><div class="ph-chips">' +
+      HEIGHTS.map((o) => `<button data-height="${o.id}" class="${a.height === o.id ? 'on' : ''}" aria-pressed="${a.height === o.id}">${o.name}</button>`).join('') + '</div>';
   } else if (phoneApp === 'timetable') {
     const today = (state.day - 1) % 7;
     h = head('Timetable') + `<p class="ph-sub">${esc(state.dept)} · 100 Level</p>` +
@@ -873,8 +877,8 @@ $('phone-screen').addEventListener('click', (e) => {
     renderHud(); renderPhone(); renderPanel(true); save();
     if (res.changed) { toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); }
   }
-  else if (b.dataset.outfit || b.dataset.hair || b.dataset.skin) {
-    const category = b.dataset.outfit ? 'outfit' : b.dataset.hair ? 'hair' : 'skin';
+  else if (b.dataset.outfit || b.dataset.hair || b.dataset.skin || b.dataset.body || b.dataset.height) {
+    const category = ['outfit', 'hair', 'skin', 'body', 'height'].find((k) => b.dataset[k]);
     const id = b.dataset[category], res = changeAppearance(state, category, id);
     if (!res.ok) return toast(res.msg, 'bad');
     if (res.cost) logTx(`Outfit: ${outfitById(id).name}`, -res.cost);

@@ -4,6 +4,10 @@ import { makeLabel } from './world.js';
 
 const NPC_NAMES = ['Chidi', 'Aisha', 'Tunde', 'Zainab', 'Emeka', 'Fatima', 'Bola', 'Musa', 'Ngozi', 'Ibrahim', 'Kemi', 'Yusuf', 'Amaka', 'Sani', 'Hauwa', 'Segun'];
 const SHIRTS = ['#c0392b', '#2980b9', '#8e44ad', '#f39c12', '#16a085', '#d35400', '#2c3e50', '#e84393', '#00b894', '#fdcb6e', '#6c5ce7', '#e17055'];
+// A mix of builds, heights and hairstyles so the campus looks like real people.
+const BUILDS = ['average', 'slim', 'athletic', 'curvy', 'plus', 'average', 'slim'];
+const HEIGHT_MIX = ['average', 'tall', 'short', 'average', 'tall'];
+const HAIRS = ['short', 'braids', 'afro', 'locs', 'short'];
 const SKINS = ['#8d5524', '#6b3e1f', '#a0672f', '#5a3418', '#c68642'];
 export const LINES = [
   'Have you seen the new timetable?', 'Abeg, do you have the past questions?', 'The cafeteria jollof is on point today.',
@@ -18,7 +22,10 @@ export const LINES = [
 
 export function createCampusNpcs(scene, world) {
   return NPC_NAMES.map((name, i) => {
-  const mesh = makeCharacter({ shirt: SHIRTS[i % SHIRTS.length], skin: SKINS[i % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(i + 5) % SHIRTS.length] });
+  const mesh = makeCharacter({
+    shirt: SHIRTS[i % SHIRTS.length], skin: SKINS[i % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(i + 5) % SHIRTS.length],
+    body: BUILDS[i % BUILDS.length], height: HEIGHT_MIX[(i * 7) % HEIGHT_MIX.length], hairStyle: HAIRS[(i * 3) % HAIRS.length],
+  });
   const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
   label.position.y = 2.7;
   mesh.add(label);

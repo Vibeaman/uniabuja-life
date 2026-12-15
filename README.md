@@ -49,7 +49,7 @@ Vercel hosts the static game, not this long-running server. Production works wit
 
 ## Wardrobe
 
-Open **Phone → Wardrobe** to change your campus character. Campus Green and Casual Navy are free. Buy Ankara, Adire or Aso-oke-inspired outfits once with in-game money, then wear them for free. Low cut, afro, braids, locs and four skin tones are free. Turn the 3D preview to see your look. Appearance and owned outfits are included in the existing local save; older saves receive starter defaults without resetting progress.
+Open **Phone → Wardrobe** to change your campus character. Campus Green and Casual Navy are free. Buy Ankara, Adire or Aso-oke-inspired outfits once with in-game money, then wear them for free. Low cut, afro, braids, locs, four skin tones, five body types (Slim, Average, Athletic, Curvy, Plus-size) and three heights are free. Turn the 3D preview to see your look. Appearance and owned outfits are included in the existing local save; older saves receive starter defaults without resetting progress.
 
 Run `npm test` for the customisation regression tests and `npm run build` to check the production build.
 

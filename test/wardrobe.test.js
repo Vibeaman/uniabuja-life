@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { newState } from '../src/game.js';
 import { OUTFITS, HAIRSTYLES, SKIN_TONES, ensureWardrobe, changeAppearance } from '../src/wardrobe.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk } from '../src/character.js';
+import { BODY_TYPES, HEIGHTS } from '../src/wardrobe.js';
 
 test('old saves get free starters without losing progress', () => {
   const s = newState('Mayor'); s.money = 1234; s.day = 12;
   ensureWardrobe(s); ensureWardrobe(s);
   assert.deepEqual(s.ownedOutfits, ['campus', 'casual']);
-  assert.deepEqual(s.appearance, { outfit: 'campus', hair: 'short', skin: 'brown' });
+  assert.deepEqual(s.appearance, { outfit: 'campus', hair: 'short', skin: 'brown', body: 'average', height: 'average' });
   assert.equal(s.money, 1234); assert.equal(s.day, 12);
 });
 test('buy once, equip immediately, switch later without paying again', () => {
@@ -50,7 +51,7 @@ test('hair and skin are free and saved with ownership after JSON reload', () => 
 test('invalid appearance fields are repaired and unowned outfits not equipped', () => {
   const s = newState('Mayor'); s.appearance = { outfit: 'asooke', hair: 'unknown', skin: 'unknown' };
   s.ownedOutfits = ['invalid', 'casual', 'casual']; ensureWardrobe(s);
-  assert.deepEqual(s.appearance, { outfit: 'campus', hair: 'short', skin: 'brown' });
+  assert.deepEqual(s.appearance, { outfit: 'campus', hair: 'short', skin: 'brown', body: 'average', height: 'average' });
   assert.deepEqual(s.ownedOutfits, ['campus', 'casual']);
   s.appearance = null; ensureWardrobe(s); assert.equal(s.appearance.outfit, 'campus');
 });
@@ -64,4 +65,15 @@ test('rendered character updates hair, skin and clothes without replacing moveme
   }
   assert.equal(ch.userData.appearanceParts.skinM.color.getHexString(), '5a3418');
   assert.equal(ch.userData.appearanceParts.shirtM.color.getHexString(), '2563eb');
+});
+test('every body type and height is free, saved, and changes the character shape', () => {
+  const s = newState('Mayor'); s.money = 0;
+  for (const b of BODY_TYPES) { const r = changeAppearance(s, 'body', b.id); assert.ok(r.ok); assert.equal(r.cost, 0); assert.equal(s.appearance.body, b.id); }
+  for (const h of HEIGHTS) { assert.ok(changeAppearance(s, 'height', h.id).ok); assert.equal(s.appearance.height, h.id); }
+  assert.equal(changeAppearance(s, 'body', 'giant').ok, false);
+  const reloaded = JSON.parse(JSON.stringify(s)); ensureWardrobe(reloaded); assert.equal(reloaded.appearance.height, 'tall');
+  const ch = makeCharacter(), width = () => ch.userData.body.torso.scale.x, tall = () => ch.userData.body.rig.scale.y;
+  applyCharacterAppearance(ch, { body: 'slim', height: 'short' }); const slim = width(), short = tall();
+  applyCharacterAppearance(ch, { body: 'plus', height: 'tall' });
+  assert.ok(width() > slim); assert.ok(tall() > short);
 });
