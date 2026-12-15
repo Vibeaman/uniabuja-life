@@ -1,3 +1,4 @@
+import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
 import { FACULTIES, AREAS, lectureNow, nextLecture } from './campus.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
@@ -41,6 +42,7 @@ function newDay(s, notify) {
   }
   s.day += 1;
   s.examDone = false;
+  repayDebt(s, notify);
   if (s.strike > 0) {
     s.strike -= 1;
     if (!s.strike) notify('ASUU has called off the strike. Lectures resume today!', 'good');
@@ -225,7 +227,8 @@ const HOME_LIFE = [
   { label: 'Cook a pot of stew & rice (4 meals)', home: true, mins: 90, cost: 3500, haggle: true, cond: (s) => !!cooker(s, powerOn(s)) && !potMeals(s), condMsg: (s) => (potMeals(s) ? 'You still have stew in the pot' : 'You need a working hotplate or gas'), fx: { hunger: 40, fun: 6, energy: -5 }, run: (s) => { const how = cooker(s, powerOn(s)); s.pot = { meals: 3, day: s.day }; return { msg: `Big pot of stew done. You ate and kept 3 plates${hasGear(s, 'fridge') ? ' in your fridge' : '. Without a fridge it spoils by tomorrow'}.` + useCooker(s, how), kind: 'good' }; } },
   { label: 'Eat from your pot of stew', home: true, mins: 15, cond: (s) => potMeals(s) > 0, condMsg: () => 'No stew left (or it spoiled)', fx: { hunger: 45, fun: 3 }, run: (s) => { s.pot.meals -= 1; return { msg: `Warm stew and rice. ${s.pot.meals} plate${s.pot.meals === 1 ? '' : 's'} left.`, kind: 'good' }; } },
 ];
-for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE);
+for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE, ...ROOMMATE_ACTIONS);
+for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'senate', 'gate', 'keke', 'health']) ACTIONS[k]?.push(BENCH_NAP);
 
 const AREA_ACTIONS = [
   { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' },
@@ -251,8 +254,9 @@ const GWAGS = [
   { label: 'Shawarma & Chapman at a Gwags spot', mins: 40, hours: [12, 24], cost: 3000, fx: { hunger: 40, fun: 15, social: 5 }, msg: 'Double sausage shawarma and a cold Chapman. Allowance well spent.' },
   { label: 'Club night at a Gwags lounge', mins: 240, hours: [22, 24], cost: 3000, fx: { fun: 55, social: 20, energy: -25, hygiene: -10 }, msg: 'The DJ played your song three times. Your legs are finished.' },
 ];
-for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), ...rideVariants('back to campus', A, 'keke')];
-for (const A of AREAS) ACTIONS['area-' + A.id].splice(4, 0, ...HOME_LIFE);
+for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), ...rideVariants('back to campus', A, 'keke'),
+  { label: '🚶 Trek back to campus (free)', mins: A.mins * 4, cost: 0, ride: 'keke', mode: 'foot', hours: [6, 19], cond: (s) => (s.money || 0) < A.fare, condMsg: () => 'Only when you cannot afford a ride' }];
+for (const A of AREAS) ACTIONS['area-' + A.id].splice(4, 0, ...HOME_LIFE, ...ROOMMATE_ACTIONS);
 
 // Mood: one score from your needs. Very low single needs name the mood (Tired, Hungry…).
 // A good mood helps you learn a little more and do slightly better in tests; a bad one hurts.
@@ -277,12 +281,22 @@ export function mood(s) {
 
 // NEPA schedule: on most days the light goes off for a few hours. Same answer for the
 // same day and time, so every screen agrees.
+// NEPA: most days lose light for a few hours somewhere between 09:00 and 21:00, and on most
+// nights it goes at 9:00 PM sharp. Deterministic per day, so a save always sees the same outages.
+function outage(day, salt) {
+  let x = (Math.imul(day + 7 + salt, 2654435761) >>> 0) || 1;
+  return () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 4294967296);
+}
+export function nightCut(day) { const r = outage(day, 101); return r() < 0.6 ? { start: 21, end: 21 + 2 + Math.floor(r() * 3) } : null; }
 export function powerOn(s) {
-  let x = (Math.imul(s.day + 7, 2654435761) >>> 0) || 1;
-  const r = () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 4294967296);
+  const h = s.minutes / 60;
+  const n = nightCut(s.day), y = nightCut(s.day - 1);
+  if (n && h >= n.start && h < n.end) return false;
+  if (y && y.end > 24 && h < y.end - 24) return false;
+  const r = outage(s.day, 0);
   if (r() < 0.3) return true;
-  const start = 9 + Math.floor(r() * 12), end = start + 2 + Math.floor(r() * 3), h = s.minutes / 60;
-  return !((h >= start && h < end) || (end > 24 && h < end - 24));
+  const start = 9 + Math.floor(r() * 8), end = start + 2 + Math.floor(r() * 3); // day cuts end by 8 PM
+  return !(h >= start && h < end);
 }
 
 export function actionStatus(s, a) {

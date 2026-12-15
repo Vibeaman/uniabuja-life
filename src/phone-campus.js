@@ -9,6 +9,7 @@ import { seededName } from './talk.js';
 import { cloutTier, cloutRank, upcoming, fuelScarce, PRESIDENT_CLOUT } from './festivals.js';
 import { GEAR, hasGear, buyGear, offCampus, potMeals, payRent, payNepa, nepaCutOff, rentLocked } from './upkeep.js';
 import { backgroundOf } from './economy.js';
+import { canCallHome, callHome, SOS_AMOUNT, SOS_FROM, SOS_DAYS, BROKE } from './rescue.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const row = (k, v, cls = '') => `<div class="ph-row"><span>${k}</span><b class="${cls}">${v}</b></div>`;
@@ -25,6 +26,13 @@ function opay(s, head) {
   const bg = backgroundOf(s);
   let h = head('OPay') + `<div class="op-card"><small>Wallet balance</small><b>${fmtMoney(s.money)}</b><span>Today: −${fmtMoney(today.spent)} spent · +${fmtMoney(today.got)} received</span>` +
     `<span>${bg.allowance ? `${esc(bg.from)} sends ${fmtMoney(bg.allowance)} every 7 days` : 'No family allowance. Hustle, jobs, businesses and NELFUND upkeep.'}</span></div>`;
+  if ((s.money || 0) < BROKE) {
+    const who = SOS_FROM[s.background] || 'your family', amt = SOS_AMOUNT[s.background] || 2000;
+    h += canCallHome(s)
+      ? `<button class="ph-row ph-btn op-sos" data-opay-sos="1"><span>📞 Call ${esc(who)} for urgent money<small>Sapa emergency · once a week · ${fmtMoney(amt)}</small></span><b>Call</b></button>`
+      : `<p class="ph-sub">📞 You already called home this week (next call on Day ${s.sosDay + SOS_DAYS}). Borrow from your roommate at home, or do a quick gig.</p>`;
+  }
+  if (s.debt > 0) h += `<p class="ph-sub">🤝 You owe your roommate ${fmtMoney(s.debt)}. It is paid back automatically when you have enough.</p>`;
   h += sec('Spending, last 7 days') + `<div class="op-bars" role="img" aria-label="Daily spending for the last 7 days">${days.map((d) => `<div><i style="height:${Math.round((d.spent / max) * 100)}%"></i><small>D${d.day}</small><em>${d.spent >= 1000 ? Math.round(d.spent / 1000) + 'k' : d.spent}</em></div>`).join('')}</div>`;
   const cats = spendByCat(s, 7);
   if (cats.length) h += `<div class="op-cats">${cats.slice(0, 5).map(([c, v]) => `<span>${CAT_NAMES[c] || c} <b>${fmtMoney(v)}</b></span>`).join('')}</div>`;
@@ -86,6 +94,7 @@ export function campusApp(app, s, head) {
 
 // Phone buttons for these apps. Returns { msg, kind, cost?, label? } or null.
 export function campusClick(b, s) {
+  if (b.dataset.opaySos) { const r = callHome(s); return { msg: (r.ok ? '📞 ' : '') + r.msg, kind: r.ok ? 'good' : 'bad', logged: true }; }
   if (b.dataset.opayTab) { opayTab = b.dataset.opayTab; return { kind: 'quiet' }; }
   const out = (r, label) => ({ msg: r.msg, kind: r.ok ? 'good' : 'bad', cost: 0, label, logged: true });
   if (b.dataset.bill === 'rent') return out(payRent(s));

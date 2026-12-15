@@ -5,7 +5,7 @@ import { PLANS } from './interior-plans.js';
 import * as audio from './audio.js';
 import { talkActions, lineFor, markDone, seededName } from './talk.js';
 import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
-import { showPlaceCard, setupScreenTools, showWrapped } from './screens.js';
+import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
 import { buildWorld, makeLabel } from './world.js';
 import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js';
 import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './minimap.js';
@@ -29,6 +29,7 @@ import { chatBetween, levelOf } from './academics.js';
 import { CHARACTERS, characterName, characterOptions, roommateEvent } from './quests.js';
 import { scorecard } from './graduation.js';
 import { pickPlan } from './autopilot.js';
+import { resultData, resultSlipImage, shareText } from './result-slip.js';
 import { powerBankTopUp, lightSource } from './upkeep.js';
 import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
@@ -176,6 +177,17 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
 const cv = renderer.domElement;
+// Two fingers pinch to zoom (phones); one finger drags the camera or taps to walk.
+const touches = new Map(); let pinch = null;
+const pinchDist = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { pinch = { d: pinchDist(), dist: cam.dist }; drag = null; } });
+cv.addEventListener('pointermove', (e) => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size === 2) cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, pinchDist()), ...zoomLimits());
+});
+const liftTouch = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+cv.addEventListener('pointerup', liftTouch); cv.addEventListener('pointercancel', liftTouch);
 cv.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
@@ -183,7 +195,8 @@ cv.addEventListener('pointerdown', (e) => {
 });
 cv.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
-  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 8) return;
+  if (pinch) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < (e.pointerType === 'touch' ? 14 : 8)) return;
   drag.moved = true;
   cam.yaw -= (e.clientX - drag.x) * 0.006;
   cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.004, cam.free ? 0.12 : cam.aerial ? 0.7 : 0.08, cam.free ? 1.5 : 1.4);
@@ -191,7 +204,7 @@ cv.addEventListener('pointermove', (e) => {
 });
 const endDrag = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
-  const tap = !drag.moved && e.type === 'pointerup'; drag = null;
+  const tap = !drag.moved && !pinch && e.type === 'pointerup'; drag = null;
   if (tap && state && !panelOpen && !phoneApp && !busy && !state.away && !cam.free) {
     tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
     raycaster.setFromCamera(tapPoint, camera);
@@ -388,7 +401,10 @@ function updatePlayer(dt) {
   const len = Math.hypot(ix, iy);
   if (len > 1) { ix /= len; iy /= len; }
   isRunning = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92;
-  const speed = isRunning ? 8.5 : 4.5;
+  if (exhausted) isRunning = false;
+  const speed = exhausted ? 3 : isRunning ? 8.5 : 4.5;
+  // Low energy: shoulders drop and the head hangs.
+  const up = player.userData.parts?.upperG; if (up) up.rotation.x += ((exhausted ? 0.32 : 0) - up.rotation.x) * 0.1;
   if (len > 0.05) { pauseAuto(); if (travelRoute.length) { stopTravel(); guideTo(null); } }
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
   let mx = fx * iy - fz * ix, mz = fz * iy + fx * ix;
@@ -755,7 +771,7 @@ function openArea(id) {
   openPanel({ id: A.id, name: A.name, blurb: A.blurb + (state.residence === A.id ? ' Your lodge is here.' : ''), actions: 'area-' + A.id });
 }
 
-const RIDE_VERB = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive' };
+const RIDE_VERB = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive', foot: 'Trek' };
 function arriveOnCampus(L) {
   state.away = null;
   player.visible = true;
@@ -801,6 +817,12 @@ function openCharacter(c) {
   showDialog({ title: name, sub: `${C.title}${c.charId === 'hod' ? ` · ${state.dept}` : ''}`, appearance: C.look, line: C.lines[Math.floor(Math.random() * C.lines.length)],
     accent: c.charId === 'hod' ? '#1e3a8a' : c.charId === 'plug' ? '#111827' : '#b45309', options: () => characterOptions(c.charId, state) });
 }
+// Statement of Result for a semester (the current one by default), ready to save or share.
+async function showResultSlip(sem, onClose) {
+  const d = resultData(state, sem);
+  try { await document.fonts?.load('800 40px "Bricolage Grotesque"'); } catch { /* use the fallback font */ }
+  showImage(await resultSlipImage(d), d.done ? `Semester ${d.sem} result is out!` : `Semester ${d.sem} result (so far)`, `uniabuja-life-result-sem${d.sem}.png`, { text: shareText(d), links: true, tall: true, onClose });
+}
 // The final scorecard (projected until you graduate).
 function showScorecard() {
   const sc = scorecard(state);
@@ -815,8 +837,9 @@ function showScorecard() {
     ${part('Academics', sc.parts.academics, 40)}${part('Your dream', sc.parts.dream, 25)}${part('Social & clout', sc.parts.social, 15)}${part('Money', sc.parts.money, 10)}${part('Clean record', sc.parts.record, 10)}
     <p class="sc-titles">${sc.titles.length ? sc.titles.map((x) => `<span>🏅 ${esc(x)}</span>`).join('') : '<span>No titles yet. Keep going!</span>'}</p>
     <p class="gate-tip">Clout: ${esc(sc.clout)}${sc.carryovers ? ` · ${sc.carryovers} carryover(s) open: clear them or you cannot graduate` : ''}. You graduate after 400 level (Day 225) with no carryovers.</p>
-    <div class="gate-opts"><button data-close="1">Close</button></div></div>`;
+    <div class="gate-opts"><button data-slip="1">📄 Statement of Result<small>Save or share your result slip</small></button><button data-close="1">Close</button></div></div>`;
   el.querySelector('[data-close]').onclick = () => el.remove();
+  el.querySelector('[data-slip]').onclick = () => { el.remove(); showResultSlip(); };
   document.body.append(el);
   el.querySelector('[data-close]').focus();
 }
@@ -903,7 +926,8 @@ async function rideKeke(dest, mode = 'keke') {
   await sleep(1100);
   advance(state, mins, {}, notify);
   state.money -= fare;
-  logTx(`${verb} to ${name}${mode === 'car' ? ' (fuel)' : ''}`, -fare);
+  if (fare) logTx(`${verb} to ${name}${mode === 'car' ? ' (fuel)' : ''}`, -fare);
+  if (mode === 'foot') { state.energy = clamp(state.energy - 15, 0, 100); state.hygiene = clamp(state.hygiene - 12, 0, 100); notify('Your legs are paining you, but you made it. Sapa is real.', 'warn'); }
   if (mode === 'okada' && Math.random() < 0.25) { state.hygiene = clamp(state.hygiene - 5, 0, 100); state.fun = clamp((state.fun ?? 70) + 5, 0, 100); notify('The okada man was flying! You held on tight. Dust everywhere, but it was fun.', 'warn'); }
   busy = false;
   let arrivedAt = name;
@@ -955,8 +979,14 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v10';
+const NEWS_VERSION = 'v11';
 const WHATS_NEW = [
+  ['📄 Statement of Result', 'Every semester ends with a result slip: matric number, CGPA, net worth, carryovers and your dream. Save it or share it to WhatsApp, X or TikTok. Find it any time in the Me app.'],
+  ['🔦 NEPA at 9 PM', 'Most nights NEPA takes light at 9:00 PM with a heavy buzz. The screen goes dark except for your phone torch. A lamp or generator at home helps. "UP NEPA!" when it returns.'],
+  ['🔔 Sounds of campus', 'Bank alert chimes, WhatsApp pops, keke engines near the park, bukka chatter, and soft lo-fi beats in your room.'],
+  ['😵 Exhaustion', 'When energy drops into the danger zone you hear your heartbeat, the screen pulses and you walk slowly. Sleep or nap.'],
+  ['🆘 Sapa rescue', 'Broke? Call home for urgent money in OPay (once a week), borrow from your roommate, beg them for food, doze on a bench, or trek back from town for free.'],
+  ['📱 Better on phones', 'Pinch to zoom, steadier taps, cleaner buttons, and Day 1 tips that walk new players to their first lecture.'],
   ['🤖 Your student has a mind of their own', 'When you leave them alone, they look after themselves: toilet when pressed, food when hungry, a bath, a nap, bed at night, some fun. Give any command (walk, tap a place, open a building) and they follow you instead.'],
   ['💚 OPay alerts', 'Every naira is tracked: credit alerts when allowance or hustle money lands, plus your daily spending, categories and bills.'],
   ['💬 Class WhatsApp group', 'Your course rep posts cancelled 8 AM classes, venue changes, handout and assignment deadlines. Buy handouts, print assignments at the cybercafé and clear carryovers.'],
@@ -1348,6 +1378,7 @@ $('phone-screen').addEventListener('click', (e) => {
     const r = lifeClick(b, state);
     if (!r) return;
     if (r.scorecard) return showScorecard();
+    if (r.slip) return showResultSlip();
     if (r.guide) { const L = world.locations.find((x) => x.actions === r.guide && (r.guide !== 'faculty' || x.id === state.faculty)) || world.locations.find((x) => x.actions === r.guide); if (L) { closePhone(); walkTo(L.doorPoint, L); } return; }
     if (r.cost) { logTx(r.label || 'Payment', -r.cost); audio.sfx.spend(); }
     if (r.gain) { logTx(r.label || 'Sale', r.gain); audio.sfx.coin(); }
@@ -1451,11 +1482,76 @@ function startGame(s, pos, rot) {
   player.visible = !state.away;
   if (state.away) openArea(state.away);
   toast(`Welcome to UniAbuja, ${state.name}!`, 'good');
-  setTimeout(() => toast('Tap a spot to walk there automatically. Open Map for any destination. At a yellow entrance, tap Enter to explore inside.'), 1200);
-  setTimeout(() => toast('Your first test is on Day 5. Study at the library and attend lectures!'), 2600);
+  if (!state.coachDone && state.day <= 2) setTimeout(() => coachStep(state.coach || 0), 900);
+  else {
+    setTimeout(() => toast('Tap a spot to walk there automatically. Open Map for any destination. At a yellow entrance, tap Enter to explore inside.'), 1200);
+    setTimeout(() => toast('Your first test is on Day 5. Study at the library and attend lectures!'), 2600);
+  }
   if (!state.fees) setTimeout(() => { economyDay(state, notify); renderHud(); save(); }, 3800);
   if (!state.traits || !state.dream) setTimeout(() => toast('New: pick your two personality traits and a dream in the Me app on your phone.', 'warn'), 5000);
   else if (!state.gender) setTimeout(() => toast('New: choose your gender in the Me app on your phone.', 'warn'), 5000);
+}
+
+// ---------- Day 1 coach marks ----------
+// A few tips that point at the real buttons: the first lecture, the phone, the door, then done.
+const coachEl = Object.assign(document.createElement('div'), { id: 'coach', className: 'hidden' });
+const coachRing = Object.assign(document.createElement('div'), { id: 'coach-ring', className: 'hidden', ariaHidden: 'true' });
+document.body.append(coachRing, coachEl);
+let coachTarget = null, coachWait = null;
+const visible = (sel) => [...document.querySelectorAll(sel)].find((e) => e.offsetParent !== null && e.getBoundingClientRect().width > 0);
+function firstLecture() {
+  const tt = timetable(state.deptCode)[(state.day - 1) % 7] || [], h = state.minutes / 60;
+  const l = tt.find((x) => x.start + 0.5 > h);
+  return l ? `${l.code} at ${String(l.start).padStart(2, '0')}:00` : null;
+}
+const COACH = [
+  { target: '#hud', text: () => { const l = firstLecture(), F = FACULTIES[state.faculty].name; return l ? `🎯 Your first goal: get to the ${F} for ${l}. The lecturer locks the door 30 minutes after it starts!` : `🎯 Your first goal: find your way to the ${F}. Your lectures hold there.`; },
+    button: '🚶 Show me the way', act: () => { const L = locById(state.faculty); guideTo(L); walkTo(L.doorPoint, L); } },
+  { target: '#dock-phone, #phone-btn', text: () => '📱 Your phone buzzes all day: the class WhatsApp group, OPay credit alerts, missions and your timetable. Tap it any time.', button: 'Got it', wait: 'faculty' },
+  { target: '#prompt, #place-card .primary, #place-card button', text: () => 'You made it! Tap here to go inside, then choose "Attend your lecture".', wait: 'lecture' },
+  { target: null, text: () => '🎉 First lecture done! Your first test is on Day 5. Attend lectures, buy handouts, and keep your needs up. When you stop giving orders, your student looks after themselves (toilet, food, sleep).', button: "Let's go" },
+];
+function coachStep(i) {
+  if (!state || state.coachDone) return endCoach();
+  state.coach = i; save();
+  const C = COACH[i]; if (!C) return endCoach(true);
+  coachWait = null;
+  coachEl.innerHTML = `<p>${C.text()}</p><div>${C.button ? `<button class="primary" data-coach="next">${C.button}</button>` : ''}<button data-coach="skip">Skip tips</button></div><small>${i + 1} of ${COACH.length}</small>`;
+  coachEl.classList.remove('hidden'); coachEl.setAttribute('role', 'status');
+  coachTarget = C.target;
+  placeCoach();
+  coachEl.querySelector('[data-coach="next"]')?.addEventListener('click', () => { C.act?.(); if (C.wait) { coachWait = C.wait; coachEl.classList.add('hidden'); coachRing.classList.add('hidden'); } else coachStep(i + 1); });
+  coachEl.querySelector('[data-coach="skip"]').onclick = () => endCoach(true);
+  if (!C.button && C.wait) coachWait = C.wait;
+}
+function endCoach(done) {
+  coachEl.classList.add('hidden'); coachRing.classList.add('hidden'); coachTarget = null; coachWait = null;
+  if (done && state) { state.coachDone = true; save(); }
+}
+function placeCoach() {
+  if (coachEl.classList.contains('hidden') && coachRing.classList.contains('hidden')) return;
+  const el = coachTarget && visible(coachTarget);
+  if (!el) { coachRing.classList.add('hidden'); coachEl.style.left = '50%'; coachEl.style.top = '42%'; coachEl.style.transform = 'translate(-50%, -50%)'; coachEl.dataset.side = ''; return; }
+  const r = el.getBoundingClientRect(), pad = 6;
+  Object.assign(coachRing.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+  if (!coachEl.classList.contains('hidden')) coachRing.classList.remove('hidden');
+  const w = Math.min(340, innerWidth - 24), below = r.bottom + 16 + 170 < innerHeight;
+  const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+  Object.assign(coachEl.style, { width: w + 'px', left: left + 'px', transform: 'none', top: (below ? r.bottom + 16 : Math.max(12, r.top - 16 - coachEl.offsetHeight)) + 'px' });
+  coachEl.dataset.side = below ? 'below' : 'above';
+}
+// Called from the HUD tick: moves the tips along when the player reaches the goals.
+function coachTick() {
+  if (!state || state.coachDone) return;
+  // Opening the phone answers the phone tip; any other screen on top hides the tips for now.
+  if (state.coach === 1 && phoneApp && !coachEl.classList.contains('hidden')) { coachWait = 'faculty'; coachEl.classList.add('hidden'); coachRing.classList.add('hidden'); }
+  const covered = !!(phoneApp || document.querySelector('.share-modal, #npc-dialog, #gate-stop, #reveal'));
+  document.body.classList.toggle('coach-covered', covered);
+  if (coachWait === 'faculty' && nearby?.key === state.faculty) coachStep(2);
+  else if (coachWait === 'faculty' && panelOpen && panelLoc?.id === state.faculty) coachStep(2);
+  else if (coachWait === 'lecture' && String(state.attended || '').startsWith(state.day + '-')) coachStep(3);
+  else if (coachWait === 'lecture' && panelOpen && coachTarget) { coachEl.querySelector('p').textContent = 'Choose "Attend your lecture" in the list. If it is greyed out, it shows why (too early, or the doors are locked).'; coachTarget = '#panel-actions .action:not([disabled])'; }
+  placeCoach();
 }
 
 // Photo mode and clean screen.
@@ -1568,6 +1664,69 @@ addEventListener('resize', () => {
 
 const timer = new THREE.Timer();
 let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null, lastAbs = null, lowBattery = false;
+
+// ---------- Screen and sound "juice" ----------
+// Blackout: when NEPA takes light at night the screen goes dark except for your phone torch,
+// a cone of light ahead of you (wider with a rechargeable lamp or generator at home).
+let exhausted = false, beatTimer = 0, blackoutOn = false, brokeHintDay = 0;
+const blackoutEl = Object.assign(document.createElement('div'), { id: 'blackout', ariaHidden: 'true' });
+const tiredEl = Object.assign(document.createElement('div'), { id: 'tired-fx', ariaHidden: 'true' });
+document.body.append(blackoutEl, tiredEl);
+const projV = new THREE.Vector3();
+function darkNow() {
+  if (!state || powerOn(state)) return 0;
+  const h = state.minutes / 60;
+  if (h >= 6.5 && h < 18.5) return 0;
+  const atHome = (state.away && state.away === state.residence) || (panelOpen && panelLoc?.id === state.residence);
+  if (atHome && (state.genUntil || 0) > state.day * 1440 + state.minutes) return 0;
+  const lamp = atHome && state.gear?.lamp && (state.lampCharge || 0) > 0;
+  return lamp ? 0.55 : 0.86;
+}
+function paintBlackout() {
+  const dark = darkNow();
+  blackoutOn = dark > 0;
+  // Inside a building the blackout darkens the room view only, so the buttons stay readable.
+  const stage = interior ? document.querySelector('#panel-interior .interior-stage') : null, host = stage || document.body;
+  if (blackoutEl.parentNode !== host) { host.append(blackoutEl); blackoutEl.classList.toggle('in-stage', !!stage); }
+  blackoutEl.classList.toggle('on', blackoutOn);
+  if (!blackoutOn) return;
+  const W = stage ? stage.clientWidth : innerWidth, H = stage ? stage.clientHeight : innerHeight;
+  let x = W / 2, y = H * 0.55, fx = 0, fy = -1;
+  if (!interior && !state.away) {
+    projV.set(player.position.x, 1, player.position.z).project(camera);
+    x = (projV.x + 1) / 2 * innerWidth; y = (1 - projV.y) / 2 * innerHeight;
+    const ahead = new THREE.Vector3(player.position.x + Math.sin(player.rotation.y) * 4, 1, player.position.z + Math.cos(player.rotation.y) * 4).project(camera);
+    const ax = (ahead.x + 1) / 2 * innerWidth - x, ay = (1 - ahead.y) / 2 * innerHeight - y, d = Math.hypot(ax, ay) || 1;
+    fx = ax / d; fy = ay / d;
+  }
+  const r = Math.min(W, H), cx = x + fx * r * 0.12, cy = y + fy * r * 0.12;
+  blackoutEl.style.background = `radial-gradient(ellipse ${Math.round(r * 0.26)}px ${Math.round(r * 0.2)}px at ${cx}px ${cy}px, rgba(255,240,200,0.06) 0%, rgba(255,240,200,0.03) 45%, rgba(3,6,16,${dark}) 100%), radial-gradient(circle at ${x}px ${y}px, rgba(255,235,180,0.05) 0, rgba(3,6,16,0) ${Math.round(r * 0.09)}px)`;
+}
+// Tired: a slow pulse and heartbeat when energy drops into the danger zone; walking slows down.
+// Ambient layers follow where you are: engines near the parks, chatter by the bukka, lo-fi in your room.
+function juiceTick() {
+  if (!state) return;
+  const was = exhausted;
+  exhausted = state.energy < 15;
+  tiredEl.classList.toggle('on', exhausted);
+  if (exhausted && !was) toast('😵 You are exhausted. You walk slowly and can\'t run. Sleep or nap soon, or you will collapse.', 'bad');
+  if (exhausted && ++beatTimer % 6 === 0) audio.sfx.heartbeat();
+  if ((state.money || 0) < 1000 && brokeHintDay !== state.day && !busy) {
+    brokeHintDay = state.day;
+    toast('😩 Sapa! Under ₦1,000. Call home from OPay, borrow from your roommate at home, or do a quick gig.', 'warn');
+  }
+  const mix = { engine: 0, crowd: 0, lofi: 0 };
+  const near = (id, range) => { const L = locById(id); return L ? Math.max(0, 1 - Math.hypot(player.position.x - L.doorPoint.x, player.position.z - L.doorPoint.z) / range) : 0; };
+  if (state.away) mix.engine = 0.5;
+  else if (interior && panelLoc) {
+    if (panelLoc.id === state.residence) mix.lofi = 1;
+    if (panelLoc.id === 'cafeteria') mix.crowd = 0.8;
+  } else {
+    mix.engine = Math.max(near('keke', 32), near('gate', 28) * 0.8);
+    mix.crowd = Math.max(near('cafeteria', 30), near('sug', 24) * 0.6, near('sports', 26) * 0.5);
+  }
+  audio.setLayers(mix);
+}
 updateCamera(true);
 function loop() {
   requestAnimationFrame(loop);
@@ -1597,6 +1756,7 @@ function loop() {
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
     hudTimer = 0; renderHud(); renderPanel(); drawMinimap();
+    juiceTick(); coachTick();
     autoTick(performance.now());
     mama.mesh.visible = !state || mamaStatus(state).here;
     for (const c of crew) c.mesh.visible = crewHere(c);
@@ -1605,6 +1765,7 @@ function loop() {
     if ((state.txId || 0) > (state.alertSeen ?? state.txId ?? 0)) {
       const fresh = (state.tx || []).filter((e) => e.id > (state.alertSeen || 0) && e.amt > 0).slice(0, 2);
       for (const e of fresh) toast(`🔔 OPay · Credit alert: +${fmtMoney(e.amt)} · ${e.label}`, 'good');
+      if (fresh.length) audio.sfx.bankAlert();
       state.alertSeen = state.txId;
     }
     state.alertSeen ??= state.txId || 0;
@@ -1616,6 +1777,7 @@ function loop() {
       if (msgs.length) {
         state.chat = [...(state.chat || []), ...msgs].slice(-80);
         state.chatUnread = (state.chatUnread || 0) + msgs.length;
+        audio.sfx.waPop();
         for (const m of msgs.filter((x) => x.rep).slice(-2)) toast(`💬 ${state.deptCode} class group · ${m.from}: ${m.text}`, m.kind === 'cancel' || m.kind === 'venue' ? 'warn' : '');
       }
     }
@@ -1632,9 +1794,13 @@ function loop() {
     // A new semester: show the Wrapped card for the one that just ended.
     const sem = semesterOf(state.day);
     state.wrapSeen ??= sem;
-    if (sem > state.wrapSeen && !busy) { state.wrapSeen = sem; showWrapped(wrapped(state, sem - 1), state.name); }
+    if (sem > state.wrapSeen && !busy) { state.wrapSeen = sem; showResultSlip(sem - 1, () => showWrapped(wrapped(state, sem - 1), state.name)); }
     const power = powerOn(state);
-    if (lastPower !== null && power !== lastPower) toast(power ? 'Light don come back! ⚡' : 'NEPA took light! No power for a few hours.', power ? 'good' : 'warn');
+    if (lastPower !== null && power !== lastPower) {
+      const night = state.minutes >= 20 * 60 || state.minutes < 6 * 60;
+      if (power) { audio.sfx.nepaBack(); toast('UP NEPA! 💡 Light don come back!', 'good'); }
+      else { audio.sfx.nepaOut(); toast(night ? 'NEPA has taken light! 🔦 Phone torch on. Charge your lamp next time.' : 'NEPA took light! No power for a few hours.', 'warn'); }
+    }
     lastPower = power;
     applyRewards(ensureDay(state));
     renderMissionChip();
@@ -1642,8 +1808,9 @@ function loop() {
   }
   saveTimer += dt;
   if (saveTimer > 5) { saveTimer = 0; save(); }
+  paintBlackout();
   if (!interior) renderer.render(scene, camera); // the campus is hidden behind a full-screen interior
 }
 loop();
 
-if (import.meta.env.DEV) window.__dbg = { player, world, camera, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, get state() { return state; }, get route() { return travelRoute; } };

@@ -61,6 +61,15 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 See [MULTIPLAYER.md](MULTIPLAYER.md) for how these systems are set up for a future online version.
 
+## Launch polish
+
+- **Sound**: OPay bank alert chime on credits, WhatsApp pop for class-group messages, a heavy buzz when NEPA takes light (most nights at 9:00 PM) and a cheer when it returns, a heartbeat when exhausted. Ambient layers mix by location: keke and bus engines near the Keke Park and gate, bukka chatter near the cafeteria and SUG, Afro lo-fi beats in your own room. All synthesised with Web Audio.
+- **Screen**: a phone-torch blackout during night outages (softer with a lamp, off with a generator at home); a pulsing vignette, slow walk and slumped posture when energy is below 15.
+- **Sapa rescue**: call home once a week from OPay when under ₦1,000; borrow ₦2,000 from your roommate (₦2,300 repaid automatically); beg your roommate for food; doze on a bench anywhere on campus; trek back from town for free.
+- **Statement of Result**: a 1080×1920 result slip (matric number, tests, GPA, CGPA, standing, net worth, carryovers, dream) at the end of each semester and from the Me app, with Share, Save, WhatsApp and X. Clearly marked as a game result, not an official document.
+- **Phones**: pinch to zoom, a larger tap tolerance, no duplicate buttons or keyboard hints, and Day 1 coach marks pointing at the first lecture, the phone and the door.
+- **Pacing check**: `npm run sim` plays semesters with the real rules. Attending most lectures and buying handouts averages a 4.0 CGPA (3.2–4.8); every lecture plus study ≈ 4.9; half the lectures and no handouts ≈ 1.0.
+
 ## Autonomous student
 
 Your student is always looking after themselves. When a need runs low and you are not giving commands, they pick the best nearby fix (cost, distance and time), walk there, go to the right room inside and do it: toilet, food, bath, nap or night sleep (off-campus students take a keke home), fun and company. Any command of yours (moving, tapping a place, opening a building, Stop) takes priority, and they wait about 15 seconds before acting on their own again.

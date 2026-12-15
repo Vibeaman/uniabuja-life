@@ -54,18 +54,23 @@ async function compose(dataUrl, text) {
   return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
 }
 
-// A modal showing an image with Share / Save buttons.
-export function showImage(blob, title, filename) {
+// A modal showing an image with Share / Save buttons, plus WhatsApp and X links when `text` is given.
+export function showImage(blob, title, filename, { text = 'My UniAbuja Life 🎓', links = false, onClose = null, tall = false } = {}) {
   const url = URL.createObjectURL(blob);
-  const modal = el('div', 'share-modal', `<div class="share-card glass"><b>${esc(title)}</b><img alt="${esc(title)}"><div class="share-buttons"><button class="primary" data-share>Share</button><a class="button" download="${esc(filename)}">Save</a><button data-close>Close</button></div></div>`);
-  modal.querySelector('img').src = url; modal.querySelector('a').href = url;
-  const close = () => { modal.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  const enc = encodeURIComponent(text);
+  const modal = el('div', 'share-modal', `<div class="share-card glass ${tall ? 'tall' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><b>${esc(title)}</b><img alt="${esc(title)}"><div class="share-buttons">` +
+    `<button class="primary" data-share>Share image</button><a class="button" download="${esc(filename)}">Save image</a>` +
+    (links ? `<a class="button wa" href="https://wa.me/?text=${enc}" target="_blank" rel="noopener">WhatsApp</a><a class="button x" href="https://twitter.com/intent/tweet?text=${enc}" target="_blank" rel="noopener">Post on X</a>` : '') +
+    `<button data-close>Close</button></div>${links ? '<small class="share-tip">For WhatsApp status or TikTok: save the image, then post it from your gallery.</small>' : ''}</div>`);
+  modal.querySelector('img').src = url; modal.querySelector('a[download]').href = url;
+  const close = () => { modal.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); onClose?.(); };
   modal.querySelector('[data-close]').onclick = close;
   modal.onclick = (e) => { if (e.target === modal) close(); };
+  modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   const file = new File([blob], filename, { type: blob.type });
   const share = modal.querySelector('[data-share]');
   if (!navigator.canShare?.({ files: [file] })) share.remove();
-  else share.onclick = () => navigator.share({ files: [file], title: 'UniAbuja Life', text: 'My UniAbuja Life 🎓' }).catch(() => {});
+  else share.onclick = () => navigator.share({ files: [file], title: 'UniAbuja Life', text }).catch(() => {});
   document.body.append(modal);
   modal.querySelector('button, a')?.focus();
 }

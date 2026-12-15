@@ -554,3 +554,44 @@ body.clean .screen-tools { top: auto; bottom: 16px; transform: none; }
 .sc-part i { height: 9px; background: #f1e4cc; border-radius: 99px; overflow: hidden; } .sc-part b { display: block; height: 100%; background: #0b5a35; } .sc-part em { font-style: normal; font-size: 12px; color: #6b4a33; }
 .sc-titles { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0 4px; }
 .sc-titles span { background: #fde7c7; border-radius: 99px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; }
+.op-sos { border: 1px solid #f59e0b !important; background: rgba(245,158,11,.12) !important; }
+
+/* NEPA blackout with a phone torch, and the low-energy pulse */
+#blackout { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity 0.6s ease; }
+#blackout.on { opacity: 1; }
+#tired-fx { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity 0.8s ease;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(60,0,10,0.55) 100%); }
+#tired-fx.on { opacity: 1; animation: tired-pulse 1.5s ease-in-out infinite; }
+@keyframes tired-pulse { 0%, 100% { opacity: 0.55; } 18% { opacity: 1; } 32% { opacity: 0.7; } 46% { opacity: 0.95; } }
+@media (prefers-reduced-motion: reduce) { #tired-fx.on { animation: none; opacity: 0.8; } }
+#blackout.in-stage { position: absolute; z-index: 2; }
+#hud, #minimap, #prompt { z-index: 10; }
+.share-buttons { flex-wrap: wrap; }
+.share-buttons button, .share-buttons .button { min-width: 120px; }
+.share-buttons .wa { background: #25d366; color: #052e16; }
+.share-buttons .x { background: #0f1419; color: #fff; border: 1px solid #334155; }
+.share-card.tall { width: min(420px, 100%); }
+.share-card.tall img { max-height: 62dvh; width: auto; margin: 0 auto; }
+.share-tip { color: #94a3b8; font-size: 12px; text-align: center; }
+
+/* Day 1 coach marks */
+#coach { position: fixed; z-index: 95; width: 340px; padding: 14px 16px 12px; border-radius: 18px; background: #fffbea; color: #2a1206; box-shadow: 0 14px 40px rgba(0,0,0,.35); border: 2px solid #f6b800; font-size: 15px; line-height: 1.4; }
+#coach p { margin: 0 0 10px; font-weight: 600; }
+#coach div { display: flex; gap: 8px; flex-wrap: wrap; }
+#coach button { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #e5d3a8; background: #fff; color: #2a1206; font: inherit; font-weight: 700; cursor: pointer; }
+#coach button.primary { background: #0b5a35; border-color: #0b5a35; color: #fff; flex: 1; }
+#coach small { display: block; margin-top: 8px; color: #8a6a4a; font-size: 12px; }
+#coach-ring { position: fixed; z-index: 94; pointer-events: none; border-radius: 18px; border: 3px solid #f6b800; box-shadow: 0 0 0 4px rgba(246,184,0,.35), 0 0 0 9999px rgba(2,6,23,.28); animation: coach-glow 1.6s ease-in-out infinite; }
+@keyframes coach-glow { 50% { box-shadow: 0 0 0 9px rgba(246,184,0,.2), 0 0 0 9999px rgba(2,6,23,.28); } }
+@media (prefers-reduced-motion: reduce) { #coach-ring { animation: none; } }
+body.coach-covered #coach, body.coach-covered #coach-ring { display: none; }
+
+/* Phones: the bottom dock already has Map and Phone, so drop the duplicates and keyboard hints. */
+@media (pointer: coarse) { kbd { display: none; } }
+@media (max-width: 640px) {
+  #phone-btn, #map-btn { display: none !important; }
+  #navigation-controls { padding: 4px; gap: 3px; flex-wrap: wrap; max-width: 220px; }
+  #navigation-controls button { min-height: 40px; padding: 0 9px; font-size: 12px; }
+  #online { display: none; }
+  #mission-chip { top: 214px; }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newState, powerOn, perform } from '../src/game.js';
+import { newState, powerOn, perform, nightCut } from '../src/game.js';
 import { talkActions, lineFor, ROLES, seededName, doneToday, markDone } from '../src/talk.js';
 
 test('power cuts follow a fixed daily schedule and most days have some outage hours', () => {
@@ -8,10 +8,14 @@ test('power cuts follow a fixed daily schedule and most days have some outage ho
   for (let day = 1; day <= 60; day++) {
     s.day = day; let off = 0;
     for (let m = 0; m < 1440; m += 30) { s.minutes = m; const a = powerOn(s); s.minutes = m; assert.equal(powerOn(s), a); if (!a) off++; }
-    assert.ok(off <= 10, `day ${day} has ${off / 2}h without light`);
+    assert.ok(off <= 18, `day ${day} has ${off / 2}h without light`);
     if (off) daysWithCut++;
   }
-  assert.ok(daysWithCut > 25 && daysWithCut < 60, `${daysWithCut} days with cuts`);
+  assert.ok(daysWithCut > 25, `${daysWithCut} days with cuts`);
+  // On most nights NEPA takes light at exactly 9:00 PM.
+  let nineCuts = 0;
+  for (let day = 1; day <= 200; day++) { s.day = day; s.minutes = 20 * 60 + 55; const before = powerOn(s); s.minutes = 21 * 60; if (!powerOn(s) && nightCut(day)) { nineCuts++; assert.ok(before || !nightCut(day)); } }
+  assert.ok(nineCuts > 90 && nineCuts < 160, `${nineCuts} nights cut at 9 PM`);
 });
 test('everyone has lines and a daily job; each can be done once a day', () => {
   for (const role of Object.keys(ROLES)) {

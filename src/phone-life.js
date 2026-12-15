@@ -51,6 +51,7 @@ export function lifeApp(app, s, head) {
       `<p class="ph-sub">${sel.map((id) => TRAITS.find((t) => t.id === id)).map((t) => `${t.icon} ${t.name}: ${t.blurb}`).join('<br>') || 'Tap two traits.'}</p>`;
     h += sec('Skills') + SKILLS.map((k) => { const l = skillLevel(s, k.id); return `<div class="ph-row"><span>${k.icon} ${k.name}${bar(skillProgress(s, k.id), '#38bdf8')}</span><b>Lv ${l}${l >= MAX_SKILL ? ' max' : ''}</b></div>`; }).join('') +
       '<p class="ph-sub">Train skills at buildings (e-library computers, cafeteria kitchen, gym, SUG computer, POS traders) and on the job.</p>';
+    h += `<button class="ph-row ph-btn" data-life="slip"><span>📄 Statement of Result<small>This semester's result slip to save or share</small></span><b>›</b></button>`;
     h += `<button class="ph-row ph-btn" data-life="scorecard"><span>🎓 Final scorecard<small>${s.graduated ? 'You graduated! See your results' : 'See your projected graduation scorecard'}</small></span><b>›</b></button>`;
     h += sec('Life') + row('Level', `${levelOf(s.day)} Level`) + row('Clout', `${Math.round(s.clout || 0)} · ${cloutTier(s.clout || 0)}`) + row('Carryovers', openCarryovers(s).length || 'None', openCarryovers(s).length ? 'neg' : 'pos') + row('Job', s.job ? esc(jobTitle(s)) : 'None') + row('Net worth', fmtMoney(netWorth(s))) + row('Ride', esc(carName(s) || 'Keke & okada')) +
       row('Dating', esc(s.partner || 'Single')) + row('SUG office', esc(currentOffice(s)?.name || '—'));
@@ -134,6 +135,7 @@ export function lifeClick(b, s) {
     case 'nelfund': return out(applyNelfund(s, arg === '1'));
     case 'upkeep': return out(setUpkeep(s, arg === '1'));
     case 'scorecard': return { scorecard: true, kind: 'quiet' };
+    case 'slip': return { slip: true, kind: 'quiet' };
     case 'dream': return out(setDream(s, arg));
     case 'gender': {
       if (!['male', 'female'].includes(arg)) return null;

@@ -205,6 +205,8 @@ export const RIDE_MODES = [
 // Fuel scarcity pushes fares up 60%. Street-Smart players haggle 15% off.
 export const isRush = (s, base) => { const h = (s.minutes || 0) / 60; return !!base.offCampus && (s.day - 1) % 7 < 5 && h >= 6.5 && h < 8.5; };
 export function rideQuote(s, mode, base) {
+  // Trekking is free and slow: the sapa way back to campus.
+  if (mode === 'foot') { const h = (s.minutes || 0) / 60; return h < 6 || h >= 19 ? { ok: false, reason: 'Too dark to trek. Wait for morning.' } : { ok: true, fare: 0, mins: Math.round(base.mins * 4), foot: true }; }
   const q = rawQuote(s, mode, base);
   if (!q.ok) return q;
   const rush = isRush(s, base), scarce = (s.fuelScarce || 0) >= s.day, street = (s.traits || []).includes('street') && mode !== 'car';
