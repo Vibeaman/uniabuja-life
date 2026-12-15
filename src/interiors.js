@@ -395,6 +395,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     me.path = p; me.after = after || null;
     if (label) status.textContent = label;
   }
+  let arriveHook = null;
   function goStation(s) {
     selected = s;
     for (const f of floors) for (const [id, m] of f.markers) m.userData.marker.ringMat.color.set(id === s.id ? '#facc15' : '#22c55e');
@@ -402,6 +403,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       status.textContent = `${s.label} · choose an action below.`;
       player.rotation.y = faceToward(s);
       onStation?.(s);
+      const f = arriveHook; arriveHook = null; f?.();
     }, `Walking to ${s.label}…`);
   }
   function faceToward(s) {
@@ -650,6 +652,12 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
 
   return {
     say, emote,
+    // Auto mode: walk to the spot for an action (the toilets for "Use the toilet") and resolve on arrival.
+    walkToAction(label) {
+      const s = [...stationById.values()].find((x) => x.pattern && new RegExp(x.pattern, 'i').test(label));
+      if (!s) return Promise.resolve(false);
+      return new Promise((res) => { const t = setTimeout(() => { arriveHook = null; res(true); }, 9000); arriveHook = () => { clearTimeout(t); res(true); }; goStation(s); });
+    },
     // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
     snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {

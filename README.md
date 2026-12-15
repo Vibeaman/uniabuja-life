@@ -61,6 +61,10 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 See [MULTIPLAYER.md](MULTIPLAYER.md) for how these systems are set up for a future online version.
 
+## Auto mode
+
+Tap **🤖 Auto** (or press **U**). When a need runs low, your student picks the best nearby fix (cost, distance and time), walks there, goes to the right room inside and does it: toilet, food, bath, nap or night sleep (off-campus students take a keke home), fun and company. Moving, tapping or opening a building yourself pauses it for a few seconds.
+
 ## Campus life 2
 
 - **OPay app**: a ledger of every credit and debit, with alerts when money arrives, 7-day spending and bills.
