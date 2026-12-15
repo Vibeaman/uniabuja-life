@@ -6,6 +6,8 @@ import { buildItem, mat, setScreens } from './interior-furniture.js';
 import { model as roomModel } from './room-view.js';
 import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
 import { seededName, roleOf, ROLES } from './talk.js';
+import { MAMA } from './gate.js';
+import { normaliseAppearance } from './wardrobe.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, animateEmote, resetEmote } from './character.js';
 import { npcFace, npcClothes } from './campus-npcs.js';
 
@@ -270,7 +272,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
       if (pose === 'lie') { ch.rotation.set(-Math.PI / 2, 0, 0); ch.position.set(x, 0.92, z + 0.72); }
       const id = `${type}:${area || ''}:${fi}:${i}`, r = roleOf(role || (type === 'lodge' ? 'neighbour' : 'student'));
-      ch.userData.npc = { id, name: seededName(id), role: r, title: ROLES[r].title, floor: fi, index: i };
+      if (r === 'mamagate') { applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance)); if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE; }
+      ch.userData.npc = { id, name: r === 'mamagate' ? MAMA.name : seededName(id), role: r, title: ROLES[r].title, floor: fi, index: i };
       g.add(ch);
       return { ch, x, z, rot, pose, phase: i * 1.7, npc: ch.userData.npc };
     });

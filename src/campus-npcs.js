@@ -30,6 +30,9 @@ export const npcFace = (i) => ({
 });
 const SKINS = ['#8d5524', '#6b3e1f', '#a0672f', '#5a3418', '#c68642'];
 export const LINES = [
+  'Mama Gate turned back three guys with dada this morning. One of them was crying.',
+  'If you have braids, enter school before 7 or during her lunch break. Thank me later.',
+  'Somebody said Mama Gate has been at that gate since before the gate was built.',
   'Have you seen the new timetable?', 'Abeg, do you have the past questions?', 'The cafeteria jollof is on point today.',
   'NEPA took light in our block again.', 'Are you going for the SUG meeting?', 'This lecturer no dey play with attendance o.',
   "Let's do group study at the library later.", 'Keke fare to Gwagwalada don increase again!', 'Test is coming and I never read anything.',

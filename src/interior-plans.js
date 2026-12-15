@@ -528,7 +528,7 @@ PLANS.gate = {
       { id: 'pos', label: 'POS stand', pattern: 'POS|shift|Campaign', at: [1.0, -3.6] },
       { id: 'suya', label: 'Suya spot', pattern: 'suya|Jabi|Cinema|Date', at: [5.0, -3.6] },
     ],
-    people: [[-6.0, 5.1, 180, 'sit', 'security'], [3.0, 0.8, 0, 'stand', 'security'], [1.0, -5.3, 0, 'stand', 'seller'], [5.0, -5.3, 0, 'stand', 'seller'], [-6.0, -2.6, 180, 'sit', 'student'], [6.5, 2.5, 270, 'walk', 'student']],
+    people: [[-6.0, 5.1, 180, 'sit', 'mamagate'], [3.0, 0.8, 0, 'stand', 'security'], [1.0, -5.3, 0, 'stand', 'seller'], [5.0, -5.3, 0, 'stand', 'seller'], [-6.0, -2.6, 180, 'sit', 'student'], [6.5, 2.5, 270, 'walk', 'student']],
   }],
 };
 

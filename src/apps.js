@@ -58,6 +58,7 @@ export function gistFeed(s) {
   if (s.strike > 0) out.push(['@asuu_watch', `The ASUU warning strike is still on. ${s.strike} day${s.strike > 1 ? 's' : ''} left. Lecturers are not on seat.`, true]);
   if (s.day % 14 >= 10 && s.day % 14 <= 13) out.push(['@sug_uniabuja', 'SUG elections this week! Vote at the SUG Building. Say no to vote buying.', true]);
   if (s.noWaterDay === s.day) out.push(['@hostel_updates', 'No water in the hostels today. The borehole queue is from here to Gwagwalada.', true]);
+  if ((s.gate?.lastTurned || 0) === s.day) out.push(['@uniabuja_gist', 'Mama Gate is on fire today. She just sent another student back to the bus park because of hair. Free our heads! 😭', true]);
   if ((s.day + 1) % 5 === 0) out.push(['@uniabuja_gist', 'Tests are tomorrow. The library is already full by 7am.', true]);
   const r = seeded(s.day * 17 + 3);
   [...POSTS].sort(() => r() - 0.5).slice(0, 6).forEach((p) => out.push(p));

@@ -11,7 +11,7 @@ import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js'
 import { drawMinimap as paintMinimap, mapColor, paintMap } from './minimap.js';
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
-import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
+import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
 import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance } from './wardrobe.js';
 import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
@@ -21,6 +21,8 @@ import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay,
 import { TRAITS, DREAMS, setTraits, setDream, careerById, checkDream } from './career.js';
 import { socialActions, addRel } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
+import { MAMA, mamaStatus, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
+import { ROLES } from './talk.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
@@ -56,6 +58,30 @@ sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
 const world = buildWorld(scene);
+// Mama Gate on her red plastic chair under an umbrella, just inside the Main Gate.
+const mama = (() => {
+  const g = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: 0xc0262d, roughness: 0.6 });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.85), red); seat.position.y = 0.72; g.add(seat);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.08), red); back.position.set(0, 1.1, -0.42); g.add(back);
+  for (const [x, z] of [[-0.38, -0.36], [0.38, -0.36], [-0.38, 0.36], [0.38, 0.36]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.72, 6), red); l.position.set(x, 0.36, z); g.add(l); }
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.9, 6), new THREE.MeshStandardMaterial({ color: 0xd1d5db })); pole.position.set(0.75, 1.45, -0.2); g.add(pole);
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.55, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0xf6b800, side: THREE.DoubleSide, flatShading: true })); canopy.position.set(0.75, 2.95, -0.2); g.add(canopy);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8b5a2b });
+  const table = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), wood); table.position.set(-0.85, 0.7, 0.2); g.add(table);
+  for (const [x, z] of [[-1.12, 0.02], [-0.58, 0.02], [-1.12, 0.38], [-0.58, 0.38]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 5), wood); l.position.set(x, 0.35, z); g.add(l); }
+  const book = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.24), new THREE.MeshStandardMaterial({ color: 0x1d4ed8 })); book.position.set(-0.85, 0.76, 0.2); g.add(book); // the register of offenders
+  const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 5), new THREE.MeshStandardMaterial({ color: 0x5b3a1e })); cane.position.set(0.5, 0.68, 0.38); cane.rotation.z = 0.35; g.add(cane);
+  const ch = makeCharacter();
+  applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance));
+  ch.position.set(0, poseSit(ch), 0.05);
+  g.add(ch);
+  const label = makeLabel(MAMA.name, { size: 40, scale: 0.45, depthTest: true, bg: 'rgba(124,45,18,0.85)' }); label.position.y = 2.35; g.add(label);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.position.set(-7.4, 0, 91.4); g.rotation.y = Math.PI / 2; // facing the road, watching who comes in
+  scene.add(g);
+  world.circles.push({ x: -7.4, z: 91.4, r: 1 }, { x: -7.2, z: 92.3, r: 0.5 });
+  return { name: MAMA.name, mesh: g, ch, label, chatCooldown: 0, pause: 0, isMama: true };
+})();
 const navigator = createNavigator(world.boxes, world.circles);
 const departureNavigator = createNavigator(world.boxes, world.circles, { radius: 0.44 });
 const raycaster = new THREE.Raycaster(), tapPoint = new THREE.Vector2();
@@ -283,6 +309,7 @@ function updateNearby() {
     const p = player.position;
     for (const L of world.locations) if (Math.hypot(p.x - L.doorPoint.x, p.z - L.doorPoint.z) < 3.2) { nearby = { type: 'loc', loc: L, key: L.id }; break; }
     if (!nearby) for (const n of npcs) if (n.mesh.visible && n.mesh.position.distanceTo(p) < 2.6) { nearby = { type: 'npc', npc: n, key: n.name }; break; }
+    if (!nearby && mama.mesh.visible && mama.mesh.position.distanceTo(p) < 2.8) nearby = { type: 'npc', npc: mama, key: 'mama' };
   }
   const key = nearby ? nearby.key : '';
   if (key === promptKey) return;
@@ -343,6 +370,17 @@ function tryInteract() {
 
 function chat(n) {
   if (n.chatCooldown > 0) { toast(`${n.name} is busy right now. Try again later.`, 'warn'); return; }
+  if (n.isMama) {
+    n.chatCooldown = 40;
+    advance(state, 10, {}, notify);
+    const off = hairOffence(state.appearance), lines = ROLES.mamagate.lines;
+    toast(`Mama Gate: "${off ? `Is that ${off} I am seeing? Hmm. ` : ''}${lines[Math.floor(Math.random() * lines.length)]}"`);
+    const up = addRel(state, MAMA.name, 3, MAMA.title);
+    state.social = clamp(state.social + 3, 0, 100);
+    if (up) toast(up + ' She might let you pass one day.', 'good');
+    renderHud(); save();
+    return;
+  }
   n.chatCooldown = 40;
   n.pause = 3;
   n.mesh.lookAt(player.position.x, 0, player.position.z);
@@ -495,6 +533,7 @@ async function doAction(a) {
     if (a.onceId) markDone(state, a.onceId);
     if (a.chat) applyRewards(track(state, { type: 'chat' }));
     if (a.friend) { recordFriend(state, a.friend); const up = addRel(state, a.friend, 5); if (up) toast(up, 'good'); }
+    if (a.restyle) applyCharacterAppearance(player, state.appearance);
     recordAction(state, a, state.money - before, panelLoc?.name);
     if (a.storyOpt !== undefined) { applyRewards(storyAdvance(state, a.storyOpt)); renderPanel(true); }
   }
@@ -583,6 +622,71 @@ function openArea(id) {
 }
 
 const RIDE_VERB = { keke: 'Keke', okada: 'Okada', bus: 'Bus', car: 'Drive' };
+function arriveOnCampus(L) {
+  state.away = null;
+  player.visible = true;
+  panelOpen = false;
+  $('panel').classList.add('hidden');
+  player.position.set(L.doorPoint.x, 0, L.doorPoint.z);
+  updateCamera(true);
+}
+
+// Stopped by Mama Gate: beg, wait for her break, sneak through the back fence, or go back to town.
+function showGateStop(check, into, from) {
+  document.getElementById('gate-stop')?.remove();
+  const el = document.createElement('div'); el.id = 'gate-stop';
+  const close = () => { el.remove(); renderHud(); save(); };
+  const enter = (L, msg) => { close(); arriveOnCampus(L); toast(msg, 'good'); };
+  const paint = (line, kind = '') => {
+    const st = mamaStatus(state), h = state.minutes / 60, dow = (state.day - 1) % 7;
+    const waitTo = h < 12.5 ? 12.5 : dow === 4 ? 14 : 16, waitMins = Math.max(10, Math.round((waitTo - h) * 60));
+    const caught = state.gate?.caughtDay === state.day;
+    el.innerHTML = `<div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+      <div class="gate-head"><div id="gate-photo" aria-hidden="true"></div><div><h2 id="gate-title">Mama Gate stopped you</h2><p>${MAMA.fullName}, ${MAMA.age}. ${MAMA.title} at the Main Gate.</p></div></div>
+      <blockquote class="gate-line ${kind}">${line}</blockquote>
+      <div class="gate-opts">
+        <button data-g="beg">🙏 Beg her<small>"Abeg ma, I have lectures!" · 10 min · she rarely agrees</small></button>
+        ${st.here ? `<button data-g="wait">⏳ Wait for ${waitTo === 12.5 ? 'her lunch break' : 'her to go home'}<small>Until ${waitTo === 12.5 ? '12:30' : `${waitTo}:00`} · ${fmtDur(waitMins)} at the gate</small></button>` : ''}
+        <button data-g="sneak" ${caught ? 'disabled' : ''}>🧗 Sneak in through the back fence<small>${caught ? 'Security is watching the fence now' : `${SNEAK_MINS} min · dusty · security may catch you`}</small></button>
+        <button data-g="back">🚌 Go back to ${from.name}<small>${fmtMoney(from.fare)} · find a barber or salon there</small></button>
+      </div>
+      <p class="gate-tip">She stops afro, dada, freeform, braids, cornrows, twists and dyed hair. Ways round her: cut or tie your hair, try a cap (she catches about half), come during her lunch break or after she goes home, or get close to her: talk to her when you look "decent".</p>
+    </div>`;
+    drawAvatarPreview($('gate-photo'), normaliseAppearance(MAMA.appearance), 0.25, 'face', { h: 96, bg: 0xf3dcb4 });
+    el.querySelector('.gate-opts').onclick = (e) => {
+      const b = e.target.closest('button[data-g]'); if (!b || b.disabled) return;
+      const g = b.dataset.g;
+      if (g === 'beg') {
+        advance(state, 10, {}, notify);
+        const r = begMama(state);
+        if (r.pass) return enter(into, r.msg);
+        return paint(r.msg, 'bad');
+      }
+      if (g === 'wait') {
+        advance(state, waitMins, {}, notify);
+        return enter(into, `You waited ${fmtDur(waitMins)} under the gate tree. The chair is empty now. You walk in.`);
+      }
+      if (g === 'sneak') {
+        advance(state, SNEAK_MINS, {}, notify);
+        state.hygiene = clamp(state.hygiene - 15, 0, 100); state.energy = clamp(state.energy - 6, 0, 100);
+        const r = sneakIn(state);
+        if (r.pass) return enter(locById(state.faculty) || into, r.msg);
+        state.gate.caughtDay = state.day; advance(state, 20, {}, notify);
+        return paint(r.msg, 'bad');
+      }
+      if (g === 'back') {
+        if (state.money < from.fare) return paint(`You do not even have ${fmtMoney(from.fare)} for transport. Mama Gate shakes her head.`, 'bad');
+        close();
+        advance(state, from.mins, {}, notify); state.money -= from.fare; logTx(`Back to ${from.name}`, -from.fare);
+        openArea(from.id);
+        toast(`Back in ${from.name}. The barbing salon and hair salon are here.`, 'warn');
+      }
+    };
+    el.querySelector('button[data-g]')?.focus();
+  };
+  document.body.append(el);
+  paint(`"${check.msg.replace(/^"|"$/g, '')}"`);
+}
 let rideMode = 'keke';
 // Fare and time for a trip by keke, okada, bus or your own car.
 function tripQuote(dest, mode = 'keke') {
@@ -597,7 +701,8 @@ async function rideKeke(dest, mode = 'keke') {
   if (A && from) return toast('Go back to campus first.', 'warn');
   const q = tripQuote(dest, mode);
   if (!q.ok) return toast(q.reason, 'warn');
-  const { fare, mins } = q, verb = RIDE_VERB[mode] || 'Keke';
+  const { fare, mins } = q, schoolBus = mode === 'bus' && (A?.id === 'gwagwalada' || from?.id === 'gwagwalada');
+  const verb = schoolBus ? 'School bus' : RIDE_VERB[mode] || 'Keke';
   const name = (A || L).name;
   if (state.money < fare) return toast(`Not enough money for the ${mode === 'car' ? 'fuel' : verb.toLowerCase()} (${fmtMoney(fare)})`, 'bad');
   closePhone();
@@ -611,20 +716,28 @@ async function rideKeke(dest, mode = 'keke') {
   logTx(`${verb} to ${name}${mode === 'car' ? ' (fuel)' : ''}`, -fare);
   if (mode === 'okada' && Math.random() < 0.25) { state.hygiene = clamp(state.hygiene - 5, 0, 100); state.fun = clamp((state.fun ?? 70) + 5, 0, 100); notify('The okada man was flying! You held on tight. Dust everywhere, but it was fun.', 'warn'); }
   busy = false;
+  let arrivedAt = name;
   if (A) {
     state.away = A.id;
     openArea(A.id);
   } else {
-    state.away = null;
-    player.visible = true;
-    panelOpen = false;
-    $('panel').classList.add('hidden');
-    player.position.set(L.doorPoint.x, 0, L.doorPoint.z);
-    updateCamera(true);
+    // Coming in from town: Mama Gate inspects everyone at the Main Gate. Buses stop at the gate.
+    const into = mode === 'bus' && from ? locById('gate') : L;
+    if (from) {
+      const g = gateCheck(state);
+      if (!g.pass) {
+        recordTurnBack(state); renderHud(); fade(false); save();
+        applyRewards(track(state, { type: 'ride' })); recordRide(state);
+        return showGateStop(g, into, from);
+      }
+      if (g.msg) setTimeout(() => toast(`At the gate: ${g.msg}`, 'good'), 1200);
+    }
+    arriveOnCampus(into);
+    arrivedAt = into.name;
   }
   renderHud();
   fade(false);
-  toast(`You arrived at ${name}.`, 'good');
+  toast(schoolBus && !A ? 'The school bus dropped you at the Main Gate.' : `You arrived at ${arrivedAt}.`, 'good');
   applyRewards(track(state, { type: 'ride' }));
   recordRide(state);
   save();
@@ -652,8 +765,10 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v5';
+const NEWS_VERSION = 'v6';
 const WHATS_NEW = [
+  ['👵🏾 Mama Gate', 'A 54-year-old dress code inspector now sits at the Main Gate on weekdays. Coming in from town with afro, dada, freeform, braids or dyed hair? She will turn you back. Beg, wait for her lunch break, sneak through the back fence, or go and barb it.'],
+  ['🚌 School bus', 'The Gwagwalada school bus drops you at the Main Gate, right in front of her chair.'],
   ['🎲 Your start', 'New games roll your background: Big Man Pikin, Average Family, Scholarship Student or Struggling Fresher. No reroll!'],
   ['🎓 School fees & NELFUND', 'Fees (with hostel accommodation) are due each session. Parents, a scholarship, NELFUND or you can pay. See Portal and the NELFUND app.'],
   ['👔 Jobs & skills', 'Part-time campus jobs with five levels. Finish all 4 shift tasks for a bonus; train skills to get promoted.'],
@@ -1207,6 +1322,7 @@ function loop() {
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
     hudTimer = 0; renderHud(); renderPanel(); drawMinimap();
+    mama.mesh.visible = !state || mamaStatus(state).here;
     updatePlaceCard();
     const nowAbs = state.day * 1440 + state.minutes;
     if (lastAbs !== null && nowAbs > lastAbs) {

@@ -9,7 +9,7 @@ export const OUTFITS = [
 export const HAIRSTYLES = [
   { id: 'short', name: 'Low cut' }, { id: 'bald', name: 'Bald' }, { id: 'fade', name: 'High-top fade' }, { id: 'afro', name: 'Afro' },
   { id: 'puff', name: 'Afro puff' }, { id: 'cornrows', name: 'Cornrows' }, { id: 'braids', name: 'Braids' }, { id: 'boxbraids', name: 'Long box braids' },
-  { id: 'locs', name: 'Locs' }, { id: 'twists', name: 'Twists' }, { id: 'bantu', name: 'Bantu knots' }, { id: 'ponytail', name: 'Ponytail' },
+  { id: 'locs', name: 'Locs (dada)' }, { id: 'freeform', name: 'Freeform locs' }, { id: 'twists', name: 'Twists' }, { id: 'bantu', name: 'Bantu knots' }, { id: 'ponytail', name: 'Ponytail' },
   { id: 'bun', name: 'Bun' }, { id: 'long', name: 'Long straight' }, { id: 'bob', name: 'Bob' },
 ];
 // Face and style features: all free. Each has a list of options and a default.

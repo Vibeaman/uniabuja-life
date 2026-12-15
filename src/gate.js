@@ -1,0 +1,101 @@
+// Mama Gate: the dress-code inspector at the Main Gate. Students coming in from off campus
+// (by keke, okada, car or the Gwagwalada school bus) pass her plastic chair. If she does not
+// like your hair, you do not enter, and you have to find another way in.
+// Pure game logic (no DOM or 3D), testable in Node.
+
+export const MAMA = {
+  name: 'Mama Gate', fullName: 'Mrs Felicia Adeyemi-Okoro', age: 54,
+  title: 'Dress code inspector',
+  blurb: 'Sits on a red plastic chair under a big umbrella at the Main Gate with a whistle, a long cane and a register of "offenders". Calls herself the Chief Decency Officer. Nobody knows who gave her the job.',
+  // How she looks (the same format as your own appearance).
+  appearance: {
+    hair: 'bun', hairColor: 'black', skin: 'brown', body: 'plus', height: 'short',
+    hat: 'gele', glasses: 'square', earrings: 'studs', lips: 'red', brows: 'arched', faceShape: 'round', eyes: 'narrow', nose: 'wide',
+    full: 'iro', fullColor: 'maroon', pattern: 'ankara', shoes: 'sandals', shoeColor: 'black', bag: 'handbag', bagColor: 'black',
+  },
+};
+
+// What she will not allow. Locs are "dada" to her.
+export const BANNED_HAIR = { afro: 'afro', locs: 'dada', freeform: 'freeform', braids: 'braids', boxbraids: 'box braids', cornrows: 'cornrows', twists: 'twists' };
+export const BANNED_COLOUR = { blonde: 'blonde dye', burgundy: 'burgundy dye' };
+export function hairOffence(a = {}) {
+  if (BANNED_HAIR[a.hair]) return BANNED_HAIR[a.hair];
+  if (BANNED_COLOUR[a.hairColor]) return BANNED_COLOUR[a.hairColor];
+  return null;
+}
+
+export const SCOLD = [
+  (o) => `Young person! Where do you think you are going with this ${o} on your head?`,
+  (o) => `Is this a university or a music video? ${o[0].toUpperCase() + o.slice(1)} is not allowed here. Go back!`,
+  (o) => `Look at you! ${o[0].toUpperCase() + o.slice(1)}! Did your parents send you to school to look like this?`,
+  (o) => `Ehn ehn! Stop there. I can see that ${o} from Gwagwalada. Turn back.`,
+  (o) => `My dear, this ${o} cannot pass this gate. Not today, not tomorrow.`,
+];
+export const GREETINGS = [
+  'Good morning ma! Yes, yes, pass. That is how a decent student should look.',
+  'Hmm. Your hair is decent. You may pass. Greet your mother for me.',
+  'Neat haircut. Pass, pass. Next!',
+];
+
+// Her working hours: Monday to Friday 07:00–16:00 (Fridays she leaves at 14:00),
+// with a lunch break from 12:30 to 13:30 when the gate is free.
+export const dayOfWeek = (s) => (s.day - 1) % 7; // 0 = Monday
+export function mamaStatus(s) {
+  const h = (s.minutes || 0) / 60, dow = dayOfWeek(s);
+  if (dow >= 5) return { here: false, why: 'She does not come on weekends.' };
+  const end = dow === 4 ? 14 : 16;
+  if (h < 7) return { here: false, why: 'She resumes at 07:00.' };
+  if (h >= end) return { here: false, why: `She went home at ${end}:00.` };
+  if (h >= 12.5 && h < 13.5) return { here: false, why: 'She is on her lunch break (12:30–13:30).', lunch: true };
+  return { here: true };
+}
+// Some days she is in a sweet mood and lets everyone through.
+export function sweetMood(s) {
+  const x = Math.sin(s.day * 91.7) * 1000;
+  return x - Math.floor(x) < 0.12;
+}
+export const SWEET = ['Her son just got admission into medicine. She is waving everybody in today!', 'It is her birthday. She is dancing to Christian music on her phone and not checking anybody.', 'She won a church raffle this morning. Everyone is "my dear" today.'];
+// Becoming close to her (talk to her at the gate) earns you a pass.
+export const MAMA_PASS_PTS = 60;
+
+// The check at the gate. Returns { pass, msg, offence? }.
+export function gateCheck(s, rng = Math.random) {
+  const a = s.appearance || {}, st = mamaStatus(s), offence = hairOffence(a);
+  if (!offence) return { pass: true, msg: st.here ? GREETINGS[s.day % GREETINGS.length] : null };
+  if (!st.here) return { pass: true, msg: `${st.why} You walk past her empty chair with your ${offence}.` };
+  if (sweetMood(s)) return { pass: true, msg: SWEET[s.day % SWEET.length] };
+  if ((s.rel?.[MAMA.name]?.pts || 0) >= MAMA_PASS_PTS) return { pass: true, msg: `Mama Gate sighs: "Ah, it is you. Pass before I change my mind. And cut that ${offence}!"` };
+  if (a.hat && a.hat !== 'none') {
+    if (rng() < 0.5) return { pass: true, msg: `Your ${a.hat === 'gele' ? 'gele' : a.hat} hid the ${offence}. She only frowned at you. You are in!` };
+    return { pass: false, offence, msg: `"Remove that ${a.hat === 'gele' ? 'gele' : a.hat}!" She saw the ${offence}. ${SCOLD[s.day % SCOLD.length](offence)}` };
+  }
+  return { pass: false, offence, msg: SCOLD[(s.day + (s.gate?.turned || 0)) % SCOLD.length](offence) };
+}
+export function recordTurnBack(s) { s.gate ??= {}; s.gate.turned = (s.gate.turned || 0) + 1; s.gate.lastTurned = s.day; }
+
+// Ways past her once you have been stopped.
+export function begMama(s, rng = Math.random) {
+  s.gate ??= {};
+  const tries = s.gate.begDay === s.day ? (s.gate.begs || 0) : 0;
+  s.gate.begDay = s.day; s.gate.begs = tries + 1;
+  const p = Math.max(0.05, 0.18 + (s.social || 0) / 600 - tries * 0.08);
+  if (rng() < p) { s.gate.begged = (s.gate.begged || 0) + 1; return { pass: true, msg: '"Abeg ma, I have a test!" She looked at you for a long time. "Go. If I see that hair tomorrow, you will hear it!"' }; }
+  return { pass: false, msg: ['She hissed and pointed back at the road.', '"Don\'t \'abeg ma\' me! Go and barb it."', 'She blew her whistle. Everybody looked at you.'][tries % 3] };
+}
+// The back fence near Giri: slower and dirty, and security may catch you.
+export const SNEAK_MINS = 40;
+export function sneakIn(s, rng = Math.random) {
+  s.gate ??= {};
+  if (rng() < 0.22) { s.gate.caught = (s.gate.caught || 0) + 1; return { pass: false, caught: true, msg: 'Campus security caught you climbing the back fence. They wrote your name and walked you back to the gate. Mama Gate smiled.' }; }
+  s.gate.sneaked = (s.gate.sneaked || 0) + 1;
+  return { pass: true, msg: 'You squeezed through the gap in the back fence, past the bush and the goats. You are in, but your clothes are dusty.' };
+}
+
+// Salon visits that make your hair "decent" (in town, before you come to school).
+export const SALON = [
+  { label: 'Barbing salon: cut it low (₦700)', mins: 40, cost: 700, hours: [8, 21], hair: 'short', msg: 'The barber shaved it clean. Mama Gate will be proud. You miss your old hair a little.' },
+  { label: 'Salon: take it down into a neat bun (₦1,500)', mins: 90, cost: 1500, hours: [8, 20], hair: 'bun', msg: 'Two hours of unbraiding later, your hair is in a neat bun.' },
+];
+export function restyle(s, hair) {
+  s.appearance = { ...(s.appearance || {}), hair, hairColor: 'black' };
+}

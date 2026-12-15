@@ -1,6 +1,7 @@
 import { FACULTIES, AREAS, lectureNow, nextLecture } from './campus.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
+import { SALON, restyle, hairOffence } from './gate.js';
 import { socialDay, addRel, markRel, campaignAction, officeHoursAction, dateAction, isElectionDay } from './social.js';
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -118,7 +119,7 @@ export function advance(s, mins, mode = {}, notify = () => {}) {
 function rideVariants(to, A, dest) {
   const probe = { minutes: 720, car: true }, base = { fare: A.fare, mins: A.mins, offCampus: true };
   return RIDE_MODES.map((M) => {
-    const q = rideQuote(probe, M.id, base), verb = { keke: 'Keke', okada: 'Okada', bus: 'Bus', car: 'Drive' }[M.id];
+    const q = rideQuote(probe, M.id, base), verb = { keke: 'Keke', okada: 'Okada', bus: A.id === 'gwagwalada' ? 'School bus' : 'Bus', car: 'Drive' }[M.id];
     return { label: `${verb} ${to}`, mins: q.mins, cost: q.fare, ride: dest, mode: M.id,
       ...(M.id === 'okada' ? { hours: [6, 21] } : M.id === 'bus' ? { hours: [6, 20] } : {}),
       ...(M.id === 'car' ? { cond: (s) => !!s.car, condMsg: () => 'You need a car (Rides app)' } : {}) };
@@ -207,6 +208,7 @@ const AREA_ACTIONS = [
   { label: 'Buy foodstuff (3 packs of noodles)', mins: 30, hours: [7, 20], cost: 1800, pantry: 3, msg: 'Foodstuff secured.' },
   { label: 'Hang out with friends', mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5, fun: 15 }, msg: 'Good vibes off campus.' },
   { label: 'Play FIFA at the game centre', mins: 60, hours: [10, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'You scored a last-minute winner. The whole game centre shouted.' },
+  ...SALON.map((S) => ({ ...S, restyle: true, cond: (s) => s.appearance?.hair !== S.hair || !!hairOffence(s.appearance), condMsg: () => 'Your hair is already like that', run: (s) => { restyle(s, S.hair); return { msg: S.msg, kind: 'good' }; } })),
 ];
 const GWAGS = [
   { label: 'Visit friends at the mini campus', mins: 90, hours: [8, 18], fx: { social: 15, energy: -4, fun: 10 }, msg: 'You linked up with your guys at the mini campus.' },

@@ -49,7 +49,7 @@ export function socialActions(s, npc) {
       onceRel: G.id, msg: `${G.icon} ${G.label}: ${name} liked that.`,
     });
   }
-  if (s.partner !== name) {
+  if (s.partner !== name && npc.role !== 'mamagate') {
     list.push({
       label: `❤️ Ask ${name} out`, mins: 10, emote: 'wave', rel: { name, pts: 0, title: npc.title },
       cond: (st) => relOf(st, name).pts >= CLOSE_PTS && !st.partner && !doneToday(st, name, 'askout'),
