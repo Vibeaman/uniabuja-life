@@ -2,6 +2,7 @@
 // personality traits and your dream. Pure game logic (no DOM or 3D), testable in Node.
 import { netWorth, ownedBiz, backgroundOf } from './economy.js';
 import { friendsCount } from './social.js';
+import { logTx } from './ledger.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
@@ -45,7 +46,30 @@ export const TRAITS = [
   { id: 'fit', name: 'Fitness Freak', icon: '💪', blurb: 'Energy drops slower.' },
   { id: 'owl', name: 'Night Owl', icon: '🦉', blurb: 'Studying between 20:00 and 04:00 counts 25% more.' },
   { id: 'foodie', name: 'Foodie', icon: '🍲', blurb: 'Meals fill you up 20% more and are a little fun.' },
+  { id: 'street', name: 'Street-Smart', icon: '🧠', blurb: 'Haggle 15% off rides, the market and foodstuff.' },
 ];
+
+// Things only some personalities do. `at` is 'home' (hostel or lodge) or a building's action list.
+const once = (id) => ({ cond: (s) => (s.traitDone || {})[id] !== s.day, condMsg: () => 'Once a day', mark: id });
+export const TRAIT_ACTIONS = {
+  bookworm: [{ at: 'library', label: '📖 Night class: reading marathon at the library', mins: 150, hours: [19, 22], fx: { knowledge: 18, energy: -14 }, msg: 'Three hours, two highlighters, zero distractions. Bookworm mode.', ...once('bw') }],
+  owl: [{ at: 'home', label: '🦉 Overnight reading till daybreak (TDB)', home: true, read: true, mins: 240, fx: { knowledge: 22, energy: -22 }, msg: 'You read till the cocks crowed. The night is your time.', cond: (s) => { const h = s.minutes / 60; return (h >= 22 || h < 3) && (s.traitDone || {}).owl !== s.day; }, condMsg: () => 'Only between 22:00 and 03:00, once a night', mark: 'owl' }],
+  street: [{ at: 'gate', label: '🧠 Buy & resell phone accessories at the gate', mins: 120, hours: [9, 19], earn: 2500, skill: { business: 8 }, fx: { energy: -6, social: 4 }, msg: 'You bought chargers cheap in Gwags and sold them at the gate. +₦2,500', ...once('street') }],
+  butterfly: [{ at: 'home', label: '🦋 Throw a hangout for your floor', mins: 120, hours: [17, 23], cost: 1000, fx: { social: 25, fun: 15 }, clout: 3, msg: 'Small chops, music and gist. Everybody on your floor now knows your name.', ...once('bf') }],
+  party: [{ at: 'home', label: '🎉 Host a room party (Fri & Sat)', mins: 180, hours: [20, 24], cost: 3000, fx: { fun: 40, social: 15, energy: -12 }, clout: 6, msg: 'Speaker, Chapman and fifteen people in one room. Legendary.', cond: (s) => [4, 5].includes((s.day - 1) % 7) && (s.traitDone || {}).party !== s.day, condMsg: () => 'Only on Friday and Saturday nights', mark: 'party' }],
+  hustler: [{ at: 'faculty', label: '💼 Sell recharge cards & snacks in class', mins: 60, hours: [8, 16], earn: 1200, fx: { social: 3 }, msg: 'Airtime, gala and plantain chips. Sold out before the lecturer came in.', ...once('hus') }],
+  neat: [{ at: 'home', label: '🧼 Run a laundry service for your floor', mins: 120, hours: [8, 18], earn: 1500, fx: { hygiene: -10, energy: -8 }, msg: 'Twelve shirts washed and ironed. Your floor smells like Hypo now. +₦1,500', ...once('neat') }],
+  foodie: [{ at: 'home', label: '🍲 Cook for your floor (sell plates)', home: true, mins: 90, cost: 2000, earn: 4000, fx: { social: 10, energy: -6 }, msg: 'Jollof for the whole floor. The plates sold out in ten minutes. +₦4,000', ...once('food') }],
+  fit: [{ at: 'sports', label: '💪 Lead the morning jog club', mins: 60, hours: [6, 8], fx: { social: 12, energy: -8, fun: 6 }, clout: 2, msg: 'Twenty students followed you round the track at dawn.', ...once('fit') }],
+};
+// The trait actions you can do at a place. `key` is the building's action list.
+export function traitActions(s, key) {
+  const home = key === 'hostel' || key.startsWith('area-');
+  return (s.traits || []).flatMap((id) => TRAIT_ACTIONS[id] || []).filter((a) => a.at === key || (a.at === 'home' && home)).map((a) => {
+    const base = a.cond || (() => true);
+    return { ...a, cond: (st) => base(st) && !(a.home && st.residence !== st.here), condMsg: (st) => (a.home && st.residence !== st.here ? 'Do this at home' : a.condMsg(st)), traitMark: a.mark };
+  });
+}
 export const hasTrait = (s, id) => (s.traits || []).includes(id);
 export function setTraits(s, ids) {
   const ok = [...new Set(ids)].filter((id) => TRAITS.some((t) => t.id === id)).slice(0, 2);
@@ -125,7 +149,7 @@ export function workShift(s, rng = Math.random, moodScore = 60) {
   const n = done.filter(Boolean).length;
   const base = C.pay[J.level] * earnMult(s);
   const pay = Math.round(base * (n === TASKS ? 1 + FULL_BONUS : n <= 1 ? 0.8 : 1));
-  s.money += pay;
+  s.money += pay; logTx(s, `Shift pay: ${C.levels[J.level]}`, pay, 'hustle');
   J.shifts += 1; J.total += pay; J.lastShift = s.day; J.allShifts = (J.allShifts || 0) + 1;
   const up = addSkill(s, C.skill, 6 + 2 * n);
   let msg = `${n}/${TASKS} tasks done: ${C.tasks.map((t, i) => (done[i] ? '✓ ' : '✗ ') + t).join(', ')}. +${money(pay)}` +
@@ -190,6 +214,6 @@ export function dreamProgress(s) {
 export function checkDream(s) {
   if (!s.dream || s.dreamDone) return null;
   if (!dreamProgress(s).done) return null;
-  s.dreamDone = s.day; s.money += DREAM_REWARD;
+  s.dreamDone = s.day; s.money += DREAM_REWARD; logTx(s, 'Dream achieved reward', DREAM_REWARD, 'in');
   return `🌠 DREAM ACHIEVED: ${dreamById(s.dream).name}! +${money(DREAM_REWARD)}. You did it!`;
 }

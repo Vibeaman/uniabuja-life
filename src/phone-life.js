@@ -10,6 +10,8 @@ import {
   SKILLS, skillLevel, skillProgress, MAX_SKILL, TRAITS, setTraits, DREAMS, setDream, dreamProgress, dreamById, DREAM_REWARD, CAREERS, careerById,
   applyJob, quitJob, jobTitle, JOB_SKILL, JOB_SHIFTS, earnMult,
 } from './career.js';
+import { cloutTier } from './festivals.js';
+import { levelOf, openCarryovers } from './academics.js';
 import { relList, textFriend, breakUp, FRIEND_PTS, CLOSE_PTS, OFFICES, officeById, declare, withdraw, currentOffice, nextElection, isElectionDay, MAX_PTS } from './social.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -49,7 +51,8 @@ export function lifeApp(app, s, head) {
       `<p class="ph-sub">${sel.map((id) => TRAITS.find((t) => t.id === id)).map((t) => `${t.icon} ${t.name}: ${t.blurb}`).join('<br>') || 'Tap two traits.'}</p>`;
     h += sec('Skills') + SKILLS.map((k) => { const l = skillLevel(s, k.id); return `<div class="ph-row"><span>${k.icon} ${k.name}${bar(skillProgress(s, k.id), '#38bdf8')}</span><b>Lv ${l}${l >= MAX_SKILL ? ' max' : ''}</b></div>`; }).join('') +
       '<p class="ph-sub">Train skills at buildings (e-library computers, cafeteria kitchen, gym, SUG computer, POS traders) and on the job.</p>';
-    h += sec('Life') + row('Job', s.job ? esc(jobTitle(s)) : 'None') + row('Net worth', fmtMoney(netWorth(s))) + row('Ride', esc(carName(s) || 'Keke & okada')) +
+    h += `<button class="ph-row ph-btn" data-life="scorecard"><span>🎓 Final scorecard<small>${s.graduated ? 'You graduated! See your results' : 'See your projected graduation scorecard'}</small></span><b>›</b></button>`;
+    h += sec('Life') + row('Level', `${levelOf(s.day)} Level`) + row('Clout', `${Math.round(s.clout || 0)} · ${cloutTier(s.clout || 0)}`) + row('Carryovers', openCarryovers(s).length || 'None', openCarryovers(s).length ? 'neg' : 'pos') + row('Job', s.job ? esc(jobTitle(s)) : 'None') + row('Net worth', fmtMoney(netWorth(s))) + row('Ride', esc(carName(s) || 'Keke & okada')) +
       row('Dating', esc(s.partner || 'Single')) + row('SUG office', esc(currentOffice(s)?.name || '—'));
     return h;
   }
@@ -130,6 +133,7 @@ export function lifeClick(b, s) {
     case 'payfees': return out(payFeesYourself(s), 'School fees');
     case 'nelfund': return out(applyNelfund(s, arg === '1'));
     case 'upkeep': return out(setUpkeep(s, arg === '1'));
+    case 'scorecard': return { scorecard: true, kind: 'quiet' };
     case 'dream': return out(setDream(s, arg));
     case 'gender': {
       if (!['male', 'female'].includes(arg)) return null;

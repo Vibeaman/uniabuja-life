@@ -61,6 +61,18 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 See [MULTIPLAYER.md](MULTIPLAYER.md) for how these systems are set up for a future online version.
 
+## Campus life 2
+
+- **OPay app**: a ledger of every credit and debit, with alerts when money arrives, 7-day spending and bills.
+- **Class WhatsApp group**: course-rep notices (cancelled 8 AM classes, venue changes, handouts, assignments, dues) and class banter.
+- **Academics**: handout prices by faculty, assignments printed at the cybercafé, carryovers (₦5,000 to register, at the Senate Building), Faculty Week.
+- **Upkeep**: gear (lamp, power bank, solar fan, hotplate, gas, fridge, earplugs); off-campus rent, NEPA bills and generator fuel; cooking at home.
+- **Transport**: morning rush (06:30–08:30) and fuel scarcity change fares and times; the Street-Smart trait gets 15% off.
+- **Traits**: each trait unlocks a special action (Bookworm night class, Night Owl TDB reading, and more).
+- **Clout and festivals**: Matriculation, Rag Day, Old School Day and Faculty Week unlock outfits and clout. SUG President needs 40 clout.
+- **Characters**: HOD, handout plug and campus photographer with favours; a noisy roommate at night.
+- **Graduation**: after 400 level (Day 225) with no carryovers, scored on academics, your dream, social life, money and record.
+
 ## Players online
 
 ```bash

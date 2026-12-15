@@ -205,7 +205,7 @@ test('SUG: declare with the right CGPA, campaign, and the result comes out after
   socialDay(s, quiet, fixed(0.5));
   assert.equal(s.sug.office.id, 'welfare');
   assert.ok(s.money > cash, 'first allowance paid');
-  const lose = fresh('regular'); lose.money = 50000; lose.grades = [{ points: 5 }];
+  const lose = fresh('regular'); lose.money = 50000; lose.grades = [{ points: 5 }]; lose.clout = 50;
   declare(lose, 'president'); lose.day = lose.sug.run.election + 1;
   assert.equal(resolveElection(lose, fixed(0.5)).won, false);
 });

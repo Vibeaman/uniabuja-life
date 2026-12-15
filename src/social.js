@@ -2,6 +2,8 @@
 // Pure game logic (no DOM or 3D), testable in Node. People are keyed by name today; in a
 // multiplayer version the same records can be keyed by player id.
 
+import { logTx } from './ledger.js';
+import { addClout, PRESIDENT_CLOUT } from './festivals.js';
 const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 const butterfly = (s) => (s.traits || []).includes('butterfly');
 
@@ -20,7 +22,8 @@ export function addRel(s, name, pts, title) {
   r.pts = Math.max(0, Math.min(MAX_PTS, r.pts + Math.round(pts * (pts > 0 && butterfly(s) ? 1.4 : 1))));
   r.seen = s.day; if (title) r.title = title;
   const after = stageOf(r.pts);
-  return after !== before && pts > 0 ? `${name} is now your ${after.toLowerCase()}! 💛` : null;
+  if (after !== before && pts > 0) { addClout(s, 2); return `${name} is now your ${after.toLowerCase()}! 💛`; }
+  return null;
 }
 export const friendsCount = (s, min = FRIEND_PTS) => Object.values(s.rel || {}).filter((r) => r.pts >= min).length;
 export function relList(s) {
@@ -86,7 +89,7 @@ export function dateAction(s, where, cost = 2500) {
   if (!s.partner) return null;
   const name = s.partner;
   return {
-    label: `❤️ Date with ${name} at ${where}`, mins: 120, cost, fx: { fun: 25, social: 15, hunger: 15 }, rel: { name, pts: 6 }, emote: 'dance',
+    label: `❤️ Date with ${name} at ${where}`, mins: 120, cost, fx: { fun: 25, social: 15, hunger: 15 }, clout: 1, rel: { name, pts: 6 }, emote: 'dance',
     cond: (st) => st.partner === name && relOf(st, name).done?.date !== st.day, condMsg: () => 'One date a day is enough.', onceRel: 'date',
     msg: `You and ${name} had a lovely date at ${where}. ❤️`,
   };
@@ -119,6 +122,7 @@ export function declare(s, id) {
   const g = cgpaOf(s);
   if (g === null) return { ok: false, msg: 'You need at least one test result before you can run.' };
   if (g < O.cgpa) return { ok: false, msg: `${O.name} needs a CGPA of ${O.cgpa.toFixed(2)} (yours is ${g.toFixed(2)}).` };
+  if (O.id === 'president' && (s.clout || 0) < PRESIDENT_CLOUT) return { ok: false, msg: `Only well-known students can run for president. You need ${PRESIDENT_CLOUT} Clout (you have ${Math.round(s.clout || 0)}). Join festivals, book photoshoots and make friends.` };
   if (s.money < O.fee) return { ok: false, msg: `The nomination form costs ${money(O.fee)}.` };
   s.money -= O.fee;
   s.sug.run = { office: id, election: nextElection(s.day), support: 0, campaigned: {} };
@@ -149,6 +153,7 @@ export function campaignAction(s, placeKey) {
       R.campaigned[placeKey] = st.day;
       const gain = Math.round(C.support * (1 + (st.social || 0) / 200));
       R.support += gain;
+      if (placeKey === 'sug' || placeKey === 'gate') addClout(st, placeKey === 'sug' ? 3 : 1);
       return { msg: `${C.label.replace('Campaign: ', '')}: +${gain} support (total ${R.support}).`, kind: 'good' };
     },
   };
@@ -176,6 +181,7 @@ export function resolveElection(s, rng = Math.random) {
   if (share > 0.5) {
     s.sug.office = { id: O.id, from: R.election + 1, until: R.election + ELECTION_EVERY };
     if (O.id === 'president') s.sug.wasPresident = true;
+    addClout(s, O.id === 'president' ? 25 : 12);
     return { won: true, msg: `🎉 You WON! You are the new ${O.name} with ${votes.toLocaleString()} of ${turnout.toLocaleString()} votes. You get ${money(O.pay)} a day until the next election.`, kind: 'good' };
   }
   return { won: false, msg: `The results are out: you lost the ${O.name} race with ${votes.toLocaleString()} of ${turnout.toLocaleString()} votes. Campaign harder next time.`, kind: 'bad' };
@@ -186,7 +192,7 @@ export function socialDay(s, notify, rng = Math.random) {
   if (s.sug?.run && s.day > s.sug.run.election) { const r = resolveElection(s, rng); notify(r.msg, r.kind); }
   if (s.sug?.office) {
     const O = officeById(s.sug.office.id);
-    if (s.day <= s.sug.office.until) { s.money += O.pay; notify(`SUG allowance as ${O.name}: +${money(O.pay)}`, 'good'); }
+    if (s.day <= s.sug.office.until) { s.money += O.pay; logTx(s, `SUG allowance (${O.name})`, O.pay, 'hustle'); notify(`SUG allowance as ${O.name}: +${money(O.pay)}`, 'good'); }
     else { notify(`Your tenure as ${O.name} has ended.`, 'warn'); s.sug.office = null; }
   }
 }

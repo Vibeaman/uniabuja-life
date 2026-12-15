@@ -23,6 +23,13 @@ import { socialActions, addRel } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
 import { MAMA, mamaStatus, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
 import { ROLES } from './talk.js';
+import { logTx as ledgerLog } from './ledger.js';
+import { CAMPUS_APPS, campusApp, campusClick, gistHeader, gearHtml } from './phone-campus.js';
+import { chatBetween, levelOf } from './academics.js';
+import { CHARACTERS, characterName, characterOptions, roommateEvent } from './quests.js';
+import { scorecard } from './graduation.js';
+import { powerBankTopUp, lightSource } from './upkeep.js';
+import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
@@ -58,6 +65,41 @@ sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
 const world = buildWorld(scene);
+// Recurring campus characters standing near buildings: your HOD, the handout plug and the
+// campus photographer. Tap them (or press E) for favours and quests.
+function makeFigure(appearance, name, bg) {
+  const g = new THREE.Group(), ch = makeCharacter();
+  applyCharacterAppearance(ch, normaliseAppearance(appearance));
+  g.add(ch);
+  const label = makeLabel(name, { size: 40, scale: 0.45, depthTest: true, bg }); label.position.y = 2.75; g.add(label);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(g);
+  return { g, ch, label };
+}
+const PROPS = {
+  plug: (g) => { const t = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.6), new THREE.MeshStandardMaterial({ color: 0x8b5a2b })); t.position.set(0.9, 0.75, 0.3); g.add(t); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05 + i * 0.02, 0.3), new THREE.MeshStandardMaterial({ color: [0xf8fafc, 0xfef3c7, 0xe0f2fe, 0xfce7f3][i] })); p.position.set(0.55 + i * 0.24, 0.8, 0.3); g.add(p); } const l = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.75, 0.08), t.material); l.position.set(0.9, 0.37, 0.3); g.add(l); },
+  photo: (g) => { const m = new THREE.MeshStandardMaterial({ color: 0x111827 }); for (const a of [0, 2.1, 4.2]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 5), m); leg.position.set(0.8 + Math.sin(a) * 0.18, 0.72, 0.5 + Math.cos(a) * 0.18); leg.rotation.set(Math.cos(a) * 0.15, 0, -Math.sin(a) * 0.15); g.add(leg); } const cam = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.18), m); cam.position.set(0.8, 1.5, 0.5); g.add(cam); const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.16, 10), m); lens.rotation.x = Math.PI / 2; lens.position.set(0.8, 1.5, 0.66); g.add(lens); },
+};
+const crew = Object.entries(CHARACTERS).map(([id, C]) => {
+  const f = makeFigure(C.look, C.title, id === 'hod' ? 'rgba(30,58,138,0.85)' : id === 'plug' ? 'rgba(17,24,39,0.85)' : 'rgba(180,83,9,0.85)');
+  PROPS[id]?.(f.g);
+  return { id, name: C.title, mesh: f.g, ch: f.ch, label: f.label, chatCooldown: 0, pause: 0, charId: id, hours: { hod: [9, 15, true], plug: [9, 19, false], photo: [10, 20, false] }[id] };
+});
+// Stand each character beside a building's entrance (to the side of the path, facing out).
+function placeCrew() {
+  const where = { hod: state?.faculty || 'science', plug: 'library', photo: 'sug' };
+  for (const c of crew) {
+    const L = world.locations.find((x) => x.id === where[c.charId]); if (!L) continue;
+    const [dx, dz] = L.door, side = c.charId === 'plug' ? -3.6 : 3.6, p = L.doorPoint;
+    c.mesh.position.set(p.x + (dz ? side : 0), 0, p.z + (dx ? side : 0));
+    c.mesh.rotation.y = Math.atan2(dx, dz);
+    c.circle ??= { x: 0, z: 0, r: 0.6 };
+    c.circle.x = c.mesh.position.x; c.circle.z = c.mesh.position.z;
+    if (!world.circles.includes(c.circle)) world.circles.push(c.circle);
+  }
+}
+const crewHere = (c) => { if (!state) return true; const h = state.minutes / 60, wd = (state.day - 1) % 7 < 5; return h >= c.hours[0] && h < c.hours[1] && (!c.hours[2] || wd); };
+
 // Mama Gate on her red plastic chair under an umbrella, just inside the Main Gate.
 const mama = (() => {
   const g = new THREE.Group(), red = new THREE.MeshStandardMaterial({ color: 0xc0262d, roughness: 0.6 });
@@ -335,6 +377,7 @@ function updateNearby() {
     for (const L of world.locations) if (Math.hypot(p.x - L.doorPoint.x, p.z - L.doorPoint.z) < 3.2) { nearby = { type: 'loc', loc: L, key: L.id }; break; }
     if (!nearby) for (const n of npcs) if (n.mesh.visible && n.mesh.position.distanceTo(p) < 2.6) { nearby = { type: 'npc', npc: n, key: n.name }; break; }
     if (!nearby && mama.mesh.visible && mama.mesh.position.distanceTo(p) < 2.8) nearby = { type: 'npc', npc: mama, key: 'mama' };
+    if (!nearby) for (const c of crew) if (c.mesh.visible && c.mesh.position.distanceTo(p) < 2.8) { nearby = { type: 'npc', npc: c, key: c.charId }; break; }
   }
   const key = nearby ? nearby.key : '';
   if (key === promptKey) return;
@@ -395,6 +438,7 @@ function tryInteract() {
 
 function chat(n) {
   if (n.chatCooldown > 0) { toast(`${n.name} is busy right now. Try again later.`, 'warn'); return; }
+  if (n.charId) return openCharacter(n);
   if (n.isMama) {
     n.chatCooldown = 40;
     advance(state, 10, {}, notify);
@@ -540,14 +584,23 @@ function closePanel() {
 async function doAction(a) {
   if (a.ride) return rideKeke(a.ride, a.mode);
   if (busy) return;
-  const before = state.money, t0 = state.day * 1440 + state.minutes, here = state.here;
+  if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
+    const ev = roommateEvent(state);
+    if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }) });
+  }
+  const before = state.money, txBefore = state.txId || 0, t0 = state.day * 1440 + state.minutes, here = state.here;
   busy = true;
   // Gestures play out in the room instead of behind the fade screen.
   const gesture = !!(a.emote && interior && actionStatus(state, a).ok);
   if (gesture) { interior.emote?.(a.emote, station?.npcId); if (a.sayLine && station?.npcId) interior.say(station.npcId, a.sayLine); await sleep(1300); }
   else { fade(true, `${a.label}…`); await sleep(850); }
   const res = perform(state, a, notify);
-  if (state.money !== before) { logTx(a.label, state.money - before); audio.sfx[state.money > before ? 'coin' : 'spend'](); }
+  if (state.money !== before) {
+    // Pay and payouts that were logged on their own (shift pay, 18:00 payouts) are not counted twice.
+    const logged = (state.tx || []).filter((e) => e.id > txBefore).reduce((s, e) => s + e.amt, 0);
+    logTx(a.label, state.money - before - logged);
+    audio.sfx[state.money > before ? 'coin' : 'spend']();
+  }
   if (res.kind === 'bad') audio.sfx.bad(); else audio.sfx.done();
   renderHud();
   renderPanel(true);
@@ -637,11 +690,7 @@ function migrate(s) {
   ensureRoom(s);
 }
 
-function logTx(label, amt) {
-  state.tx ??= [];
-  state.tx.unshift({ t: `Day ${state.day} ${fmtTime(state.minutes)}`, label, amt });
-  state.tx.length = Math.min(state.tx.length, 30);
-}
+function logTx(label, amt, cat) { ledgerLog(state, label, amt, cat); }
 
 function openArea(id) {
   const A = AREAS.find((x) => x.id === id);
@@ -657,6 +706,62 @@ function arriveOnCampus(L) {
   $('panel').classList.add('hidden');
   player.position.set(L.doorPoint.x, 0, L.doorPoint.z);
   updateCamera(true);
+}
+
+// A dialogue box for campus characters and events: a portrait, what they say, and choices.
+// Each option's run() returns { msg, kind, mins } and may keep the box open with keep: true.
+function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose }) {
+  document.getElementById('npc-dialog')?.remove();
+  const el = document.createElement('div'); el.id = 'npc-dialog';
+  const close = () => { el.remove(); renderHud(); renderPanel(true); save(); onClose?.(); };
+  const paint = (said, kind = '') => {
+    const opts = typeof options === 'function' ? options() : options;
+    el.innerHTML = `<div class="gate-card dlg-card" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="border-top-color:${accent}">
+      <div class="gate-head">${appearance ? '<div id="dlg-photo" aria-hidden="true"></div>' : ''}<div><h2 id="dlg-title" style="color:${accent}">${esc(title)}</h2><p>${esc(sub || '')}</p></div></div>
+      <blockquote class="gate-line ${kind}">${esc(said)}</blockquote>
+      <div class="gate-opts">${opts.map((o, i) => `<button data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.small || '')}</small></button>`).join('')}<button data-i="close">Leave<small>Walk away</small></button></div></div>`;
+    if (appearance) drawAvatarPreview($('dlg-photo'), normaliseAppearance(appearance), 0.25, 'face', { h: 96, bg: 0xe0e7ff });
+    el.querySelector('.gate-opts').onclick = (e) => {
+      const b = e.target.closest('button[data-i]'); if (!b || b.disabled) return;
+      if (b.dataset.i === 'close') return close();
+      const o = opts[Number(b.dataset.i)], before = state.money, txBefore = state.txId || 0;
+      const r = o.run() || {};
+      if (r.mins) advance(state, r.mins, {}, notify);
+      const logged = (state.tx || []).filter((x) => x.id > txBefore).reduce((a, x) => a + x.amt, 0);
+      if (state.money !== before + logged) logTx(o.label, state.money - before - logged);
+      if (state.money !== before) audio.sfx[state.money > before ? 'coin' : 'spend']();
+      const dream = checkDream(state); if (dream) notify(dream, 'good');
+      if (r.keep) return paint(r.msg, r.kind === 'bad' ? 'bad' : '');
+      close(); if (r.msg) toast(r.msg, r.kind);
+    };
+    el.querySelector('button[data-i]')?.focus();
+  };
+  document.body.append(el);
+  paint(line);
+}
+function openCharacter(c) {
+  const C = CHARACTERS[c.charId], name = characterName(c.charId, state);
+  showDialog({ title: name, sub: `${C.title}${c.charId === 'hod' ? ` · ${state.dept}` : ''}`, appearance: C.look, line: C.lines[Math.floor(Math.random() * C.lines.length)],
+    accent: c.charId === 'hod' ? '#1e3a8a' : c.charId === 'plug' ? '#111827' : '#b45309', options: () => characterOptions(c.charId, state) });
+}
+// The final scorecard (projected until you graduate).
+function showScorecard() {
+  const sc = scorecard(state);
+  document.getElementById('npc-dialog')?.remove();
+  const el = document.createElement('div'); el.id = 'npc-dialog';
+  const part = (k, n, max) => `<div class="sc-part"><span>${k}</span><i><b style="width:${Math.round((n / max) * 100)}%"></b></i><em>${n}/${max}</em></div>`;
+  el.innerHTML = `<div class="gate-card sc-card" role="dialog" aria-modal="true" aria-labelledby="sc-title">
+    <small class="sc-kicker">${sc.graduated ? `Graduated on Day ${sc.graduated}` : `Projected scorecard · ${sc.level} Level`}</small>
+    <h2 id="sc-title">${esc(sc.name)}</h2><p class="sc-dept">${esc(sc.dept)} · CGPA ${sc.cgpa ? sc.cgpa.toFixed(2) : '—'} · ${esc(sc.degree)}</p>
+    <div class="sc-grade"><b>${sc.grade}</b><span>${sc.total}/100</span></div>
+    <p class="sc-head ${sc.dreamDone ? 'win' : ''}">${sc.dream ? sc.dream.icon + ' ' : ''}${esc(sc.headline)}</p>
+    ${part('Academics', sc.parts.academics, 40)}${part('Your dream', sc.parts.dream, 25)}${part('Social & clout', sc.parts.social, 15)}${part('Money', sc.parts.money, 10)}${part('Clean record', sc.parts.record, 10)}
+    <p class="sc-titles">${sc.titles.length ? sc.titles.map((x) => `<span>🏅 ${esc(x)}</span>`).join('') : '<span>No titles yet. Keep going!</span>'}</p>
+    <p class="gate-tip">Clout: ${esc(sc.clout)}${sc.carryovers ? ` · ${sc.carryovers} carryover(s) open: clear them or you cannot graduate` : ''}. You graduate after 400 level (Day 225) with no carryovers.</p>
+    <div class="gate-opts"><button data-close="1">Close</button></div></div>`;
+  el.querySelector('[data-close]').onclick = () => el.remove();
+  document.body.append(el);
+  el.querySelector('[data-close]').focus();
 }
 
 // Stopped by Mama Gate: beg, wait for her break, sneak through the back fence, or go back to town.
@@ -793,8 +898,15 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v8';
+const NEWS_VERSION = 'v9';
 const WHATS_NEW = [
+  ['💚 OPay alerts', 'Every naira is tracked: credit alerts when allowance or hustle money lands, plus your daily spending, categories and bills.'],
+  ['💬 Class WhatsApp group', 'Your course rep posts cancelled 8 AM classes, venue changes, handout and assignment deadlines. Buy handouts, print assignments at the cybercafé and clear carryovers.'],
+  ['📰 Clout', 'The Gist app shows your clout and the campus celebs. Earn it at Matriculation, Rag Day, Old School Day, Faculty Week, photoshoots and SUG rallies. You need 40 to run for President.'],
+  ['🔦 Gear & upkeep', 'Buy a rechargeable lamp, power bank, solar fan, hotplate, gas or mini-fridge in My Room. Off campus you pay rent, NEPA bills and generator fuel. Cook to save money when sapa holds you.'],
+  ['🚕 Morning rush & fuel scarcity', 'Rides from town crawl and cost more before 8:30. Fuel scarcity hikes every fare. Street-Smart students pay less.'],
+  ['🧑🏾‍🏫 Campus characters', 'Meet your HOD, Femi the handout plug and Hadiza the photographer. Your roommate may also keep you up at night.'],
+  ['🎓 Graduation scorecard', 'Check your projected scorecard in the Me app. Graduate after 400 level with no carryovers.'],
   ['🧑🏾‍🎓 Gender', 'Choose Male or Female on your ID card or in the Me app. It sets your hostel options and what Mama Gate allows: girls may keep their braids.'],
   ['🧪 New science departments', 'Biochemistry, Geology and Statistics join the Faculty of Science.'],
   ['🎥 Free camera & 3D map', 'Fly around campus without moving, see buildings modelled on the real campus, and use the new 3D map.'],
@@ -819,6 +931,8 @@ const WHATS_NEW = [
 const APPS = [['missions', 'Missions', '#ef4444'], ['stories', 'Stories', '#f59e0b'], ['map', 'Map', '#22c55e'], ['timetable', 'Timetable', '#3b82f6'], ['keke', 'Rides', '#facc15'], ['chow', 'Chow', '#f43f5e'], ['hustle', 'Hustle', '#84cc16'], ['bank', 'Bank', '#0ea5e9'], ['wallet', 'Wallet', '#a855f7'], ['gist', 'Gist', '#ec4899'], ['portal', 'Portal', '#6366f1'], ['messages', 'Messages', '#f97316'], ['online', 'Online', '#14b8a6'], ['wrapped', 'Wrapped', '#d946ef'], ['news', "What's new", '#0d9488']];
 const APP_ICONS = { room: '🛏️', wardrobe: '👕', missions: '🎯', stories: '📖', map: '🗺️', timetable: '🗓️', keke: '🛺', chow: '🍲', hustle: '💼', bank: '🏦', wallet: '👛', gist: '💬', portal: '🎓', messages: '✉️', online: '🌐', wrapped: '🎁', news: '✨', style: '💇' };
 APPS.splice(4, 0, ...LIFE_APPS.map(([id, n, c]) => [id, n, c]));
+for (const [id, n, c, icon] of CAMPUS_APPS) { const i = APPS.findIndex((a) => a[0] === id); if (i >= 0) APPS[i] = [id, n, c]; else APPS.splice(1, 0, [id, n, c]); APP_ICONS[id] = icon; }
+APP_ICONS.gist = '📰';
 for (const [id, , , icon] of LIFE_APPS) APP_ICONS[id] = icon;
 APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
@@ -882,7 +996,7 @@ function renderPhone() {
     const disabled = home ? '' : 'disabled';
     h = head('My Room') + `<p class="ph-sub">${esc(name)} · Your own corner of campus life</p><div id="room-preview" class="custom-preview"></div>` +
       '<div class="ph-chips"><button data-room-turn="-1" aria-label="View room from left">↶ View</button><button data-room-turn="1" aria-label="View room from right">View ↷</button></div>' +
-      `<p class="ph-sub room-status">${home ? 'You are home. Pick furniture for each spot and try a layout.' : 'Viewing only. Go to your own hostel or lodge to buy, place or decorate.'} Furniture is cosmetic; it does not change your needs.</p>` +
+      `<p class="ph-sub room-status">${home ? 'You are home. Pick furniture for each spot and try a layout.' : 'Viewing only. Go to your own hostel or lodge to buy, place or decorate.'} Furniture is cosmetic; the Gear below is useful.</p>` +
       (home ? '' : L ? `<button class="ph-row ph-btn" data-guide="${L.id}"><span>Directions home</span><b>›</b></button>` : state.away ? '<button class="ph-row ph-btn" data-ride="keke"><span>Keke back to campus first</span><b>›</b></button>' : `<button class="ph-row ph-btn" data-ride="${state.residence}"><span>Keke home to ${esc(A?.name || '')}</span><b>${fmtMoney(A?.fare || 0)}</b></button>`) +
       '<h3 class="ph-section">Wall colour · free</h3><div class="ph-chips">' +
       WALL_COLOURS.map((w) => `<button data-room-wall="${w.id}" class="${room.wall === w.id ? 'on' : ''}" aria-pressed="${room.wall === w.id}" ${disabled}><i class="skin-swatch" style="background:${w.color}"></i>${w.name}</button>`).join('') +
@@ -894,7 +1008,7 @@ function renderPhone() {
         const owned = room.owned.includes(f.id), placed = room.equipped[f.kind] === f.id;
         return `<button class="ph-row ph-btn ${placed ? 'selected' : ''}" data-room-furniture="${f.id}" ${!home || placed || (!owned && state.money < f.price) ? 'disabled' : ''}><span>${f.name}<small>${placed ? 'Placed' : owned ? 'Owned · place for free' : 'Buy & place · keep forever'}</small></span><b>${placed ? 'On' : owned ? 'Place' : fmtMoney(f.price)}</b></button>`;
       }).join('') +
-      `<button class="ph-row ph-btn" data-room-store="${roomCategory}" ${!home || !room.equipped[roomCategory] ? 'disabled' : ''}><span>Store current item<small>Keep it in storage; no cash refund.</small></span><b>↗</b></button><p class="ph-sub">Your design saves automatically on this browser. No cloud saves or friend invitations yet.</p>`;
+      `<button class="ph-row ph-btn" data-room-store="${roomCategory}" ${!home || !room.equipped[roomCategory] ? 'disabled' : ''}><span>Store current item<small>Keep it in storage; no cash refund.</small></span><b>↗</b></button><p class="ph-sub">Your design saves automatically on this browser. No cloud saves or friend invitations yet.</p>` + gearHtml(state);
   } else if (phoneApp === 'wardrobe') {
     ensureWardrobe(state);
     const a = state.appearance, owned = (slot, id) => state.ownedItems.includes(`${slot}:${id}`);
@@ -958,7 +1072,10 @@ function renderPhone() {
       (rideMode === 'car' && state.car ? `<p class="ph-sub">You drive ${esc(carName(state))}.</p>` : '') +
       dests.map((d) => { const q = tripQuote(d.id, rideMode); return `<button class="ph-row ph-btn" data-ride="${d.id}" data-mode="${rideMode}" ${q.ok ? '' : 'disabled'}><span>${esc(d.name)}<small>${q.ok ? `${q.mins} min${q.fuel ? ' · fuel' : ''}` : esc(q.reason)}</small></span><b>${q.ok ? fmtMoney(q.fare) : '—'}</b></button>`; }).join('') +
       '<p class="ph-sub">Prices and times are game estimates.</p>';
-  } else if (phoneApp === 'wallet') {
+  } else if (phoneApp === 'wallet' || phoneApp === 'whatsapp') {
+    if (phoneApp === 'whatsapp') state.chatUnread = 0;
+    h = campusApp(phoneApp, state, head);
+  } else if (phoneApp === 'wallet-old') {
     h = head('Wallet') + `<div class="ph-bal">${fmtMoney(state.money)}<small>${backgroundOf(state).allowance ? `${esc(backgroundOf(state).from)}: +${fmtMoney(backgroundOf(state).allowance)} every 7 days` : 'No allowance. Hustle, jobs, businesses and NELFUND upkeep.'}</small></div>` +
       (state.tx.length ? state.tx.map((t) => `<div class="ph-row"><span>${esc(t.label)}<small>${t.t}</small></span><b class="${t.amt < 0 ? 'neg' : 'pos'}">${t.amt < 0 ? '−' : '+'}${fmtMoney(Math.abs(t.amt))}</b></div>`).join('') : '<p class="ph-sub">No transactions yet.</p>');
   } else if (phoneApp === 'messages') {
@@ -1006,10 +1123,10 @@ function renderPhone() {
       `<div class="ph-chips">${[['dep:1000', 'Save ₦1k'], ['dep:5000', 'Save ₦5k'], ['wd:1000', 'Withdraw ₦1k'], ['wd:all', 'Withdraw all']].map(([k, n]) => `<button data-bank="${k}">${n}</button>`).join('')}</div>` +
       '<button class="ph-row ph-btn" data-bank="ask"><span>Ask home for money<small>Once every 3 days. No promises.</small></span><b>›</b></button>';
   } else if (phoneApp === 'gist') {
-    h = head('Campus Gist') + gistFeed(state).map(([u, t, hot, likes]) => `<div class="ph-post ${hot ? 'hot' : ''}"><b>${u}</b><p>${esc(t)}</p><small>${likes} likes</small></div>`).join('');
+    h = head('Campus Gist') + gistHeader(state) + gistFeed(state).map(([u, t, hot, likes]) => `<div class="ph-post ${hot ? 'hot' : ''}"><b>${u}</b><p>${esc(t)}</p><small>${likes} likes</small></div>`).join('');
   } else if (phoneApp === 'portal') {
     const g = gpa(state), res = (locById(state.residence) || AREAS.find((A) => A.id === state.residence))?.name || '';
-    h = head('Student Portal') + `<div class="ph-card"><b>${esc(state.name)}</b><small>${matricNo(state)}</small><small>${esc(state.dept)} · ${fac} · 100 Level</small><small>Residence: ${esc(res)}</small></div>` +
+    h = head('Student Portal') + `<div class="ph-card"><b>${esc(state.name)}</b><small>${matricNo(state)}</small><small>${esc(state.dept)} · ${fac} · ${levelOf(state.day)} Level</small><small>Residence: ${esc(res)}</small></div>` +
       `<div class="ph-row"><span>Course registration</span><b class="${state.registered ? 'pos' : 'neg'}">${state.registered ? 'Registered' : 'Pending'}</b></div>` +
       (state.registered ? '' : '<p class="ph-sub">Go to the Senate Building to sort out your course registration.</p>') +
       `<div class="ph-bal">${g === null ? '—' : g.toFixed(2)}<small>CGPA / 5.00 · ${g === null ? 'No results yet' : degreeClass(g)}</small></div>` +
@@ -1119,6 +1236,8 @@ $('phone-screen').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.disabled || busy) return;
+  const cr = campusClick(b, state);
+  if (cr) { renderHud(); renderPhone(); renderPanel(true); save(); if (cr.msg) toast(cr.msg, cr.kind === 'quiet' ? undefined : cr.kind); if (cr.kind === 'good' && !cr.msg?.includes('already')) audio.sfx.coin?.(); return; }
   if (b.dataset.app) { phoneApp = b.dataset.app; renderPhone(); }
   else if (b.dataset.newsDismiss) { state.newsSeen = NEWS_VERSION; renderPhone(); }
   else if (b.dataset.wrapped) showWrapped(wrapped(state, Number(b.dataset.wrapped)), state.name);
@@ -1170,6 +1289,7 @@ $('phone-screen').addEventListener('click', (e) => {
   else if (b.dataset.life) {
     const r = lifeClick(b, state);
     if (!r) return;
+    if (r.scorecard) return showScorecard();
     if (r.guide) { const L = world.locations.find((x) => x.actions === r.guide && (r.guide !== 'faculty' || x.id === state.faculty)) || world.locations.find((x) => x.actions === r.guide); if (L) { closePhone(); walkTo(L.doorPoint, L); } return; }
     if (r.cost) { logTx(r.label || 'Payment', -r.cost); audio.sfx.spend(); }
     if (r.gain) { logTx(r.label || 'Sale', r.gain); audio.sfx.coin(); }
@@ -1242,6 +1362,7 @@ setInterval(() => state && pingPresence(), 20000);
 function startGame(s, pos, rot) {
   state = s;
   migrate(state);
+  placeCrew();
   applyCharacterAppearance(player, state.appearance);
   player.position.set(pos[0], 0, pos[1]);
   player.rotation.y = rot;
@@ -1419,11 +1540,32 @@ function loop() {
   if (hudTimer > 0.25 && state) {
     hudTimer = 0; renderHud(); renderPanel(); drawMinimap();
     mama.mesh.visible = !state || mamaStatus(state).here;
+    for (const c of crew) c.mesh.visible = crewHere(c);
+    if (state.graduated && !state.gradShown) { state.gradShown = true; save(); showScorecard(); }
+    // Credit alerts and class group messages arrive like real phone notifications.
+    if ((state.txId || 0) > (state.alertSeen ?? state.txId ?? 0)) {
+      const fresh = (state.tx || []).filter((e) => e.id > (state.alertSeen || 0) && e.amt > 0).slice(0, 2);
+      for (const e of fresh) toast(`🔔 OPay · Credit alert: +${fmtMoney(e.amt)} · ${e.label}`, 'good');
+      state.alertSeen = state.txId;
+    }
+    state.alertSeen ??= state.txId || 0;
+    const chatNow = state.day * 1440 + state.minutes;
+    if (state.chatAbs == null || chatNow - state.chatAbs > 3 * 1440) state.chatAbs = chatNow - 1;
+    if (chatNow > state.chatAbs) {
+      const msgs = chatBetween(state, state.chatAbs, chatNow);
+      state.chatAbs = chatNow;
+      if (msgs.length) {
+        state.chat = [...(state.chat || []), ...msgs].slice(-80);
+        state.chatUnread = (state.chatUnread || 0) + msgs.length;
+        for (const m of msgs.filter((x) => x.rep).slice(-2)) toast(`💬 ${state.deptCode} class group · ${m.from}: ${m.text}`, m.kind === 'cancel' || m.kind === 'venue' ? 'warn' : '');
+      }
+    }
     updatePlaceCard();
     const nowAbs = state.day * 1440 + state.minutes;
     if (lastAbs !== null && nowAbs > lastAbs) {
       const charging = powerOn(state) && (atOwnHome() || (panelOpen && panelLoc?.id === state.residence));
-      const bat = tickBattery(state, nowAbs - lastAbs, charging);
+      let bat = tickBattery(state, nowAbs - lastAbs, charging);
+      if (powerBankTopUp(state)) { bat = Math.round(state.battery); toast('🔋 Your power bank topped up your phone.', 'good'); }
       if (bat <= 10 && !lowBattery) { lowBattery = true; toast('Phone battery low. Charge it at home when there is light.', 'warn'); }
       if (bat > 30) lowBattery = false;
     }

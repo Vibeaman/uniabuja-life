@@ -2,6 +2,11 @@ import { FACULTIES, AREAS, lectureNow, nextLecture } from './campus.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
 import { SALON, restyle, hairOffence } from './gate.js';
+import { lectureStatus, testModifier, addCarryover, hasHandouts, buyHandouts, currentAssignment, printAssignment, submitAssignment, payCarryover, writeCarryover, openCarryovers, FACULTY_WEEK, isFacultyWeek, PRINT_COST, VENUE_NAMES } from './academics.js';
+import { GEAR, hasGear, lightSource, useLamp, tickPower, cooker, useCooker, refillGas, potMeals, runGenerator, payRent, payNepa, rentLocked, upkeepDay, offCampus, GEN_FUEL, homePower } from './upkeep.js';
+import { addClout, festivalsToday, festivalAction, fuelScarce } from './festivals.js';
+import { graduationDay } from './graduation.js';
+import { traitActions } from './career.js';
 import { socialDay, addRel, markRel, campaignAction, officeHoursAction, dateAction, isElectionDay } from './social.js';
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -41,7 +46,12 @@ function newDay(s, notify) {
     if (!s.strike) notify('ASUU has called off the strike. Lectures resume today!', 'good');
   }
   economyDay(s, notify);
+  upkeepDay(s, notify, s.background);
   socialDay(s, notify);
+  if (s.clout) s.clout = Math.max(0, s.clout - 0.5);
+  const grad = graduationDay(s);
+  if (grad === 'graduated') notify('🎓 CONVOCATION! You have graduated from UniAbuja. Open the Me app to see your final scorecard.', 'good');
+  if (grad === 'extra-year') notify('You could not graduate with your class: you still have carryovers. Clear them at the Senate Building (extra year!).', 'bad');
   const dream = checkDream(s);
   if (dream) notify(dream, 'good');
   if (s.savings > 0) s.savings += Math.round(s.savings * 0.01);
@@ -62,7 +72,11 @@ function campusEvent(s, notify) {
   if (r < 0.06 && s.day > 5) {
     s.strike = 2;
     notify('ASUU has declared a 2-day warning strike. No lectures and no tests until it is called off.', 'warn');
-  } else if (r < 0.2) {
+  } else if (r < 0.1 && !fuelScarce(s) && s.day > 4) {
+    s.fuelScarce = s.day + 3;
+    notify('⛽ Fuel scarcity! Petrol queues everywhere. Keke, okada and bus fares are up 60% and generator fuel costs double for 4 days.', 'bad');
+  } else if (r < 0.24 && !offCampus(s)) {
+    // Hostels pay less than lodges but suffer more water and light wahala.
     s.energy = clamp(s.energy - 5, 0, 100);
     s.money -= Math.min(s.money, 200);
     s.noWaterDay = s.day;
@@ -98,6 +112,7 @@ export function advance(s, mins, mode = {}, notify = () => {}) {
     s.hygiene = clamp((s.hygiene ?? 80) - (mode.sleeping ? 1 : mode.running ? 5 : 3) * dm.hygiene * hrs, 0, 100);
     s.fun = clamp((s.fun ?? 70) - (mode.sleeping ? 0.5 : 3) * hrs, 0, 100);
     if (!powerOn(s)) s.cutDay = s.day;
+    tickPower(s, step, powerOn(s));
     s.bladder = clamp((s.bladder ?? 80) - (mode.sleeping ? 2 : 7) * hrs, 0, 100);
     if (s.bladder <= 0) {
       s.bladder = 100;
@@ -127,11 +142,14 @@ function rideVariants(to, A, dest) {
 }
 
 const FACULTY = [
-  { label: 'Attend your lecture', mins: 120, lecture: true, cond: (s) => !(s.strike > 0) && s.here === s.faculty && !!lectureNow(s) && s.attended !== s.day + '-' + lectureNow(s).start, condMsg: (s) => (s.strike > 0 ? 'ASUU strike: no lectures' : s.here !== s.faculty ? 'Your lectures hold at ' + FACULTIES[s.faculty].name : 'Next lecture: ' + nextLecture(s)), fx: { knowledge: 12, energy: -6, social: 4 } },
+  { label: 'Attend your lecture', mins: 120, lecture: true, cond: (s) => lectureStatus(s, s.here).ok, condMsg: (s) => { const r = lectureStatus(s, s.here); return r.none ? (s.here === s.faculty ? 'Next lecture: ' + nextLecture(s) : 'Your lectures hold at ' + FACULTIES[s.faculty].name) : r.reason; }, fx: { knowledge: 12, energy: -6, social: 4 } },
   { label: 'Write test', mins: 90, hours: [9, 15], test: true,
     cond: (s) => isExamDay(s) && !s.examDone && s.here === s.faculty, condMsg: (s) => (s.strike > 0 ? 'ASUU strike: no tests' : isExamDay(s) && s.here !== s.faculty ? 'Write it at ' + FACULTIES[s.faculty].name : isExamDay(s) ? 'Already written today' : 'Only on test days (every 5th day)') },
   { label: 'Attend GST lecture (Use of English)', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 6, energy: -4 }, msg: 'The GST hall was packed. You stood at the back but still took notes.' },
   { label: 'See your lecturer', mins: 30, hours: [9, 15], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 3, social: 2 }, msg: 'Your lecturer explained the tricky topic.' },
+  { label: "Buy this semester's handouts from the course rep", mins: 15, hours: [8, 17], cond: (s) => s.here === s.faculty && !hasHandouts(s), condMsg: (s) => (hasHandouts(s) ? 'You have your handouts' : 'Buy them at your own faculty'), run: (s) => { const r = buyHandouts(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Submit your assignment at the faculty office', mins: 20, hours: [8, 16], cond: (s) => { const a = currentAssignment(s); return s.here === s.faculty && !!a && a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Submitted' : s.day > a.due ? 'Deadline passed' : !a.printed ? 'Print it at a cybercafé first (library or Main Gate)' : 'Submit it at your own faculty'; }, run: (s) => { const r = submitAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Write your carryover exam', mins: 90, hours: [9, 15], cond: (s) => isExamDay(s) && s.here === s.faculty && openCarryovers(s).some((c) => c.paid), condMsg: (s) => (!openCarryovers(s).length ? 'No carryovers' : !openCarryovers(s).some((c) => c.paid) ? 'Register it at the Senate Building first' : 'Only on test days at your faculty'), fx: { energy: -8 }, run: (s, ctx) => writeCarryover(s, ctx.rng) },
 ];
 
 export const ACTIONS = {
@@ -148,7 +166,7 @@ export const ACTIONS = {
     { label: 'Play Ludo with roommates', mins: 45, fx: { fun: 20, social: 5 }, msg: 'You won two games and somebody accused you of cheating.' },
     { label: 'Watch Nollywood on your phone', home: true, mins: 60, fx: { fun: 15, energy: -2 }, msg: 'Another village people movie. The twist was wild.' },
     { label: 'Hostel jam session (Fri & Sat nights)', mins: 120, hours: [20, 24], cond: (s) => [4, 5].includes((s.day - 1) % 7), condMsg: () => 'Only on Friday and Saturday nights', fx: { fun: 35, social: 15, energy: -8 }, msg: 'Afrobeats, a speaker and the whole floor dancing in the corridor.' },
-    { label: 'Read at your reading table', home: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'Quiet hours at your reading table. A whole chapter done.' },
+    { label: 'Read at your reading table', home: true, read: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'Quiet hours at your reading table. A whole chapter done.' },
   ],
   cafeteria: [
     { label: 'Jollof rice & chicken', mins: 30, hours: [7, 21], cost: 1500, fx: { hunger: 50, social: 3 }, msg: 'That jollof hit different.' },
@@ -166,6 +184,7 @@ export const ACTIONS = {
     { label: 'Check your results', mins: 5, results: true },
     { label: 'Work-study job', mins: 180, hours: [8, 16], earn: 3000, fx: { energy: -15 }, msg: 'Filing and errands at the registry. +₦3,000' },
     { label: 'Pay school fees at the bursary', mins: 30, hours: [8, 16], cond: (s) => !!s.fees && !feesPaid(s), condMsg: () => 'Your school fees are paid', run: (s) => { const r = payFeesYourself(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+    { label: 'Register a carryover (₦5,000)', mins: 30, hours: [8, 16], cond: (s) => openCarryovers(s).some((c) => !c.paid), condMsg: () => 'No carryover to register', run: (s) => { const r = payCarryover(s); return { msg: r.msg, kind: r.ok ? 'warn' : 'bad' }; } },
     { label: 'Sort out course registration', reg: true, mins: 60, hours: [9, 15], fx: { knowledge: 2, social: -3 }, msg: 'The queue was long, but your courses are registered.' },
   ],
   sug: [
@@ -197,25 +216,43 @@ export const ACTIONS = {
 const PUBLIC_TOILET = { label: 'Use the public toilet', mins: 10, fx: { bladder: 100, hygiene: -3 }, msg: 'The toilet was not the cleanest, but you managed.' };
 for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke']) ACTIONS[k]?.push(PUBLIC_TOILET);
 for (const [k, list] of Object.entries(TRAINING)) ACTIONS[k].push(...list);
+const PRINT = { label: 'Print your assignment at the cybercafé', mins: 20, hours: [8, 20], cond: (s) => { const a = currentAssignment(s); return !!a && !a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Already submitted' : a.printed ? 'Already printed' : 'Deadline passed'; }, run: (s) => { const r = printAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } };
+ACTIONS.library.push(PRINT); ACTIONS.gate.push(PRINT);
+// Gear, cooking and cheap food at home (hostel and lodge).
+const HOME_LIFE = [
+  { label: 'Soak garri with groundnut & sugar', home: true, mins: 10, cost: 150, fx: { hunger: 25, fun: -2 }, msg: 'Sapa meal of champions. Cold, sweet and filling.' },
+  { label: 'Cook indomie & egg in your room', home: true, mins: 20, pantry: -1, cond: (s) => !!cooker(s, powerOn(s)), condMsg: (s) => (!hasGear(s, 'hotplate') && !hasGear(s, 'gas') ? 'Buy a hotplate or gas (My Room → Gear)' : hasGear(s, 'gas') ? 'Your gas is finished. Refill it.' : 'No light for your hotplate'), fx: { hunger: 35, fun: 3 }, run: (s) => ({ msg: 'Indomie, egg and pepper. Better than any bukka.' + useCooker(s, cooker(s, powerOn(s))), kind: 'good' }) },
+  { label: 'Cook a pot of stew & rice (4 meals)', home: true, mins: 90, cost: 3500, haggle: true, cond: (s) => !!cooker(s, powerOn(s)) && !potMeals(s), condMsg: (s) => (potMeals(s) ? 'You still have stew in the pot' : 'You need a working hotplate or gas'), fx: { hunger: 40, fun: 6, energy: -5 }, run: (s) => { const how = cooker(s, powerOn(s)); s.pot = { meals: 3, day: s.day }; return { msg: `Big pot of stew done. You ate and kept 3 plates${hasGear(s, 'fridge') ? ' in your fridge' : '. Without a fridge it spoils by tomorrow'}.` + useCooker(s, how), kind: 'good' }; } },
+  { label: 'Eat from your pot of stew', home: true, mins: 15, cond: (s) => potMeals(s) > 0, condMsg: () => 'No stew left (or it spoiled)', fx: { hunger: 45, fun: 3 }, run: (s) => { s.pot.meals -= 1; return { msg: `Warm stew and rice. ${s.pot.meals} plate${s.pot.meals === 1 ? '' : 's'} left.`, kind: 'good' }; } },
+];
+for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE);
+
 const AREA_ACTIONS = [
   { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' },
   { label: 'Use the toilet at your lodge', home: true, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
   { label: 'Use a public toilet', mins: 10, cost: 50, fx: { bladder: 100, hygiene: -3 }, msg: 'Paid ₦50 at the public convenience.' },
   { label: 'Sleep at your lodge (8h)', mins: 480, sleep: true, nepa: true, home: true, fx: { energy: 75 } },
   { label: 'Cook noodles at your lodge', mins: 30, home: true, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
-  { label: 'Read at your reading table', home: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
+  { label: 'Read at your reading table', home: true, read: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
   { label: 'Eat at a mama put', mins: 30, hours: [7, 22], cost: 700, fx: { hunger: 40, social: 3 }, msg: 'Cheap and filling.' },
-  { label: 'Buy foodstuff (3 packs of noodles)', mins: 30, hours: [7, 20], cost: 1800, pantry: 3, msg: 'Foodstuff secured.' },
+  { label: 'Buy foodstuff (3 packs of noodles)', mins: 30, hours: [7, 20], cost: 1800, haggle: true, pantry: 3, msg: 'Foodstuff secured.' },
   { label: 'Hang out with friends', mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5, fun: 15 }, msg: 'Good vibes off campus.' },
   { label: 'Play FIFA at the game centre', mins: 60, hours: [10, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'You scored a last-minute winner. The whole game centre shouted.' },
+  { label: 'Bread & egg from the kiosk', mins: 15, hours: [6, 22], cost: 500, haggle: true, fx: { hunger: 30 }, msg: 'Agege bread and fried egg. Sapa approved.' },
+  { label: 'Pay your lodge rent', mins: 15, cond: (s) => offCampus(s) && s.rent && !s.rent.paid, condMsg: () => 'Your rent is paid', run: (s) => { const r = payRent(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Pay your NEPA bill', mins: 15, cond: (s) => offCampus(s) && s.nepaBill && !s.nepaBill.paid, condMsg: () => 'Your NEPA bill is paid', run: (s) => { const r = payNepa(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Buy fuel & run your generator (3h)', home: true, mins: 15, cond: (s) => offCampus(s) && !homePower(s, powerOn(s)), condMsg: () => 'You have light already', run: (s) => { const r = runGenerator(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Refill your gas cylinder', mins: 30, hours: [8, 19], cond: (s) => hasGear(s, 'gas') && (s.gasMeals || 0) < 12, condMsg: () => (hasGear(s, 'gas') ? 'Your gas is full' : 'You do not own a gas cylinder'), run: (s) => { const r = refillGas(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   ...SALON.map((S) => ({ ...S, restyle: true, cond: (s) => s.appearance?.hair !== S.hair || !!hairOffence(s.appearance, s.gender), condMsg: () => 'Your hair is already like that', run: (s) => { restyle(s, S.hair); return { msg: S.msg, kind: 'good' }; } })),
 ];
 const GWAGS = [
   { label: 'Visit friends at the mini campus', mins: 90, hours: [8, 18], fx: { social: 15, energy: -4, fun: 10 }, msg: 'You linked up with your guys at the mini campus.' },
-  { label: 'Market run (4 packs of noodles)', mins: 90, hours: [6, 20], cost: 2400, pantry: 4, msg: 'Market run done.' },
+  { label: 'Market run (4 packs of noodles)', mins: 90, hours: [6, 20], cost: 2400, haggle: true, pantry: 4, msg: 'Market run done.' },
+  { label: 'Shawarma & Chapman at a Gwags spot', mins: 40, hours: [12, 24], cost: 3000, fx: { hunger: 40, fun: 15, social: 5 }, msg: 'Double sausage shawarma and a cold Chapman. Allowance well spent.' },
   { label: 'Club night at a Gwags lounge', mins: 240, hours: [22, 24], cost: 3000, fx: { fun: 55, social: 20, energy: -25, hygiene: -10 }, msg: 'The DJ played your song three times. Your legs are finished.' },
 ];
 for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), ...rideVariants('back to campus', A, 'keke')];
+for (const A of AREAS) ACTIONS['area-' + A.id].splice(4, 0, ...HOME_LIFE);
 
 // Mood: one score from your needs. Very low single needs name the mood (Tired, Hungry…).
 // A good mood helps you learn a little more and do slightly better in tests; a bad one hurts.
@@ -223,9 +260,12 @@ export function mood(s) {
   const needs = { energy: s.energy, hunger: s.hunger, social: s.social, hygiene: s.hygiene, bladder: s.bladder, fun: s.fun ?? 70 };
   const avg = Object.values(needs).reduce((a, b) => a + b, 0) / 6;
   const [lowKey, low] = Object.entries(needs).sort((a, b) => a[1] - b[1])[0];
-  const score = Math.round(clamp(avg - Math.max(0, 30 - low), 0, 100));
+  // Sapa (being nearly broke) weighs on everyone.
+  const sapa = (s.money ?? 5000) < 2000;
+  const score = Math.round(clamp(avg - Math.max(0, 30 - low) - (sapa ? 8 : 0), 0, 100));
   let label, emoji;
-  if (low < 20) [label, emoji] = { energy: ['Tired', '😴'], hunger: ['Hungry', '😋'], social: ['Lonely', '😔'], hygiene: ['Uncomfortable', '😖'], bladder: ['Pressed', '😬'], fun: ['Bored', '🥱'] }[lowKey];
+  if (sapa && low >= 20 && score < 65) [label, emoji] = ['Sapa', '😩'];
+  else if (low < 20) [label, emoji] = { energy: ['Tired', '😴'], hunger: ['Hungry', '😋'], social: ['Lonely', '😔'], hygiene: ['Uncomfortable', '😖'], bladder: ['Pressed', '😬'], fun: ['Bored', '🥱'] }[lowKey];
   else if (score >= 80) [label, emoji] = ['Very Happy', '😄'];
   else if (score >= 65) [label, emoji] = ['Happy', '🙂'];
   else if (score >= 50) [label, emoji] = ['Okay', '😐'];
@@ -251,6 +291,8 @@ export function actionStatus(s, a) {
   if (a.cost && s.money < a.cost) return { ok: false, reason: `Not enough money (${fmtMoney(a.cost)})` };
   if (a.pantry < 0 && s.pantry <= 0) return { ok: false, reason: 'No noodles left. Buy some first.' };
   if (a.home && s.residence !== s.here) return { ok: false, reason: "You don't live here" };
+  if (a.home && rentLocked(s)) return { ok: false, reason: 'The landlord locked your room. Pay your rent.' };
+  if (a.read && !lightSource(s, powerOn(s))) return { ok: false, reason: 'Too dark: NEPA took light. Use a rechargeable lamp, your generator, or read at the library.' };
   if (a.test && feesBlocked(s)) return { ok: false, reason: 'Pay your school fees first (Portal or Senate bursary)' };
   if (a.cond && !a.cond(s)) return { ok: false, reason: a.condMsg(s) };
   if (a.fx?.energy < 0 && s.energy < 8) return { ok: false, reason: 'Too tired. Rest first.' };
@@ -279,14 +321,19 @@ export function perform(s, a, notify) {
   if (fx.hunger > 0 && a.cost && hasTrait(s, 'foodie')) { fx.hunger = Math.round(fx.hunger * 1.2); fx.fun = (fx.fun || 0) + 4; }
   let msg = a.msg || (a.sleep ? 'You feel rested.' : `${a.label}: done.`);
   let kind = 'good';
-  if (a.nepa && night && Math.random() < 0.35) {
+  const light = a.read ? lightSource(s, powerOn(s)) : null;
+  const cool = hasGear(s, 'solarfan') || homePower(s, powerOn(s)) || (s.genUntil || 0) > s.day * 1440 + s.minutes;
+  if (a.nepa && night && !cool && Math.random() < 0.35) {
     fx.energy = Math.round(fx.energy * 0.6);
     msg = 'NEPA took light! It was too hot to sleep well.';
     kind = 'warn';
   }
   for (const [k, v] of Object.entries(fx)) s[k] = clamp(s[k] + v, 0, 100);
-  if (a.cost) s.money -= a.cost;
+  if (a.cost) s.money -= a.haggle && hasTrait(s, 'street') ? Math.round(a.cost * 0.85) : a.cost;
   if (a.earn) s.money += Math.round(a.earn * earnMult(s));
+  if (light === 'lamp') { useLamp(s, a.mins); msg += ' (by your rechargeable lamp)'; }
+  if (a.clout) addClout(s, a.clout);
+  if (a.traitMark) (s.traitDone ??= {})[a.traitMark] = s.day;
   if (a.pantry) s.pantry += a.pantry;
   if (a.vote) s.votedDay = s.day;
   if (a.reg) s.registered = true;
@@ -303,13 +350,17 @@ export function perform(s, a, notify) {
   if (queue) msg += ' The morning bathroom queue cost you 30 extra minutes.';
   if (lec) { s.attended = s.day + '-' + lec.start; msg = `You attended ${lec.code}. Solid notes taken.`; }
   if (a.test) {
-    const score = clamp(Math.round(30 + s.knowledge * 0.6 + (s.energy - 50) * 0.15 + (Math.random() * 16 - 8) + m.testBonus), 0, 100);
+    const tm = testModifier(s);
+    const score = clamp(Math.round(30 + s.knowledge * 0.6 + (s.energy - 50) * 0.15 + (Math.random() * 16 - 8) + m.testBonus + tm.bonus), 0, 100);
     const [grade, points] = gradeFor(score);
     s.grades.push({ day: s.day, score, grade, points });
+    const course = lectureNow(s)?.code || `${s.deptCode} ${100 + (s.grades.length % 4) * 2 + 1}`;
+    if (points === 0) addCarryover(s, course);
     s.knowledge = 0;
     s.examDone = true;
     kind = points >= 3 ? 'good' : 'bad';
-    msg = `You scored ${score}% (${grade}). CGPA now ${gpa(s).toFixed(2)}` + (m.testBonus >= 3 ? ' Your good mood helped.' : m.testBonus <= -3 ? ' Your mood dragged you down.' : '');
+    msg = `You scored ${score}% (${grade}). CGPA now ${gpa(s).toFixed(2)}` + (m.testBonus >= 3 ? ' Your good mood helped.' : m.testBonus <= -3 ? ' Your mood dragged you down.' : '') +
+      (tm.notes.length ? ` (${tm.notes.join(', ')})` : '') + (points === 0 ? ` You failed ${course}: it is now a carryover. Register it at the Senate Building.` : '');
   }
   if (a.results) { msg = resultsText(s); kind = 'warn'; }
   const dream = checkDream(s);
@@ -324,5 +375,16 @@ export function dynamicActions(s, key) {
   const out = [shiftAction(s, key), campaignAction(s, key)];
   if (key === 'sug') out.push(officeHoursAction(s));
   if (DATE_SPOTS[key]) out.push(dateAction(s, ...DATE_SPOTS[key]));
+  // Lectures moved to a building that is not a faculty today.
+  if (!['faculty'].includes(key)) {
+    const ls = lectureStatus(s, s.here);
+    if (ls.venue === s.here && ls.lec) out.push({ label: `Attend ${ls.lec.code} (moved here today)`, mins: 120, lecture: true, cond: (st) => lectureStatus(st, st.here).ok, condMsg: (st) => lectureStatus(st, st.here).reason, fx: { knowledge: 12, energy: -6, social: 4 } });
+  }
+  if (key === 'faculty' && isFacultyWeek(s.day) && s.here === s.faculty) {
+    const W = FACULTY_WEEK[s.faculty];
+    out.push({ label: `🎉 ${W.name}: ${W.act}`, mins: 150, hours: [10, 17], fx: { fun: 25, social: 15, knowledge: 4 }, clout: 6, cond: (st) => (st.festDone || {}).fweek !== st.day, condMsg: () => 'You already joined today', run: (st) => { (st.festDone ??= {}).fweek = st.day; st.ownedItems ??= []; if (!st.ownedItems.includes('pattern:asooke')) st.ownedItems.push('pattern:asooke'); return { msg: `${W.msg} +6 Clout. Aso-oke fabric was added to your wardrobe for the faculty dinner.`, kind: 'good' }; } });
+  }
+  for (const F of festivalsToday(s.day)) if (F.at === key) out.push(festivalAction(s, F));
+  out.push(...traitActions(s, key));
   return out.filter(Boolean);
 }

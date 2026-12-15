@@ -2,6 +2,7 @@
 // of them), the NELFUND student loan, small businesses and ways to get around.
 // Pure game logic with no DOM or 3D, so it can be tested in Node. Everything lives in plain
 // JSON on the save, keyed so a future multiplayer server could own the same state per player.
+import { logTx } from './ledger.js';
 
 const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 
@@ -85,7 +86,7 @@ function newSessionBill(s, notify, rng) {
 export function payFeesYourself(s) {
   if (!s.fees || feesPaid(s)) return { ok: false, msg: 'Your fees are already paid.' };
   if (s.money < s.fees.total) return { ok: false, msg: `You need ${money(s.fees.total)} to pay your fees.` };
-  s.money -= s.fees.total;
+  s.money -= s.fees.total; logTx(s, `School fees, session ${s.fees.session}`, -s.fees.total, 'school');
   s.fees.paid = true; s.fees.payer = 'self'; s.fees.paidDay = s.day;
   return { ok: true, cost: s.fees.total, msg: `School fees paid: ${money(s.fees.total)}. Print your receipt and keep it safe!` };
 }
@@ -118,7 +119,7 @@ function nelfundDay(s, notify, rng) {
   }
   if (N.status === 'approved' && N.upkeep && N.nextUpkeep && s.day >= N.nextUpkeep) {
     if (rng() < 0.15) { N.nextUpkeep = s.day + 2 + Math.floor(rng() * 4); notify('NELFUND upkeep is delayed again this month. Students are tweeting about it.', 'warn'); }
-    else { s.money += NELFUND.upkeep; N.loan += NELFUND.upkeep; N.paidUpkeep = (N.paidUpkeep || 0) + 1; N.nextUpkeep = s.day + NELFUND.monthDays; notify(`NELFUND upkeep alert: +${money(NELFUND.upkeep)}`, 'good'); }
+    else { s.money += NELFUND.upkeep; logTx(s, 'NELFUND upkeep allowance', NELFUND.upkeep, 'loan'); N.loan += NELFUND.upkeep; N.paidUpkeep = (N.paidUpkeep || 0) + 1; N.nextUpkeep = s.day + NELFUND.monthDays; notify(`NELFUND upkeep alert: +${money(NELFUND.upkeep)}`, 'good'); }
   }
 }
 
@@ -135,7 +136,7 @@ export function economyDay(s, notify, rng = Math.random) {
   if (s.day - s.lastAllowanceDay >= 7) {
     s.lastAllowanceDay = s.day;
     const amt = bg.id === 'scholar' && !s.scholarship ? 0 : bg.allowance;
-    if (amt) { s.money += amt; notify(`${bg.from} sent your weekly ${bg.id === 'scholar' ? 'stipend' : 'allowance'}: +${money(amt)}`, 'good'); }
+    if (amt) { s.money += amt; logTx(s, `${bg.id === 'scholar' ? 'Scholarship stipend' : 'Weekly allowance'} from ${bg.from}`, amt, 'family'); notify(`${bg.from} sent your weekly ${bg.id === 'scholar' ? 'stipend' : 'allowance'}: +${money(amt)}`, 'good'); }
   }
   if (bg.id === 'regular' && s.day % 14 === 0) { s.pantry = (s.pantry || 0) + 3; notify('Mum sent foodstuff from home: +3 packs of noodles and garri.', 'good'); }
 }
@@ -186,6 +187,7 @@ export function businessPayout(s, ctx = {}, rng = Math.random) {
     lines.push(`${B.icon} ${B.name}: +${money(amt)}${slow ? ' (slow day)' : ''}`);
   }
   s.money += total;
+  if (total) logTx(s, '18:00 business payout', total, 'hustle');
   return { total, lines };
 }
 
@@ -199,7 +201,19 @@ export const RIDE_MODES = [
   { id: 'car', name: 'Drive', icon: '🚗', blurb: 'Fastest. You only pay for fuel.' },
 ];
 // base: { fare, mins, offCampus } for the keke trip.
+// Morning rush (weekdays 06:30–08:30) slows keke, buses and cars from town; okada weaves through.
+// Fuel scarcity pushes fares up 60%. Street-Smart players haggle 15% off.
+export const isRush = (s, base) => { const h = (s.minutes || 0) / 60; return !!base.offCampus && (s.day - 1) % 7 < 5 && h >= 6.5 && h < 8.5; };
 export function rideQuote(s, mode, base) {
+  const q = rawQuote(s, mode, base);
+  if (!q.ok) return q;
+  const rush = isRush(s, base), scarce = (s.fuelScarce || 0) >= s.day, street = (s.traits || []).includes('street') && mode !== 'car';
+  const slow = rush ? { keke: 1.5, bus: 1.8, car: 1.7, okada: 1.05 }[mode] : 1;
+  let fare = q.fare * (scarce ? (mode === 'car' ? 2 : 1.6) : 1) * (rush && mode === 'okada' ? 1.2 : 1) * (street ? 0.85 : 1);
+  fare = Math.max(50, Math.round(fare / 50) * 50);
+  return { ...q, fare, mins: Math.round(q.mins * slow), rush, scarce, street };
+}
+function rawQuote(s, mode, base) {
   const h = (s.minutes || 0) / 60;
   if (mode === 'okada') {
     if (h < 6 || h >= 21) return { ok: false, reason: 'No okada at night. Take a keke.' };
