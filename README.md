@@ -61,9 +61,9 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 See [MULTIPLAYER.md](MULTIPLAYER.md) for how these systems are set up for a future online version.
 
-## Auto mode
+## Autonomous student
 
-Tap **🤖 Auto** (or press **U**). When a need runs low, your student picks the best nearby fix (cost, distance and time), walks there, goes to the right room inside and does it: toilet, food, bath, nap or night sleep (off-campus students take a keke home), fun and company. Moving, tapping or opening a building yourself pauses it for a few seconds.
+Your student is always looking after themselves. When a need runs low and you are not giving commands, they pick the best nearby fix (cost, distance and time), walk there, go to the right room inside and do it: toilet, food, bath, nap or night sleep (off-campus students take a keke home), fun and company. Any command of yours (moving, tapping a place, opening a building, Stop) takes priority, and they wait about 15 seconds before acting on their own again.
 
 ## Campus life 2
 

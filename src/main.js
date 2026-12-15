@@ -169,7 +169,6 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (!state) return;
   if (e.code === 'KeyC' && !panelOpen && !busy) { setFreeCam(!cam.free); return; }
-  if (e.code === 'KeyU' && state) { setAuto(!state.autoOn); return; }
   if (e.code === 'KeyE' && !cam.free) tryInteract();
   if (e.code === 'Escape') closePanel();
 });
@@ -222,34 +221,19 @@ for (const [id, delta] of [['zoom-in', -6], ['zoom-out', 6]]) $(id).onclick = ()
   b.title = 'Look around campus without moving (C)';
   b.onclick = () => setFreeCam(!cam.free);
   $('camera-btn').after(b);
-  const a = document.createElement('button'); a.id = 'auto-btn'; a.textContent = '🤖 Auto'; a.setAttribute('aria-pressed', 'false');
-  a.title = 'Auto mode: your student uses the toilet, eats, baths and sleeps by themselves (U)';
-  a.onclick = () => setAuto(!state?.autoOn);
-  b.after(a);
 }
 
 // ---------- Auto mode ----------
 // Like a Sims character: when a need runs low, your student walks to the best place and fixes it.
-// Moving yourself, tapping somewhere or opening a building takes over for a short while.
+// It is always on. Moving yourself, tapping somewhere or opening a building takes over for a short while.
 let autoPlan = null, autoPause = 0, autoNext = 0, autoWalking = false, autoOpened = false, autoBusy = false;
-function paintAuto() {
-  const a = $('auto-btn'); if (!a) return;
-  const on = !!state?.autoOn;
-  a.setAttribute('aria-pressed', String(on)); a.classList.toggle('on', on); a.textContent = on ? '🤖 Auto on' : '🤖 Auto';
-}
-function setAuto(on) {
-  if (!state) return;
-  state.autoOn = on; autoPlan = null; autoPause = 0; paintAuto();
-  toast(on ? '🤖 Auto mode on. Your student will use the toilet, eat, bath and sleep by themselves. Move or tap anywhere to take over.' : 'Auto mode off. You are in control.', on ? 'good' : '');
-  save();
-}
-function pauseAuto() { if (state?.autoOn) { autoPause = performance.now() + 15000; if (autoPlan) { autoPlan = null; } } }
+function pauseAuto() { if (state) { autoPause = performance.now() + 15000; if (autoPlan) { autoPlan = null; } } }
 function autoPlaces() {
   if (state.away) return [{ id: state.away, key: 'area-' + state.away, dist: 0 }];
   return world.locations.filter((L) => ACTIONS[L.actions]).map((L) => ({ id: L.id, key: L.actions, L, dist: Math.hypot(player.position.x - L.doorPoint.x, player.position.z - L.doorPoint.z) }));
 }
 function autoTick(now) {
-  if (!state?.autoOn || now < autoNext) return;
+  if (!state || now < autoNext) return;
   autoNext = now + 1200;
   if (autoBusy || busy || collapsing || phoneApp || cam.free || now < autoPause || document.getElementById('npc-dialog') || document.querySelector('.gate-stop, #gate-stop')) return;
   if (travelRoute.length) return; // on the way somewhere (auto or your own trip)
@@ -275,13 +259,13 @@ async function autoDo(plan) {
   try { await autoRun(plan); } finally { autoBusy = false; autoNext = performance.now() + 2500; }
 }
 async function autoRun(plan) {
-  if (!state?.autoOn || busy) return;
+  if (!state || busy) return;
   if (plan.action.ride) { toast(`🤖 ${plan.why}. Catching a keke home to sleep.`); return doAction(plan.action); }
   const L = plan.place.L;
   if (L && !(panelOpen && panelLoc?.id === L.id)) { openPanel(L); autoOpened = true; await sleep(700); }
   // Inside a building, walk to the right room first (the toilets, the kitchen, your bed).
   if (L && hasInterior(L)) { for (let i = 0; i < 25 && !interior; i++) await sleep(100); if (interior?.walkToAction) await interior.walkToAction(plan.action.label); }
-  if (!state?.autoOn || busy) return;
+  if (!state || busy) return;
   if (!state.away) state.here = plan.place.id;
   if (!actionStatus(state, plan.action).ok) return;
   toast(`🤖 ${plan.why}: ${plan.action.label}.`);
@@ -405,7 +389,7 @@ function updatePlayer(dt) {
   if (len > 1) { ix /= len; iy /= len; }
   isRunning = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92;
   const speed = isRunning ? 8.5 : 4.5;
-  if (len > 0.05) { if (state?.autoOn) pauseAuto(); if (travelRoute.length) { stopTravel(); guideTo(null); } }
+  if (len > 0.05) { pauseAuto(); if (travelRoute.length) { stopTravel(); guideTo(null); } }
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
   let mx = fx * iy - fz * ix, mz = fz * iy + fx * ix;
   if (cam.free) {
@@ -973,7 +957,7 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v10';
 const WHATS_NEW = [
-  ['🤖 Auto mode', 'Tap 🤖 Auto (or press U) and your student looks after themselves: walks to the toilet when pressed, eats when hungry, baths, naps, sleeps at night and finds some fun. Move or tap anywhere to take over.'],
+  ['🤖 Your student has a mind of their own', 'When you leave them alone, they look after themselves: toilet when pressed, food when hungry, a bath, a nap, bed at night, some fun. Give any command (walk, tap a place, open a building) and they follow you instead.'],
   ['💚 OPay alerts', 'Every naira is tracked: credit alerts when allowance or hustle money lands, plus your daily spending, categories and bills.'],
   ['💬 Class WhatsApp group', 'Your course rep posts cancelled 8 AM classes, venue changes, handout and assignment deadlines. Buy handouts, print assignments at the cybercafé and clear carryovers.'],
   ['📰 Clout', 'The Gist app shows your clout and the campus celebs. Earn it at Matriculation, Rag Day, Old School Day, Faculty Week, photoshoots and SUG rallies. You need 40 to run for President.'],
@@ -1437,7 +1421,6 @@ function startGame(s, pos, rot) {
   state = s;
   migrate(state);
   placeCrew();
-  setTimeout(paintAuto, 0);
   applyCharacterAppearance(player, state.appearance);
   player.position.set(pos[0], 0, pos[1]);
   player.rotation.y = rot;
