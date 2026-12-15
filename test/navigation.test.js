@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNavigator } from '../src/navigation.js';
 import { LOCATIONS } from '../src/world.js';
-import { interiorStations, INTERIORS } from '../src/interiors.js';
+import { interiorStations, INTERIORS, PLANS, buildNav } from '../src/interior-plans.js';
 
 test('direct paths preserve exact tapped destination', () => {
   const nav = createNavigator();
@@ -41,6 +41,6 @@ test('interiors cover every solid building type and keep approach points in clea
   for (const l of LOCATIONS.filter(l => !l.kind || l.kind === 'senate')) assert.ok(INTERIORS[l.actions], l.id);
   for (const type of Object.keys(INTERIORS)) {
     const stations = interiorStations(type); assert.ok(stations.length >= 2);
-    for (const s of stations) { assert.ok(s.approach.x >= 175 && s.approach.x <= 285); assert.doesNotThrow(() => new RegExp(s.pattern, 'i')); }
+    for (const s of stations) { assert.ok(buildNav(PLANS[type], s.floor).walkable(s.approach)); assert.doesNotThrow(() => new RegExp(s.pattern, 'i')); }
   }
 });

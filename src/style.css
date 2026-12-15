@@ -160,7 +160,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #intro { z-index: 80; }
 #panel { z-index: 30; background: rgba(15, 23, 34, .97); max-height: 90dvh; width: min(560px, 94vw); }
 #panel-interior:empty { display: none; }
-#interior-map { display: block; width: 100%; border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+#interior-map { display: block; width: 100%; border-radius: 10px; cursor: pointer; touch-action: none; }
+#panel:has(#panel-interior:not(:empty)) { width: min(860px, 96vw); }
+.interior-stage { position: relative; border-radius: 10px; overflow: hidden; background: #cfe6f1; }
+.interior-hud { position: absolute; top: 8px; right: 8px; display: flex; gap: 5px; align-items: center; }
+.interior-hud button { min-width: 36px; min-height: 36px; border: 1px solid #67827a; border-radius: 8px; background: rgba(23, 62, 50, .9); color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+.interior-floor { position: absolute; right: 0; top: 44px; white-space: nowrap; background: rgba(15, 23, 34, .85); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; }
+.interior-hud button.active, .interior-stations button.active { background: #facc15; color: #111; border-color: #facc15; }
+.interior-floors { margin-bottom: 4px; }
 .interior-note { margin: 7px 0; font-size: 12px; color: #bdcfce; }
 .interior-stations { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
 #panel-close { position: sticky; bottom: 0; min-height: 44px; }
@@ -227,6 +234,8 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #fde047; outline
   #panel { max-height: calc(100dvh - 102px); top: calc(50% - 40px); padding: 12px; }
   #panel h2 { font-size: 19px; }
   .interior-stations button { font-size: 11px; padding: 6px 8px; }
+  .interior-hud button { min-width: 30px; min-height: 30px; font-size: 13px; }
+  .interior-floor { top: 36px; font-size: 11px; }
   .ph-grid { grid-template-columns: repeat(3, 1fr); gap: 15px 10px; }
   .ph-app i { width: 58px; height: 58px; font-size: 30px; }
 }

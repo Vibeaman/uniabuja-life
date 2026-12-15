@@ -433,7 +433,7 @@ function openPanel(L) {
   setDock(INTERIORS[L.actions] ? 'home' : 'map');
   $('panel-close').textContent = INTERIORS[L.actions] ? 'Exit to campus' : 'Leave';
   if (INTERIORS[L.actions]) interior = mountInterior($('panel-interior'), L.actions, {
-    onExit: closePanel, appearance: state.appearance,
+    onExit: closePanel, appearance: state.appearance, wallColor: L.color,
     onStation: s => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   });
   promptKey = '__';

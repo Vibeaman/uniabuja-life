@@ -118,6 +118,7 @@ export const ACTIONS = {
     { label: 'Cook noodles', home: true, mins: 30, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
     { label: 'Buy noodles at hostel shop', mins: 10, cost: 600, pantry: 1, msg: 'You bought a pack of noodles.' },
     { label: 'Gist with roommates', mins: 60, fx: { social: 15 }, msg: 'Your roommates had gist for days.' },
+    { label: 'Read at your reading table', home: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'Quiet hours at your reading table. A whole chapter done.' },
   ],
   cafeteria: [
     { label: 'Jollof rice & chicken', mins: 30, hours: [7, 21], cost: 1500, fx: { hunger: 50, social: 3 }, msg: 'That jollof hit different.' },
