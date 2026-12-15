@@ -6,7 +6,7 @@ import { buildItem, mat, setScreens } from './interior-furniture.js';
 import { model as roomModel } from './room-view.js';
 import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
 import { seededName, roleOf, ROLES } from './talk.js';
-import { makeCharacter, applyCharacterAppearance, animateWalk } from './character.js';
+import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit } from './character.js';
 
 export { INTERIORS, interiorStations };
 
@@ -263,9 +263,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const ch = makeCharacter({ shirt: SHIRTS[n], skin: SKINS[(i + fi) % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(n + 4) % SHIRTS.length] });
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
-      const { legL, legR, armL, armR } = ch.userData.limbs;
-      if (pose === 'sit') { legL.rotation.x = legR.rotation.x = -Math.PI / 2; armL.rotation.x = armR.rotation.x = -0.5; ch.position.y = -0.14; }
-      if (pose === 'lie') { ch.rotation.set(-Math.PI / 2, 0, 0); ch.position.set(x, 0.86, z + 0.75); }
+      if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
+      if (pose === 'lie') { ch.rotation.set(-Math.PI / 2, 0, 0); ch.position.set(x, 0.92, z + 0.72); }
       const id = `${type}:${area || ''}:${fi}:${i}`, r = roleOf(role || (type === 'lodge' ? 'neighbour' : 'student'));
       ch.userData.npc = { id, name: seededName(id), role: r, title: ROLES[r].title, floor: fi, index: i };
       g.add(ch);
