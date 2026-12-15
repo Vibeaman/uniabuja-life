@@ -92,7 +92,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, appearance, wallColor } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onActions, appearance, wallColor, fullscreen = false } = {}) {
   const plan = PLANS[type];
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -116,7 +116,16 @@ export function mountInterior(host, type, { onStation, onExit, appearance, wallC
   const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = 'You came in through the front door.';
   const floorsBar = document.createElement('div'); floorsBar.className = 'interior-stations interior-floors';
   const controls = document.createElement('div'); controls.className = 'interior-stations';
-  host.append(note, stage, status, floorsBar, controls);
+  if (fullscreen) {
+    // Full-screen mode: the 3D view fills the host and the controls float over it.
+    stage.classList.add('full');
+    const side = document.createElement('div'); side.className = 'interior-side';
+    const corner = document.createElement('div'); corner.className = 'interior-corner';
+    side.append(note, status, floorsBar, controls);
+    stage.append(side, corner);
+    host.append(stage);
+    host._corner = corner;
+  } else host.append(note, stage, status, floorsBar, controls);
 
   // ---------- scene ----------
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe6f1');
@@ -246,6 +255,8 @@ export function mountInterior(host, type, { onStation, onExit, appearance, wallC
 
   // ---------- camera ----------
   let az = 0.6, elev = 0.95, zoom = 1, top = false;
+  // Tall phone screens: turn the building a little and zoom in so it fills more of the screen.
+  if (fullscreen && innerWidth / innerHeight < 0.8) { az = 1.0; zoom = 1.15; }
   function placeCamera() {
     const e = top ? 1.45 : elev, r = 40;
     camera.position.set(Math.sin(az) * Math.cos(e) * r, Math.sin(e) * r, Math.cos(az) * Math.cos(e) * r);
@@ -263,7 +274,7 @@ export function mountInterior(host, type, { onStation, onExit, appearance, wallC
   }
   function resize() {
     const w = Math.max(240, stage.clientWidth || host.clientWidth || 400);
-    const h = Math.round(Math.min(Math.max(w * 0.68, 250), innerHeight * 0.55));
+    const h = fullscreen ? Math.max(240, stage.clientHeight || innerHeight) : Math.round(Math.min(Math.max(w * 0.68, 250), innerHeight * 0.55));
     renderer.setSize(w, h, true); placeCamera();
   }
   const ro = new ResizeObserver(resize); ro.observe(stage);
@@ -322,7 +333,11 @@ export function mountInterior(host, type, { onStation, onExit, appearance, wallC
     const b = document.createElement('button'); b.textContent = plan.floors.length > 1 && s.floor ? `${s.label} · ${plan.floors[s.floor].name.replace(' floor', '')}` : s.label;
     b.onclick = () => goStation(s); controls.append(b);
   }
-  const exit = document.createElement('button'); exit.textContent = 'Exit to campus'; exit.onclick = exitBuilding; controls.append(exit);
+  const exit = document.createElement('button'); exit.textContent = 'Exit to campus'; exit.onclick = exitBuilding;
+  if (fullscreen) {
+    exit.className = 'interior-exit'; exit.textContent = '🚪 Exit to campus'; host._corner.append(exit);
+    if (onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
+  } else controls.append(exit);
   zoomIn.onclick = () => { zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
   zoomOut.onclick = () => { zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
   turn.onclick = () => { az += Math.PI / 2; placeCamera(); };

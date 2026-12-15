@@ -396,6 +396,14 @@ function renderPanel(force = false) {
   $('panel-sub').textContent = L.blurb;
   const box = $('panel-actions');
   box.innerHTML = '';
+  $('panel').classList.toggle('at-station', !!station);
+  if (interior) {
+    const head = document.createElement('div'); head.className = 'actions-head';
+    const title = document.createElement('b'); title.textContent = station ? station.label : `${L.name} · all actions`;
+    const close = document.createElement('button'); close.className = 'actions-close'; close.textContent = '✕'; close.setAttribute('aria-label', 'Close actions');
+    close.onclick = () => { station = null; $('panel').classList.remove('show-actions'); renderPanel(true); };
+    head.append(title, close); box.append(head);
+  }
   if (station) {
     const all = document.createElement('button'); all.className = 'action'; all.textContent = `At ${station.label} · Show all building actions`;
     all.onclick = () => { station = null; renderPanel(true); }; box.append(all);
@@ -423,7 +431,7 @@ function renderPanel(force = false) {
 
 function openPanel(L) {
   stopTravel(); guideTo(null); station = null;
-  interior?.dispose(); interior = null;
+  closeInterior();
   state.here = L.id;
   $('panel-close').classList.toggle('hidden', !!state.away);
   panelOpen = true;
@@ -432,17 +440,27 @@ function openPanel(L) {
   $('panel').classList.remove('hidden');
   setDock(INTERIORS[L.actions] ? 'home' : 'map');
   $('panel-close').textContent = INTERIORS[L.actions] ? 'Exit to campus' : 'Leave';
-  if (INTERIORS[L.actions]) interior = mountInterior($('panel-interior'), L.actions, {
-    onExit: closePanel, appearance: state.appearance, wallColor: L.color,
-    onStation: s => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
-  });
+  if (INTERIORS[L.actions]) {
+    // Inside a building: the 3D interior fills the whole screen.
+    document.body.classList.add('inside'); $('panel').classList.add('interior-mode');
+    interior = mountInterior($('panel-interior'), L.actions, {
+      onExit: closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
+      onStation: s => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
+      onActions: () => { $('panel').classList.toggle('show-actions'); },
+    });
+  }
   promptKey = '__';
+}
+function closeInterior() {
+  interior?.dispose(); interior = null;
+  document.body.classList.remove('inside');
+  $('panel').classList.remove('interior-mode', 'show-actions', 'at-station');
 }
 function closePanel() {
   if (busy || state?.away) return;
   panelOpen = false;
   setDock('map');
-  interior?.dispose(); interior = null; station = null;
+  closeInterior(); station = null;
   $('panel').classList.add('hidden');
 }
 
@@ -469,7 +487,7 @@ async function doAction(a) {
 }
 
 async function collapse() {
-  stopTravel(); guideTo(null); interior?.dispose(); interior = null;
+  stopTravel(); guideTo(null); closeInterior();
   collapsing = busy = true;
   panelOpen = false;
   $('panel').classList.add('hidden');
@@ -622,7 +640,7 @@ async function rideKeke(dest) {
   const name = (A || L).name;
   if (state.money < fare) return toast(`Not enough money for the keke (${fmtMoney(fare)})`, 'bad');
   closePhone();
-  stopTravel(); interior?.dispose(); interior = null;
+  stopTravel(); closeInterior();
   guideTo(null);
   busy = true;
   fade(true, `Keke to ${name}… ${fmtMoney(fare)}`);
@@ -1055,7 +1073,7 @@ function loop() {
   }
   saveTimer += dt;
   if (saveTimer > 5) { saveTimer = 0; save(); }
-  renderer.render(scene, camera);
+  if (!interior) renderer.render(scene, camera); // the campus is hidden behind a full-screen interior
 }
 loop();
 

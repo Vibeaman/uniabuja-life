@@ -161,7 +161,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #panel { z-index: 30; background: rgba(15, 23, 34, .97); max-height: 90dvh; width: min(560px, 94vw); }
 #panel-interior:empty { display: none; }
 #interior-map { display: block; width: 100%; border-radius: 10px; cursor: pointer; touch-action: none; }
-#panel:has(#panel-interior:not(:empty)) { width: min(860px, 96vw); }
+#panel:not(.interior-mode):has(#panel-interior:not(:empty)) { width: min(860px, 96vw); }
 .interior-stage { position: relative; border-radius: 10px; overflow: hidden; background: #cfe6f1; }
 .interior-hud { position: absolute; top: 8px; right: 8px; display: flex; gap: 5px; align-items: center; }
 .interior-hud button { min-width: 36px; min-height: 36px; border: 1px solid #67827a; border-radius: 8px; background: rgba(23, 62, 50, .9); color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
@@ -238,4 +238,50 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #fde047; outline
   .interior-floor { top: 36px; font-size: 11px; }
   .ph-grid { grid-template-columns: repeat(3, 1fr); gap: 15px 10px; }
   .ph-app i { width: 58px; height: 58px; font-size: 30px; }
+}
+
+/* ---------- Full-screen building interiors ---------- */
+body.inside #minimap, body.inside #navigation-controls, body.inside #mission-chip, body.inside #online,
+body.inside #phone-btn, body.inside #guide, body.inside #prompt, body.inside #travel, body.inside #joystick, body.inside #interact-btn { display: none !important; }
+body.inside #hud { z-index: 31; }
+#panel.interior-mode { left: 0; top: 0; right: 0; bottom: 0; transform: none; width: 100vw; height: 100dvh; max-height: none; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #cfe6f1; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#panel.interior-mode #panel-interior { position: absolute; inset: 0; }
+#panel.interior-mode #panel-sub, #panel.interior-mode #panel-close { display: none; }
+#panel.interior-mode #panel-title { position: absolute; z-index: 3; top: 14px; left: 50%; transform: translateX(-50%); max-width: min(46vw, 520px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; padding: 8px 18px; border-radius: 999px; background: rgba(15, 23, 34, .88); font-size: 17px; pointer-events: none; box-shadow: 0 4px 16px #0003; }
+.interior-stage.full { position: absolute; inset: 0; border-radius: 0; }
+.interior-stage.full #interior-map { width: 100%; height: 100%; border-radius: 0; }
+.interior-stage.full .interior-hud { top: 14px; right: 14px; }
+.interior-stage.full .interior-hud button { min-width: 42px; min-height: 42px; font-size: 16px; }
+.interior-stage.full .interior-floor { top: 50px; }
+.interior-side { position: absolute; left: 14px; bottom: 14px; width: 310px; max-height: calc(100% - 300px); overflow: auto; padding: 10px 12px; border-radius: 18px; background: rgba(15, 23, 34, .9); box-shadow: 0 6px 22px #0004; }
+.interior-side .interior-stations { margin-bottom: 6px; gap: 4px; }
+.interior-side .interior-stations button { min-height: 34px; padding: 5px 9px; font-size: 12px; }
+.interior-side .interior-note { margin: 2px 0 6px; }
+.interior-corner { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
+.interior-exit, .interior-actions-btn { min-height: 48px; padding: 0 18px; border-radius: 14px; border: 0; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; box-shadow: 0 6px 18px #0004; }
+.interior-exit { background: #f8fafc; color: #14532d; }
+.interior-actions-btn { display: none; background: #166534; color: #fff; }
+#panel.interior-mode #panel-actions { position: absolute; z-index: 3; right: 14px; top: 116px; width: 340px; max-height: calc(100% - 200px); overflow: auto; padding: 8px 12px 12px; border-radius: 18px; background: rgba(15, 23, 34, .92); box-shadow: 0 6px 22px #0004; }
+#panel.interior-mode.at-station #panel-actions { outline: 2px solid #facc15; }
+.actions-head { position: sticky; top: -8px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -8px -12px 4px; padding: 10px 12px 6px; background: rgba(15, 23, 34, .98); font-size: 14px; }
+.actions-close { display: none; min-width: 36px; min-height: 36px; border: 0; border-radius: 10px; background: #334155; color: #fff; font-size: 15px; cursor: pointer; }
+@media (max-width: 900px) {
+  #panel.interior-mode #panel-actions { width: 300px; }
+  .interior-side { width: 270px; }
+}
+@media (max-width: 640px) {
+  #panel.interior-mode #panel-title { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 292px); left: 10px; transform: none; max-width: calc(100vw - 20px); font-size: 13px; padding: 6px 12px; }
+  .interior-stage.full .interior-hud { top: 10px; right: 10px; flex-direction: column; }
+  .interior-stage.full .interior-hud button { min-width: 38px; min-height: 38px; font-size: 14px; }
+  .interior-stage.full .interior-floor { position: static; font-size: 10px; padding: 3px 7px; }
+  .interior-side { left: 8px; right: 8px; width: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 80px); max-height: 150px; padding: 8px 10px; border-radius: 16px; }
+  .interior-side .interior-note:first-child { display: none; }
+  .interior-side .interior-stations { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 4px; }
+  .interior-side .interior-stations button { flex: none; }
+  .interior-corner { right: 8px; left: 8px; justify-content: space-between; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 240px); }
+  .interior-exit, .interior-actions-btn { min-height: 42px; font-size: 13px; padding: 0 14px; }
+  .interior-actions-btn { display: block; }
+  #panel.interior-mode #panel-actions { display: none; left: 8px; right: 8px; width: auto; top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 80px); max-height: 52dvh; z-index: 4; }
+  #panel.interior-mode.at-station #panel-actions, #panel.interior-mode.show-actions #panel-actions { display: block; }
+  .actions-close { display: block; }
 }
