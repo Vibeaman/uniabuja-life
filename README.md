@@ -20,6 +20,15 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 - Full-screen, detailed 3D cutaway interiors for hostels, faculties, library, cafeteria, Senate, SUG and health centre, with separate rooms, doors, windows and people. Hostels have a lobby with a shop, a common room, kitchen, toilets and showers, and upstairs bedrooms with bunk beds, reading tables, wardrobes and lockers. The library has a reading hall, bookshelves, book stacks, quiet study carrels, an e-library and a photocopy centre. Faculties, the Senate, SUG and the library have a first floor reached by the stairs (use the floor buttons or tap the stairs). Tap furniture or a room to walk there through the doorways; tapping a station such as the bunk bed, kitchen or reading table shows its actions. Drag to turn the building, zoom with scroll or ＋/−, and toggle a top view. These are stylized game rooms, not surveyed university interiors.
 - Phone (press P): gameplay map with automatic walking, a separate offline geographic reference map (OpenStreetMap-derived outlines), timetable, keke, wallet, messages and optional live presence. Real geographic reference points are not the same as the simplified 3D game coordinates.
 
+## Inside buildings
+
+- **Your own room:** furniture, wall colour and layout you choose in **Phone → My Room** appear in your real room (Room 101 upstairs in your hostel, or your room in an off-campus lodge), and update live while you're inside.
+- **Off-campus lodges:** Giri, Iddo and Gwagwalada have a "face-me-I-face-you" compound: your room, a neighbour's room, shared bathroom, kerosene kitchen, mama put, provision kiosk, public toilet, keke stand and (Gwagwalada) a market stall. Leave by keke.
+- **Every place has an inside:** the sports complex (pitch, track, stands, changing room), Main Gate (security post, POS stand, suya spot) and Keke Park (keke rank, ticket booth, waiting shed).
+- **Day, night and power cuts:** rooms follow the game clock. Most days NEPA takes light for a few hours (a fixed schedule per day): lights, TVs and campus street lamps go off and you carry a lantern.
+- **Talk to people:** tap anyone inside (or **💬 Talk to someone**) to gist and to get one small daily job from them, such as helping the porter or washing the keke.
+- **Sound:** footsteps, doors, coins and background sound for each place, generated in the browser (no audio files). Toggle with 🔊.
+
 ## Players online
 
 ```bash

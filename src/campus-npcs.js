@@ -1,0 +1,80 @@
+// Students walking between campus buildings outside.
+import { makeCharacter, animateWalk } from './character.js';
+import { makeLabel } from './world.js';
+
+const NPC_NAMES = ['Chidi', 'Aisha', 'Tunde', 'Zainab', 'Emeka', 'Fatima', 'Bola', 'Musa', 'Ngozi', 'Ibrahim', 'Kemi', 'Yusuf', 'Amaka', 'Sani', 'Hauwa', 'Segun'];
+const SHIRTS = ['#c0392b', '#2980b9', '#8e44ad', '#f39c12', '#16a085', '#d35400', '#2c3e50', '#e84393', '#00b894', '#fdcb6e', '#6c5ce7', '#e17055'];
+const SKINS = ['#8d5524', '#6b3e1f', '#a0672f', '#5a3418', '#c68642'];
+export const LINES = [
+  'Have you seen the new timetable?', 'Abeg, do you have the past questions?', 'The cafeteria jollof is on point today.',
+  'NEPA took light in our block again.', 'Are you going for the SUG meeting?', 'This lecturer no dey play with attendance o.',
+  "Let's do group study at the library later.", 'Keke fare to Gwagwalada don increase again!', 'Test is coming and I never read anything.',
+  'Football at the sports complex by 5pm?', 'Omo, sapa has finished me this week.', 'Who get carryover for GST? Na me o.',
+  'How far? Wetin dey happen for your department?', 'Our course rep don post another dues for the group chat.',
+  'No water for hostel again. I don tire.', 'You be JJC? Freshers dey always lost for this campus.',
+  'ASUU fit strike again this session, e no go surprise me.', 'Make we go chop for cafeteria, I dey hungry die.',
+  'Departmental week dinner na this Friday, you don get outfit?', 'Keke guys don increase fare to Gwagwalada again.',
+];
+
+export function createCampusNpcs(scene, world) {
+  return NPC_NAMES.map((name, i) => {
+  const mesh = makeCharacter({ shirt: SHIRTS[i % SHIRTS.length], skin: SKINS[i % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(i + 5) % SHIRTS.length] });
+  const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
+  label.position.y = 2.7;
+  mesh.add(label);
+  const loc = world.locations[i % world.locations.length];
+  mesh.position.set(loc.doorPoint.x + (Math.random() - 0.5) * 3, 0, loc.doorPoint.z + (Math.random() - 0.5) * 3);
+  scene.add(mesh);
+  return { name, mesh, label, loc, route: [], idx: 0, wait: Math.random() * 3, pause: 0, inside: false, off: (Math.random() - 0.5) * 4, phase: 0, chatCooldown: 0, speed: 2 + Math.random() * 0.8, world };
+  });
+}
+
+export function lerpAngle(a, b, t) {
+  const d = ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  return a + d * t;
+}
+
+function planRoute(n) {
+  const world = n.world, from = n.loc;
+  let to = from;
+  while (to === from) to = world.locations[Math.floor(Math.random() * world.locations.length)];
+  const o = n.off, fr = from.roadPoint, tr = to.roadPoint;
+  n.route = [
+    { x: fr.x + o, z: fr.z + o }, { x: o, z: fr.z + o }, { x: o, z: tr.z + o }, { x: tr.x + o, z: tr.z + o }, { ...to.doorPoint },
+  ];
+  n.idx = 0;
+  n.loc = to;
+}
+
+export function updateNpc(n, dt, player, camera) {
+  if (n.chatCooldown > 0) n.chatCooldown -= dt;
+  n.label.visible = n.mesh.position.distanceTo(player.position) < 18 && n.mesh.position.distanceTo(camera.position) > 6;
+  if (n.pause > 0) { n.pause -= dt; animateWalk(n.mesh, n.phase, 0); return; }
+  if (n.wait > 0) {
+    n.wait -= dt;
+    animateWalk(n.mesh, n.phase, 0);
+    if (n.wait <= 0) {
+      if (n.inside) { n.inside = false; n.mesh.visible = true; }
+      planRoute(n);
+    }
+    return;
+  }
+  const t = n.route[n.idx];
+  if (!t) { n.wait = 1; return; }
+  const p = n.mesh.position;
+  const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
+  if (d < 0.2) {
+    n.idx++;
+    if (n.idx >= n.route.length) {
+      if (Math.random() < 0.5) { n.inside = true; n.mesh.visible = false; n.wait = 6 + Math.random() * 14; }
+      else n.wait = 1 + Math.random() * 4;
+    }
+    return;
+  }
+  const step = Math.min(d, n.speed * dt);
+  p.x += (dx / d) * step;
+  p.z += (dz / d) * step;
+  n.mesh.rotation.y = lerpAngle(n.mesh.rotation.y, Math.atan2(dx, dz), 0.15);
+  n.phase += dt * n.speed * 3.2;
+  animateWalk(n.mesh, n.phase, 1);
+}

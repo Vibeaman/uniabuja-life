@@ -1,13 +1,16 @@
 // 3D cutaway interiors. Stylized game rooms, not surveyed university interiors.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLANS, INTERIORS, W, D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations } from './interior-plans.js';
-import { buildItem, mat } from './interior-furniture.js';
+import { PLANS, INTERIORS, W, D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor } from './interior-plans.js';
+import { buildItem, mat, setScreens } from './interior-furniture.js';
+import { model as roomModel } from './room-view.js';
+import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
+import { seededName, roleOf, ROLES } from './talk.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk } from './character.js';
 
 export { INTERIORS, interiorStations };
 
-const WALL_COLOURS = { hostel: '#2f6e55', faculty: '#cfdde8', library: '#e3d5bd', cafeteria: '#f0d39a', health: '#d9eef3', senate: '#e7dcc6', sug: '#cfe5cd' };
+const WALL_COLOURS = { lodge: '#d8cbb3', sports: '#d4d4d8', gate: '#e5e7eb', keke: '#e5e7eb', hostel: '#2f6e55', faculty: '#cfdde8', library: '#e3d5bd', cafeteria: '#f0d39a', health: '#d9eef3', senate: '#e7dcc6', sug: '#cfe5cd' };
 const INNER_H = 2.3, OUTER_H = 2.7, LOW_H = 0.45, SCALE = 0.72;
 const SHIRTS = ['#dc2626', '#2563eb', '#16a34a', '#f59e0b', '#7c3aed', '#0891b2', '#db2777', '#f8fafc', '#65a30d', '#ea580c'];
 const SKINS = ['#8d5524', '#5c3a1e', '#a0672f', '#6f4422', '#c68642'];
@@ -31,8 +34,20 @@ function floorTexture(kind) {
   } else if (kind === 'carpet' || kind === 'red') {
     fill(kind === 'red' ? '#8f1d2c' : '#3d5a80'); let s = 3; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.06})`; g.fillRect(r() * 128, r() * 128, 1, 1); }
+  } else if (kind === 'cement' || kind === 'asphalt' || kind === 'dirt') {
+    fill({ cement: '#b9b4ab', asphalt: '#4b5057', dirt: '#c8a979' }[kind]); let s = kind.length; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${kind === 'asphalt' ? '255,255,255' : '60,40,20'},${r() * 0.12})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2); }
+    if (kind === 'asphalt') { g.fillStyle = '#f8fafc'; g.fillRect(0, 0, 3, 128); }
+  } else if (kind === 'track') {
+    fill('#b4442f'); g.fillStyle = '#f5f5f4'; for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 2);
+  } else if (kind === 'pitch') {
+    // Drawn once for the whole pitch (no repeat): mown stripes and markings.
+    c.width = 480; c.height = 340;
+    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#4f9d43' : '#5aad4c'; g.fillRect(i * 40, 0, 40, 340); }
+    g.strokeStyle = '#f8fafc'; g.lineWidth = 4; g.strokeRect(14, 14, 452, 312); g.beginPath(); g.moveTo(240, 14); g.lineTo(240, 326); g.stroke();
+    g.beginPath(); g.arc(240, 170, 46, 0, 7); g.stroke(); g.strokeRect(14, 100, 60, 140); g.strokeRect(406, 100, 60, 140);
   } else fill('#ccc');
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = kind === 'pitch' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   texCache.set(kind, t);
   return t;
 }
@@ -92,8 +107,8 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onActions, appearance, wallColor, fullscreen = false } = {}) {
-  const plan = PLANS[type];
+export function mountInterior(host, type, { onStation, onExit, onActions, onTalk, appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+  let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
   const own = { geos: [], mats: [], texs: [] };
@@ -112,6 +127,10 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
   const turn = document.createElement('button'); turn.textContent = '⟳'; turn.setAttribute('aria-label', 'Turn the building');
   const topView = document.createElement('button'); topView.textContent = 'Top'; topView.setAttribute('aria-label', 'Toggle top-down view');
   hud.append(floorTag, zoomIn, zoomOut, turn, topView);
+  if (sound) {
+    const mute = document.createElement('button'), show = () => { mute.textContent = sound.isMuted() ? '🔇' : '🔊'; mute.setAttribute('aria-label', sound.isMuted() ? 'Turn sound on' : 'Turn sound off'); };
+    mute.onclick = () => { sound.setMuted(!sound.isMuted()); show(); }; show(); hud.append(mute);
+  }
   stage.append(canvas, hud);
   const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = 'You came in through the front door.';
   const floorsBar = document.createElement('div'); floorsBar.className = 'interior-stations interior-floors';
@@ -130,7 +149,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
   // ---------- scene ----------
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe6f1');
   const camera = new THREE.OrthographicCamera(-10, 10, 6, -6, 0.1, 200);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#6d8f5f', 1.5));
+  const hemi = new THREE.HemisphereLight('#ffffff', '#6d8f5f', 1.5); scene.add(hemi);
+  const DAY = new THREE.Color('#cfe6f1'), NIGHT = new THREE.Color('#0d1a2c');
   const sun = new THREE.DirectionalLight('#fff6e5', 1.9); sun.position.set(9, 20, 12); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 }); sun.shadow.bias = -0.0008;
   scene.add(sun, sun.target);
@@ -152,11 +172,23 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
   scene.add(mat3);
 
   const innerColour = WALL_COLOURS[type] || '#d6d3cc';
-  const outerColour = wallColor || '#efe7da';
+  const outerColour = plan.outdoor ? '#cfc6b8' : wallColor || '#efe7da';
+  const OUT_H = plan.outdoor ? 1.5 : OUTER_H;
   const capMat = mat('#3a3f44');
   const boxGeo1 = new THREE.BoxGeometry(1, 1, 1); own.geos.push(boxGeo1);
   const PROXY = new THREE.MeshBasicMaterial({ visible: false }); own.mats.push(PROXY);
 
+  const ringGeo = new THREE.RingGeometry(0.28, 0.4, 24); own.geos.push(ringGeo);
+  const bulbGeo = new THREE.SphereGeometry(0.12, 10, 8); own.geos.push(bulbGeo);
+  const bulbOff = new THREE.MeshBasicMaterial({ color: '#6b6458' }), bulbOn = new THREE.MeshBasicMaterial({ color: '#fff3c4' }); own.mats.push(bulbOff, bulbOn);
+  function addMarker(g, markers, s) {
+    const m = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.85, side: THREE.DoubleSide }); own.mats.push(ringMat);
+    const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; m.add(ring);
+    const pin = textSprite('●', { bg: 'rgba(0,0,0,0)', fg: '#22c55e', h: 0.35, size: 40 }); pin.position.y = 2.4; m.add(pin);
+    m.position.set(s.at[0], 0.04, s.at[1]); m.userData.station = s.id; m.userData.marker = { ring, ringMat, pin };
+    g.add(m); markers.set(s.id, m);
+  }
   // Exterior sides are grouped so the ones facing the camera can drop to a low cutaway.
   const sides = { front: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
   const sideOf = (p) => (p.z1 === p.z2 ? (p.z1 > 0 ? 'front' : 'back') : (p.x1 > 0 ? 'right' : 'left'));
@@ -168,7 +200,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
     // Room floors.
     for (const room of floor.rooms) {
       const [x1, z1, x2, z2] = room.rect, w = x2 - x1, d = z2 - z1;
-      const t = floorTexture(room.floor).clone(); t.repeat.set(room.floor === 'checker' ? w / 1.2 : w / 2, room.floor === 'checker' ? d / 1.2 : d / 2); t.needsUpdate = true; own.texs.push(t);
+      const t = floorTexture(room.floor).clone(); t.needsUpdate = true; own.texs.push(t);
+      if (room.floor !== 'pitch') t.repeat.set(room.floor === 'checker' ? w / 1.2 : w / 2, room.floor === 'checker' ? d / 1.2 : d / 2);
       const m = new THREE.MeshStandardMaterial({ map: t, roughness: room.floor === 'checker' || room.floor === 'blue' ? 0.45 : 0.85 }); own.mats.push(m);
       const slab = box(w, 0.08, d, m); slab.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); slab.castShadow = false; slab.userData.floorSlab = true; st.add(slab);
       if (!room.small) { const label = textSprite(room.name, { h: 0.38 }); label.position.set((x1 + x2) / 2, INNER_H + 0.55, (z1 + z2) / 2 + (d > 6 ? 0 : -0.2)); label.userData.label = true; g.add(label); }
@@ -185,30 +218,33 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
       };
       if (p.outer) {
         const side = sideOf(p);
-        if (p.door) { mk(OUTER_H - 2.15, full[side], outerColour, 2.15); } else {
-          mk(OUTER_H, full[side], outerColour); mk(LOW_H, low[side], outerColour);
-          for (let s = 1.2; s < len - 0.8; s += 3) {
+        if (p.door) { if (!plan.outdoor) mk(OUT_H - 2.15, full[side], outerColour, 2.15); } else {
+          mk(OUT_H, full[side], outerColour); mk(LOW_H, low[side], outerColour);
+          for (let s = 1.2; !plan.outdoor && s < len - 0.8; s += 3) {
             const pane = box(horiz ? 1.1 : WALL + 0.04, 0.8, horiz ? WALL + 0.04 : 1.1, '#9fd3ea', { transparent: true, opacity: 0.6, roughness: 0.1 });
             const at = (horiz ? Math.min(p.x1, p.x2) : Math.min(p.z1, p.z2)) + s + 0.55;
             pane.position.set(horiz ? at : cx, 1.55, horiz ? cz : at); pane.castShadow = false; full[side].add(pane);
             const sill = box(horiz ? 1.2 : WALL + 0.1, 0.06, horiz ? WALL + 0.1 : 1.2, '#f8fafc'); sill.position.set(pane.position.x, 1.12, pane.position.z); full[side].add(sill);
           }
         }
+      } else if (p.door && p.h) {
+        // gap in a low fence: nothing to draw
       } else if (p.door) {
         mk(INNER_H - 2.05, st, innerColour, 2.05);
         const leaf = box(0.06, 2.0, Math.min(0.85, len - 0.15), '#6b3f1d'); const hinge = horiz ? Math.min(p.x1, p.x2) + 0.05 : Math.min(p.z1, p.z2) + 0.05;
         if (horiz) { leaf.rotation.y = 0; leaf.position.set(hinge, 1.0, cz + 0.42); } else { leaf.rotation.y = Math.PI / 2; leaf.position.set(cx + 0.42, 1.0, hinge); }
         st.add(leaf);
-      } else mk(INNER_H, st, innerColour);
+      } else mk(p.h || INNER_H, st, p.h ? '#e5e7eb' : innerColour);
     }
     // Furniture.
     floor.items.forEach((it, i) => {
+      if (it[5] === 'own') return; // the player's room is built separately so it can change
       const [kind, x, z, rot = 0, sid] = it;
       const o = buildItem(kind, i + fi * 100); o.position.set(x, 0.04, z); o.rotation.y = rot * Math.PI / 180;
       st.add(o);
       if (sid) {
         // Invisible tap target: the furniture itself is merged into static batches below.
-        const f = footprint(it), hgt = kind.startsWith('stairs') ? 1.4 : kind === 'rug' ? 0.05 : 1.1;
+        const f = footprint(it), hgt = kind.startsWith('stairs') ? 1.4 : kind === 'rug' || kind === 'cone' || kind === 'ball' ? 0.3 : 1.1;
         const hit = new THREE.Mesh(boxGeo1, PROXY); hit.scale.set(f.x2 - f.x1, hgt, f.z2 - f.z1); hit.position.set(x, hgt / 2, z);
         if (sid === 'stairs') hit.userData.stairs = true; else hit.userData.station = sid;
         g.add(hit);
@@ -216,39 +252,82 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
     });
     // Station markers.
     const markers = new Map();
-    for (const s of floor.stations) {
-      const m = new THREE.Group();
-      const ringGeo = new THREE.RingGeometry(0.28, 0.4, 24); own.geos.push(ringGeo);
-      const ringMat = new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.85, side: THREE.DoubleSide }); own.mats.push(ringMat);
-      const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; m.add(ring);
-      const pin = textSprite('●', { bg: 'rgba(0,0,0,0)', fg: '#22c55e', h: 0.35, size: 40 }); pin.position.y = 2.4; m.add(pin);
-      m.position.set(s.at[0], 0.04, s.at[1]); m.userData.station = s.id; m.userData.marker = { ring, ringMat, pin };
-      g.add(m); markers.set(s.id, m);
-    }
+    for (const s of floor.stations) addMarker(g, markers, s);
     // People.
-    const people = (floor.people || []).map(([x, z, rot, pose], i) => {
+    const people = (floor.people || []).map(([x, z, rot, pose, role], i) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const ch = makeCharacter({ shirt: SHIRTS[n], skin: SKINS[(i + fi) % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(n + 4) % SHIRTS.length] });
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       const { legL, legR, armL, armR } = ch.userData.limbs;
       if (pose === 'sit') { legL.rotation.x = legR.rotation.x = -Math.PI / 2; armL.rotation.x = armR.rotation.x = -0.5; ch.position.y = -0.14; }
       if (pose === 'lie') { ch.rotation.set(-Math.PI / 2, 0, 0); ch.position.set(x, 0.86, z + 0.75); }
+      const id = `${type}:${area || ''}:${fi}:${i}`, r = roleOf(role || (type === 'lodge' ? 'neighbour' : 'student'));
+      ch.userData.npc = { id, name: seededName(id), role: r, title: ROLES[r].title, floor: fi, index: i };
       g.add(ch);
-      return { ch, x, z, rot, pose, phase: i * 1.7 };
+      return { ch, x, z, rot, pose, phase: i * 1.7, npc: ch.userData.npc };
     });
     mergeStatic(st, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
     freezeStatic(g);
     for (const p of people) p.ch.traverse((c) => { c.matrixAutoUpdate = true; });
     for (const m of markers.values()) m.traverse((c) => { c.matrixAutoUpdate = true; });
+    // Ceiling lights for each room: dark at night and during power cuts.
+    const lamps = floor.rooms.filter((r) => !r.small).slice(0, 7).map((r) => {
+      const [x1, z1, x2, z2] = r.rect, light = new THREE.PointLight('#ffd59a', 0, 9, 1.4);
+      light.position.set((x1 + x2) / 2, 2.15, (z1 + z2) / 2); g.add(light);
+      const bulb = new THREE.Mesh(bulbGeo, bulbOff); bulb.position.copy(light.position); g.add(bulb);
+      return { light, bulb };
+    });
+    const ownG = new THREE.Group(); g.add(ownG);
     scene.add(g);
-    return { g, full, low, markers, people, nav: buildNav(plan, fi) };
+    return { g, full, low, markers, people, lamps, ownG, nav: buildNav(plan, fi) };
   });
+
+  // ---------- the player's own room (rebuilt when they redecorate) ----------
+  function buildOwn(fi) {
+    const F = floors[fi], f = plan.floors[fi], ownRoom = f.rooms.find((r) => r.own);
+    if (F.ownRes) { for (const o of F.ownRes.objs) o.parent?.remove(o); F.ownRes.geos.forEach((x) => x.dispose()); F.ownRes.mats.forEach((x) => x.dispose()); }
+    const res = F.ownRes = { objs: [], geos: [], mats: [] };
+    const put = (o, parent = F.ownG) => { parent.add(o); res.objs.push(o); };
+    f.items.forEach((it, i) => {
+      if (it[5] !== 'own') return;
+      const [kind, x, z, rot = 0, sid] = it;
+      let o;
+      if (kind.startsWith('own:')) {
+        o = roomModel(furnitureById(kind.slice(4)));
+        o.traverse((c) => { if (c.isMesh) { c.castShadow = c.receiveShadow = true; res.geos.push(c.geometry); for (const m of [].concat(c.material)) res.mats.push(m); } });
+      } else o = buildItem(kind, i + fi * 100);
+      o.position.set(x, 0.04, z); o.rotation.y = rot * Math.PI / 180; put(o);
+      if (sid) {
+        const fp = footprint(it), hgt = 1.1, hit = new THREE.Mesh(boxGeo1, PROXY);
+        hit.scale.set(Math.max(0.4, fp.x2 - fp.x1), hgt, Math.max(0.4, fp.z2 - fp.z1)); hit.position.set(x, hgt / 2, z); hit.userData.station = sid; put(hit);
+      }
+    });
+    // Paint the room's walls in the colour picked in My Room.
+    if (ownRoom && room) {
+      const [x1, z1, x2, z2] = ownRoom.rect, pm = new THREE.MeshStandardMaterial({ color: PAINTS.find((w) => w.id === room.wall)?.color || '#eee2ce', roughness: 0.95 }); res.mats.push(pm);
+      const panel = (len, h, horiz, x, z, parent) => { const geo = new THREE.BoxGeometry(horiz ? len : 0.02, h, horiz ? 0.02 : len); res.geos.push(geo); const m = new THREE.Mesh(geo, pm); m.position.set(x, h / 2 + 0.04, z); m.receiveShadow = true; put(m, parent); };
+      const off = WALL / 2 + 0.012;
+      for (const p of wallPieces(f, fi === 0 ? plan.entrance : null)) {
+        if (p.door) continue;
+        const horiz = p.z1 === p.z2;
+        const [a, b] = horiz ? [Math.max(Math.min(p.x1, p.x2), x1), Math.min(Math.max(p.x1, p.x2), x2)] : [Math.max(Math.min(p.z1, p.z2), z1), Math.min(Math.max(p.z1, p.z2), z2)];
+        const edge = horiz ? (p.z1 === z1 ? 1 : p.z1 === z2 ? -1 : 0) : (p.x1 === x1 ? 1 : p.x1 === x2 ? -1 : 0);
+        if (!edge || b - a < 0.05) continue;
+        const mid = (a + b) / 2, at = (horiz ? p.z1 : p.x1) + edge * off, X = horiz ? mid : at, Z = horiz ? at : mid;
+        if (p.outer) { const side = sideOf(p); panel(b - a, OUT_H - 0.05, horiz, X, Z, F.full[side]); panel(b - a, LOW_H - 0.05, horiz, X, Z, F.low[side]); }
+        else panel(b - a, (p.h || INNER_H) - 0.05, horiz, X, Z, F.ownG);
+      }
+    }
+    for (const st of f.stations.filter((x) => x.own)) F.markers.get(st.id)?.position.set(st.at[0], 0.04, st.at[1]);
+  }
+  floors.forEach((F, fi) => { if (plan.floors[fi].rooms.some((r) => r.own)) buildOwn(fi); });
 
   // Player avatar.
   const player = makeCharacter({ shirt: appearance?.shirt || '#15803d' });
   if (appearance) applyCharacterAppearance(player, appearance);
   player.scale.setScalar(SCALE); scene.add(player);
-  const youTag = textSprite('You', { bg: 'rgba(22,101,52,.92)', h: 0.32 }); youTag.position.y = 2.25 / SCALE; player.add(youTag);
+  const youTag = textSprite('You', { bg: 'rgba(22,101,52,.92)', h: 0.32 }); youTag.position.y = 2.25 / SCALE; youTag.scale.multiplyScalar(1 / SCALE); player.add(youTag);
+  const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); lantern.position.set(0, 1.6 / SCALE, 0.3 / SCALE); player.add(lantern);
   const start = entryPoint(plan);
   const me = { x: start.x, z: start.z, floor: 0, path: [], phase: 0, after: null };
   player.position.set(me.x, 0.04, me.z); player.rotation.y = Math.PI;
@@ -280,13 +359,14 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
   const ro = new ResizeObserver(resize); ro.observe(stage);
 
   // ---------- movement ----------
-  const stationById = new Map(interiorStations(type).map((s) => [s.id, s]));
+  const stationsOf = (pl) => pl.floors.flatMap((f, floor) => f.stations.map((x) => ({ ...x, floor, floorName: f.name, approach: { x: x.at[0], z: x.at[1] } })));
+  const stationById = new Map(stationsOf(plan).map((x) => [x.id, x]));
   let selected = null;
   function setFloor(fi) {
     me.floor = fi;
     floors.forEach((f, i) => { f.g.visible = i === fi; });
     const L = landing(); me.x = fi === 0 && plan.floors.length === 1 ? me.x : L.x; me.z = fi === 0 && plan.floors.length === 1 ? me.z : L.z;
-    floorTag.textContent = plan.floors[fi].name; mat3.visible = fi === 0;
+    floorTag.textContent = plan.floors[fi].name; mat3.visible = fi === 0 && !!onExit; envT = 0;
     for (const b of floorsBar.children) b.classList.toggle('active', +b.dataset.floor === fi);
   }
   function walkTo(target, floor, after, label) {
@@ -320,6 +400,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
     return Math.atan2(cx - s.at[0], cz - s.at[1]);
   }
   function exitBuilding() {
+    if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = [...stationById.values()].find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
     if (me.floor !== 0) { walkTo(null, 0, () => exitBuilding()); status.textContent = 'Heading downstairs to the exit…'; return; }
     walkTo(entryPoint(plan), 0, () => onExit?.(), 'Walking to the front door…');
   }
@@ -333,11 +414,20 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
     const b = document.createElement('button'); b.textContent = plan.floors.length > 1 && s.floor ? `${s.label} · ${plan.floors[s.floor].name.replace(' floor', '')}` : s.label;
     b.onclick = () => goStation(s); controls.append(b);
   }
+  if (onTalk) {
+    const talk = document.createElement('button'); talk.textContent = '💬 Talk to someone';
+    talk.onclick = () => {
+      const near = floors[me.floor].people.filter((p) => p.pose !== 'lie').sort((a, b) => Math.hypot(a.ch.position.x - me.x, a.ch.position.z - me.z) - Math.hypot(b.ch.position.x - me.x, b.ch.position.z - me.z))[0];
+      if (near) talkTo(near.npc); else status.textContent = 'Nobody else is on this floor right now.';
+    };
+    controls.prepend(talk);
+  }
   const exit = document.createElement('button'); exit.textContent = 'Exit to campus'; exit.onclick = exitBuilding;
-  if (fullscreen) {
+  if (!onExit) { /* off campus: the keke is the way out */ } else if (fullscreen) {
     exit.className = 'interior-exit'; exit.textContent = '🚪 Exit to campus'; host._corner.append(exit);
     if (onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
   } else controls.append(exit);
+  if (!onExit && fullscreen && onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
   zoomIn.onclick = () => { zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
   zoomOut.onclick = () => { zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
   turn.onclick = () => { az += Math.PI / 2; placeCamera(); };
@@ -362,16 +452,17 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
     return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.parent?.userData.station) && visibleChain(h.object));
   }
   const visibleChain = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  const tagOf = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.station || p.userData.stairs || p.userData.exit || p.userData.floorSlab) return p.userData; } return {}; };
+  const tagOf = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.npc || p.userData.station || p.userData.stairs || p.userData.exit || p.userData.floorSlab) return p.userData; } return {}; };
   function firstUseful(hits) {
-    for (const x of hits) { const tg = tagOf(x.object); if (tg.station || tg.stairs || tg.exit || tg.floorSlab) return x; }
+    for (const x of hits) { const tg = tagOf(x.object); if (tg.npc || tg.station || tg.stairs || tg.exit || tg.floorSlab) return x; }
     return hits[0];
   }
-  function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
+  function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
     const hits = cast(e); if (!hits.length) return;
     const h = firstUseful(hits), t = tagOf(h.object);
     if (t.exit) return exitBuilding();
+    if (t.npc) return talkTo(t.npc);
     if (t.station && stationById.has(t.station)) return goStation(stationById.get(t.station));
     if (t.stairs) {
       const to = me.floor === 0 ? 1 : 0; selected = null;
@@ -383,14 +474,56 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
     if (Math.abs(p.x) > W / 2 || Math.abs(p.z) > D / 2) { status.textContent = 'Use the front door or “Exit to campus” to leave.'; return; }
     selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`);
   }
+  function talkTo(npc) {
+    const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P) return;
+    const pos = P.ch.position, dx = me.x - pos.x, dz = me.z - pos.z, d = Math.hypot(dx, dz) || 1;
+    const spot = { x: pos.x + (dx / d) * 0.9, z: pos.z + (dz / d) * 0.9 };
+    selected = null;
+    const greet = () => {
+      player.rotation.y = Math.atan2(pos.x - me.x, pos.z - me.z);
+      if (P.pose === 'stand') P.rot = Math.atan2(me.x - pos.x, me.z - pos.z) * 180 / Math.PI;
+      sound?.sfx?.talk(); status.textContent = `Talking to ${npc.name}, ${npc.title.toLowerCase()}.`; onTalk?.(npc);
+    };
+    if (d < 1.4) greet(); else walkTo(spot, me.floor, greet, `Walking over to ${npc.name}…`);
+  }
+  const bubbles = [];
+  function say(id, text) {
+    for (const F of floors) for (const P of F.people) if (P.npc.id === id) {
+      P.bubble?.parent?.remove(P.bubble);
+      const b = textSprite(`${P.npc.name}: “${text}”`, { bg: 'rgba(255,255,255,.95)', fg: '#111827', h: 0.36, size: 30 });
+      b.scale.multiplyScalar(1 / SCALE); b.position.y = (P.pose === 'lie' ? 1.2 : 2.85) / SCALE; P.ch.add(b); P.bubble = b; bubbles.push({ b, until: t + 6 });
+    }
+  }
   const roomAt = (p) => plan.floors[me.floor].rooms.find((r) => p.x >= r.rect[0] && p.x <= r.rect[2] && p.z >= r.rect[1] && p.z <= r.rect[3])?.name;
+
+  // ---------- day, night and power cuts ----------
+  let envT = 0, stepT = 0, lastPower = null;
+  const SOFT = new Set(['carpet', 'red', 'dirt', 'pitch', 'track']);
+  const surfaceAt = (p) => plan.floors[me.floor].rooms.find((r) => p.x >= r.rect[0] && p.x <= r.rect[2] && p.z >= r.rect[1] && p.z <= r.rect[3])?.floor;
+  const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  function applyEnv() {
+    const e = env ? env() : { minutes: 720, power: true };
+    const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
+    hemi.intensity = 0.2 + 1.3 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
+    scene.background.copy(NIGHT).lerp(DAY, day);
+    const lit = e.power ? dark : 0;
+    floors.forEach((F, i) => F.lamps.forEach((L) => { L.light.intensity = i === me.floor ? lit * 3.4 : 0; L.bulb.material = lit > 0.25 ? bulbOn : bulbOff; L.bulb.visible = dark > 0.3; }));
+    lantern.intensity = !e.power && dark > 0.3 ? 2.4 * dark : 0;
+    setScreens(e.power);
+    if (lastPower !== null && lastPower !== e.power) { status.textContent = e.power ? 'Light don come back!' : 'NEPA took light! Lights and fans are off.'; sound?.sfx?.[e.power ? 'powerOn' : 'powerOff'](); }
+    lastPower = e.power;
+    floorTag.textContent = plan.floors[me.floor].name + (e.power ? '' : ' · 🕯️ No light');
+  }
 
   // ---------- loop ----------
   let frame, last = performance.now(), disposed = false, t = 0;
   function tick(now) {
     if (disposed) return;
     const dt = Math.min((now - last) / 1000, 0.12); last = now; t += dt;
+    envT -= dt; if (envT <= 0) { envT = 0.5; applyEnv(); }
+    for (let i = bubbles.length - 1; i >= 0; i--) if (t > bubbles[i].until) { const { b } = bubbles[i]; b.parent?.remove(b); b.material.map.dispose(); b.material.dispose(); bubbles.splice(i, 1); }
     if (me.path.length) {
+      stepT -= dt; if (stepT <= 0) { stepT = 0.34; sound?.sfx?.step(SOFT.has(surfaceAt(me)) ? 'soft' : 'hard'); }
       const nx = me.path[0], dx = nx.x - me.x, dz = nx.z - me.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * 2.6);
       if (d < 0.03) { me.path.shift(); if (!me.path.length) { const a = me.after; me.after = null; a?.(); } }
       else { me.x += (dx / d) * step; me.z += (dz / d) * step; player.rotation.y = Math.atan2(dx, dz); }
@@ -413,6 +546,12 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
   resize(); frame = requestAnimationFrame(tick);
 
   return {
+    say,
+    setRoom(next) {
+      room = next; plan = planFor(type, { room, area });
+      floors.forEach((F, fi) => { if (plan.floors[fi].rooms.some((r) => r.own)) { F.nav = buildNav(plan, fi); buildOwn(fi); } });
+      for (const x of stationsOf(plan)) stationById.set(x.id, x);
+    },
     dispose() {
       disposed = true; cancelAnimationFrame(frame); ro.disconnect();
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.onwheel = null;
@@ -421,6 +560,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, appear
         if (o.userData.appearanceParts) for (const m of Object.values(o.userData.appearanceParts)) if (m instanceof THREE.Material) m.dispose();
       });
       own.geos.forEach((g) => g.dispose()); own.mats.forEach((m) => m.dispose()); own.texs.forEach((x) => x.dispose());
+      for (const F of floors) if (F.ownRes) { F.ownRes.geos.forEach((x) => x.dispose()); F.ownRes.mats.forEach((x) => x.dispose()); }
       renderer.renderLists.dispose();
       host.replaceChildren();
     },

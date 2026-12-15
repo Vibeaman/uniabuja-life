@@ -285,3 +285,6 @@ body.inside #hud { z-index: 31; }
   #panel.interior-mode.at-station #panel-actions, #panel.interior-mode.show-actions #panel-actions { display: block; }
   .actions-close { display: block; }
 }
+.interior-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #173e32; font-weight: 700; font-size: 16px; }
+#sound-btn { min-width: 42px; }
+@media (max-width: 640px) { #mobile-dock { z-index: 36; } }

@@ -1,0 +1,61 @@
+// People inside buildings: names, what they say, and the small jobs they offer.
+// Pure game logic (no DOM or 3D) so it can be tested in Node.
+
+export const NAMES = ['Chidi', 'Aisha', 'Tunde', 'Zainab', 'Emeka', 'Fatima', 'Bola', 'Musa', 'Ngozi', 'Ibrahim', 'Kemi', 'Yusuf', 'Amaka', 'Sani', 'Hauwa', 'Segun',
+  'Halima', 'Obinna', 'Funke', 'Danjuma', 'Ifeoma', 'Kabir', 'Tobi', 'Rukayya', 'Nnamdi', 'Bisi', 'Garba', 'Chiamaka', 'Femi', 'Maryam'];
+
+export const ROLES = {
+  student: { title: 'Student', lines: ['Abeg, which course you dey offer?', 'This GST lecture no be here o.', 'Light don come? I wan charge my phone.', 'Who get the past questions for test?', 'Hostel water don finish again.', 'I hear say the ASUU strike go soon finish.'] },
+  porter: { title: 'Hostel porter', lines: ['Sign the visitors book before you go up.', 'No cooking with hot plate inside room o!', 'Your parcel dey here since morning.', 'Lights out by midnight, hope you hear.'] },
+  cook: { title: 'Cook', lines: ['Food don ready, come chop.', 'Who finish my pepper?', 'Today na jollof special.', 'Make you wash plate after use o.'] },
+  lecturer: { title: 'Lecturer', lines: ['Read chapter four before Thursday.', 'Attendance is compulsory for this course.', 'My office hours are on the notice board.', 'Do not copy assignments. I will know.'] },
+  librarian: { title: 'Librarian', lines: ['Quiet, please. This is a library.', 'Return that book within two weeks.', 'The e-library password changed this morning.', 'No eating between the shelves.'] },
+  clerk: { title: 'Office staff', lines: ['Come back after lunch.', 'Bring two passport photographs.', 'The queue starts from that door.', 'Your file is with the HOD.'] },
+  nurse: { title: 'Nurse', lines: ['Drink plenty water in this heat.', 'Sleep well, you look tired.', 'Wash your hands before you eat.', 'Next patient, please.'] },
+  patient: { title: 'Patient', lines: ['Malaria no be small thing o.', 'Nurse say I go fit go home tomorrow.'] },
+  seller: { title: 'Trader', lines: ['Customer, wetin you wan buy?', 'Na fresh one, I just bring am.', 'I fit reduce small for you.', 'Come back tomorrow, more go dey.'] },
+  driver: { title: 'Keke driver', lines: ['Where you dey go? Enter make we move.', 'Fuel price don go up again o.', 'Na last seat remain, come quick.'] },
+  security: { title: 'Security', lines: ['Show your ID card, please.', 'Gate closes at ten tonight.', 'No loitering here after dark.'] },
+  coach: { title: 'Coach', lines: ['Warm up before you play!', 'We need strikers for the inter-faculty cup.', 'Three laps, no excuses.'] },
+  leader: { title: 'SUG official', lines: ['Come for the meeting on Friday.', 'We are fighting for better hostel water.', 'Vote wisely this election.'] },
+  neighbour: { title: 'Neighbour', lines: ['Abeg reduce your music small.', 'NEPA take light again, generator dey?', 'Landlord say rent go increase.'] },
+};
+
+// One small daily job per person. Money is modest so it never replaces hustles.
+const HELP = {
+  student: { label: 'Study together for 30 min', mins: 30, fx: { knowledge: 3, social: 4 }, msg: 'You compared notes. Two heads are better than one.' },
+  porter: { label: 'Help the porter sort parcels', mins: 30, earn: 400, fx: { energy: -4 }, msg: 'Parcels sorted. The porter tipped you ₦400.' },
+  cook: { label: 'Help wash the pots', mins: 30, earn: 500, fx: { energy: -5, hunger: 10 }, msg: 'Pots shining. You got ₦500 and a plate of food.' },
+  lecturer: { label: 'Ask a question after class', mins: 20, fx: { knowledge: 4 }, msg: 'The lecturer explained it again, slowly this time.' },
+  librarian: { label: 'Help shelve returned books', mins: 40, earn: 400, fx: { knowledge: 2, energy: -4 }, msg: 'Books shelved. +₦400 and you found a useful textbook.' },
+  clerk: { label: 'Help file some papers', mins: 40, earn: 500, fx: { energy: -5 }, msg: 'Files sorted. +₦500.' },
+  nurse: { label: 'Ask for health tips', mins: 15, fx: { energy: 3 }, msg: 'Drink water, sleep well, eat fruit. Noted.' },
+  patient: { label: 'Keep the patient company', mins: 20, fx: { social: 5 }, msg: 'They smiled for the first time today.' },
+  seller: { label: 'Help arrange the stall', mins: 30, earn: 300, fx: { hunger: 8, energy: -3 }, msg: 'Stall arranged. ₦300 and a small snack.' },
+  driver: { label: 'Help wash the keke', mins: 30, earn: 400, fx: { hygiene: -8, energy: -4 }, msg: 'Keke clean. +₦400.' },
+  security: { label: 'Help direct visitors', mins: 30, earn: 300, fx: { social: 3, energy: -3 }, msg: 'Visitors sorted. +₦300.' },
+  coach: { label: 'Help set out the cones', mins: 20, fx: { social: 4, energy: -3 }, msg: 'The coach noticed you. Maybe a spot on the team?' },
+  leader: { label: 'Help paste election posters', mins: 30, earn: 400, fx: { social: 6, energy: -4 }, msg: 'Posters up all over. +₦400.' },
+  neighbour: { label: 'Help carry water up', mins: 20, earn: 200, fx: { energy: -4, social: 3 }, msg: 'Two jerrycans later, +₦200 and a happy neighbour.' },
+};
+
+export function seededName(key) {
+  let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return NAMES[h % NAMES.length];
+}
+export const roleOf = (r) => (ROLES[r] ? r : 'student');
+export function lineFor(role, n = Math.random()) { const L = ROLES[roleOf(role)].lines; return L[Math.floor(n * L.length) % L.length]; }
+
+function today(s) { if (!s.helped || s.helped.day !== s.day) s.helped = { day: s.day, ids: [] }; return s.helped.ids; }
+export const doneToday = (s, id) => today(s).includes(id);
+export function markDone(s, id) { const ids = today(s); if (!ids.includes(id)) ids.push(id); }
+
+// The actions offered when you talk to someone. `id` is unique per person and place.
+export function talkActions(npc, line) {
+  const role = roleOf(npc.role), help = HELP[role];
+  return [
+    { label: `Gist with ${npc.name}`, mins: 15, fx: { social: 6 }, msg: `${npc.name}: "${line}" (+6 Social)`, chat: true, onceId: `gist:${npc.id}`,
+      cond: (s) => !doneToday(s, `gist:${npc.id}`), condMsg: () => `You already gisted with ${npc.name} today.` },
+    { ...help, onceId: `help:${npc.id}`, cond: (s) => !doneToday(s, `help:${npc.id}`), condMsg: () => `${npc.name} has nothing else for you today.` },
+  ];
+}

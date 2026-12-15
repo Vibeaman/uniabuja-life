@@ -1,14 +1,19 @@
 import * as THREE from 'three';
 import { createNavigator } from './navigation.js';
-import { mountInterior, INTERIORS } from './interiors.js';
+import { PLANS } from './interior-plans.js';
+import * as audio from './audio.js';
+import { talkActions, lineFor, markDone } from './talk.js';
 import { buildWorld, makeLabel } from './world.js';
+import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js';
+import { drawMinimap as paintMinimap, mapColor } from './minimap.js';
+import { updateLighting as paintSky } from './sky.js';
+import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
 import { OUTFITS, HAIRSTYLES, SKIN_TONES, ensureWardrobe, changeAppearance, outfitById } from './wardrobe.js';
 import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
-import { mapPanel } from './geography.js';
-import { ACTIONS, newState, advance, perform, actionStatus, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp } from './game.js';
+import { ACTIONS, newState, advance, perform, actionStatus, powerOn, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp } from './game.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
@@ -61,80 +66,7 @@ player.rotation.y = Math.PI;
 scene.add(player);
 let playerLabel = null;
 
-const NPC_NAMES = ['Chidi', 'Aisha', 'Tunde', 'Zainab', 'Emeka', 'Fatima', 'Bola', 'Musa', 'Ngozi', 'Ibrahim', 'Kemi', 'Yusuf', 'Amaka', 'Sani', 'Hauwa', 'Segun'];
-const SHIRTS = ['#c0392b', '#2980b9', '#8e44ad', '#f39c12', '#16a085', '#d35400', '#2c3e50', '#e84393', '#00b894', '#fdcb6e', '#6c5ce7', '#e17055'];
-const SKINS = ['#8d5524', '#6b3e1f', '#a0672f', '#5a3418', '#c68642'];
-const LINES = [
-  'Have you seen the new timetable?', 'Abeg, do you have the past questions?', 'The cafeteria jollof is on point today.',
-  'NEPA took light in our block again.', 'Are you going for the SUG meeting?', 'This lecturer no dey play with attendance o.',
-  "Let's do group study at the library later.", 'Keke fare to Gwagwalada don increase again!', 'Test is coming and I never read anything.',
-  'Football at the sports complex by 5pm?', 'Omo, sapa has finished me this week.', 'Who get carryover for GST? Na me o.',
-  'How far? Wetin dey happen for your department?', 'Our course rep don post another dues for the group chat.',
-  'No water for hostel again. I don tire.', 'You be JJC? Freshers dey always lost for this campus.',
-  'ASUU fit strike again this session, e no go surprise me.', 'Make we go chop for cafeteria, I dey hungry die.',
-  'Departmental week dinner na this Friday, you don get outfit?', 'Keke guys don increase fare to Gwagwalada again.',
-];
-
-const npcs = NPC_NAMES.map((name, i) => {
-  const mesh = makeCharacter({ shirt: SHIRTS[i % SHIRTS.length], skin: SKINS[i % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(i + 5) % SHIRTS.length] });
-  const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
-  label.position.y = 2.7;
-  mesh.add(label);
-  const loc = world.locations[i % world.locations.length];
-  mesh.position.set(loc.doorPoint.x + (Math.random() - 0.5) * 3, 0, loc.doorPoint.z + (Math.random() - 0.5) * 3);
-  scene.add(mesh);
-  return { name, mesh, label, loc, route: [], idx: 0, wait: Math.random() * 3, pause: 0, inside: false, off: (Math.random() - 0.5) * 4, phase: 0, chatCooldown: 0, speed: 2 + Math.random() * 0.8 };
-});
-
-function lerpAngle(a, b, t) {
-  const d = ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
-  return a + d * t;
-}
-
-function planRoute(n) {
-  const from = n.loc;
-  let to = from;
-  while (to === from) to = world.locations[Math.floor(Math.random() * world.locations.length)];
-  const o = n.off, fr = from.roadPoint, tr = to.roadPoint;
-  n.route = [
-    { x: fr.x + o, z: fr.z + o }, { x: o, z: fr.z + o }, { x: o, z: tr.z + o }, { x: tr.x + o, z: tr.z + o }, { ...to.doorPoint },
-  ];
-  n.idx = 0;
-  n.loc = to;
-}
-
-function updateNpc(n, dt) {
-  if (n.chatCooldown > 0) n.chatCooldown -= dt;
-  n.label.visible = n.mesh.position.distanceTo(player.position) < 18 && n.mesh.position.distanceTo(camera.position) > 6;
-  if (n.pause > 0) { n.pause -= dt; animateWalk(n.mesh, n.phase, 0); return; }
-  if (n.wait > 0) {
-    n.wait -= dt;
-    animateWalk(n.mesh, n.phase, 0);
-    if (n.wait <= 0) {
-      if (n.inside) { n.inside = false; n.mesh.visible = true; }
-      planRoute(n);
-    }
-    return;
-  }
-  const t = n.route[n.idx];
-  if (!t) { n.wait = 1; return; }
-  const p = n.mesh.position;
-  const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
-  if (d < 0.2) {
-    n.idx++;
-    if (n.idx >= n.route.length) {
-      if (Math.random() < 0.5) { n.inside = true; n.mesh.visible = false; n.wait = 6 + Math.random() * 14; }
-      else n.wait = 1 + Math.random() * 4;
-    }
-    return;
-  }
-  const step = Math.min(d, n.speed * dt);
-  p.x += (dx / d) * step;
-  p.z += (dz / d) * step;
-  n.mesh.rotation.y = lerpAngle(n.mesh.rotation.y, Math.atan2(dx, dz), 0.15);
-  n.phase += dt * n.speed * 3.2;
-  animateWalk(n.mesh, n.phase, 1);
-}
+const npcs = createCampusNpcs(scene, world);
 
 // ---------- input ----------
 const keys = new Set();
@@ -331,7 +263,9 @@ function updatePlayer(dt) {
     p.z += mz * speed * dt;
     resolve(p);
     player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(mx, mz), 0.2);
+    const prevStep = Math.floor(walkPhase / Math.PI);
     walkPhase += dt * speed * 2.2;
+    if (Math.floor(walkPhase / Math.PI) !== prevStep) audio.sfx.step('soft');
     animateWalk(player, walkPhase, Math.min(1, mag));
   } else animateWalk(player, walkPhase, 0);
 }
@@ -383,11 +317,19 @@ function describe(a) {
   return parts.join(' · ');
 }
 
-let panelSig = '', interior = null, station = null;
+let panelSig = '', interior = null, station = null, mountToken = 0;
+// Which 3D interior a place uses: off-campus areas share the lodge compound.
+const interiorType = (L) => (L?.actions?.startsWith('area-') ? 'lodge' : L?.actions);
+const hasInterior = (L) => !!PLANS[interiorType(L)];
+// The interior code is loaded the first time you walk into a building, not at start-up.
+let interiorsModule = null;
+const loadInteriors = () => (interiorsModule ??= import('./interiors.js'));
+const SOUND = { sfx: audio.sfx, isMuted: audio.isMuted, setMuted: (m) => { audio.setMuted(m); renderSoundBtn(); } };
 function renderPanel(force = false) {
   if (!panelOpen) return;
   const L = panelLoc;
-  const list = [...storyActions(state, L.id), ...ACTIONS[L.actions]];
+  const extra = station?.extra || [];
+  const list = [...extra, ...storyActions(state, L.id), ...ACTIONS[L.actions]];
   const statuses = list.map((a) => actionStatus(state, a));
   const sig = statuses.map((s) => s.ok + (s.reason || '')).join('|') + state.pantry + (state.story ? state.story.id + state.story.step : '');
   if (!force && sig === panelSig) return;
@@ -419,10 +361,10 @@ function renderPanel(force = false) {
     small.textContent = st.ok ? describe(a) : st.reason;
     b.append(strong, small);
     b.onclick = () => doAction(a);
-    if (station && !new RegExp(station.pattern, 'i').test(a.label) && a.storyOpt === undefined) b.classList.add('hidden');
+    if (station && !extra.includes(a) && (extra.length || !new RegExp(station.pattern, 'i').test(a.label)) && a.storyOpt === undefined) b.classList.add('hidden');
     box.appendChild(b);
   });
-  if (L.id === state.residence) {
+  if (L.id === state.residence && !extra.length) {
     const b = document.createElement('button');
     b.className = 'action room-action'; b.textContent = 'Decorate my room';
     b.onclick = () => openPhone('room'); box.appendChild(b);
@@ -438,21 +380,39 @@ function openPanel(L) {
   panelLoc = L;
   renderPanel(true);
   $('panel').classList.remove('hidden');
-  setDock(INTERIORS[L.actions] ? 'home' : 'map');
-  $('panel-close').textContent = INTERIORS[L.actions] ? 'Exit to campus' : 'Leave';
-  if (INTERIORS[L.actions]) {
+  setDock(hasInterior(L) ? 'home' : 'map');
+  $('panel-close').textContent = hasInterior(L) ? 'Exit to campus' : 'Leave';
+  if (hasInterior(L)) {
     // Inside a building: the 3D interior fills the whole screen.
+    const type = interiorType(L), token = ++mountToken, home = L.id === state.residence;
     document.body.classList.add('inside'); $('panel').classList.add('interior-mode');
-    interior = mountInterior($('panel-interior'), L.actions, {
-      onExit: closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
-      onStation: s => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
-      onActions: () => { $('panel').classList.toggle('show-actions'); },
-    });
+    $('panel-interior').innerHTML = '<p class="interior-loading">Opening the door…</p>';
+    audio.sfx.door(); audio.ambience(audio.BED_FOR[type]);
+    loadInteriors().then(({ mountInterior }) => {
+      if (token !== mountToken || !panelOpen || panelLoc !== L) return;
+      interior = mountInterior($('panel-interior'), type, {
+        onExit: state.away ? null : closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
+        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND,
+        env: () => ({ minutes: state.minutes, power: powerOn(state) }),
+        onStation: (s) => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
+        onActions: () => { $('panel').classList.toggle('show-actions'); },
+        onTalk: (npc) => {
+          if (!panelOpen || busy) return;
+          const line = lineFor(npc.role);
+          interior?.say(npc.id, line);
+          station = { label: `${npc.name} · ${npc.title}`, pattern: '(?!)', extra: talkActions(npc, line) };
+          renderPanel(true); $('panel-actions').scrollTop = 0;
+        },
+      });
+    }).catch(() => { $('panel-interior').innerHTML = '<p class="interior-loading">Could not load the inside of this building. Check your connection and try again.</p>'; });
   }
   promptKey = '__';
 }
 function closeInterior() {
+  mountToken++;
   interior?.dispose(); interior = null;
+  $('panel-interior').replaceChildren();
+  if (state && !state.away) audio.ambience('campus');
   document.body.classList.remove('inside');
   $('panel').classList.remove('interior-mode', 'show-actions', 'at-station');
 }
@@ -472,7 +432,8 @@ async function doAction(a) {
   fade(true, `${a.label}…`);
   await sleep(850);
   const res = perform(state, a, notify);
-  if (state.money !== before) logTx(a.label, state.money - before);
+  if (state.money !== before) { logTx(a.label, state.money - before); audio.sfx[state.money > before ? 'coin' : 'spend'](); }
+  if (res.kind === 'bad') audio.sfx.bad(); else audio.sfx.done();
   renderHud();
   renderPanel(true);
   await sleep(200);
@@ -481,6 +442,8 @@ async function doAction(a) {
   busy = false;
   if (state.day * 1440 + state.minutes > t0) {
     applyRewards(track(state, { type: 'action', ...a, here }));
+    if (a.onceId) markDone(state, a.onceId);
+    if (a.chat) applyRewards(track(state, { type: 'chat' }));
     if (a.storyOpt !== undefined) { applyRewards(storyAdvance(state, a.storyOpt)); renderPanel(true); }
   }
   save();
@@ -518,83 +481,14 @@ function checkVitals() {
 }
 
 // ---------- HUD ----------
-const NEEDS = [['energy', 'Energy', '#facc15'], ['hunger', 'Food', '#fb923c'], ['social', 'Social', '#34d399'], ['hygiene', 'Hygiene', '#38bdf8'], ['bladder', 'Bladder', '#c084fc'], ['knowledge', 'Test prep', '#60a5fa']];
-$('needs').innerHTML =
-  NEEDS.map(([k, label, col]) => `<div class="need"><span class="dot" style="background:${col}"></span><span class="lbl">${label}</span><div class="bar"><div class="fill" id="f-${k}" style="background:${col}"></div></div><span class="val" id="v-${k}"></span></div>`).join('') +
-  '<div id="gpa-row"><span id="gpa"></span><span id="pantry"></span></div><div id="exam-badge" class="hidden"></div>';
-
-function renderHud() {
-  if (!state) return;
-  $('clock').textContent = `Day ${state.day} · ${DAY_NAMES[(state.day - 1) % 7]} ${fmtTime(state.minutes)}`;
-  $('money').textContent = fmtMoney(state.money);
-  for (const [k] of NEEDS) {
-    const v = Math.round(state[k]);
-    $(`f-${k}`).style.width = `${v}%`;
-    $(`v-${k}`).textContent = v;
-  }
-  const g = gpa(state);
-  $('gpa').textContent = `CGPA ${g === null ? '—' : g.toFixed(2)}`;
-  $('pantry').textContent = `Noodles: ${state.pantry}`;
-  const badge = $('exam-badge');
-  if (isExamDay(state) && !state.examDone) { badge.textContent = 'TEST DAY · any faculty 09:00–15:00'; badge.classList.remove('hidden'); }
-  else if ((state.day + 1) % 5 === 0) { badge.textContent = 'Test tomorrow'; badge.style.background = '#b45309'; badge.classList.remove('hidden'); }
-  else badge.classList.add('hidden');
-  if (isExamDay(state)) badge.style.background = '#e63946';
-}
+buildHud();
+function renderHud() { paintHud(state); }
 
 const mm = $('minimap'), mctx = mm.getContext('2d');
-const mapColor = (L) => (L.kind === 'gate' ? '#f8fafc' : `#${new THREE.Color(L.roof).getHexString()}`);
-function drawMinimap() {
-  const W = mm.width, S = W / 226, O = 113;
-  const X = (x) => (x + O) * S, Z = (z) => (z + O) * S;
-  mctx.fillStyle = '#5d8a3a'; mctx.fillRect(0, 0, W, W);
-  mctx.fillStyle = '#3a3d42';
-  mctx.fillRect(X(-4), Z(-100), 8 * S, 203 * S);
-  for (const rz of [35, -10, -55]) mctx.fillRect(X(-92), Z(rz - 4), 184 * S, 8 * S);
-  mctx.fillRect(0, Z(99), W, 8 * S);
-  for (const L of world.locations) {
-    mctx.fillStyle = mapColor(L);
-    mctx.fillRect(X(L.x - L.w / 2), Z(L.z - L.d / 2), Math.max(2, L.w * S), Math.max(2, L.d * S));
-    mctx.fillStyle = '#facc15';
-    mctx.fillRect(X(L.doorPoint.x) - 1.5, Z(L.doorPoint.z) - 1.5, 3, 3);
-  }
-  mctx.fillStyle = '#fff';
-  for (const n of npcs) if (n.mesh.visible) mctx.fillRect(X(n.mesh.position.x) - 1, Z(n.mesh.position.z) - 1, 2.5, 2.5);
-  mctx.save();
-  mctx.translate(X(player.position.x), Z(player.position.z));
-  mctx.rotate(-player.rotation.y);
-  mctx.fillStyle = '#ef4444'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5;
-  mctx.beginPath(); mctx.moveTo(0, 7); mctx.lineTo(-5, -5); mctx.lineTo(5, -5); mctx.closePath(); mctx.fill(); mctx.stroke();
-  mctx.restore();
-}
+function drawMinimap() { paintMinimap(mm, mctx, world, npcs, player); }
 
 // ---------- lighting ----------
-const SKY = [[0, '#0b1026'], [5, '#0b1026'], [6.3, '#f4a261'], [8, '#8ecae6'], [17, '#8ecae6'], [18.6, '#f28c5b'], [20, '#0b1026'], [24, '#0b1026']].map(([h, c]) => [h, new THREE.Color(c)]);
-const skyCol = new THREE.Color();
-const sunDir = new THREE.Vector3();
-function updateLighting(h) {
-  for (let i = 0; i < SKY.length - 1; i++) {
-    const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1];
-    if (h >= h0 && h <= h1) { skyCol.copy(c0).lerp(c1, (h - h0) / (h1 - h0)); break; }
-  }
-  scene.background = skyCol;
-  scene.fog.color.copy(skyCol);
-  const t = ((h - 6) / 12) * Math.PI, el = Math.sin(t);
-  const day = clamp(el * 1.6, 0, 1);
-  hemi.intensity = 0.35 + 0.65 * day;
-  if (el > 0) {
-    sun.intensity = 2.2 * clamp(el * 1.5, 0, 1);
-    sun.color.set(el < 0.25 ? 0xffc38a : 0xffffff);
-    sunDir.set(Math.cos(t), Math.max(el, 0.15), 0.45).normalize();
-  } else {
-    sun.intensity = 0.3;
-    sun.color.set(0x8fa8ff);
-    sunDir.set(0.3, 1, 0.5).normalize();
-  }
-  sun.position.copy(player.position).addScaledVector(sunDir, 110);
-  sun.target.position.copy(player.position);
-  world.lampMat.emissiveIntensity = day < 0.3 ? 3 : 0;
-}
+function updateLighting(h) { paintSky({ scene, hemi, sun, world }, h, player.position, state ? powerOn(state) : true); }
 
 const camTarget = new THREE.Vector3(), camDesired = new THREE.Vector3();
 function updateCamera(snap = false) {
@@ -701,6 +595,9 @@ function atOwnHome() {
   const home = locById(state.residence);
   return !!home && Math.hypot(player.position.x - home.doorPoint.x, player.position.z - home.doorPoint.z) < 3.2;
 }
+// The geographic map data is large, so it loads only when that tab is first opened.
+let geoMap = null, geoLoading = null;
+function loadGeo() { geoLoading ??= import('./geography.js').then((m) => { geoMap = m; if (phoneApp === 'map' && mapTab === 'geographic') renderPhone(); }); return geoLoading; }
 let phoneApp = null, mapTab = 'campus', geoView = 'region', geoPlace = 'main', renderedPhoneKey = '';
 function togglePhone() { phoneApp ? closePhone() : openPhone(); }
 function openPhone(app = 'home') {
@@ -713,7 +610,7 @@ function openPhone(app = 'home') {
   renderPhone();
   $('phone-screen').scrollTop = 0;
 }
-function closePhone() { phoneApp = null; $('phone').classList.add('hidden'); setDock(panelOpen && INTERIORS[panelLoc?.actions] ? 'home' : 'map'); }
+function closePhone() { phoneApp = null; $('phone').classList.add('hidden'); setDock(panelOpen && hasInterior(panelLoc) ? 'home' : 'map'); }
 function renderPhone() {
   $('phone').classList.toggle('app-home', phoneApp === 'home');
   const scr = $('phone-screen');
@@ -828,7 +725,7 @@ function renderPhone() {
     h = head('Map') + `<div class="ph-tabs"><button data-tab="campus" class="${mapTab === 'campus' ? 'on' : ''}">Walk here</button><button data-tab="geographic" class="${mapTab === 'geographic' ? 'on' : ''}">Geographic map</button></div>` +
       (mapTab === 'campus'
         ? '<canvas id="ph-map" width="520" height="600" aria-label="Tap the gameplay map to walk to a spot or building entrance"></canvas><p class="ph-sub">Tap a building to walk to its entrance, or tap an open spot. Yellow = entrances / route. Red = you. Simplified game layout, not geographic coordinates.</p><div id="map-destinations"></div>'
-        : mapPanel(geoView, geoPlace, state, AREAS));
+        : geoMap ? geoMap.mapPanel(geoView, geoPlace, state, AREAS) : (loadGeo(), '<p class="ph-sub">Loading the geographic map…</p>'));
   }
   scr.innerHTML = h;
   const renderKey = phoneApp + (phoneApp === 'map' ? ':' + mapTab : '');
@@ -898,7 +795,7 @@ $('phone-screen').addEventListener('click', (e) => {
     if (!res.ok) return toast(res.msg, 'bad');
     if (res.cost) logTx(`Room: ${furnitureById(id).name}`, -res.cost);
     renderHud(); renderPhone(); renderPanel(true); save();
-    if (res.changed) toast(res.msg, 'good');
+    if (res.changed) { toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); }
   }
   else if (b.dataset.outfit || b.dataset.hair || b.dataset.skin) {
     const category = b.dataset.outfit ? 'outfit' : b.dataset.hair ? 'hair' : 'skin';
@@ -999,6 +896,8 @@ function startGame(s, pos, rot) {
   renderHud();
   $('phone-btn').classList.remove('hidden');
   $('online').classList.remove('hidden');
+  audio.ambience('campus');
+  setTimeout(loadInteriors, 4000); // fetch the interiors in the background so the first door opens fast
   pingPresence();
   player.visible = !state.away;
   if (state.away) openArea(state.away);
@@ -1006,6 +905,14 @@ function startGame(s, pos, rot) {
   setTimeout(() => toast('Tap a spot to walk there automatically. Open Map for any destination. At a yellow entrance, tap Enter to explore inside.'), 1200);
   setTimeout(() => toast('Your first test is on Day 5. Study at the library and attend lectures!'), 2600);
 }
+
+// Sound: browsers allow audio only after a tap, so unlock on the first one.
+addEventListener('pointerdown', audio.unlock); addEventListener('keydown', audio.unlock);
+document.addEventListener('click', (e) => { if (e.target.closest('button')) audio.sfx.click(); });
+const soundBtn = document.createElement('button'); soundBtn.id = 'sound-btn';
+function renderSoundBtn() { soundBtn.textContent = audio.isMuted() ? '🔇' : '🔊'; soundBtn.setAttribute('aria-label', audio.isMuted() ? 'Turn sound on' : 'Turn sound off'); }
+soundBtn.onclick = () => { audio.setMuted(!audio.isMuted()); renderSoundBtn(); };
+renderSoundBtn(); $('navigation-controls').append(soundBtn);
 
 const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
 if (saved?.state) {
@@ -1037,7 +944,7 @@ addEventListener('resize', () => {
 });
 
 const timer = new THREE.Timer();
-let hudTimer = 0, saveTimer = 0, introSpin = 0;
+let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null;
 updateCamera(true);
 function loop() {
   requestAnimationFrame(loop);
@@ -1055,7 +962,7 @@ function loop() {
     cam.pitch = 0.32;
     cam.dist = 26;
   }
-  for (const n of npcs) updateNpc(n, dt);
+  for (const n of npcs) updateNpc(n, dt, player, camera);
   const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.08;
   for (const r of world.rings) r.scale.setScalar(pulse);
   for (const l of world.labels) {
@@ -1067,6 +974,9 @@ function loop() {
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
     hudTimer = 0; renderHud(); renderPanel(); drawMinimap();
+    const power = powerOn(state);
+    if (lastPower !== null && power !== lastPower) toast(power ? 'Light don come back! ⚡' : 'NEPA took light! No power for a few hours.', power ? 'good' : 'warn');
+    lastPower = power;
     applyRewards(ensureDay(state));
     renderMissionChip();
     if (phoneApp) { $('phone-time').textContent = fmtTime(state.minutes); if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(); }

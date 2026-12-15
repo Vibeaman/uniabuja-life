@@ -167,6 +167,7 @@ const AREA_ACTIONS = [
   { label: 'Use a public toilet', mins: 10, cost: 50, fx: { bladder: 100, hygiene: -3 }, msg: 'Paid ₦50 at the public convenience.' },
   { label: 'Sleep at your lodge (8h)', mins: 480, sleep: true, nepa: true, home: true, fx: { energy: 75 } },
   { label: 'Cook noodles at your lodge', mins: 30, home: true, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
+  { label: 'Read at your reading table', home: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
   { label: 'Eat at a mama put', mins: 30, hours: [7, 22], cost: 700, fx: { hunger: 40, social: 3 }, msg: 'Cheap and filling.' },
   { label: 'Buy foodstuff (3 packs of noodles)', mins: 30, hours: [7, 20], cost: 1800, pantry: 3, msg: 'Foodstuff secured.' },
   { label: 'Hang out with friends', mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5 }, msg: 'Good vibes off campus.' },
@@ -176,6 +177,16 @@ const GWAGS = [
   { label: 'Market run (4 packs of noodles)', mins: 90, hours: [6, 20], cost: 2400, pantry: 4, msg: 'Market run done.' },
 ];
 for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), { label: 'Keke back to campus', mins: A.mins, cost: A.fare, ride: 'keke' }];
+
+// NEPA schedule: on most days the light goes off for a few hours. Same answer for the
+// same day and time, so every screen agrees.
+export function powerOn(s) {
+  let x = (Math.imul(s.day + 7, 2654435761) >>> 0) || 1;
+  const r = () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 4294967296);
+  if (r() < 0.3) return true;
+  const start = 9 + Math.floor(r() * 12), end = start + 2 + Math.floor(r() * 3), h = s.minutes / 60;
+  return !((h >= start && h < end) || (end > 24 && h < end - 24));
+}
 
 export function actionStatus(s, a) {
   const h = s.minutes / 60;

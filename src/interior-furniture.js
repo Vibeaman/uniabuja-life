@@ -206,6 +206,61 @@ const B = {
     for (const x of [-0.6, 0.6]) { k.cyl(0.01, 0.4, x, 1.0, 0.1, BLACK); k.cyl(0.04, 0.12, x, 1.25, 0.1, '#475569'); chairAt(k, x, 0.55, 1, BLACK, BLACK); }
     k.box(0.5, 0.3, 0.04, 0, 1.1, -0.45, BLACK); k.box(0.3, 0.12, 0.02, 0, 1.6, -0.48, '#dc2626', { emissive: '#dc2626', emissiveIntensity: 0.8 });
   },
+  kerosene(k) {
+    k.box(1.2, 0.05, 0.6, 0, 0.7, 0, LIGHTWOOD); legs(k, 1.2, 0.6, 0.7, DARKWOOD);
+    k.cyl(0.16, 0.14, -0.25, 0.79, 0, '#1d4ed8'); k.cyl(0.13, 0.05, -0.25, 0.9, 0, '#27272a'); k.cyl(0.17, 0.2, -0.25, 1.03, 0, '#a1a1aa', 0.15);
+    k.cyl(0.12, 0.18, 0.3, 0.82, 0.05, '#dc2626', 0.1); k.box(0.25, 0.3, 0.18, 0.35, 0.87, -0.15, '#eab308');
+  },
+  drum(k) { k.cyl(0.33, 0.9, 0, 0.45, 0, '#1d4ed8', 0.33, 16); for (const y of [0.2, 0.7]) k.cyl(0.335, 0.04, 0, y, 0, '#1e3a8a', 0.335, 16); k.cyl(0.3, 0.02, 0, 0.91, 0, '#38bdf8'); },
+  stall(k) {
+    // Mama put: food pots on a table under an umbrella, seller behind (+z side is the back).
+    k.box(2.4, 0.05, 1.0, 0, 0.8, 0, LIGHTWOOD); legs(k, 2.3, 0.9, 0.8, DARKWOOD); k.box(2.4, 0.7, 0.03, 0, 0.45, -0.5, '#b45309');
+    for (const [x, c] of [[-0.8, '#ea580c'], [-0.25, '#fef3c7'], [0.3, '#7c2d12'], [0.85, '#166534']]) { k.cyl(0.24, 0.3, x, 0.98, 0.1, '#71717a', 0.2); k.cyl(0.22, 0.02, x, 1.13, 0.1, c); }
+    k.box(0.25, 0.04, 0.3, -0.6, 0.84, -0.3, WHITE); k.box(0.25, 0.04, 0.3, 0.6, 0.84, -0.3, WHITE);
+    k.cyl(0.03, 2.3, 0, 1.15, 0.3, METAL); k.cyl(1.25, 0.25, 0, 2.35, 0.3, '#dc2626', 0.05, 8); k.cyl(0.9, 0.26, 0, 2.36, 0.3, '#facc15', 0.05, 8);
+    k.box(0.5, 0.3, 0.02, 0, 0.6, -0.52, WHITE);
+  },
+  kiosk(k) {
+    k.box(2.4, 2.2, 1.4, 0, 1.1, 0, '#0e7490'); k.box(1.8, 0.8, 0.05, 0, 1.4, -0.7, '#0f172a'); k.box(2.0, 0.06, 0.3, 0, 1.0, -0.82, LIGHTWOOD);
+    for (let i = 0; i < 6; i++) k.box(0.2, 0.25, 0.15, -0.7 + i * 0.28, 1.2, -0.6, BOOKS[i]);
+    k.box(2.4, 0.35, 0.05, 0, 2.05, -0.72, '#facc15'); k.box(1.4, 0.12, 0.01, 0, 2.05, -0.75, '#b91c1c'); k.box(2.6, 0.06, 1.0, 0, 2.25, -0.9, '#334155');
+  },
+  mstall(k) {
+    k.box(2.2, 0.05, 1.1, 0, 0.75, 0, LIGHTWOOD); legs(k, 2.1, 1.0, 0.75, DARKWOOD);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) { const c = ['#dc2626', '#16a34a', '#f59e0b', '#7c2d12', '#facc15'][(i + j) % 5]; for (let m = 0; m < 3; m++) k.ball(0.07, -0.85 + i * 0.42 + (m - 1) * 0.07, 0.84 + (m === 1 ? 0.06 : 0), -0.2 + j * 0.4, c); }
+    k.box(0.4, 0.3, 0.3, 0.9, 0.95, 0.35, '#a16207');
+    for (const x of [-1.05, 1.05]) k.box(0.05, 1.5, 0.05, x, 1.5, 0.5, DARKWOOD); k.box(2.3, 0.04, 1.3, 0, 2.25, 0.1, '#1d4ed8');
+  },
+  booth(k) { k.box(1.2, 2.2, 1.2, 0, 1.1, 0, '#0f766e'); k.box(0.7, 1.9, 0.03, 0, 1.0, 0.6, '#134e4a'); k.box(0.7, 0.25, 0.02, 0, 2.0, 0.62, WHITE); k.box(0.06, 0.06, 0.04, 0.25, 1.0, 0.63, '#facc15'); k.box(0.5, 0.15, 0.02, 0, 1.6, 0.63, '#ef4444'); },
+  keke(k) {
+    // Tricycle taxi (keke napep), nose towards +z.
+    const y = '#facc15', g = '#15803d';
+    k.box(1.2, 0.35, 1.7, 0, 0.45, -0.15, y); k.box(1.2, 0.08, 1.8, 0, 1.75, -0.15, g); k.box(1.0, 0.6, 0.4, 0, 0.85, 0.85, y); k.box(0.9, 0.5, 0.03, 0, 1.3, 0.75, '#bae6fd', GLASS);
+    for (const x of [-0.58, 0.58]) { k.box(0.05, 1.1, 0.05, x, 1.2, 0.6, BLACK); k.box(0.05, 1.1, 0.05, x, 1.2, -0.95, BLACK); }
+    k.box(1.0, 0.45, 0.6, 0, 0.85, -0.6, '#1f2937'); k.box(1.0, 0.1, 0.6, 0, 0.65, -0.6, '#7f1d1d');
+    for (const [x, z] of [[-0.55, -0.7], [0.55, -0.7], [0, 1.0]]) { const w = k.cyl(0.22, 0.12, x, 0.22, z, BLACK, 0.22, 14); w.rotation.z = Math.PI / 2; }
+    k.box(0.5, 0.04, 0.04, 0, 1.05, 1.0, METAL);
+  },
+  tree(k) { k.cyl(0.14, 1.6, 0, 0.8, 0, '#6b4423', 0.2); k.ball(0.75, 0, 2.1, 0, '#2f7d32'); k.ball(0.55, 0.35, 2.55, 0.1, '#3f9142'); k.ball(0.5, -0.35, 2.45, -0.1, '#276b2a'); },
+  goal(k) { for (const x of [-1.25, 1.25]) k.box(0.08, 1.4, 0.08, x, 0.7, 0.4, WHITE); k.box(2.58, 0.08, 0.08, 0, 1.4, 0.4, WHITE); k.box(2.5, 1.35, 0.02, 0, 0.68, -0.4, '#e5e7eb', { transparent: true, opacity: 0.45 }); for (const x of [-1.25, 1.25]) k.box(0.02, 1.35, 0.8, x, 0.68, 0, '#e5e7eb', { transparent: true, opacity: 0.45 }); },
+  stands(k) {
+    for (let i = 0; i < 3; i++) { k.box(5.0, 0.3 + i * 0.4, 0.6, 0, (0.3 + i * 0.4) / 2, 0.6 - i * 0.6, '#9ca3af'); for (let x = -2.2; x <= 2.21; x += 0.55) k.box(0.42, 0.06, 0.35, x, 0.33 + i * 0.4, 0.6 - i * 0.6, ['#15803d', '#facc15', WHITE][i]); }
+    k.box(5.0, 0.08, 0.05, 0, 1.6, -0.9, METAL); for (let x = -2.4; x <= 2.41; x += 1.2) k.box(0.05, 1.6, 0.05, x, 0.8, -0.9, METAL);
+  },
+  ball(k) { k.ball(0.12, 0, 0.12, 0, WHITE); k.box(0.06, 0.06, 0.06, 0.05, 0.2, 0.06, BLACK); },
+  cone(k) { k.cyl(0.02, 0.35, 0, 0.18, 0, '#f97316', 0.13); k.box(0.3, 0.03, 0.3, 0, 0.015, 0, '#f97316'); },
+  barrier(k) { k.box(3.0, 0.1, 0.1, 0, 1.0, 0, '#dc2626'); for (let x = -1.2; x <= 1.21; x += 0.6) k.box(0.3, 0.105, 0.105, x, 1.0, 0, WHITE); },
+  gatepost(k) { k.box(0.6, 1.2, 0.6, 0, 0.6, 0, '#e7e5e4'); k.box(0.3, 0.3, 0.3, 0, 1.35, 0, '#15803d'); },
+  suya(k) {
+    k.box(1.6, 0.6, 0.6, 0, 0.3, 0, '#3f3f46'); k.box(1.4, 0.05, 0.5, 0, 0.62, 0, '#ea580c', { emissive: '#ea580c', emissiveIntensity: 0.7 });
+    for (let x = -0.55; x <= 0.56; x += 0.18) k.box(0.05, 0.05, 0.55, x, 0.7, 0, '#7c2d12');
+    k.box(0.8, 0.04, 0.4, 0, 0.62, 0.55, LIGHTWOOD); k.box(0.5, 0.03, 0.2, 0, 0.66, 0.55, WHITE); k.box(0.15, 0.8, 0.15, 0.7, 0.9, -0.1, '#a8a29e', { transparent: true, opacity: 0.35 });
+  },
+  pos(k) {
+    k.box(1.4, 0.05, 0.8, 0, 0.75, 0, '#1d4ed8'); legs(k, 1.3, 0.7, 0.75, METAL); k.box(0.2, 0.06, 0.3, -0.3, 0.8, 0, BLACK); k.box(0.16, 0.01, 0.1, -0.3, 0.835, -0.05, '#22c55e', { emissive: '#22c55e' });
+    k.box(0.3, 0.2, 0.25, 0.35, 0.87, 0, '#fafafa'); k.cyl(0.03, 2.1, 0.55, 1.05, 0.3, METAL); k.cyl(1.0, 0.2, 0.55, 2.1, 0.3, '#16a34a', 0.05, 8); k.box(1.2, 0.3, 0.02, 0, 0.45, -0.4, '#facc15');
+  },
+  fan(k) { k.cyl(0.15, 0.05, 0, 0.03, 0, BLACK); k.cyl(0.02, 1.0, 0, 0.5, 0, METAL); for (let i = 0; i < 3; i++) { const b = k.box(0.08, 0.02, 0.32, 0, 1.05, 0, '#38bdf8'); b.rotation.y = i * 2.09; b.translateZ(0.16); } k.cyl(0.08, 0.1, 0, 1.05, 0, METAL); },
   banner(k) { k.box(2.4, 0.9, 0.03, 0, 1.75, 0, '#166534'); k.box(2.2, 0.12, 0.01, 0, 1.95, 0.02, '#facc15'); k.box(1.6, 0.08, 0.01, 0, 1.7, 0.02, WHITE); k.box(1.2, 0.08, 0.01, 0, 1.52, 0.02, WHITE); },
   stairs(k) {
     // Rises towards -z from the corridor up to the next floor.
@@ -225,6 +280,14 @@ const B = {
   },
 };
 
+// Power cuts: screens, lamps and machines go dark; fire (the suya grill) keeps glowing.
+export function setScreens(on) {
+  for (const m of mats.values()) {
+    if (m.emissive.getHex() === 0 || m.emissive.getHexString() === 'ea580c') continue;
+    m.userData.base ??= m.emissiveIntensity;
+    m.emissiveIntensity = on ? m.userData.base : 0;
+  }
+}
 export function buildItem(kind, index = 0) {
   const g = new THREE.Group();
   seed = 1 + index * 7919 + kind.length * 31;

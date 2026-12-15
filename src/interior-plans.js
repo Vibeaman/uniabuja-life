@@ -4,6 +4,8 @@
 // at z -2..0 and back rooms at z -6..-2. Furniture is [kind, x, z, rotationDeg, stationId].
 // Rotation 0 means the item faces +z (towards the entrance / camera).
 
+import { furnitureById, ROOM_CATEGORIES } from './rooms.js';
+
 export const W = 18, D = 12, WALL = 0.16, CELL = 0.5, RADIUS = 0.25;
 
 // Footprint [width along x, depth along z] at rotation 0, and whether it blocks walking.
@@ -20,7 +22,17 @@ export const FOOTPRINTS = {
   medshelf: [2.0, 0.5], seats: [2.4, 0.6], podium: [1.2, 0.8], flag: [0.4, 0.4], gametable: [1.0, 1.0],
   turnstile: [0.8, 0.4, false], cylinder: [0.4, 0.4], studio: [2.0, 1.2], banner: [2.4, 0.1, false],
   stairs: [1.8, 3.6], stairsdown: [1.8, 3.6],
+  // Lodge compound, sports complex, gate and keke park.
+  kerosene: [1.2, 0.6], drum: [0.7, 0.7], stall: [2.4, 1.4], kiosk: [2.4, 1.4], mstall: [2.2, 1.2], booth: [1.2, 1.2],
+  keke: [1.4, 2.2], tree: [0.8, 0.8], goal: [2.6, 0.9], stands: [5.0, 1.8], ball: [0.3, 0.3, false], cone: [0.3, 0.3, false],
+  barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
 };
+// Footprints for the player's own room furniture from rooms.js, by furniture kind.
+const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6, false], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
+export function sizeOf(kind) {
+  if (kind.startsWith('own:')) return OWN_SIZES[furnitureById(kind.slice(4))?.kind] || [0.5, 0.5, false];
+  return FOOTPRINTS[kind];
+}
 
 const STAIRS = [7.6, -4.0], LANDING = [7.6, -1.0];
 const stairsUp = () => ['stairs', ...STAIRS, 0, 'stairs'];
@@ -37,6 +49,32 @@ function frontBedroom(x1, x2, station) {
     ['locker', x1 + 0.35, 0.4], ['locker', x1 + 0.9, 0.4], ['rug', x1 + 3, 2.9], ['bucket', x1 + 2.6, 5.7],
   ];
   return items;
+}
+// The player's own room: a 6 m x 6 m front room with its door in the middle of the z1 wall.
+// One roommate bunk and storage are fixed; the furniture bought in My Room goes in these
+// slots, which change with the chosen layout. Local coordinates, [x, z, rotation].
+export const OWN_LAYOUTS = {
+  cosy: { bed: [2.05, 4.8, 0], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.6, 0], light: [3.55, 5.65, 0], plant: [0.4, 1.4, 0], shelf: [5.75, 3.3, 270], decor: [2.55, 2.5, 90], bedAt: [1.2, 3.3], readAt: [4.9, 4.2] },
+  study: { bed: [2.05, 4.8, 0], desk: [5.6, 3.6, 270], seat: [4.95, 3.6, 90], rug: [3.2, 2.4, 0], light: [5.6, 5.5, 0], plant: [0.4, 1.4, 0], shelf: [4.3, 5.75, 180], decor: [2.55, 2.5, 90], bedAt: [1.2, 3.3], readAt: [4.6, 3.6] },
+  open: { bed: [2.3, 5.25, 90], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.0, 0], light: [3.9, 5.65, 0], plant: [4.6, 0.4, 0], shelf: [5.75, 3.3, 270], decor: [2.55, 2.5, 90], bedAt: [2.3, 4.15], readAt: [4.9, 4.2] },
+};
+const STARTER_ROOM = { layout: 'cosy', wall: 'cream', equipped: { bed: 'mattress', desk: 'starterdesk', seat: 'plasticchair' } };
+export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', read: 'read' }) {
+  const L = OWN_LAYOUTS[room.layout] || OWN_LAYOUTS.cosy, at = (x, z) => [x1 + x, z1 + z];
+  const items = [['bunk', ...at(0.6, 4.9), 0, null, 'own'], ['locker', ...at(0.35, 0.4), 0, null, 'own'], ['locker', ...at(0.9, 0.4), 0, null, 'own'], ['wardrobe', ...at(5.4, 0.4), 0, null, 'own']];
+  for (const [kind] of ROOM_CATEGORIES) {
+    const id = room.equipped?.[kind]; if (!id || !furnitureById(id) || !L[kind]) continue;
+    const [x, z, r] = L[kind];
+    items.push([`own:${id}`, ...at(x, z), r, kind === 'bed' ? ids.bed : kind === 'desk' || kind === 'seat' ? ids.read : null, 'own']);
+  }
+  return items;
+}
+function ownStations(x1, z1, room, ids, labels) {
+  const L = OWN_LAYOUTS[room?.layout] || OWN_LAYOUTS.cosy;
+  return [
+    { id: ids.bed, label: labels.bed, pattern: labels.bedPattern, at: [x1 + L.bedAt[0], z1 + L.bedAt[1]], own: true },
+    { id: ids.read, label: 'Reading table', pattern: 'Read', at: [x1 + L.readAt[0], z1 + L.readAt[1]], own: true },
+  ];
 }
 function backBedroom(x1, x2) {
   return [
@@ -90,12 +128,12 @@ export const PLANS = {
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [-5.0, -3.4] },
           { id: 'shower', label: 'Showers', pattern: 'bath', at: [-0.5, -3.6] },
         ],
-        people: [[-7.4, 3.15, 180, 'sit'], [-6.5, 3.15, 180, 'sit'], [-1.9, 0.35, 0, 'stand'], [7.85, 2.2, 90, 'stand'], [-4.3, 4.35, 0, 'sit'], [1.4, -0.9, 90, 'walk']],
+        people: [[-7.4, 3.15, 180, 'sit'], [-6.5, 3.15, 180, 'sit'], [-1.9, 0.35, 0, 'stand', 'porter'], [7.85, 2.2, 90, 'stand', 'cook'], [-4.3, 4.35, 0, 'sit'], [1.4, -0.9, 90, 'walk']],
       },
       {
         name: 'First floor',
         rooms: [
-          { name: 'Room 101 · yours', rect: [-9, 0, -3, 6], floor: 'wood' },
+          { name: 'Room 101', rect: [-9, 0, -3, 6], floor: 'wood', own: true },
           { name: 'Room 102', rect: [-3, 0, 3, 6], floor: 'checker' },
           { name: 'Room 103', rect: [3, 0, 9, 6], floor: 'wood' },
           corridor(),
@@ -106,14 +144,13 @@ export const PLANS = {
         walls: [[-9, 0, 9, 0, [[-6, 1.4], [0, 1.4], [6, 1.4]]], [-3, 0, -3, 6], [3, 0, 3, 6],
           [-9, -2, 3, -2, [[-6, 1.4], [0, 1.4]]], [-3, -6, -3, -2], [3, -6, 3, -2]],
         items: [
-          ...frontBedroom(-9, -3, 'bed'), ...frontBedroom(-3, 3, 'roommates').map((i) => i[4] === 'read' ? [...i.slice(0, 4), 'roommates'] : i), ...frontBedroom(3, 9),
+          ...ownRoomItems(-9, 0), ...frontBedroom(-3, 3, 'roommates').map((i) => i[4] === 'read' ? [...i.slice(0, 4), 'roommates'] : i), ...frontBedroom(3, 9),
           ...backBedroom(-9, -3),
           ...toiletRow([-2.35, -1.15]).map((i) => [...i, 0, 'bath']), ...showerRow([0.55, 1.75]).map((i) => [...i, 0, 'bath']), ['basins', 2.65, -3.2, 270, 'bath'],
           ['plant', -8.6, -1.0], stairsDown(),
         ],
         stations: [
-          { id: 'bed', label: 'Your bunk bed', pattern: 'Sleep|nap', at: [-7.8, 3.3] },
-          { id: 'read', label: 'Reading table', pattern: 'Read', at: [-4.0, 4.5] },
+          ...ownStations(-9, 0, null, { bed: 'bed', read: 'read' }, { bed: 'Your bed', bedPattern: 'Sleep|nap' }),
           { id: 'roommates', label: 'Room 102 · roommates', pattern: 'Gist', at: [0, 2.5] },
           { id: 'bath', label: 'Upstairs bathroom', pattern: 'bath|toilet', at: [0, -3.6] },
         ],
@@ -148,7 +185,7 @@ export const PLANS = {
           { id: 'lecture', label: 'Lecture hall', pattern: 'Attend', at: [-6.6, 0] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [2.0, -3.6] },
         ],
-        people: [[-7.7, 0.4, 90, 'stand'], [-4.5, -3.2, 270, 'sit'], [-3.2, 3.0, 270, 'sit'], [-5.8, 4.2, 270, 'sit'], [-1.9, -4.4, 270, 'sit'], [7.6, 5.1, 180, 'sit'], [2.3, 3.4, 0, 'stand']],
+        people: [[-7.7, 0.4, 90, 'stand', 'lecturer'], [-4.25, -3.2, 270, 'sit'], [-2.95, 3.0, 270, 'sit'], [-5.55, 4.2, 270, 'sit'], [-1.65, -4.4, 270, 'sit'], [7.6, 5.1, 180, 'sit', 'clerk'], [2.3, 3.4, 0, 'stand']],
       },
       {
         name: 'First floor',
@@ -173,7 +210,7 @@ export const PLANS = {
           { id: 'cbt', label: 'CBT lab', pattern: 'Write test', at: [-4.5, -3.3] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [2.0, -3.6] },
         ],
-        people: [[-6, 4.95, 180, 'sit'], [0, 4.95, 180, 'sit'], [6, 4.95, 180, 'sit'], [-7.0, -4.75, 180, 'sit'], [-2.0, -4.75, 180, 'sit'], [-3.3, -4.75, 180, 'sit']],
+        people: [[-6, 4.95, 180, 'sit', 'lecturer'], [0, 4.95, 180, 'sit', 'lecturer'], [6, 4.95, 180, 'sit', 'lecturer'], [-7.0, -4.75, 180, 'sit'], [-2.0, -4.75, 180, 'sit'], [-3.3, -4.75, 180, 'sit']],
       },
     ],
   },
@@ -206,7 +243,7 @@ export const PLANS = {
           { id: 'copy', label: 'Photocopy centre', pattern: 'Photocopy', at: [7.0, 1.5] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [0.5, -3.4] },
         ],
-        people: [[-5.6, -1.9, 180, 'sit'], [-4.4, -3.3, 0, 'sit'], [-5.6, 1.7, 180, 'sit'], [-4.4, 0.3, 0, 'sit'], [1.9, 0.35, 0, 'stand'], [7.0, 3.1, 180, 'stand'], [-8.0, 3.0, 270, 'stand']],
+        people: [[-5.6, -1.9, 180, 'sit'], [-4.4, -3.3, 0, 'sit'], [-5.6, 1.7, 180, 'sit'], [-4.4, 0.3, 0, 'sit'], [1.9, 0.35, 0, 'stand', 'librarian'], [7.0, 3.1, 180, 'stand', 'clerk'], [-8.0, 3.0, 270, 'stand', 'librarian']],
       },
       {
         name: 'First floor',
@@ -259,8 +296,8 @@ export const PLANS = {
           { id: 'dine', label: 'Dining tables', pattern: 'Hang out', at: [-3.3, 2.8] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [6, -3.4] },
         ],
-        people: [[-6.5, -2.1, 0, 'stand'], [-2.3, -2.1, 0, 'stand'], [-4.4, -3.0, 0, 'stand'], [-1.2, -4.6, 180, 'stand'],
-          [-7.2, 0.75, 0, 'sit'], [-7.2, 2.05, 180, 'sit'], [2.0, 4.95, 180, 'sit'], [4.6, 0.75, 0, 'sit'], [4.6, 2.05, 180, 'sit'], [-2.0, 3.65, 0, 'sit'], [3.6, -2.05, 0, 'stand']],
+        people: [[-6.5, -2.1, 0, 'stand', 'cook'], [-2.3, -2.1, 0, 'stand', 'cook'], [-4.4, -3.0, 0, 'stand', 'cook'], [-1.2, -4.6, 180, 'stand', 'cook'],
+          [-7.2, 0.75, 0, 'sit'], [-7.2, 2.05, 180, 'sit'], [2.0, 4.95, 180, 'sit'], [4.6, 0.75, 0, 'sit'], [4.6, 2.05, 180, 'sit'], [-2.0, 3.65, 0, 'sit'], [3.6, -2.05, 0, 'stand', 'seller']],
       },
     ],
   },
@@ -291,7 +328,7 @@ export const PLANS = {
           { id: 'pharmacy', label: 'Pharmacy', pattern: 'vitamins', at: [5.4, 3.0] },
           { id: 'ward', label: 'Ward', pattern: 'nurse', at: [-3, -3.0] },
         ],
-        people: [[-8.25, 3.0, 90, 'sit'], [7.4, 3.0, 270, 'stand'], [-2.6, 4.9, 180, 'sit'], [1.6, 4.9, 180, 'sit'], [2.3, 0.55, 0, 'stand'], [-6.5, -4.9, 0, 'lie'], [0.0, -3.2, 180, 'stand']],
+        people: [[-8.25, 3.0, 90, 'sit', 'nurse'], [7.4, 3.0, 270, 'stand', 'nurse'], [-2.6, 4.9, 180, 'sit'], [1.6, 4.9, 180, 'sit'], [2.3, 0.55, 0, 'stand', 'nurse'], [-6.5, -4.9, 0, 'lie', 'patient'], [0.0, -3.2, 180, 'stand', 'nurse']],
       },
     ],
   },
@@ -323,7 +360,7 @@ export const PLANS = {
           { id: 'results', label: 'Results office', pattern: 'results', at: [4.9, 3.0] },
           { id: 'archive', label: 'Records archive', pattern: 'Work-study', at: [-3, -3.0] },
         ],
-        people: [[-1.6, 0.4, 0, 'stand'], [-6.75, 1.6, 90, 'stand'], [-6.75, 4.4, 90, 'stand'], [-5.2, 1.6, 270, 'stand'], [-4.6, 1.6, 270, 'stand'], [6.75, 1.6, 270, 'stand'], [0, -3.0, 180, 'sit']],
+        people: [[-1.6, 0.4, 0, 'stand', 'clerk'], [-6.75, 1.6, 90, 'stand', 'clerk'], [-6.75, 4.4, 90, 'stand', 'clerk'], [-5.2, 1.6, 270, 'stand'], [-4.6, 1.6, 270, 'stand'], [6.75, 1.6, 270, 'stand', 'clerk'], [0, -3.0, 180, 'sit', 'clerk']],
       },
       {
         name: 'First floor',
@@ -342,7 +379,7 @@ export const PLANS = {
           stairsDown(),
         ],
         stations: [],
-        people: [[-5.0, 5.15, 180, 'sit'], [2.6, 2.5, 0, 'sit'], [4.0, 4.3, 180, 'sit'], [5.4, 2.5, 0, 'sit'], [-7.8, -4.25, 180, 'sit'], [0, -4.0, 0, 'stand']],
+        people: [[-5.0, 5.15, 180, 'sit', 'clerk'], [2.6, 2.5, 0, 'sit'], [4.0, 4.3, 180, 'sit'], [5.4, 2.5, 0, 'sit'], [-7.8, -4.25, 180, 'sit'], [0, -4.0, 0, 'stand']],
       },
     ],
   },
@@ -375,7 +412,7 @@ export const PLANS = {
           { id: 'tennis', label: 'Games room', pattern: 'tennis', at: [4.4, 4.0] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [0, -3.6] },
         ],
-        people: [[-8.4, 0.6, 90, 'stand'], [-6.6, -2.8, 270, 'sit'], [-5.4, 3.6, 270, 'sit'], [-4.2, -3.8, 270, 'sit'], [6.2, 2.4, 0, 'stand'], [6.2, 5.6, 180, 'stand'], [8.2, 0.55, 0, 'sit']],
+        people: [[-8.4, 0.6, 90, 'stand', 'leader'], [-6.6, -2.8, 270, 'sit'], [-5.4, 3.6, 270, 'sit'], [-4.2, -3.8, 270, 'sit'], [6.2, 2.4, 0, 'stand'], [6.2, 5.6, 180, 'stand'], [8.2, 0.55, 0, 'sit']],
       },
       {
         name: 'First floor',
@@ -394,17 +431,139 @@ export const PLANS = {
           stairsDown(),
         ],
         stations: [{ id: 'tutor', label: 'Tutoring', pattern: 'Tutor', at: [-7.6, 1.0] }],
-        people: [[-6, 4.0, 270, 'sit'], [-4, 2.6, 270, 'sit'], [-8.2, 3.2, 90, 'stand'], [4.5, 5.15, 180, 'sit'], [-6.5, -4.4, 180, 'sit'], [0, -4.0, 0, 'stand']],
+        people: [[-6, 4.0, 270, 'sit'], [-4, 2.6, 270, 'sit'], [-8.2, 3.2, 90, 'stand', 'leader'], [4.5, 5.15, 180, 'sit', 'leader'], [-6.5, -4.4, 180, 'sit'], [0, -4.0, 0, 'stand']],
       },
     ],
   },
+};
+
+// ---------- Off-campus lodge compound (Giri, Iddo, Gwagwalada) ----------
+PLANS.lodge = {
+  name: 'Lodge compound', entrance: 3, outdoor: true,
+  floors: [{
+    name: 'Compound',
+    rooms: [
+      { name: 'Your room', rect: [-9, 0, -3, 6], floor: 'cement', own: true },
+      { name: 'Compound yard', rect: [-3, 0, 9, 6], floor: 'dirt' },
+      { name: 'Passage', rect: [-9, -2, 9, 0], floor: 'cement', small: true },
+      { name: "Neighbour's room", rect: [-9, -6, -3, -2], floor: 'cement' },
+      { name: 'Bathroom & toilet', rect: [-3, -6, 1, -2], floor: 'blue' },
+      { name: 'Shared kitchen', rect: [1, -6, 5, -2], floor: 'cement' },
+      { name: "Tenant's room", rect: [5, -6, 9, -2], floor: 'cement' },
+    ],
+    walls: [[-9, 0, -3, 0, [[-6, 1.4]]], [-3, 0, -3, 6], [-9, -2, 9, -2, [[-6, 1.4], [-1, 1.4], [3, 1.4], [7, 1.4]]], [-3, -6, -3, -2], [1, -6, 1, -2], [5, -6, 5, -2]],
+    items: [
+      ...ownRoomItems(-9, 0),
+      ['bed', -8.4, -4.95], ['chair', -7.2, -5.5], ['tv', -5.0, -5.7], ['bucket', -3.5, -5.5], ['fan', -3.6, -2.6],
+      ['wc', -2.35, -5.27, 0, 'bath'], ['shower', -0.6, -5.37, 0, 'bath'], ['drum', 0.5, -2.6, 0, 'bath'], ['bucket', 0.4, -4.0],
+      ['kerosene', 2.2, -5.6, 0, 'cook'], ['drum', 4.5, -5.5], ['bucket', 1.5, -3.0], ['plant', 4.6, -2.5],
+      ['bed', 8.4, -4.95], ['chair', 7.2, -5.5], ['plant', 5.4, -5.6],
+      ['stall', -1.2, 5.1, 180, 'mamaput'], ['kiosk', 7.3, 5.2, 180, 'kiosk'], ['keke', 4.6, 3.5, 0, 'keke'], ['booth', 8.3, 0.8, 0, 'publictoilet'],
+      ['bench', 1.0, 1.3, 0, 'hang'], ['tree', -2.3, 1.0],
+    ],
+    stations: [
+      ...ownStations(-9, 0, null, { bed: 'bed', read: 'read' }, { bed: 'Your bed', bedPattern: 'Sleep at your lodge' }),
+      { id: 'mamaput', label: 'Mama put', pattern: 'mama put', at: [-1.2, 3.7] },
+      { id: 'cook', label: 'Shared kitchen', pattern: 'Cook noodles at your lodge', at: [3, -3.4] },
+      { id: 'bath', label: 'Bathroom & toilet', pattern: 'Bath at your lodge|toilet at your lodge', at: [-1, -3.4] },
+      { id: 'kiosk', label: 'Provision kiosk', pattern: 'foodstuff', at: [7.3, 3.9] },
+      { id: 'keke', label: 'Keke back to campus', pattern: 'Keke back', at: [5.8, 3.6] },
+      { id: 'publictoilet', label: 'Public toilet', pattern: 'public toilet', at: [6.9, 0.8] },
+      { id: 'hang', label: 'Bench under the tree', pattern: 'Hang out|Visit friends', at: [1.0, 2.3] },
+    ],
+    people: [[0.45, 5.2, 270, 'stand', 'seller'], [7.3, 6.3, 180, 'stand', 'seller'], [5.75, 4.75, 270, 'stand', 'driver'], [-6.5, -3.2, 0, 'stand', 'neighbour'],
+      [2.2, -4.95, 180, 'stand', 'cook'], [1.6, 3.4, 0, 'stand', 'student'], [0.6, 1.5, 180, 'sit', 'student']],
+    // Gwagwalada has the big market next door.
+    gwagwalada: { items: [['mstall', 6.8, 2.2, 0, 'market']], stations: [{ id: 'market', label: 'Market stall', pattern: 'Market run', at: [6.8, 3.4] }], people: [[6.8, 1.35, 0, 'stand', 'seller']] },
+  }],
+};
+
+// ---------- Sports complex ----------
+PLANS.sports = {
+  name: 'Sports complex', entrance: 6, outdoor: true,
+  floors: [{
+    name: 'Ground level',
+    rooms: [
+      { name: 'Football pitch', rect: [-9, -2.5, 3, 6], floor: 'pitch' },
+      { name: 'Running track', rect: [-9, -6, 4, -2.5], floor: 'track' },
+      { name: 'Stands', rect: [3, -2.5, 9, 6], floor: 'cement' },
+      { name: 'Changing room', rect: [4, -6, 9, -2.5], floor: 'blue' },
+    ],
+    walls: [[-9, -2.5, 4, -2.5, [[-3, 1.6], [1.5, 1.6]], 0.9], [3, -2.5, 3, 6, [[-1.4, 1.6]], 0.9], [4, -2.5, 9, -2.5, [[6.5, 1.4]]], [4, -6, 4, -2.5]],
+    items: [
+      ['goal', -8.5, 1.75, 90, 'football'], ['goal', 2.5, 1.75, 270, 'football'], ['ball', -3.0, 1.75, 0, 'football'],
+      ...[-7.5, -4.5, -1.5, 1.5].map((x) => ['cone', x, -4.25, 0, 'jog']),
+      ['stands', 7.6, 1.75, 270, 'watch'], ['bench', 4.3, 4.8, 90], ['flag', 8.6, 5.6], ['water', 3.5, -2.0],
+      ['locker', 4.4, -5.7], ['locker', 4.95, -5.7], ['locker', 5.5, -5.7], ['bench', 5.0, -4.3], ['wc', 7.15, -5.27, 0, 'toilet'], ['wc', 8.35, -5.27, 0, 'toilet'], ['basins', 8.7, -3.6, 270, 'toilet'],
+    ],
+    stations: [
+      { id: 'football', label: 'Football pitch', pattern: 'football', at: [-3, 0] },
+      { id: 'jog', label: 'Running track', pattern: 'Jog', at: [-3, -4.8] },
+      { id: 'watch', label: 'Stands', pattern: 'Watch', at: [6.0, 1.75] },
+      { id: 'toilet', label: 'Changing room', pattern: 'toilet', at: [6.5, -3.3] },
+    ],
+    people: [[-5.5, 2.5, 90, 'walk', 'student'], [-1.0, 0.8, 270, 'stand', 'student'], [-7.6, 1.75, 90, 'stand', 'student'], [0.5, 3.6, 270, 'walk', 'student'],
+      [-6.0, -4.9, 90, 'walk', 'student'], [7.6, 0.4, 270, 'sit', 'student'], [7.6, 2.6, 270, 'sit', 'student'], [4.8, 3.0, 270, 'stand', 'coach']],
+  }],
+};
+
+// ---------- Main gate ----------
+PLANS.gate = {
+  name: 'Main gate', entrance: 0, outdoor: true,
+  floors: [{
+    name: 'Gate',
+    rooms: [
+      { name: 'Security post', rect: [-9, 0, -3, 6], floor: 'tile' },
+      { name: 'Waiting shed', rect: [-9, -6, -3, 0], floor: 'cement' },
+      { name: 'Gate plaza', rect: [-3, -6, 9, 6], floor: 'asphalt' },
+    ],
+    walls: [[-3, -6, -3, 6, [[-3, 1.4], [3, 1.4]]], [-9, 0, -3, 0]],
+    items: [
+      ['odesk', -6.0, 4.6, 180], ['tv', -8.6, 3.0, 90], ['filing', -3.5, 5.6], ['flag', -8.5, 0.5], ['bench', -6, 1.0], ['notice', -3.1, 1.5, 270],
+      ['seats', -6.0, -3.0, 180], ['seats', -6.0, -5.4, 0], ['water', -8.6, -0.5], ['plant', -3.5, -0.5],
+      ['barrier', 3.0, 0, 0], ['gatepost', 4.8, 0], ['gatepost', 1.2, 0],
+      ['pos', 1.0, -4.6, 0, 'pos'], ['suya', 5.0, -4.6, 0, 'suya'], ['kiosk', 7.6, -5.0, 0], ['keke', 2.4, 4.2], ['tree', 8.4, 3.0], ['tree', 8.4, 5.4],
+    ],
+    stations: [
+      { id: 'pos', label: 'POS stand', pattern: 'POS', at: [1.0, -3.6] },
+      { id: 'suya', label: 'Suya spot', pattern: 'suya', at: [5.0, -3.6] },
+    ],
+    people: [[-6.0, 5.1, 180, 'sit', 'security'], [3.0, 0.8, 0, 'stand', 'security'], [1.0, -5.3, 0, 'stand', 'seller'], [5.0, -5.3, 0, 'stand', 'seller'], [-6.0, -2.6, 180, 'sit', 'student'], [6.5, 2.5, 270, 'walk', 'student']],
+  }],
+};
+
+// ---------- Keke park ----------
+PLANS.keke = {
+  name: 'Keke park', entrance: 0, outdoor: true,
+  floors: [{
+    name: 'Keke park',
+    rooms: [
+      { name: 'Keke rank', rect: [-9, -6, 4, 6], floor: 'asphalt' },
+      { name: 'Ticket booth', rect: [4, 0, 9, 6], floor: 'tile' },
+      { name: 'Waiting shed', rect: [4, -6, 9, 0], floor: 'cement' },
+    ],
+    walls: [[4, -6, 4, 6, [[-3, 1.4], [3, 1.4]]], [4, 0, 9, 0, [[6.5, 1.4]]]],
+    items: [
+      ...[-8, -6, -4, -2, 0, 2].map((x) => ['keke', x, -4.6, 0, 'ride']), ...[-8, -6, -4].map((x) => ['keke', x, 0.8, 180, 'ride']),
+      ['cone', -2.0, 0.8], ['notice', 3.9, 4.0, 270, 'ride'],
+      ['counter', 6.5, 2.4, 0, 'booth'], ['seats', 6.5, 5.6, 180], ['plant', 8.6, 0.5],
+      ['seats', 6.6, -3.6, 0], ['seats', 6.6, -1.6, 180], ['booth', 8.3, -5.3, 0, 'toilet'], ['water', 4.5, -5.6],
+    ],
+    stations: [
+      { id: 'ride', label: 'Keke rank', pattern: 'Keke', at: [-3, -2.6] },
+      { id: 'booth', label: 'Ticket booth', pattern: 'Keke', at: [6.5, 3.6] },
+      { id: 'toilet', label: 'Public toilet', pattern: 'public toilet', at: [8.3, -3.9] },
+    ],
+    people: [[-5.0, -3.0, 0, 'stand', 'driver'], [-1.0, -3.2, 90, 'stand', 'driver'], [-7.0, 2.4, 180, 'stand', 'driver'], [6.5, 1.75, 0, 'stand', 'seller'],
+      [6.0, -3.2, 0, 'sit', 'student'], [7.2, -3.2, 0, 'sit', 'student'], [1.5, 2.5, 270, 'walk', 'student']],
+  }],
 };
 
 // Every building type with an interior. Kept for main.js and older callers.
 export const INTERIORS = Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, p]));
 
 export function footprint([kind, x, z, rot = 0]) {
-  const [w, d, blocks = true] = FOOTPRINTS[kind];
+  const [w, d, blocks = true] = sizeOf(kind);
   const turned = Math.round(rot / 90) % 2 !== 0;
   const hw = (turned ? d : w) / 2, hd = (turned ? w : d) / 2;
   return { x1: x - hw, x2: x + hw, z1: z - hd, z2: z + hd, blocks };
@@ -413,17 +572,17 @@ export function footprint([kind, x, z, rot = 0]) {
 // Wall segments split around their door openings.
 export function wallPieces(floor, entrance = null) {
   const segs = [[-W / 2, -D / 2, W / 2, -D / 2, [], true], [-W / 2, -D / 2, -W / 2, D / 2, [], true], [W / 2, -D / 2, W / 2, D / 2, [], true],
-    [-W / 2, D / 2, W / 2, D / 2, entrance === null ? [] : [[entrance, 1.6]], true], ...floor.walls.map((w) => [...w.slice(0, 4), w[4] || [], false])];
+    [-W / 2, D / 2, W / 2, D / 2, entrance === null ? [] : [[entrance, 1.6]], true], ...floor.walls.map((w) => [...w.slice(0, 4), w[4] || [], false, w[5]])];
   const pieces = [];
-  for (const [x1, z1, x2, z2, doors, outer] of segs) {
+  for (const [x1, z1, x2, z2, doors, outer, h] of segs) {
     const horiz = z1 === z2, a = horiz ? x1 : z1, b = horiz ? x2 : z2;
     let cur = a;
     const cuts = doors.map(([c, w]) => [c - w / 2, c + w / 2]).sort((p, q) => p[0] - q[0]);
     for (const [s, e] of [...cuts, [b, b]]) {
-      if (s > cur) pieces.push(horiz ? { x1: cur, z1, x2: s, z2, outer } : { x1, z1: cur, x2, z2: s, outer });
+      if (s > cur) pieces.push(horiz ? { x1: cur, z1, x2: s, z2, outer, h } : { x1, z1: cur, x2, z2: s, outer, h });
       cur = Math.max(cur, e);
     }
-    for (const [s, e] of cuts) pieces.push(horiz ? { x1: s, z1, x2: e, z2, door: true, outer } : { x1, z1: s, x2, z2: e, door: true, outer });
+    for (const [s, e] of cuts) pieces.push(horiz ? { x1: s, z1, x2: e, z2, door: true, outer, h } : { x1, z1: s, x2, z2: e, door: true, outer, h });
   }
   return pieces;
 }
@@ -487,8 +646,30 @@ export function buildNav(plan, floorIndex) {
   return { walkable, path, clear, cols, rows, blocked };
 }
 
-export function interiorStations(type) {
-  const plan = PLANS[type];
+// The plan as one player sees it: their own room's furniture and layout, and the
+// variant for an off-campus area (Gwagwalada has a market).
+export function planFor(type, { room = null, area = null } = {}) {
+  const base = PLANS[type];
+  if (!base) return null;
+  return {
+    ...base, type, area, home: !!room,
+    floors: base.floors.map((f) => {
+      const extra = (area && f[area]) || { items: [], stations: [], people: [] };
+      const ownRoom = f.rooms.find((r) => r.own);
+      let items = [...f.items, ...extra.items], stations = [...f.stations, ...extra.stations];
+      if (ownRoom) {
+        const [x1, z1] = ownRoom.rect, ids = { bed: 'bed', read: 'read' };
+        if (room) items = [...items.filter((i) => i[5] !== 'own'), ...ownRoomItems(x1, z1, room, ids)];
+        const fresh = ownStations(x1, z1, room, ids, { bed: 'Your bed', bedPattern: stations.find((st) => st.id === 'bed').pattern });
+        stations = stations.map((st) => (st.own ? fresh.find((n) => n.id === st.id) : st));
+      }
+      return { ...f, items, stations, people: [...(f.people || []), ...extra.people], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
+    }),
+  };
+}
+
+export function interiorStations(type, opts) {
+  const plan = opts ? planFor(type, opts) : PLANS[type];
   if (!plan) return [];
   return plan.floors.flatMap((f, floor) => f.stations.map((s) => ({ ...s, floor, floorName: f.name, approach: { x: s.at[0], z: s.at[1] } })));
 }

@@ -1,14 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTIONS } from '../src/game.js';
-import { PLANS, W, D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations } from '../src/interior-plans.js';
+import { PLANS, W, D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, OWN_LAYOUTS } from '../src/interior-plans.js';
+import { FURNITURE, ROOM_CATEGORIES } from '../src/rooms.js';
+
+// Every room layout with every piece of furniture (biggest bed etc.) plus a bare room.
+const ROOMS = [];
+for (const layout of Object.keys(OWN_LAYOUTS)) for (const pick of [0, 1, 2]) {
+  const equipped = {};
+  for (const [kind] of ROOM_CATEGORIES) { const opts = FURNITURE.filter((f) => f.kind === kind); equipped[kind] = opts[Math.min(pick, opts.length - 1)].id; }
+  ROOMS.push({ layout, wall: 'cream', equipped });
+}
+ROOMS.push({ layout: 'open', wall: 'blue', equipped: { bed: null, desk: null } });
+const actionsFor = (type, area) => ACTIONS[type === 'lodge' ? `area-${area || 'giri'}` : type];
+const VARIANTS = [];
+for (const type of Object.keys(PLANS)) {
+  VARIANTS.push([type, PLANS[type], null]);
+  if (type === 'hostel' || type === 'lodge') ROOMS.forEach((room, i) => VARIANTS.push([`${type} room ${i}`, planFor(type, { room, area: type === 'lodge' ? 'gwagwalada' : null }), type === 'lodge' ? 'gwagwalada' : null]));
+  if (type === 'lodge') for (const area of ['giri', 'iddo', 'gwagwalada']) VARIANTS.push([`lodge ${area}`, planFor(type, { area }), area]);
+}
 
 const overlap = (a, b) => a.x1 < b.x2 - 1e-6 && b.x1 < a.x2 - 1e-6 && a.z1 < b.z2 - 1e-6 && b.z1 < a.z2 - 1e-6;
 // Furniture may sit flush against a wall (a few centimetres of tolerance).
 const T = WALL / 2 - 0.04;
 const wallRect = (p) => ({ x1: Math.min(p.x1, p.x2) - T, x2: Math.max(p.x1, p.x2) + T, z1: Math.min(p.z1, p.z2) - T, z2: Math.max(p.z1, p.z2) + T });
 
-for (const [type, plan] of Object.entries(PLANS)) {
+for (const [type, plan] of VARIANTS) {
   test(`${type}: furniture stays inside the building, clear of walls and other furniture`, () => {
     plan.floors.forEach((floor, fi) => {
       const walls = wallPieces(floor, fi === 0 ? plan.entrance : null).filter((p) => !p.door).map(wallRect);
@@ -33,7 +50,7 @@ for (const [type, plan] of Object.entries(PLANS)) {
         assert.ok(nav.walkable(at), `${type} ${s.label} approach blocked`);
         const p = nav.path(start, at); assert.ok(p, `${type} ${s.label} unreachable`);
         let from = start; for (const q of p) { assert.ok(nav.clear(from, q), `${type} ${s.label} path cuts a corner`); from = q; }
-        assert.ok(floor.items.some((it) => it[4] === s.id), `${type} ${s.label} has no furniture to tap`);
+        assert.ok(floor.items.some((it) => it[4] === s.id) || (s.own && plan !== PLANS[plan.type]), `${type} ${s.label} has no furniture to tap`);
       }
       for (const room of floor.rooms) {
         const [x1, z1, x2, z2] = room.rect, spots = [];
@@ -62,8 +79,22 @@ test('station list carries floors and approach points', () => {
   }
 });
 test('every station opens at least one real action in its building', () => {
-  for (const type of Object.keys(PLANS)) for (const s of interiorStations(type)) {
-    const re = new RegExp(s.pattern, 'i');
-    assert.ok(ACTIONS[type].some((a) => re.test(a.label)), `${type} ${s.label} (${s.pattern}) matches nothing`);
+  for (const [name, plan, area] of VARIANTS) for (const f of plan.floors) for (const s of f.stations) {
+    const re = new RegExp(s.pattern, 'i'), type = name.split(' ')[0];
+    assert.ok(actionsFor(type, area).some((a) => re.test(a.label)), `${name} ${s.label} (${s.pattern}) matches nothing`);
   }
+});
+test('your own room shows the furniture you placed, in your layout', () => {
+  const room = { layout: 'study', wall: 'rose', equipped: { bed: 'bunk', desk: 'studydesk', seat: 'armchair', rug: 'adirerug', light: 'floorlamp', plant: 'pottedplant', shelf: 'bookshelf', decor: 'ankaratapestry' } };
+  for (const type of ['hostel', 'lodge']) {
+    const plan = planFor(type, { room }), f = plan.floors.find((x) => x.rooms.some((r) => r.own));
+    for (const id of Object.values(room.equipped)) assert.ok(f.items.some((i) => i[0] === `own:${id}`), `${type} missing ${id}`);
+    assert.ok(f.rooms.some((r) => r.own && /yours|Your room/.test(r.name)));
+    const bare = planFor(type, {}); assert.ok(!bare.floors.some((x) => x.items.some((i) => i[0] === 'own:bunk')));
+  }
+});
+test('every campus place, off-campus area and the gate, keke park and sports complex have an inside', () => {
+  for (const k of ['sports', 'gate', 'keke', 'lodge']) assert.ok(PLANS[k], k);
+  assert.ok(planFor('lodge', { area: 'gwagwalada' }).floors[0].stations.some((s) => s.id === 'market'));
+  assert.ok(!planFor('lodge', { area: 'giri' }).floors[0].stations.some((s) => s.id === 'market'));
 });

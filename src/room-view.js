@@ -19,7 +19,7 @@ function disposeScene() {
   geometries.forEach((g) => g.dispose()); materials.forEach((m) => m.dispose());
   // Fabric textures are shared with the wardrobe; do not dispose them here.
 }
-function model(item) {
+export function model(item) {
   const g = new THREE.Group();
   const materials = new Map();
   const mat = (color) => {
