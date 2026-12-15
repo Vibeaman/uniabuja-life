@@ -26,3 +26,26 @@ test('starting looks fit the gender and are valid', () => {
     assert.ok(HAIRSTYLES.some((h) => h.id === f.hair) && HAIRSTYLES.some((h) => h.id === m.hair));
   }
 });
+
+import { MALE_NAMES, FEMALE_NAMES, seededName, genderOf, nameGender } from '../src/talk.js';
+import { npcLook } from '../src/campus-npcs.js';
+
+test('NPC names follow gender and never overlap', () => {
+  assert.equal(MALE_NAMES.filter((n) => FEMALE_NAMES.includes(n)).length, 0);
+  for (const n of ['Bola', 'Tobi', 'Seun', 'Uche', 'Kelechi']) assert.equal(nameGender(n), null, `${n} is unisex and left out`);
+  for (let i = 0; i < 300; i++) {
+    const id = `hostel::${i % 3}:${i}`, g = genderOf(id), name = seededName(id, g);
+    assert.equal(nameGender(name), g, `${id} → ${name}`);
+    assert.equal(seededName(id), name, 'the same person always has the same name');
+  }
+  assert.ok(new Set(Array.from({ length: 60 }, (_, i) => genderOf(`x${i}`))).size === 2, 'both genders appear');
+});
+
+test('NPC looks match their gender', () => {
+  for (let i = 0; i < 80; i++) {
+    const m = npcLook('male', i), f = npcLook('female', i);
+    assert.ok(!['skirt', 'longskirt'].includes(m.bottom) && !['gown', 'iro'].includes(m.full) && m.shoes !== 'heels' && m.bag !== 'handbag' && m.top !== 'blouse', `male look ${i}`);
+    assert.equal(f.beard, 'none');
+    assert.ok(!['agbada', 'senator'].includes(f.full), `female look ${i}`);
+  }
+});

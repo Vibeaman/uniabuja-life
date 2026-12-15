@@ -1,8 +1,13 @@
 // People inside buildings: names, what they say, and the small jobs they offer.
 // Pure game logic (no DOM or 3D) so it can be tested in Node.
 
-export const NAMES = ['Chidi', 'Aisha', 'Tunde', 'Zainab', 'Emeka', 'Fatima', 'Bola', 'Musa', 'Ngozi', 'Ibrahim', 'Kemi', 'Yusuf', 'Amaka', 'Sani', 'Hauwa', 'Segun',
-  'Halima', 'Obinna', 'Funke', 'Danjuma', 'Ifeoma', 'Kabir', 'Tobi', 'Rukayya', 'Nnamdi', 'Bisi', 'Garba', 'Chiamaka', 'Femi', 'Maryam'];
+// Names follow gender: men get male names, women get female names. Unisex names are left out.
+export const MALE_NAMES = ['Chidi', 'Tunde', 'Emeka', 'Musa', 'Ibrahim', 'Yusuf', 'Sani', 'Segun', 'Obinna', 'Danjuma', 'Kabir', 'Nnamdi', 'Garba', 'Femi',
+  'Ikenna', 'Abdullahi', 'Babatunde', 'Chukwudi', 'Olumide', 'Suleiman', 'Ahmed', 'Kayode', 'Bello', 'Victor', 'Samuel'];
+export const FEMALE_NAMES = ['Aisha', 'Zainab', 'Fatima', 'Ngozi', 'Kemi', 'Amaka', 'Hauwa', 'Halima', 'Funke', 'Ifeoma', 'Rukayya', 'Bisi', 'Chiamaka', 'Maryam',
+  'Adaeze', 'Folake', 'Hadiza', 'Nkechi', 'Yetunde', 'Amina', 'Chioma', 'Blessing', 'Esther', 'Precious', 'Grace'];
+export const NAMES = [...MALE_NAMES, ...FEMALE_NAMES];
+export const nameGender = (name) => (FEMALE_NAMES.includes(name) ? 'female' : MALE_NAMES.includes(name) ? 'male' : null);
 
 export const ROLES = {
   student: { title: 'Student', lines: ['Abeg, which course you dey offer?', 'This GST lecture no be here o.', 'Light don come? I wan charge my phone.', 'Who get the past questions for test?', 'Hostel water don finish again.', 'I hear say the ASUU strike go soon finish.'] },
@@ -41,9 +46,12 @@ const HELP = {
   neighbour: { label: 'Help carry water up', mins: 20, earn: 200, fx: { energy: -4, social: 3 }, msg: 'Two jerrycans later, +₦200 and a happy neighbour.' },
 };
 
-export function seededName(key) {
-  let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return NAMES[h % NAMES.length];
+const hashKey = (key) => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+// Each person's gender comes from their id; their name then comes from the matching list.
+export const genderOf = (key) => (hashKey(key + ':g') % 2 ? 'female' : 'male');
+export function seededName(key, gender = genderOf(key)) {
+  const list = gender === 'female' ? FEMALE_NAMES : MALE_NAMES;
+  return list[hashKey(key) % list.length];
 }
 export const roleOf = (r) => (ROLES[r] ? r : 'student');
 export function lineFor(role, n = Math.random()) { const L = ROLES[roleOf(role)].lines; return L[Math.floor(n * L.length) % L.length]; }
