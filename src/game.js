@@ -208,7 +208,7 @@ const AREA_ACTIONS = [
   { label: 'Buy foodstuff (3 packs of noodles)', mins: 30, hours: [7, 20], cost: 1800, pantry: 3, msg: 'Foodstuff secured.' },
   { label: 'Hang out with friends', mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5, fun: 15 }, msg: 'Good vibes off campus.' },
   { label: 'Play FIFA at the game centre', mins: 60, hours: [10, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'You scored a last-minute winner. The whole game centre shouted.' },
-  ...SALON.map((S) => ({ ...S, restyle: true, cond: (s) => s.appearance?.hair !== S.hair || !!hairOffence(s.appearance), condMsg: () => 'Your hair is already like that', run: (s) => { restyle(s, S.hair); return { msg: S.msg, kind: 'good' }; } })),
+  ...SALON.map((S) => ({ ...S, restyle: true, cond: (s) => s.appearance?.hair !== S.hair || !!hairOffence(s.appearance, s.gender), condMsg: () => 'Your hair is already like that', run: (s) => { restyle(s, S.hair); return { msg: S.msg, kind: 'good' }; } })),
 ];
 const GWAGS = [
   { label: 'Visit friends at the mini campus', mins: 90, hours: [8, 18], fx: { social: 15, energy: -4, fun: 10 }, msg: 'You linked up with your guys at the mini campus.' },

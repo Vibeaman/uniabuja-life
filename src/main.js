@@ -12,7 +12,7 @@ import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './mi
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, lookFor } from './wardrobe.js';
 import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
@@ -398,7 +398,7 @@ function chat(n) {
   if (n.isMama) {
     n.chatCooldown = 40;
     advance(state, 10, {}, notify);
-    const off = hairOffence(state.appearance), lines = ROLES.mamagate.lines;
+    const off = hairOffence(state.appearance, state.gender), lines = ROLES.mamagate.lines;
     toast(`Mama Gate: "${off ? `Is that ${off} I am seeing? Hmm. ` : ''}${lines[Math.floor(Math.random() * lines.length)]}"`);
     const up = addRel(state, MAMA.name, 3, MAMA.title);
     state.social = clamp(state.social + 3, 0, 100);
@@ -625,6 +625,8 @@ function migrate(s) {
   s.faculty ??= 'science'; s.dept ??= 'Computer Science'; s.deptCode ??= 'CSC';
   if (!locById(s.residence) && !AREAS.some((A) => A.id === s.residence)) s.residence = 'hostel-ob';
   s.inbox ??= []; s.tx ??= []; s.away ??= null; s.hygiene ??= 80; s.bladder ??= 80; s.savings ??= 0; s.fun ??= 70;
+  // Saves from before gender: a girls' or boys' hostel tells us; anyone else picks in the Me app.
+  if (!s.gender && HOSTEL_GENDER[s.residence]) s.gender = HOSTEL_GENDER[s.residence];
   // Saves from before school fees: an average family whose parents already paid this session.
   if (!s.background) {
     s.background = 'regular';
@@ -676,7 +678,7 @@ function showGateStop(check, into, from) {
         <button data-g="sneak" ${caught ? 'disabled' : ''}>🧗 Sneak in through the back fence<small>${caught ? 'Security is watching the fence now' : `${SNEAK_MINS} min · dusty · security may catch you`}</small></button>
         <button data-g="back">🚌 Go back to ${from.name}<small>${fmtMoney(from.fare)} · find a barber or salon there</small></button>
       </div>
-      <p class="gate-tip">She stops afro, dada, freeform, braids, cornrows, twists and dyed hair. Ways round her: cut or tie your hair, try a cap (she catches about half), come during her lunch break or after she goes home, or get close to her: talk to her when you look "decent".</p>
+      <p class="gate-tip">${state.gender === 'female' ? 'For girls she allows braids, cornrows, twists and afros, but she stops dada, freeform and dyed hair.' : 'She stops afro, dada, freeform, braids, cornrows, twists and dyed hair.'} Ways round her: cut or tie your hair, try a cap (she catches about half), come during her lunch break or after she goes home, or get close to her: talk to her when you look "decent".</p>
     </div>`;
     drawAvatarPreview($('gate-photo'), normaliseAppearance(MAMA.appearance), 0.25, 'face', { h: 96, bg: 0xf3dcb4 });
     el.querySelector('.gate-opts').onclick = (e) => {
@@ -791,8 +793,11 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v7';
+const NEWS_VERSION = 'v8';
 const WHATS_NEW = [
+  ['🧑🏾‍🎓 Gender', 'Choose Male or Female on your ID card or in the Me app. It sets your hostel options and what Mama Gate allows: girls may keep their braids.'],
+  ['🧪 New science departments', 'Biochemistry, Geology and Statistics join the Faculty of Science.'],
+  ['🎥 Free camera & 3D map', 'Fly around campus without moving, see buildings modelled on the real campus, and use the new 3D map.'],
   ['👵🏾 Mama Gate', 'A 54-year-old dress code inspector now sits at the Main Gate on weekdays. Coming in from town with afro, dada, freeform, braids or dyed hair? She will turn you back. Beg, wait for her lunch break, sneak through the back fence, or go and barb it.'],
   ['🚌 School bus', 'The school bus runs from Gwagwalada (06:00–20:00) and drops you at the Main Gate, right in front of Mama Gate\'s chair. From Iddo and Giri, students come by keke or okada.'],
   ['🎲 Your start', 'New games roll your background: Big Man Pikin, Average Family, Scholarship Student or Struggling Fresher. No reroll!'],
@@ -1271,6 +1276,7 @@ function startGame(s, pos, rot) {
   setTimeout(() => toast('Your first test is on Day 5. Study at the library and attend lectures!'), 2600);
   if (!state.fees) setTimeout(() => { economyDay(state, notify); renderHud(); save(); }, 3800);
   if (!state.traits || !state.dream) setTimeout(() => toast('New: pick your two personality traits and a dream in the Me app on your phone.', 'warn'), 5000);
+  else if (!state.gender) setTimeout(() => toast('New: choose your gender in the Me app on your phone.', 'warn'), 5000);
 }
 
 // Photo mode and clean screen.
@@ -1299,8 +1305,21 @@ facSel.innerHTML = Object.entries(FACULTIES).map(([id, f]) => `<option value="${
 const fillDepts = () => { deptSel.innerHTML = FACULTIES[facSel.value].depts.map(([n, c]) => `<option value="${c}">${n}</option>`).join(''); };
 facSel.onchange = fillDepts;
 fillDepts();
-resSel.innerHTML = '<optgroup label="On campus">' + world.locations.filter((L) => L.actions === 'hostel').map((L) => `<option value="${L.id}">${L.name}</option>`).join('') +
-  '</optgroup><optgroup label="Off campus (keke daily)">' + AREAS.map((A) => `<option value="${A.id}">Lodge in ${A.name}</option>`).join('') + '</optgroup>';
+// Gender on the ID card: it limits the hostel list (girls' hostels and Old Boys) and sets the starting look.
+let introGender = 'male';
+function fillResidences() {
+  const keep = resSel.value;
+  resSel.innerHTML = '<optgroup label="On campus">' + world.locations.filter((L) => L.actions === 'hostel' && residenceAllowed(L.id, introGender)).map((L) => `<option value="${L.id}">${L.name}</option>`).join('') +
+    '</optgroup><optgroup label="Off campus (keke daily)">' + AREAS.map((A) => `<option value="${A.id}">Lodge in ${A.name}</option>`).join('') + '</optgroup>';
+  if ([...resSel.options].some((o) => o.value === keep)) resSel.value = keep;
+}
+fillResidences();
+$('gender').onclick = (e) => {
+  const b = e.target.closest('button[data-gender]'); if (!b || b.dataset.gender === introGender) return;
+  introGender = b.dataset.gender;
+  for (const x of $('gender').querySelectorAll('button')) x.setAttribute('aria-checked', String(x.dataset.gender === introGender));
+  fillResidences(); shuffleLook();
+};
 // Personality traits (pick two) and a dream on the start screen.
 const introTraits = [];
 const paintTraits = () => {
@@ -1319,10 +1338,7 @@ $('dream').innerHTML = DREAMS.map((d) => `<option value="${d.id}" title="${d.blu
 let introLook = normaliseAppearance({});
 const pick = (list) => list[Math.floor(Math.random() * list.length)].id;
 function shuffleLook() {
-  const feat = Object.fromEntries(FACE_FEATURES.map((f) => [f.key, /^(glasses|hat|beard|earrings|marks|tattoo)$/.test(f.key) && Math.random() < 0.75 ? 'none' : pick(f.options)]));
-  introLook = normaliseAppearance({ ...feat, hair: pick(HAIRSTYLES), skin: pick(SKIN_TONES), body: pick(BODY_TYPES), height: pick(HEIGHTS), topColor: pick(COLOURS) });
-  if (!FACE_FEATURES.find((f) => f.key === 'hairColor').options.some((o) => o.id === introLook.hairColor)) introLook.hairColor = 'black';
-  if (Math.random() < 0.6) introLook.hairColor = 'black';
+  introLook = lookFor(introGender);
   drawIdPhoto();
 }
 function drawIdPhoto() { if (!$('intro').classList.contains('hidden')) drawAvatarPreview($('id-photo'), introLook, 0.35, 'id', { h: 156, bg: 0xcfe3ea }); }
@@ -1353,6 +1369,7 @@ function showReveal(s, go) {
 $('start').onclick = () => {
   const f = facSel.value, code = deptSel.value, res = resSel.value;
   const s = newState(($('name').value.trim() || 'Fresher').slice(0, 16), { faculty: f, dept: FACULTIES[f].depts.find((d) => d[1] === code)[0], deptCode: code, residence: res });
+  s.gender = introGender;
   applyBackground(s, rollBackground());
   const picks = [...introTraits];
   while (picks.length < 2) { const x = TRAITS[Math.floor(Math.random() * TRAITS.length)].id; if (!picks.includes(x)) picks.push(x); }

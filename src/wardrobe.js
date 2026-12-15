@@ -164,3 +164,26 @@ export function changeAppearance(s, category, id) {
   s.appearance[category] = id;
   return { ok: true, changed, cost: 0, msg: `${option.name} selected.` };
 }
+
+// ---------- Gender ----------
+// Chosen on the ID card. It decides which hostels you can live in and the starting look;
+// every hairstyle, outfit and feature stays available to everyone in the wardrobe.
+export const GENDERS = [{ id: 'male', name: 'Male' }, { id: 'female', name: 'Female' }];
+export const HOSTEL_GENDER = { 'hostel-og': 'female', 'hostel-ng': 'female', 'hostel-ob': 'male' };
+export const residenceAllowed = (id, gender) => !HOSTEL_GENDER[id] || HOSTEL_GENDER[id] === gender;
+const LOOK_POOL = {
+  male: { hair: ['short', 'short', 'fade', 'bald', 'afro', 'locs', 'cornrows', 'twists', 'freeform'], body: ['slim', 'average', 'athletic', 'athletic', 'plus'], beard: ['none', 'none', 'stubble', 'moustache', 'goatee', 'beard'], earrings: ['none', 'none', 'none', 'studs'], hat: ['none', 'none', 'none', 'none', 'cap', 'beanie', 'kufi'] },
+  female: { hair: ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob', 'cornrows', 'twists', 'afro'], body: ['slim', 'average', 'curvy', 'curvy', 'plus'], beard: ['none'], earrings: ['studs', 'hoops', 'none'], hat: ['none', 'none', 'none', 'none', 'none', 'gele', 'beanie'] },
+};
+// A random starting look that fits the gender. `rnd` returns 0..1.
+export function lookFor(gender = 'male', rnd = Math.random) {
+  const P = LOOK_POOL[gender] || LOOK_POOL.male, pick = (l) => l[Math.floor(rnd() * l.length)];
+  const opts = (key) => FACE_FEATURES.find((f) => f.key === key).options.map((o) => o.id);
+  return normaliseAppearance({
+    hair: pick(P.hair), body: pick(P.body), beard: pick(P.beard), earrings: pick(P.earrings), hat: pick(P.hat),
+    skin: pick(SKIN_TONES).id, height: pick(HEIGHTS).id, topColor: pick(COLOURS).id,
+    hairColor: rnd() < 0.75 ? 'black' : pick(opts('hairColor')), eyes: pick(opts('eyes')), nose: pick(opts('nose')), lips: gender === 'female' && rnd() < 0.4 ? pick(['red', 'nude', 'natural']) : pick(['natural', 'full', 'smile']),
+    faceShape: pick(opts('faceShape')), brows: pick(opts('brows')), glasses: rnd() < 0.2 ? pick(opts('glasses')) : 'none',
+    marks: rnd() < 0.12 ? pick(opts('marks')) : 'none', tattoo: rnd() < 0.08 ? pick(opts('tattoo')) : 'none',
+  });
+}

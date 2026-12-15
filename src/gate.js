@@ -15,11 +15,13 @@ export const MAMA = {
   },
 };
 
-// What she will not allow. Locs are "dada" to her.
+// What she will not allow. Locs are "dada" to her. On girls she allows braids, cornrows,
+// twists and afros; dada, freeform and dyed hair are banned for everyone.
 export const BANNED_HAIR = { afro: 'afro', locs: 'dada', freeform: 'freeform', braids: 'braids', boxbraids: 'box braids', cornrows: 'cornrows', twists: 'twists' };
+export const BANNED_FOR_ALL = new Set(['locs', 'freeform']);
 export const BANNED_COLOUR = { blonde: 'blonde dye', burgundy: 'burgundy dye' };
-export function hairOffence(a = {}) {
-  if (BANNED_HAIR[a.hair]) return BANNED_HAIR[a.hair];
+export function hairOffence(a = {}, gender = 'male') {
+  if (BANNED_HAIR[a.hair] && (gender !== 'female' || BANNED_FOR_ALL.has(a.hair))) return BANNED_HAIR[a.hair];
   if (BANNED_COLOUR[a.hairColor]) return BANNED_COLOUR[a.hairColor];
   return null;
 }
@@ -35,6 +37,11 @@ export const GREETINGS = [
   'Good morning ma! Yes, yes, pass. That is how a decent student should look.',
   'Hmm. Your hair is decent. You may pass. Greet your mother for me.',
   'Neat haircut. Pass, pass. Next!',
+];
+export const GREETINGS_GIRL = [
+  'Good morning ma! Your hair is neat, my daughter. Pass.',
+  'Hmm. Those braids are decent. You may go. Greet your mother for me.',
+  'Neat and tidy. That is how a young lady should come to school. Pass!',
 ];
 
 // Her working hours: Monday to Friday 07:00–16:00 (Fridays she leaves at 14:00),
@@ -60,16 +67,16 @@ export const MAMA_PASS_PTS = 60;
 
 // The check at the gate. Returns { pass, msg, offence? }.
 export function gateCheck(s, rng = Math.random) {
-  const a = s.appearance || {}, st = mamaStatus(s), offence = hairOffence(a);
-  if (!offence) return { pass: true, msg: st.here ? GREETINGS[s.day % GREETINGS.length] : null };
+  const a = s.appearance || {}, st = mamaStatus(s), offence = hairOffence(a, s.gender), who = s.gender === 'female' ? 'Young lady' : 'Young man';
+  if (!offence) return { pass: true, msg: st.here ? (s.gender === 'female' ? GREETINGS_GIRL : GREETINGS)[s.day % 3] : null };
   if (!st.here) return { pass: true, msg: `${st.why} You walk past her empty chair with your ${offence}.` };
   if (sweetMood(s)) return { pass: true, msg: SWEET[s.day % SWEET.length] };
   if ((s.rel?.[MAMA.name]?.pts || 0) >= MAMA_PASS_PTS) return { pass: true, msg: `Mama Gate sighs: "Ah, it is you. Pass before I change my mind. And cut that ${offence}!"` };
   if (a.hat && a.hat !== 'none') {
     if (rng() < 0.5) return { pass: true, msg: `Your ${a.hat === 'gele' ? 'gele' : a.hat} hid the ${offence}. She only frowned at you. You are in!` };
-    return { pass: false, offence, msg: `"Remove that ${a.hat === 'gele' ? 'gele' : a.hat}!" She saw the ${offence}. ${SCOLD[s.day % SCOLD.length](offence)}` };
+    return { pass: false, offence, msg: `"Remove that ${a.hat === 'gele' ? 'gele' : a.hat}!" She saw the ${offence}. ${SCOLD[s.day % SCOLD.length](offence).replace('Young person', who)}` };
   }
-  return { pass: false, offence, msg: SCOLD[(s.day + (s.gate?.turned || 0)) % SCOLD.length](offence) };
+  return { pass: false, offence, msg: SCOLD[(s.day + (s.gate?.turned || 0)) % SCOLD.length](offence).replace('Young person', who) };
 }
 export function recordTurnBack(s) { s.gate ??= {}; s.gate.turned = (s.gate.turned || 0) + 1; s.gate.lastTurned = s.day; }
 

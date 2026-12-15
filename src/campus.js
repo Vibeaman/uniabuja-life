@@ -1,5 +1,5 @@
 export const FACULTIES = {
-  science: { name: 'Faculty of Science', depts: [['Computer Science', 'CSC'], ['Mathematics', 'MTH'], ['Physics', 'PHY'], ['Chemistry', 'CHM'], ['Biological Sciences', 'BIO'], ['Microbiology', 'MCB']] },
+  science: { name: 'Faculty of Science', depts: [['Computer Science', 'CSC'], ['Biochemistry', 'BCH'], ['Biological Sciences', 'BIO'], ['Chemistry', 'CHM'], ['Geology', 'GLY'], ['Mathematics', 'MTH'], ['Microbiology', 'MCB'], ['Physics', 'PHY'], ['Statistics', 'STA']] },
   engineering: { name: 'Faculty of Engineering', depts: [['Civil Engineering', 'CVE'], ['Electrical/Electronic Engineering', 'EEE'], ['Mechanical Engineering', 'MEE'], ['Chemical Engineering', 'CHE']] },
   law: { name: 'Faculty of Law', depts: [['Law', 'LAW']] },
   socsci: { name: 'Faculty of Social Sciences', depts: [['Economics', 'ECO'], ['Political Science', 'POL'], ['Sociology', 'SOC'], ['Psychology', 'PSY'], ['Geography', 'GEO']] },

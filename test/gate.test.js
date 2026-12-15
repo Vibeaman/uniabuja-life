@@ -68,3 +68,17 @@ test('the school bus runs only from Gwagwalada; Iddo and Giri use keke and okada
   }
   assert.ok(!ACTIONS.keke.some((a) => /School bus to (Giri|Iddo)/.test(a.label)));
 });
+
+test('gender: girls may wear braids, cornrows, twists and afros past Mama Gate, but not dada or dye', () => {
+  for (const h of ['braids', 'boxbraids', 'cornrows', 'twists', 'afro']) {
+    assert.equal(hairOffence({ hair: h }, 'female'), null, h);
+    assert.ok(hairOffence({ hair: h }, 'male'), h);
+  }
+  for (const h of ['locs', 'freeform']) assert.ok(hairOffence({ hair: h }, 'female'), h);
+  assert.ok(hairOffence({ hair: 'bun', hairColor: 'blonde' }, 'female'));
+  const girl = { ...at(DAY, 9, { hair: 'boxbraids' }), gender: 'female' };
+  assert.equal(gateCheck(girl).pass, true);
+  const boy = { ...at(DAY, 9, { hair: 'boxbraids' }), gender: 'male' };
+  const r = gateCheck(boy);
+  assert.equal(r.pass, false); assert.ok(!r.msg.includes('Young person'));
+});
