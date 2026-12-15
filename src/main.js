@@ -8,7 +8,7 @@ import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBatter
 import { showPlaceCard, setupScreenTools, showWrapped } from './screens.js';
 import { buildWorld, makeLabel } from './world.js';
 import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js';
-import { drawMinimap as paintMinimap, mapColor, paintMap } from './minimap.js';
+import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './minimap.js';
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
@@ -103,7 +103,17 @@ const npcs = createCampusNpcs(scene, world);
 
 // ---------- input ----------
 const keys = new Set();
-const cam = { yaw: 0, pitch: 1.05, dist: 42, aerial: true };
+const cam = { yaw: 0, pitch: 1.05, dist: 42, aerial: true, free: false };
+// Free camera: fly around campus while your character stays where it is.
+const freeTarget = new THREE.Vector3();
+const zoomLimits = () => (cam.free ? [6, 130] : cam.aerial ? [22, 85] : [4, 24]);
+function setFreeCam(on) {
+  if (on === cam.free) return;
+  cam.free = on;
+  if (on) { freeTarget.copy(player.position); stopTravel(); guideTo(null); toast(isTouch ? 'Free camera: use the joystick to fly, drag to turn, + and − to zoom. Tap 🎥 again to come back.' : 'Free camera: WASD or arrows to fly, Shift for faster, drag to turn, scroll to zoom. Press C or 🎥 to come back.'); }
+  else { cam.dist = clamp(cam.dist, ...zoomLimits()); updateCamera(); }
+  const b = $('freecam-btn'); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); b.textContent = on ? '🎥 Back to me' : '🎥 Free camera';
+}
 const joy = { x: 0, y: 0, id: null };
 let drag = null;
 
@@ -115,7 +125,8 @@ addEventListener('keydown', (e) => {
   if (phoneApp) return;
   keys.add(e.code);
   if (!state) return;
-  if (e.code === 'KeyE') tryInteract();
+  if (e.code === 'KeyC' && !panelOpen && !busy) { setFreeCam(!cam.free); return; }
+  if (e.code === 'KeyE' && !cam.free) tryInteract();
   if (e.code === 'Escape') closePanel();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -132,13 +143,13 @@ cv.addEventListener('pointermove', (e) => {
   if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 8) return;
   drag.moved = true;
   cam.yaw -= (e.clientX - drag.x) * 0.006;
-  cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.004, cam.aerial ? 0.7 : 0.08, 1.4);
+  cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.004, cam.free ? 0.12 : cam.aerial ? 0.7 : 0.08, cam.free ? 1.5 : 1.4);
   drag.x = e.clientX; drag.y = e.clientY;
 });
 const endDrag = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const tap = !drag.moved && e.type === 'pointerup'; drag = null;
-  if (tap && state && !panelOpen && !phoneApp && !busy && !state.away) {
+  if (tap && state && !panelOpen && !phoneApp && !busy && !state.away && !cam.free) {
     tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
     raycaster.setFromCamera(tapPoint, camera);
     const hit = raycaster.intersectObjects(world.buildings, true)[0];
@@ -148,7 +159,7 @@ const endDrag = (e) => {
 };
 cv.addEventListener('pointerup', endDrag);
 cv.addEventListener('pointercancel', endDrag);
-cv.addEventListener('wheel', (e) => { cam.dist = clamp(cam.dist + e.deltaY * 0.02, cam.aerial ? 22 : 4, cam.aerial ? 85 : 24); }, { passive: true });
+cv.addEventListener('wheel', (e) => { cam.dist = clamp(cam.dist + e.deltaY * 0.02, ...zoomLimits()); }, { passive: true });
 
 function openGameMap() { mapTab = 'campus'; openPhone('map'); }
 $('map-btn').onclick = openGameMap;
@@ -157,10 +168,17 @@ $('minimap').setAttribute('aria-label', 'Open gameplay map');
 $('minimap').setAttribute('role', 'button'); $('minimap').tabIndex = 0;
 $('minimap').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') openGameMap(); };
 $('camera-btn').onclick = () => {
+  setFreeCam(false);
   cam.aerial = !cam.aerial; cam.pitch = cam.aerial ? 1.05 : 0.38; cam.dist = cam.aerial ? 42 : 10;
   $('camera-btn').textContent = cam.aerial ? 'Aerial view' : 'Follow view'; $('camera-btn').setAttribute('aria-pressed', String(cam.aerial)); updateCamera(true);
 };
-for (const [id, delta] of [['zoom-in', -6], ['zoom-out', 6]]) $(id).onclick = () => { cam.dist = clamp(cam.dist + delta, cam.aerial ? 22 : 4, cam.aerial ? 85 : 24); };
+for (const [id, delta] of [['zoom-in', -6], ['zoom-out', 6]]) $(id).onclick = () => { cam.dist = clamp(cam.dist + delta, ...zoomLimits()); };
+{
+  const b = document.createElement('button'); b.id = 'freecam-btn'; b.textContent = '🎥 Free camera'; b.setAttribute('aria-pressed', 'false');
+  b.title = 'Look around campus without moving (C)';
+  b.onclick = () => setFreeCam(!cam.free);
+  $('camera-btn').after(b);
+}
 $('stop-travel').onclick = () => stopTravel();
 $('dock-home').onclick = () => openPhone('room');
 $('dock-buy').onclick = () => { openPhone('room'); setDock('buy'); $('room-shop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
@@ -281,6 +299,13 @@ function updatePlayer(dt) {
   if (len > 0.05 && travelRoute.length) { stopTravel(); guideTo(null); }
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
   let mx = fx * iy - fz * ix, mz = fz * iy + fx * ix;
+  if (cam.free) {
+    // Fly the camera instead of walking. Speed grows with height so it feels the same zoomed out.
+    const fly = (isRunning ? 2.6 : 1.2) * Math.max(10, cam.dist) * dt;
+    freeTarget.x = clamp(freeTarget.x + mx * fly, -135, 135);
+    freeTarget.z = clamp(freeTarget.z + mz * fly, -135, 135);
+    mx = mz = 0; ix = iy = 0;
+  }
   if (travelRoute.length && !panelOpen && !busy && !phoneApp) {
     const t = travelRoute[0], dx = t.x - player.position.x, dz = t.z - player.position.z, d = Math.hypot(dx, dz);
     if (d <= 0.08) {
@@ -459,6 +484,7 @@ function renderPanel(force = false) {
 }
 
 function openPanel(L) {
+  setFreeCam(false);
   stopTravel(); guideTo(null); station = null;
   closeInterior();
   state.here = L.id;
@@ -583,7 +609,7 @@ function updateLighting(h) { paintSky({ scene, hemi, sun, world }, h, player.pos
 
 const camTarget = new THREE.Vector3(), camDesired = new THREE.Vector3();
 function updateCamera(snap = false) {
-  camTarget.copy(player.position).y += 1.7;
+  camTarget.copy(cam.free ? freeTarget : player.position).y += 1.7;
   const cp = Math.cos(cam.pitch);
   camDesired.set(camTarget.x + Math.sin(cam.yaw) * cp * cam.dist, camTarget.y + Math.sin(cam.pitch) * cam.dist, camTarget.z + Math.cos(cam.yaw) * cp * cam.dist);
   if (snap) camera.position.copy(camDesired); else camera.position.lerp(camDesired, 0.2);
@@ -803,7 +829,7 @@ function atOwnHome() {
 // The geographic map data is large, so it loads only when that tab is first opened.
 let geoMap = null, geoLoading = null;
 function loadGeo() { geoLoading ??= import('./geography.js').then((m) => { geoMap = m; if (phoneApp === 'map' && mapTab === 'geographic') renderPhone(); }); return geoLoading; }
-let phoneApp = null, mapTab = 'campus', geoView = 'region', geoPlace = 'main', renderedPhoneKey = '';
+let lastMapKey = '', phoneApp = null, mapTab = 'campus', geoView = 'region', geoPlace = 'main', renderedPhoneKey = '';
 function togglePhone() { phoneApp ? closePhone() : openPhone(); }
 function openPhone(app = 'home') {
   if (!state || busy) return;
@@ -815,7 +841,7 @@ function openPhone(app = 'home') {
   renderPhone();
   $('phone-screen').scrollTop = 0;
 }
-function closePhone() { phoneApp = null; $('phone').classList.add('hidden'); setDock(panelOpen && hasInterior(panelLoc) ? 'home' : 'map'); }
+function closePhone() { lastMapKey = ''; phoneApp = null; $('phone').classList.add('hidden'); setDock(panelOpen && hasInterior(panelLoc) ? 'home' : 'map'); }
 function renderPhone() {
   $('phone').classList.toggle('app-home', phoneApp === 'home');
   const scr = $('phone-screen');
@@ -990,7 +1016,7 @@ function renderPhone() {
   } else if (phoneApp === 'map') {
     h = head('Map') + `<div class="ph-tabs"><button data-tab="campus" class="${mapTab === 'campus' ? 'on' : ''}">Walk here</button><button data-tab="geographic" class="${mapTab === 'geographic' ? 'on' : ''}">Geographic map</button></div>` +
       (mapTab === 'campus'
-        ? '<canvas id="ph-map" width="520" height="600" aria-label="Tap the gameplay map to walk to a spot or building entrance"></canvas><p class="ph-sub">Tap a building to walk to its entrance, or tap an open spot. Yellow = entrances / route. Red = you. Simplified game layout, not geographic coordinates.</p><div id="map-destinations"></div>'
+        ? '<canvas id="ph-map" width="600" height="492" aria-label="Tap the gameplay map to walk to a spot or building entrance"></canvas><p class="ph-sub">Tap a building to walk to its entrance, or tap an open spot. Yellow = entrances / route. Red = you. Simplified game layout, not geographic coordinates.</p><div id="map-destinations"></div>'
         : geoMap ? geoMap.mapPanel(geoView, geoPlace, state, AREAS) : (loadGeo(), '<p class="ph-sub">Loading the geographic map…</p>'));
   }
   scr.innerHTML = h;
@@ -999,7 +1025,7 @@ function renderPhone() {
   renderedPhoneKey = renderKey;
   if (phoneApp === 'wardrobe' || phoneApp === 'style') drawAvatarPreview($('avatar-preview'), state.appearance, avatarRotation, phoneApp === 'style' ? 'face' : 'body');
   if (phoneApp === 'room') drawRoomPreview($('room-preview'), ensureRoom(state), roomAngle);
-  if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap();
+  if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(renderKey !== lastMapKey), lastMapKey = renderKey;
   if (phoneApp === 'map' && mapTab === 'campus') $('map-destinations').innerHTML = world.locations.map(L => `<button class="ph-row ph-btn" data-walk="${L.id}"><span>Walk to ${esc(L.name)}</span><b>›</b></button>`).join('');
 }
 function applyRewards(list) {
@@ -1015,18 +1041,71 @@ function renderMissionChip() {
 }
 $('mission-chip').onclick = () => openPhone('missions');
 const MAP_R = 112;
-function drawPhoneMap() {
+// The phone Map is a real 3D snapshot of the campus from a tilted bird's-eye camera, with
+// labels, your position and your route drawn on top. Taps are raycast through the same camera.
+const MAP_ASPECT = 0.82; // height / width of the phone map
+const mapCam = new THREE.OrthographicCamera(-113, 113, 113 * MAP_ASPECT, -113 * MAP_ASPECT, 1, 900);
+{ const p = 0.86, c = new THREE.Vector3(0, 0, -2); mapCam.position.set(c.x, Math.sin(p) * 400, c.z + Math.cos(p) * 400); mapCam.lookAt(c); mapCam.updateMatrixWorld(); }
+let mapShot = null;
+function shootMap() {
+  // Render once into a square corner of the main canvas, copy it, then draw the normal frame again.
+  const pr = renderer.getPixelRatio(), css = Math.floor(Math.min(innerWidth, innerHeight / MAP_ASPECT, 760)), cssH = Math.floor(css * MAP_ASPECT), px = Math.floor(css * pr), pxH = Math.floor(cssH * pr);
+  const hidden = [...world.labels, ...npcs.map((n) => n.label), mama.label, playerLabel, guideArrow, beacon].filter((o) => o && o.visible);
+  hidden.forEach((o) => { o.visible = false; });
+  const fog = [scene.fog.near, scene.fog.far], sc = (({ left, right, top, bottom, far }) => ({ left, right, top, bottom, far }))(sun.shadow.camera), sunPos = sun.position.clone(), tgt = sun.target.position.clone();
+  scene.fog.near = 1e4; scene.fog.far = 2e4;
+  updateLighting(11);
+  Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, far: 500 }); sun.shadow.camera.updateProjectionMatrix();
+  sun.position.set(60, 160, 80); sun.target.position.set(0, 0, -6); sun.target.updateMatrixWorld();
+  renderer.setScissorTest(true); renderer.setViewport(0, 0, css, cssH); renderer.setScissor(0, 0, css, cssH);
+  renderer.render(scene, mapCam);
+  const c = document.createElement('canvas'); c.width = px; c.height = pxH;
+  c.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - pxH, px, pxH, 0, 0, px, pxH);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  Object.assign(sun.shadow.camera, sc); sun.shadow.camera.updateProjectionMatrix(); sun.position.copy(sunPos); sun.target.position.copy(tgt);
+  scene.fog.near = fog[0]; scene.fog.far = fog[1];
+  hidden.forEach((o) => { o.visible = true; });
+  updateLighting(state ? state.minutes / 60 : 9.5);
+  renderer.render(scene, camera);
+  mapShot = c;
+}
+const mapProj = new THREE.Vector3();
+function toMap(x, y, z, W, H) { mapProj.set(x, y, z).project(mapCam); return [(mapProj.x + 1) / 2 * W, (1 - mapProj.y) / 2 * H]; }
+function drawPhoneMap(fresh = false) {
   const c = $('ph-map');
   if (!c) return;
+  if (fresh || !mapShot) shootMap();
   const g = c.getContext('2d'), W = c.width, H = c.height;
-  const X = (x) => ((x + MAP_R) / (2 * MAP_R)) * W, Z = (z) => ((z + MAP_R) / (2 * MAP_R)) * H;
-  paintMap(g, W, H, X, Z, world, { labels: true, highlight: guide, route: travelRoute, player });
+  g.drawImage(mapShot, 0, 0, W, H);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  for (const L of world.locations) {
+    const [x, y] = toMap(L.x, (L.top || L.h) + 1.5, L.z, W, H), name = shortName(L.name), hi = guide === L;
+    g.font = `700 ${hi ? 22 : 19}px ${MAP_FONT}`;
+    g.strokeStyle = hi ? '#7c5a00' : 'rgba(8,30,18,0.9)'; g.lineWidth = 5; g.strokeText(name, x, y);
+    g.fillStyle = hi ? '#fde047' : '#fff'; g.fillText(name, x, y);
+  }
+  if (travelRoute.length) {
+    const pts = [[player.position.x, player.position.z], ...travelRoute.map((p) => [p.x, p.z])].map(([x, z]) => toMap(x, 0.2, z, W, H));
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(253,224,71,0.45)'; g.lineWidth = 10; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    g.strokeStyle = '#fde047'; g.lineWidth = 4; g.setLineDash([10, 8]); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.setLineDash([]);
+  }
+  const [px, py] = toMap(player.position.x, 0.2, player.position.z, W, H), [hx, hy] = toMap(player.position.x, 5, player.position.z, W, H);
+  g.strokeStyle = '#ef4444'; g.lineWidth = 3; g.beginPath(); g.moveTo(px, py); g.lineTo(hx, hy); g.stroke();
+  g.fillStyle = 'rgba(239,68,68,0.3)'; g.beginPath(); g.ellipse(px, py, 14, 8, 0, 0, 7); g.fill();
+  g.fillStyle = '#ef4444'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(hx, hy, 9, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.font = `800 11px ${MAP_FONT}`; g.fillText('You', hx, hy - 17);
   c.onclick = (e) => {
-    const r = c.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * 2 * MAP_R - MAP_R, z = ((e.clientY - r.top) / r.height) * 2 * MAP_R - MAP_R;
-    const L = world.locations.find((l) => Math.abs(x - l.x) < l.w / 2 + 4 && Math.abs(z - l.z) < l.d / 2 + 4);
     if (state.away) return toast('Take a keke back to campus first.', 'warn');
-    walkTo(L ? L.doorPoint : { x, z }, L);
+    const r = c.getBoundingClientRect();
+    tapPoint.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+    raycaster.setFromCamera(tapPoint, mapCam);
+    const hit = raycaster.intersectObjects(world.buildings, true)[0];
+    if (hit) { let o = hit.object; while (o && !o.userData.location) o = o.parent; if (o) return walkTo(o.userData.location.doorPoint, o.userData.location); }
+    if (raycaster.ray.intersectPlane(groundPlane, groundHit)) {
+      const L = world.locations.find((l) => Math.abs(groundHit.x - l.x) < l.w / 2 + 3 && Math.abs(groundHit.z - l.z) < l.d / 2 + 3);
+      walkTo(L ? L.doorPoint : { x: clamp(groundHit.x, -106, 106), z: clamp(groundHit.z, -106, 106) }, L);
+    }
   };
 }
 $('phone-screen').addEventListener('click', (e) => {

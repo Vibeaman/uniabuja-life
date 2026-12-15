@@ -500,3 +500,4 @@ body.clean .screen-tools { top: auto; bottom: 16px; transform: none; }
 .gate-opts button:disabled { opacity: .5; cursor: not-allowed; }
 .gate-opts button:focus-visible { outline: 3px solid #f6b800; outline-offset: 2px; }
 .gate-tip { margin: 12px 2px 0; font-size: 12.5px; color: #7a5a44; line-height: 1.4; }
+#navigation-controls #freecam-btn.on { background: #f6b800; border-color: #f6b800; color: #0f2418; font-weight: 700; }

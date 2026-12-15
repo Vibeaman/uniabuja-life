@@ -49,4 +49,6 @@ export function updateLighting({ scene, hemi, sun, world }, h, focus, power = tr
   sun.target.position.copy(focus);
   // Street lamps light up at night, unless NEPA has taken light.
   world.lampMat.emissiveIntensity = day < 0.3 && power ? 3 : 0;
+  // Lit windows and the Senate's coloured uplights.
+  for (const m of world.nightMats || []) m.emissiveIntensity = day < 0.35 && power ? m.userData.glow : 0;
 }

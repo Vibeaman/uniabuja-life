@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildDesign } from './buildings.js';
 
 export const ROADS_Z = [35, -10, -55];
 const CROSS_HALF = 92;
@@ -322,10 +323,11 @@ export function buildWorld(scene) {
     if (L.kind === 'gate') { addGate(scene, L, out); top = L.h + 2; }
     else if (L.kind === 'field') { addField(scene, L, out); top = 5; }
     else if (L.kind === 'shed') { addShed(scene, L, out); top = L.h + 0.5; }
-    else { top = addBuilding(building, L, out); scene.add(building); out.buildings.push(building); }
+    else { top = buildDesign(building, L, out) ?? addBuilding(building, L, out); scene.add(building); out.buildings.push(building); }
     noTree.push(pad({ minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 }, 4));
 
     const label = makeLabel(L.name, { size: 56, scale: 2, depthTest: true });
+    L.top = top;
     label.position.set(L.x, top + 2.5, L.z);
     label.userData.base = label.scale.clone();
     out.labels.push(label);
