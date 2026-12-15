@@ -7,7 +7,13 @@ const SHIRTS = ['#c0392b', '#2980b9', '#8e44ad', '#f39c12', '#16a085', '#d35400'
 // A mix of builds, heights and hairstyles so the campus looks like real people.
 const BUILDS = ['average', 'slim', 'athletic', 'curvy', 'plus', 'average', 'slim'];
 const HEIGHT_MIX = ['average', 'tall', 'short', 'average', 'tall'];
-const HAIRS = ['short', 'braids', 'afro', 'locs', 'short'];
+const HAIRS = ['short', 'braids', 'afro', 'locs', 'fade', 'boxbraids', 'puff', 'cornrows', 'twists', 'ponytail', 'bun', 'bald', 'bantu', 'long', 'bob'];
+export const npcFace = (i) => ({
+  beard: ['none', 'none', 'beard', 'none', 'moustache', 'goatee', 'none', 'stubble'][i % 8], glasses: ['none', 'none', 'round', 'none', 'square', 'none', 'none', 'shades', 'none'][i % 9],
+  earrings: ['none', 'studs', 'none', 'hoops'][i % 4], hat: ['none', 'none', 'none', 'cap', 'none', 'none', 'gele', 'none', 'kufi', 'none', 'beanie'][i % 11],
+  eyes: ['round', 'almond', 'big', 'narrow'][i % 4], nose: ['medium', 'wide', 'small', 'long'][(i * 3) % 4], lips: ['natural', 'full', 'smile', 'natural', 'red'][i % 5], faceShape: ['oval', 'round', 'long', 'square'][(i * 5) % 4],
+  brows: ['natural', 'bold', 'thin', 'arched'][(i * 7) % 4], hairColor: ['black', 'black', 'darkbrown', 'black', 'auburn', 'black', 'burgundy', 'black', 'blonde'][i % 9],
+});
 const SKINS = ['#8d5524', '#6b3e1f', '#a0672f', '#5a3418', '#c68642'];
 export const LINES = [
   'Have you seen the new timetable?', 'Abeg, do you have the past questions?', 'The cafeteria jollof is on point today.',
@@ -24,7 +30,7 @@ export function createCampusNpcs(scene, world) {
   return NPC_NAMES.map((name, i) => {
   const mesh = makeCharacter({
     shirt: SHIRTS[i % SHIRTS.length], skin: SKINS[i % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(i + 5) % SHIRTS.length],
-    body: BUILDS[i % BUILDS.length], height: HEIGHT_MIX[(i * 7) % HEIGHT_MIX.length], hairStyle: HAIRS[(i * 3) % HAIRS.length],
+    body: BUILDS[i % BUILDS.length], height: HEIGHT_MIX[(i * 7) % HEIGHT_MIX.length], hairStyle: HAIRS[(i * 3) % HAIRS.length], face: npcFace(i),
   });
   const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
   label.position.y = 2.7;

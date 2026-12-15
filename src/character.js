@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { normaliseAppearance, outfitById, SKIN_TONES } from './wardrobe.js';
+import { normaliseAppearance, outfitById, SKIN_TONES, featureOption } from './wardrobe.js';
+import { setFace, setHair } from './face.js';
+
+export { setHair, setFace };
 import { fabricTexture } from './fabric.js';
 
 // Rounded, human-proportioned characters (about 2.1 units tall, facing +z).
@@ -26,17 +29,13 @@ const BODIES = {
   plus: { torso: [1.3, 1.38], hips: 1.32, leg: 1.34, arm: 1.28, shoulder: 0.275, hip: 0.132 },
 };
 const HEIGHT = { short: 0.92, average: 1, tall: 1.08 };
-// Hair cap: the top of a sphere that sits just over the head.
-const capGeo = (low) => cached(`cap${low}`, () => new THREE.SphereGeometry(0.182, 20, 12, 0, Math.PI * 2, 0, Math.PI * low));
-const afroGeo = cached('afro', () => new THREE.IcosahedronGeometry(0.27, 2));
-const strandGeo = cached('strand', () => new THREE.CylinderGeometry(0.022, 0.016, 0.42, 6));
-const locGeo = cached('loc', () => new THREE.CylinderGeometry(0.03, 0.024, 0.36, 6));
 
-export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8d5524', hair = '#1b1b1b', bag = '#c62828', body = 'average', height = 'average', hairStyle = 'short' } = {}) {
+const FACE_DEFAULTS = normaliseAppearance({});
+export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8d5524', hair = '#1b1b1b', bag = '#c62828', body = 'average', height = 'average', hairStyle = 'short', face = {} } = {}) {
   const g = new THREE.Group(), rig = new THREE.Group(); g.add(rig);
   const mat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, ...extra });
   const shirtM = mat(shirt), skinM = mat(skin, { roughness: 0.6 }), pantsM = mat(pants), hairM = mat(hair, { roughness: 0.9 }), bagM = mat(bag);
-  const darkM = mat('#151515'), whiteM = mat('#f8fafc', { roughness: 0.3 }), shoeM = mat('#1f1f1f'), soleM = mat('#e5e5e5'), lipM = mat('#5b2a2a');
+  const shoeM = mat('#1f1f1f'), soleM = mat('#e5e5e5');
   const add = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => {
     const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o;
   };
@@ -47,18 +46,10 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   add(rig, cyl(0.068, 0.078, 0.14), skinM, 0, 1.68, 0);                    // neck
   // Head and face.
   const head = new THREE.Group(); head.position.set(0, 1.87, 0); head.scale.setScalar(1.12); rig.add(head);
-  add(head, sphere(0.17), skinM, 0, 0, 0, 0.95, 1.12, 1.0);
-  add(head, sphere(0.12), skinM, 0, -0.1, 0.012, 0.92, 0.66, 0.85);       // jaw and chin
-  for (const s of [-1, 1]) {
-    add(head, sphere(0.04), skinM, s * 0.162, -0.01, -0.005, 0.6, 1, 0.9);   // ears
-    add(head, sphere(0.03), whiteM, s * 0.058, 0.03, 0.142, 1.1, 0.8, 0.5);  // eyes
-    add(head, sphere(0.017), darkM, s * 0.058, 0.03, 0.156);                 // pupils
-    add(head, box(0.065, 0.014, 0.02), hairM, s * 0.06, 0.078, 0.148);       // brows
-  }
-  add(head, sphere(0.03), skinM, 0, -0.015, 0.165, 0.9, 1.0, 1.1);           // nose
-  add(head, box(0.07, 0.016, 0.012), lipM, 0, -0.088, 0.152);              // mouth
-  const hairGroup = new THREE.Group(); head.add(hairGroup);
-  add(hairGroup, capGeo(0.36), hairM, 0, 0.012, -0.012, 0.97, 1.12, 1.02).rotation.x = -0.35;
+  const headMesh = add(head, sphere(0.17), skinM, 0, 0, 0, 0.95, 1.12, 1.0);
+  const jaw = add(head, sphere(0.12), skinM, 0, -0.1, 0.012, 0.92, 0.66, 0.85);  // jaw and chin
+  for (const s of [-1, 1]) add(head, sphere(0.04), skinM, s * 0.162, -0.01, -0.005, 0.6, 1, 0.9);   // ears
+  const faceG = new THREE.Group(), hatG = new THREE.Group(), hairGroup = new THREE.Group(); head.add(faceG, hatG, hairGroup);
   // Backpack with straps.
   const bagG = new THREE.Group(); rig.add(bagG);
   add(bagG, box(0.32, 0.38, 0.13), bagM, 0, 1.3, -0.205);
@@ -90,10 +81,12 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
 
   g.userData.limbs = { armL, armR, legL, legR };
   g.userData.joints = { elbowL, elbowR, kneeL, kneeR };
-  g.userData.appearanceParts = { shirtM, skinM, pantsM, hairM, bagM, hairGroup, hairId: 'short' };
+  g.userData.appearanceParts = { shirtM, skinM, pantsM, hairM, bagM, hairGroup, hairId: null, head, headMesh, jaw, faceG, hatG, faceKey: null };
   g.userData.body = { rig, torso, hips, bagG, armParts, legParts, id: null, height: null };
   setBody(g, body, height);
-  if (hairStyle !== 'short') setHair(g, hairStyle);
+  setHair(g, hairStyle);
+  setFace(g, { ...FACE_DEFAULTS, ...face, hair: hairStyle });
+  if (face.hairColor) hairM.color.set(featureOption('hairColor', face.hairColor)?.color || hair);
   return g;
 }
 
@@ -124,38 +117,9 @@ export function applyCharacterAppearance(ch, input) {
   p.bagM.color.set(outfit.bag);
   p.skinM.color.set(SKIN_TONES.find((t) => t.id === a.skin).color);
   if (ch.userData.body && (ch.userData.body.id !== a.body || ch.userData.body.height !== a.height)) setBody(ch, a.body, a.height);
+  p.hairM.color.set(featureOption('hairColor', a.hairColor)?.color || '#141414');
   setHair(ch, a.hair);
-}
-
-export function setHair(ch, hairId) {
-  const p = ch.userData.appearanceParts;
-  const a = { hair: hairId };
-  if (p.hairId === a.hair) return;
-  p.hairId = a.hair;
-  p.hairGroup.clear();
-  const addHair = (geo, x, y, z, sx = 1, sy = 1, sz = 1) => {
-    const m = new THREE.Mesh(geo, p.hairM); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; p.hairGroup.add(m); return m;
-  };
-  // Coordinates are relative to the centre of the head.
-  if (a.hair === 'afro') {
-    addHair(afroGeo, 0, 0.12, -0.06, 1, 0.8, 0.95);
-  } else if (a.hair === 'braids') {
-    addHair(capGeo(0.5), 0, 0.012, -0.006, 0.99, 1.13, 1.03);
-    for (let i = 0; i < 9; i++) {
-      const ang = Math.PI * (0.62 + i * 0.095), x = Math.cos(ang) * 0.16, z = Math.sin(ang) * -0.16;
-      addHair(strandGeo, x, -0.17, z - 0.02).rotation.x = -0.15;
-    }
-  } else if (a.hair === 'locs') {
-    addHair(capGeo(0.5), 0, 0.02, -0.006, 1.02, 1.16, 1.05);
-    for (let i = 0; i < 12; i++) {
-      const ang = (i / 12) * Math.PI * 2;
-      if (Math.sin(ang) > 0.55) continue; // keep the face clear
-      const m = addHair(locGeo, Math.cos(ang) * 0.17, -0.1, Math.sin(ang) * 0.17 - 0.01);
-      m.rotation.z = Math.cos(ang) * 0.25; m.rotation.x = -Math.sin(ang) * 0.25;
-    }
-  } else {
-    addHair(capGeo(0.36), 0, 0.012, -0.012, 0.97, 1.12, 1.02).rotation.x = -0.35;
-  }
+  setFace(ch, a);
 }
 
 // Swing arms and legs; knees and elbows bend with the stride.

@@ -11,7 +11,7 @@ import { drawMinimap as paintMinimap, mapColor } from './minimap.js';
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, ensureWardrobe, changeAppearance, outfitById } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, outfitById } from './wardrobe.js';
 import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
@@ -638,7 +638,8 @@ const WHATS_NEW = [
   ['🏠 Your room, lodges and more', 'Your decorated room appears in your hostel or lodge, plus power cuts, sound and people to talk to.'],
 ];
 const APPS = [['missions', 'Missions', '#ef4444'], ['stories', 'Stories', '#f59e0b'], ['map', 'Map', '#22c55e'], ['timetable', 'Timetable', '#3b82f6'], ['keke', 'Keke', '#facc15'], ['chow', 'Chow', '#f43f5e'], ['hustle', 'Hustle', '#84cc16'], ['bank', 'Bank', '#0ea5e9'], ['wallet', 'Wallet', '#a855f7'], ['gist', 'Gist', '#ec4899'], ['portal', 'Portal', '#6366f1'], ['messages', 'Messages', '#f97316'], ['online', 'Online', '#14b8a6'], ['wrapped', 'Wrapped', '#d946ef'], ['news', "What's new", '#0d9488']];
-const APP_ICONS = { room: '🛏️', wardrobe: '👕', missions: '🎯', stories: '📖', map: '🗺️', timetable: '🗓️', keke: '🛺', chow: '🍲', hustle: '💼', bank: '🏦', wallet: '👛', gist: '💬', portal: '🎓', messages: '✉️', online: '🌐', wrapped: '🎁', news: '✨' };
+const APP_ICONS = { room: '🛏️', wardrobe: '👕', missions: '🎯', stories: '📖', map: '🗺️', timetable: '🗓️', keke: '🛺', chow: '🍲', hustle: '💼', bank: '🏦', wallet: '👛', gist: '💬', portal: '🎓', messages: '✉️', online: '🌐', wrapped: '🎁', news: '✨', style: '💇' };
+APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
 APPS.unshift(['room', 'My Room', '#f59e0b']);
 let avatarRotation = 0;
@@ -722,14 +723,21 @@ function renderPhone() {
       OUTFITS.map((o) => {
         const owned = state.ownedOutfits.includes(o.id), wearing = a.outfit === o.id;
         return `<button class="ph-row ph-btn ${wearing ? 'selected' : ''}" data-outfit="${o.id}" aria-pressed="${wearing}" ${wearing || (!owned && state.money < o.price) ? 'disabled' : ''}><span><i class="fabric-swatch ${o.pattern || ''}" style="--fabric:${o.shirt}"></i>${o.name}<small>${wearing ? 'Wearing' : owned ? 'Owned · wear for free' : 'Buy once, keep forever'}</small></span><b>${wearing ? 'On' : owned ? 'Wear' : fmtMoney(o.price)}</b></button>`;
-      }).join('') + '<h3 class="ph-section">Hair · free</h3><div class="ph-chips">' +
-      HAIRSTYLES.map((o) => `<button data-hair="${o.id}" class="${a.hair === o.id ? 'on' : ''}" aria-pressed="${a.hair === o.id}">${o.name}</button>`).join('') +
-      '</div><h3 class="ph-section">Skin tone · free</h3><div class="ph-chips">' +
+      }).join('') + '<button class="ph-row ph-btn" data-app="style"><span>💇 Face & Hair<small>Hairstyles, hair colour, eyes, nose, lips, beard, glasses, earrings, headwear</small></span><b>›</b></button>' +
+      '<h3 class="ph-section">Skin tone · free</h3><div class="ph-chips">' +
       SKIN_TONES.map((o) => `<button data-skin="${o.id}" class="${a.skin === o.id ? 'on' : ''}" aria-pressed="${a.skin === o.id}"><i class="skin-swatch" style="background:${o.color}"></i>${o.name}</button>`).join('') + '</div>' +
       '<h3 class="ph-section">Body type · free</h3><div class="ph-chips">' +
       BODY_TYPES.map((o) => `<button data-body="${o.id}" class="${a.body === o.id ? 'on' : ''}" aria-pressed="${a.body === o.id}">${o.name}</button>`).join('') +
       '</div><h3 class="ph-section">Height · free</h3><div class="ph-chips">' +
       HEIGHTS.map((o) => `<button data-height="${o.id}" class="${a.height === o.id ? 'on' : ''}" aria-pressed="${a.height === o.id}">${o.name}</button>`).join('') + '</div>';
+  } else if (phoneApp === 'style') {
+    ensureWardrobe(state);
+    const a = state.appearance, chips = (key, opts) => opts.map((o) => `<button data-feature="${key}" data-value="${o.id}" class="${a[key] === o.id ? 'on' : ''}" aria-pressed="${a[key] === o.id}">${o.color ? `<i class="skin-swatch" style="background:${o.color}"></i>` : ''}${o.name}</button>`).join('');
+    h = head('Face & Hair') + '<div id="avatar-preview" class="custom-preview face"></div>' +
+      '<div class="ph-chips"><button data-turn="-1" aria-label="Turn character left">↶ Turn</button><button data-turn="1" aria-label="Turn character right">Turn ↷</button><button data-style-random="1">🎲 Surprise me</button><button data-style-reset="1">Reset</button></div>' +
+      '<p class="ph-sub">Everything here is free and saves automatically.</p>' +
+      `<h3 class="ph-section">Hairstyle</h3><div class="ph-chips">${chips('hair', HAIRSTYLES)}</div>` +
+      FACE_FEATURES.map((f) => `<h3 class="ph-section">${f.label}</h3><div class="ph-chips">${chips(f.key, f.options)}</div>`).join('');
   } else if (phoneApp === 'timetable') {
     const today = (state.day - 1) % 7;
     h = head('Timetable') + `<p class="ph-sub">${esc(state.dept)} · 100 Level</p>` +
@@ -809,7 +817,7 @@ function renderPhone() {
   const renderKey = phoneApp + (phoneApp === 'map' ? ':' + mapTab : '');
   if (renderKey !== renderedPhoneKey) scr.scrollTop = 0;
   renderedPhoneKey = renderKey;
-  if (phoneApp === 'wardrobe') drawAvatarPreview($('avatar-preview'), state.appearance, avatarRotation);
+  if (phoneApp === 'wardrobe' || phoneApp === 'style') drawAvatarPreview($('avatar-preview'), state.appearance, avatarRotation, phoneApp === 'style' ? 'face' : 'body');
   if (phoneApp === 'room') drawRoomPreview($('room-preview'), ensureRoom(state), roomAngle);
   if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap();
   if (phoneApp === 'map' && mapTab === 'campus') $('map-destinations').innerHTML = world.locations.map(L => `<button class="ph-row ph-btn" data-walk="${L.id}"><span>Walk to ${esc(L.name)}</span><b>›</b></button>`).join('');
@@ -886,7 +894,17 @@ $('phone-screen').addEventListener('click', (e) => {
     renderHud(); renderPhone(); renderPanel(true); save();
     if (res.changed) toast(res.msg, 'good');
   }
-  else if (b.dataset.turn) { avatarRotation += Number(b.dataset.turn) * Math.PI / 4; drawAvatarPreview($('avatar-preview'), state.appearance, avatarRotation); }
+  else if (b.dataset.turn) { avatarRotation += Number(b.dataset.turn) * Math.PI / 4; drawAvatarPreview($('avatar-preview'), state.appearance, avatarRotation, phoneApp === 'style' ? 'face' : 'body'); }
+  else if (b.dataset.feature || b.dataset.styleRandom || b.dataset.styleReset) {
+    // Face & Hair: one feature, a random look, or back to the defaults. All free.
+    const pick = (list) => list[Math.floor(Math.random() * list.length)].id;
+    const changes = b.dataset.feature ? [[b.dataset.feature, b.dataset.value]]
+      : b.dataset.styleRandom ? [['hair', pick(HAIRSTYLES)], ...FACE_FEATURES.map((f) => [f.key, Math.random() < 0.6 && /^(glasses|hat|beard|earrings)$/.test(f.key) ? 'none' : pick(f.options)])]
+      : [['hair', 'short'], ...FACE_FEATURES.map((f) => [f.key, f.def])];
+    for (const [k, v] of changes) changeAppearance(state, k, v);
+    applyCharacterAppearance(player, state.appearance);
+    renderPhone(); save();
+  }
   else if (b.dataset.ride) rideKeke(b.dataset.ride);
   else if (b.dataset.chow) { closePhone(); doAction(chowAction(+b.dataset.chow)); }
   else if (b.dataset.gig) { closePhone(); doAction(GIGS.find((g) => g.id === b.dataset.gig)); }

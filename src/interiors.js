@@ -7,6 +7,7 @@ import { model as roomModel } from './room-view.js';
 import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
 import { seededName, roleOf, ROLES } from './talk.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit } from './character.js';
+import { npcFace } from './campus-npcs.js';
 
 export { INTERIORS, interiorStations };
 
@@ -263,7 +264,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const ch = makeCharacter({
         shirt: SHIRTS[n], skin: SKINS[(i + fi) % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(n + 4) % SHIRTS.length],
-        body: ['average', 'slim', 'athletic', 'curvy', 'plus'][(n + i) % 5], height: ['average', 'tall', 'short'][(n * 2 + i) % 3], hairStyle: ['short', 'braids', 'afro', 'locs'][(n + fi) % 4],
+        body: ['average', 'slim', 'athletic', 'curvy', 'plus'][(n + i) % 5], height: ['average', 'tall', 'short'][(n * 2 + i) % 3], hairStyle: ['short', 'braids', 'afro', 'locs', 'fade', 'boxbraids', 'puff', 'cornrows', 'twists', 'ponytail', 'bun', 'bald', 'bantu', 'long', 'bob'][(n * 3 + i + fi) % 15], face: npcFace(n + i * 3 + fi),
       });
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;

@@ -53,6 +53,10 @@ Open **Phone → Wardrobe** to change your campus character. Campus Green and Ca
 
 Run `npm test` for the customisation regression tests and `npm run build` to check the production build.
 
+## Face & Hair
+
+Open **Phone → Face & Hair** (or the link in Wardrobe) to style your character with a close-up 3D preview. Everything is free and saves automatically: 15 hairstyles (low cut, bald, high-top fade, afro, afro puff, cornrows, braids, long box braids, locs, twists, Bantu knots, ponytail, bun, long straight, bob), 7 hair colours, face shape, eye shape and colour, eyebrows, nose, lips (including red lipstick and nude gloss), facial hair, glasses and sunglasses, earrings, and headwear (face cap, beanie, kufi and an aso-oke gele). **🎲 Surprise me** picks a random look. Students around campus also get varied faces, hair and headwear.
+
 ## Room decorating
 
 Open **Phone → My Room**, or enter your own hostel/lodge and choose **Decorate my room**. The 3D diorama shows your furniture, wall colour and layout. You can view your room from anywhere, but must be at your own hostel entrance or off-campus lodge to edit it.

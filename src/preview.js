@@ -13,7 +13,7 @@ export function renderPreview(container, scene, camera) {
   container.replaceChildren(renderer.domElement);
   renderer.render(scene, camera);
 }
-export function drawAvatarPreview(container, appearance, rotation = 0) {
+export function drawAvatarPreview(container, appearance, rotation = 0, focus = 'body') {
   if (!avatarScene) {
     avatarScene = new THREE.Scene();
     avatarScene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 2.5));
@@ -25,6 +25,10 @@ export function drawAvatarPreview(container, appearance, rotation = 0) {
   }
   applyCharacterAppearance(avatar, appearance);
   avatar.rotation.y = rotation;
+  // Body view shows the whole character; face view is a close-up of the head.
+  const h = avatar.userData.body?.rig.scale.y || 1;
+  if (focus === 'face') { avatarCamera.position.set(0, 1.98 * h, 1.35); avatarCamera.lookAt(0, 1.9 * h, 0); }
+  else { avatarCamera.position.set(0, 1.4, 4.7); avatarCamera.lookAt(0, 1.2, 0); }
   avatarCamera.aspect = Math.max(120, container.clientWidth) / 190;
   avatarCamera.updateProjectionMatrix();
   renderPreview(container, avatarScene, avatarCamera);
