@@ -51,7 +51,7 @@ test('unpaid fees after the deadline block tests until you pay', () => {
   toDay(s, s.fees.deadline + 1);
   assert.ok(feesBlocked(s));
   s.here = s.faculty; s.day = s.fees.deadline + 5 - ((s.fees.deadline + 5) % 5) + 5; // a test day
-  s.minutes = 10 * 60;
+  s.minutes = 10 * 60; s.strike = 0; s.examDone = false; // no random ASUU strike
   const write = ACTIONS.faculty.find((a) => a.test);
   assert.match(actionStatus(s, write).reason, /school fees/);
   s.money = 500000;

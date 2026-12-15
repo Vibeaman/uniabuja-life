@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const ROADS_Z = [35, -10, -55];
 const CROSS_HALF = 92;
@@ -211,24 +212,59 @@ function addShed(scene, L, out) {
 }
 
 export function buildWorld(scene) {
-  const out = { boxes: [], circles: [], buildings: [], locations: LOCATIONS, rings: [], labels: [], lampMat: null };
+  const out = { boxes: [], circles: [], buildings: [], locations: LOCATIONS, rings: [], labels: [], lampMat: null, paths: [], roads: { z: ROADS_Z, half: CROSS_HALF } };
   const noTree = [];
   const pad = (b, p) => ({ minX: b.minX - p, maxX: b.maxX + p, minZ: b.minZ - p, maxZ: b.maxZ + p });
 
-  const grass = canvasTex(128, 128, (g) => {
-    g.fillStyle = '#7aa64a'; g.fillRect(0, 0, 128, 128);
+  // Grass: fine blades in the texture, and big soft patches of greener and drier (harmattan)
+  // ground painted into vertex colours so the tiling never shows.
+  const grass = canvasTex(256, 256, (g) => {
+    g.fillStyle = '#7dab4b'; g.fillRect(0, 0, 256, 256);
     const r = rng(3);
-    for (let i = 0; i < 900; i++) { g.fillStyle = r() > 0.5 ? 'rgba(40,80,20,0.18)' : 'rgba(200,220,120,0.15)'; g.fillRect(r() * 128, r() * 128, 2, 2); }
+    for (let i = 0; i < 2600; i++) {
+      const x = r() * 256, y = r() * 256, l = 2 + r() * 4;
+      g.strokeStyle = r() > 0.55 ? `rgba(46,92,26,${0.15 + r() * 0.2})` : `rgba(214,230,140,${0.12 + r() * 0.18})`;
+      g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 2, y - l); g.stroke();
+    }
   });
-  grass.repeat.set(80, 80);
-  const groundGeo = new THREE.PlaneGeometry(500, 500);
+  grass.repeat.set(60, 60);
+  const groundGeo = new THREE.PlaneGeometry(500, 500, 125, 125);
   groundGeo.rotateX(-Math.PI / 2);
-  scene.add(mesh(groundGeo, new THREE.MeshStandardMaterial({ map: grass, roughness: 1 }), 0, 0, 0, { cast: false }));
+  {
+    const pos = groundGeo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+    const lush = new THREE.Color('#f3f7ea'), dry = new THREE.Color('#f0d49a'), deep = new THREE.Color('#9fc283');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const n = Math.sin(x * 0.045 + Math.sin(z * 0.03) * 2) * 0.5 + Math.sin(z * 0.06 - x * 0.02) * 0.35 + Math.sin((x + z) * 0.11) * 0.15;
+      c.copy(lush).lerp(n > 0.25 ? dry : deep, Math.min(1, Math.abs(n - 0.25) * 1.4) * (n > 0.25 ? 0.75 : 0.9));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    groundGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  scene.add(mesh(groundGeo, new THREE.MeshStandardMaterial({ map: grass, roughness: 1, vertexColors: true }), 0, 0, 0, { cast: false }));
+
+  // Red laterite earth along the roads, the colour of Abuja's roadsides.
+  const earth = canvasTex(128, 128, (g) => {
+    g.fillStyle = '#b8683f'; g.fillRect(0, 0, 128, 128);
+    const r = rng(11);
+    for (let i = 0; i < 700; i++) { g.fillStyle = r() > 0.5 ? 'rgba(120,52,24,0.35)' : 'rgba(230,160,110,0.3)'; g.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2); }
+  });
+  const earthM = new THREE.MeshStandardMaterial({ map: earth, roughness: 1 });
+  const worldUV = (geo, k) => { const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * k, p.getZ(i) * k); return geo; };
+  const addVerge = (cx, cz, len, alongX, width) => {
+    const geo = new THREE.PlaneGeometry(alongX ? len : width + 3.2, alongX ? width + 3.2 : len);
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(cx, 0, cz);
+    scene.add(mesh(worldUV(geo, 0.25), earthM, 0, 0.014, 0, { cast: false }));
+  };
 
   const roadCanvas = (g) => {
-    g.fillStyle = '#3a3d42'; g.fillRect(0, 0, 64, 128);
-    g.fillStyle = '#e9c46a'; g.fillRect(30, 0, 4, 64);
-    g.fillStyle = '#d1d5db'; g.fillRect(3, 0, 2, 128); g.fillRect(59, 0, 2, 128);
+    g.fillStyle = '#3d4046'; g.fillRect(0, 0, 64, 128);
+    const r = rng(5);
+    for (let i = 0; i < 500; i++) { g.fillStyle = r() > 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.07)'; g.fillRect(r() * 64, r() * 128, 1, 1); }
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(14, 0, 8, 128); g.fillRect(42, 0, 8, 128); // tyre tracks
+    g.fillStyle = '#f2c14e'; g.fillRect(30, 8, 4, 52);
+    g.fillStyle = '#e5e7eb'; g.fillRect(3, 0, 2, 128); g.fillRect(59, 0, 2, 128);
   };
   const addRoad = (cx, cz, len, alongX, y, width = 8) => {
     const geo = new THREE.PlaneGeometry(width, len);
@@ -241,11 +277,26 @@ export function buildWorld(scene) {
   addRoad(0, 1.5, 203, false, 0.02);
   for (const rz of ROADS_Z) addRoad(0, rz, CROSS_HALF * 2, true, 0.03);
   addRoad(0, 103, 260, true, 0.03);
+  addVerge(0, 1.5, 203, false, 8);
+  for (const rz of ROADS_Z) addVerge(0, rz, CROSS_HALF * 2, true, 8);
+  addVerge(0, 103, 260, true, 8);
   const airport = makeLabel('Airport Road', { size: 44, scale: 1.4 });
   airport.position.set(30, 3, 103);
   scene.add(airport);
 
-  const pathM = std(0xc8bca6, { roughness: 1 });
+  // Interlocking paving stones on the walkways.
+  const paving = canvasTex(128, 128, (g) => {
+    g.fillStyle = '#9b8f84'; g.fillRect(0, 0, 128, 128);
+    const r = rng(9), tones = ['#c9b8a6', '#bfa996', '#d3c4b2', '#b79c8a', '#c4ad9a'];
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) {
+      const ox = (y % 2) * 16;
+      g.fillStyle = tones[Math.floor(r() * tones.length)];
+      g.fillRect(((x * 32 + ox) % 128) + 1, y * 16 + 1, 30, 14);
+      if ((x * 32 + ox) % 128 > 96) g.fillRect(0, y * 16 + 1, ((x * 32 + ox) % 128) + 31 - 128, 14);
+    }
+  });
+  const pathM = new THREE.MeshStandardMaterial({ map: paving, roughness: 0.95 });
+  const pathRects = [];
   for (const L of LOCATIONS) {
     const [dx, dz] = L.door;
     L.doorPoint = { x: L.x + dx * (L.w / 2 + 2.5), z: L.z + dz * (L.d / 2 + 2.5) };
@@ -259,8 +310,11 @@ export function buildWorld(scene) {
       else rect = { minX: Math.min(faceX, 0), maxX: Math.max(faceX, 0), minZ: dp.z - 1.5, maxZ: dp.z + 1.5 };
       const geo = new THREE.PlaneGeometry(rect.maxX - rect.minX, rect.maxZ - rect.minZ);
       geo.rotateX(-Math.PI / 2);
-      scene.add(mesh(geo, pathM, (rect.minX + rect.maxX) / 2, 0.012, (rect.minZ + rect.maxZ) / 2, { cast: false }));
+      geo.translate((rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2);
+      scene.add(mesh(worldUV(geo, 0.4), pathM, 0, 0.016, 0, { cast: false }));
       noTree.push(pad(rect, 1.5));
+      pathRects.push(pad(rect, 0.8));
+      out.paths.push(rect);
     }
 
     let top;
@@ -334,8 +388,10 @@ export function buildWorld(scene) {
     if (Math.abs(x) < 10 && z > 76) return false;
     return !noTree.some((b) => inRect(x, z, b));
   };
+  // Palm trees line the main avenue.
+  const palms = [];
+  for (let z = -100; z <= 88; z += 10) for (const x of [-9.5, 9.5]) if (treeOk(x, z)) palms.push([x, z]);
   const trees = [];
-  for (let z = -100; z <= 88; z += 10) for (const x of [-9.5, 9.5]) if (treeOk(x, z)) trees.push([x, z]);
   const r = rng(7);
   for (let tries = 0; tries < 2000 && trees.length < 260; tries++) {
     const x = -106 + r() * 212, z = -106 + r() * 197;
@@ -347,7 +403,8 @@ export function buildWorld(scene) {
   crownGeo.translate(0, 3.4, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, std(0x6b4a2b), trees.length);
   const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.9 }), trees.length);
-  const greens = [0x3f7d2c, 0x4f8f34, 0x2f6b25, 0x5f9a3a, 0x6b8e23].map((c) => new THREE.Color(c));
+  const greens = [0x3f7d2c, 0x4f8f34, 0x2f6b25, 0x5f9a3a, 0x6b8e23, 0x3c7a3a].map((c) => new THREE.Color(c));
+  const flame = [new THREE.Color(0xe4572e), new THREE.Color(0xf08a24)]; // flame trees in bloom
   const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   trees.forEach(([x, z], i) => {
     const k = 0.8 + r() * 0.6;
@@ -355,11 +412,68 @@ export function buildWorld(scene) {
     m4.compose(p.set(x, 0, z), q, s.set(k, k * (0.9 + r() * 0.3), k));
     trunks.setMatrixAt(i, m4);
     crowns.setMatrixAt(i, m4);
-    crowns.setColorAt(i, greens[i % greens.length]);
+    crowns.setColorAt(i, i % 13 === 5 ? flame[i % 2] : greens[i % greens.length]);
     out.circles.push({ x, z, r: 0.45 * k });
   });
   trunks.castShadow = crowns.castShadow = true;
   scene.add(trunks, crowns);
+  out.trees = trees.map(([x, z]) => ({ x, z })).concat(palms.map(([x, z]) => ({ x, z, palm: true })));
+
+  // Palms: a slim leaning trunk and a crown of drooping fronds.
+  const palmTrunk = new THREE.CylinderGeometry(0.16, 0.26, 6.2, 7);
+  palmTrunk.translate(0, 3.1, 0);
+  const frond = new THREE.BoxGeometry(0.5, 0.06, 2.6);
+  frond.translate(0, 0, 1.3); frond.rotateX(0.38);
+  const fronds = [];
+  for (let k = 0; k < 8; k++) { const f = frond.clone(); f.rotateY((k / 8) * Math.PI * 2 + (k % 2) * 0.2); fronds.push(f); }
+  const frondGeo = mergeGeometries(fronds);
+  frondGeo.translate(0, 6.2, 0);
+  const pT = new THREE.InstancedMesh(palmTrunk, std(0x8a6a4a), palms.length);
+  const pF = new THREE.InstancedMesh(frondGeo, new THREE.MeshStandardMaterial({ color: 0x3f8a32, flatShading: true, roughness: 0.85 }), palms.length);
+  palms.forEach(([x, z], i) => {
+    const k = 0.9 + r() * 0.25;
+    q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.12, r() * Math.PI * 2, (r() - 0.5) * 0.12));
+    m4.compose(p.set(x, 0, z), q, s.set(k, k, k));
+    pT.setMatrixAt(i, m4); pF.setMatrixAt(i, m4);
+    out.circles.push({ x, z, r: 0.3 });
+  });
+  pT.castShadow = pF.castShadow = true;
+  scene.add(pT, pF);
+
+  // Bougainvillea and hedges around the buildings (kept clear of doors and walkways).
+  const bushes = [];
+  const bushOk = (x, z) => !pathRects.some((b) => inRect(x, z, b)) && !LOCATIONS.some((L) => Math.hypot(x - L.doorPoint.x, z - L.doorPoint.z) < 3.2 || inRect(x, z, pad({ minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 }, 0.6)))
+    && !(Math.abs(x) < 5.5) && !ROADS_Z.some((rz) => Math.abs(z - rz) < 5.5) && Math.abs(z - 103) > 5.5;
+  for (const L of LOCATIONS) {
+    if (L.kind === 'field' || L.kind === 'gate') continue;
+    const n = Math.round((L.w + L.d) / 3.5);
+    for (let k = 0; k < n * 3 && bushes.length < 400; k++) {
+      const side = Math.floor(r() * 4), u = r() - 0.5, off = 1.2 + r() * 0.5;
+      const x = side < 2 ? L.x + u * L.w : L.x + (side === 2 ? -1 : 1) * (L.w / 2 + off);
+      const z = side < 2 ? L.z + (side === 0 ? -1 : 1) * (L.d / 2 + off) : L.z + u * L.d;
+      if (bushOk(x, z) && !bushes.some((b) => Math.hypot(b[0] - x, b[1] - z) < 1.4)) bushes.push([x, z]);
+    }
+  }
+  const bushGeo = new THREE.IcosahedronGeometry(0.75, 1);
+  bushGeo.translate(0, 0.55, 0);
+  const bush = new THREE.InstancedMesh(bushGeo, new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.9 }), bushes.length);
+  const bloom = [0xd6337f, 0xe0559a, 0xc2255c, 0xf08a24, 0x4a8a34, 0x3f7d2c, 0xb83280].map((c) => new THREE.Color(c));
+  bushes.forEach(([x, z], i) => {
+    const k = 0.7 + r() * 0.6;
+    m4.compose(p.set(x, 0, z), q.identity(), s.set(k * (1 + r() * 0.4), k * 0.8, k));
+    bush.setMatrixAt(i, m4); bush.setColorAt(i, bloom[Math.floor(r() * bloom.length)]);
+    out.circles.push({ x, z, r: 0.55 * k });
+  });
+  bush.castShadow = true;
+  scene.add(bush);
+
+  // Granite hills on the horizon, like the rocks around Abuja.
+  const rockGeo = new THREE.IcosahedronGeometry(1, 2);
+  { const pa = rockGeo.attributes.position, rr = rng(21); for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); pa.setXYZ(i, pa.getX(i) * (1 + rr() * 0.12), Math.max(-0.2, y) * (1 + rr() * 0.1), pa.getZ(i) * (1 + rr() * 0.12)); } rockGeo.computeVertexNormals(); }
+  const rockSpots = [[-190, -150, 34, 26], [-235, -40, 48, 34], [-205, 80, 30, 20], [200, -170, 40, 30], [245, -30, 36, 46], [215, 110, 44, 28], [-60, -235, 52, 30], [80, -225, 34, 24], [-120, 215, 38, 22], [130, 230, 46, 26]];
+  const rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshStandardMaterial({ color: 0x9a8b7a, flatShading: true, roughness: 0.95, fog: true }), rockSpots.length);
+  rockSpots.forEach(([x, z, w, h], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7); m4.compose(p.set(x, -3, z), q, s.set(w, h, w * 0.8)); rocks.setMatrixAt(i, m4); });
+  scene.add(rocks);
 
   return out;
 }

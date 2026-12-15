@@ -47,21 +47,39 @@
     <button id="interact-btn" class="hidden">Enter</button>
     <div id="fade"><span id="fade-text"></span></div>
     <div id="intro">
-      <div class="card glass">
-        <h1>UniAbuja <span>Life</span></h1>
-        <p>Live your University of Abuja story. Attend lectures, survive hostel life, hustle for money and keep your GPA up.</p>
-        <input id="name" maxlength="16" placeholder="Your name" autocomplete="off" />
-        <select id="faculty" aria-label="Faculty"></select>
-        <select id="dept" aria-label="Department"></select>
-        <select id="residence" aria-label="Where you live"></select>
-        <div class="intro-label">Your personality · pick two</div>
-        <div id="traits" class="intro-chips" role="group" aria-label="Personality traits, pick two"></div>
-        <select id="dream" aria-label="Your dream"></select>
-        <p class="hint">Your family background is rolled when you start. No rerolls!</p>
-        <button id="start">New game</button>
-        <button id="continue" class="secondary hidden"></button>
-        <p class="hint">Tap a spot or building to walk there · Map / M for destinations · Drag to orbit · + / − to zoom · E to enter · WASD and joystick still work · P for phone</p>
+      <div class="intro-hero">
+        <h1 class="wordmark"><span>UniAbuja</span><span>Life</span></h1>
+        <p class="intro-tag">Lectures at eight. Light gone by nine. Jollof, gist, school fees and a CGPA to protect. Your University of Abuja story starts here.</p>
+        <button id="continue" class="intro-continue hidden"></button>
+        <p class="intro-keys">Tap to walk · M map · E enter · P phone · drag to look around</p>
       </div>
+      <form class="intro-side" id="intro-form" onsubmit="return false">
+        <div class="id-card" id="id-card">
+          <div class="id-band"><b>UniAbuja Life</b><span>Student ID card</span></div>
+          <div class="id-body">
+            <div class="id-photo-col">
+              <div class="id-photo" id="id-photo" aria-label="Your character's photo"></div>
+              <button type="button" id="id-shuffle" class="id-shuffle">🎲 New look</button>
+            </div>
+            <div class="id-fields">
+              <label class="id-field id-name"><span>Name</span><input id="name" maxlength="16" placeholder="Type your name" autocomplete="off" /></label>
+              <label class="id-field"><span>Faculty</span><select id="faculty"></select></label>
+              <label class="id-field"><span>Department</span><select id="dept"></select></label>
+              <label class="id-field"><span>Lives at</span><select id="residence"></select></label>
+            </div>
+          </div>
+          <div class="id-foot"><span>Matric no.</span><b id="id-matric">UJ/2026/—</b><i class="id-holo" aria-hidden="true"></i></div>
+        </div>
+        <div class="intro-panel">
+        <fieldset class="intro-pick">
+          <legend>Your personality <small>pick two</small></legend>
+          <div id="traits" class="intro-chips" role="group" aria-label="Personality traits, pick two"></div>
+        </fieldset>
+        <label class="intro-dream"><span>Your dream</span><select id="dream"></select></label>
+        <button id="start" class="intro-start">Start my first day</button>
+        <p class="intro-note">Your family background is rolled when you start. No rerolls.</p>
+        </div>
+      </form>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

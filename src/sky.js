@@ -5,13 +5,34 @@ import { clamp } from './game.js';
 const SKY = [[0, '#0b1026'], [5, '#0b1026'], [6.3, '#f4a261'], [8, '#8ecae6'], [17, '#8ecae6'], [18.6, '#f28c5b'], [20, '#0b1026'], [24, '#0b1026']].map(([h, c]) => [h, new THREE.Color(c)]);
 const skyCol = new THREE.Color();
 const sunDir = new THREE.Vector3();
+const HAZE = new THREE.Color('#f3e7cf'), horizon = new THREE.Color(), top = new THREE.Color();
+const day0 = (h) => clamp(Math.sin(((h - 6) / 12) * Math.PI) * 1.6, 0, 1);
+let dome = null;
+function makeDome(scene) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 horizon; varying vec3 vP; void main(){ float k = pow(clamp(vP.y, 0.0, 1.0), 0.55); gl_FragColor = vec4(mix(horizon, top, k), 1.0);\n#include <colorspace_fragment>\n}',
+  }));
+  m.renderOrder = -1; m.frustumCulled = false;
+  scene.add(m);
+  return m;
+}
 export function updateLighting({ scene, hemi, sun, world }, h, focus, power = true) {
   for (let i = 0; i < SKY.length - 1; i++) {
     const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1];
     if (h >= h0 && h <= h1) { skyCol.copy(c0).lerp(c1, (h - h0) / (h1 - h0)); break; }
   }
-  scene.background = skyCol;
-  scene.fog.color.copy(skyCol);
+  // A sky dome: deeper colour overhead, hazy horizon that the fog melts into.
+  dome ??= makeDome(scene);
+  horizon.copy(skyCol).lerp(HAZE, day0(h) * 0.45);
+  top.copy(skyCol).multiplyScalar(day0(h) > 0.5 ? 0.78 : 0.9);
+  dome.material.uniforms.top.value.copy(top);
+  dome.material.uniforms.horizon.value.copy(horizon);
+  dome.position.copy(focus);
+  scene.background = horizon;
+  scene.fog.color.copy(horizon);
   const t = ((h - 6) / 12) * Math.PI, el = Math.sin(t);
   const day = clamp(el * 1.6, 0, 1);
   hemi.intensity = 0.35 + 0.65 * day;

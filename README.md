@@ -13,6 +13,9 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 ## Features
 
+- **Start screen:** your student ID card fills in as you type, with a 3D photo of your character (tap **🎲 New look** to shuffle it) and your matric number. Pick two traits and a dream, then start your first day.
+- **The campus:** grass with dry-season patches, red laterite earth along the roads, interlocking paving on walkways, palms along the main avenue, flame trees, bougainvillea and granite hills on the horizon under a gradient sky. The minimap and phone Map use the same illustrated style.
+
 - Pick your faculty, department and where you live: one of the five hostels (Old Boys, Old Girls, New Girls, International, Postgraduate) or an off-campus lodge in Giri, Iddo or Gwagwalada.
 - Each department has its own weekly timetable. Lectures only count at your faculty during your slots.
 - Rides around campus and to Giri, Iddo and Gwagwalada by keke, okada (faster, not after 21:00), bus (cheapest, town only) or your own car (fuel only).

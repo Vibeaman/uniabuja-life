@@ -1,3 +1,4 @@
+import '@fontsource-variable/bricolage-grotesque';
 import * as THREE from 'three';
 import { createNavigator } from './navigation.js';
 import { PLANS } from './interior-plans.js';
@@ -7,11 +8,11 @@ import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBatter
 import { showPlaceCard, setupScreenTools, showWrapped } from './screens.js';
 import { buildWorld, makeLabel } from './world.js';
 import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js';
-import { drawMinimap as paintMinimap, mapColor } from './minimap.js';
+import { drawMinimap as paintMinimap, mapColor, paintMap } from './minimap.js';
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance } from './wardrobe.js';
 import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
@@ -904,20 +905,7 @@ function drawPhoneMap() {
   if (!c) return;
   const g = c.getContext('2d'), W = c.width, H = c.height;
   const X = (x) => ((x + MAP_R) / (2 * MAP_R)) * W, Z = (z) => ((z + MAP_R) / (2 * MAP_R)) * H;
-  g.fillStyle = '#5f8f3e'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#374151';
-  g.fillRect(X(-4), Z(-110), X(4) - X(-4), Z(95) - Z(-110));
-  for (const rz of ROADS_Z) g.fillRect(X(-92), Z(rz - 4), X(92) - X(-92), Z(rz + 4) - Z(rz - 4));
-  g.font = 'bold 14px system-ui'; g.textAlign = 'center';
-  for (const L of world.locations) {
-    g.fillStyle = guide === L ? '#facc15' : mapColor(L);
-    g.fillRect(X(L.x - L.w / 2), Z(L.z - L.d / 2), X(L.x + L.w / 2) - X(L.x - L.w / 2), Z(L.z + L.d / 2) - Z(L.z - L.d / 2));
-    g.fillStyle = '#fff';
-    g.fillText(L.name.replace('Faculty of ', '').replace(' Hostel', '').replace('Old Girls', 'OG').replace('New Girls', 'NG').replace('Old Boys', 'OB').replace('International', 'Intl').replace('Postgraduate', 'PG').replace('Environmental Sciences', 'Env. Sci.').replace('Management Sciences', 'Mgt. Sci.').replace('University ', ''), X(L.x), Z(L.z) + 3);
-    g.fillStyle = '#fde047'; g.fillRect(X(L.doorPoint.x) - 3, Z(L.doorPoint.z) - 3, 6, 6);
-  }
-  if (travelRoute.length) { g.strokeStyle = '#fde047'; g.lineWidth = 3; g.beginPath(); g.moveTo(X(player.position.x), Z(player.position.z)); for (const p of travelRoute) g.lineTo(X(p.x), Z(p.z)); g.stroke(); }
-  g.fillStyle = '#ef4444'; g.beginPath(); g.arc(X(player.position.x), Z(player.position.z), 4, 0, 7); g.fill();
+  paintMap(g, W, H, X, Z, world, { labels: true, highlight: guide, route: travelRoute, player });
   c.onclick = (e) => {
     const r = c.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 2 * MAP_R - MAP_R, z = ((e.clientY - r.top) / r.height) * 2 * MAP_R - MAP_R;
@@ -1107,7 +1095,7 @@ renderSoundBtn(); $('navigation-controls').append(soundBtn);
 
 const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
 if (saved?.state) {
-  $('continue').textContent = `Continue as ${saved.state.name} (Day ${saved.state.day})`;
+  $('continue').textContent = `Continue as ${saved.state.name} · Day ${saved.state.day}`;
   $('continue').classList.remove('hidden');
   $('name').value = saved.state.name;
   $('continue').onclick = () => startGame(saved.state, saved.pos, saved.rot);
@@ -1131,7 +1119,27 @@ $('traits').onclick = (e) => {
   paintTraits();
 };
 paintTraits();
-$('dream').innerHTML = DREAMS.map((d) => `<option value="${d.id}" title="${d.blurb}">${d.icon} My dream: ${d.name}</option>`).join('');
+$('dream').innerHTML = DREAMS.map((d) => `<option value="${d.id}" title="${d.blurb}">${d.icon} ${d.name}: ${d.blurb.replace(/\.$/, '')}</option>`).join('');
+
+// The ID card on the start screen fills in as you type, with a photo of your character.
+let introLook = normaliseAppearance({});
+const pick = (list) => list[Math.floor(Math.random() * list.length)].id;
+function shuffleLook() {
+  const feat = Object.fromEntries(FACE_FEATURES.map((f) => [f.key, /^(glasses|hat|beard|earrings|marks|tattoo)$/.test(f.key) && Math.random() < 0.75 ? 'none' : pick(f.options)]));
+  introLook = normaliseAppearance({ ...feat, hair: pick(HAIRSTYLES), skin: pick(SKIN_TONES), body: pick(BODY_TYPES), height: pick(HEIGHTS), topColor: pick(COLOURS) });
+  if (!FACE_FEATURES.find((f) => f.key === 'hairColor').options.some((o) => o.id === introLook.hairColor)) introLook.hairColor = 'black';
+  if (Math.random() < 0.6) introLook.hairColor = 'black';
+  drawIdPhoto();
+}
+function drawIdPhoto() { if (!$('intro').classList.contains('hidden')) drawAvatarPreview($('id-photo'), introLook, 0.35, 'id', { h: 156, bg: 0xcfe3ea }); }
+function updateIdCard() { $('id-matric').textContent = matricNo({ name: $('name').value.trim() || 'Fresher', deptCode: deptSel.value }); }
+$('id-shuffle').onclick = shuffleLook;
+$('name').addEventListener('input', updateIdCard);
+deptSel.addEventListener('change', updateIdCard);
+facSel.addEventListener('change', updateIdCard);
+updateIdCard();
+shuffleLook();
+addEventListener('resize', drawIdPhoto);
 
 // The birth lottery: shown once, no reroll.
 function showReveal(s, go) {
@@ -1155,6 +1163,7 @@ $('start').onclick = () => {
   const picks = [...introTraits];
   while (picks.length < 2) { const x = TRAITS[Math.floor(Math.random() * TRAITS.length)].id; if (!picks.includes(x)) picks.push(x); }
   setTraits(s, picks); setDream(s, $('dream').value);
+  s.appearance = { ...introLook };
   const home = locById(res);
   if (!home) s.away = res;
   const p = (home || locById('keke')).doorPoint;
