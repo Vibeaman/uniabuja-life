@@ -195,7 +195,7 @@ export const carName = (s) => (s.car === 'camry' ? "Daddy's Camry" : s.car ? 'Yo
 export const RIDE_MODES = [
   { id: 'keke', name: 'Keke', icon: '🛺', blurb: 'The usual. Fair price, fair speed.' },
   { id: 'okada', name: 'Okada', icon: '🏍️', blurb: 'Faster and a bit dearer. Not after 21:00.' },
-  { id: 'bus', name: 'School bus', icon: '🚌', blurb: 'Cheapest, slowest. Runs from Giri, Iddo and Gwagwalada to the Main Gate, 06:00–20:00.' },
+  { id: 'bus', name: 'School bus', icon: '🚌', blurb: 'Cheapest, slowest. Only from Gwagwalada to the Main Gate, 06:00–20:00. From Iddo and Giri, take a keke or okada.' },
   { id: 'car', name: 'Drive', icon: '🚗', blurb: 'Fastest. You only pay for fuel.' },
 ];
 // base: { fare, mins, offCampus } for the keke trip.
@@ -206,8 +206,9 @@ export function rideQuote(s, mode, base) {
     return { ok: true, fare: Math.round(base.fare * 1.4 / 50) * 50, mins: Math.max(3, Math.round(base.mins * 0.6)) };
   }
   if (mode === 'bus') {
-    if (!base.offCampus) return { ok: false, reason: 'Buses only run between campus and town.' };
-    if (h < 6 || h >= 20) return { ok: false, reason: 'Buses run 06:00–20:00.' };
+    if (!base.offCampus) return { ok: false, reason: 'The school bus only runs between Gwagwalada and the Main Gate.' };
+    if (base.area && base.area !== 'gwagwalada') return { ok: false, reason: 'No school bus here. Take a keke or okada.' };
+    if (h < 6 || h >= 20) return { ok: false, reason: 'The school bus runs 06:00–20:00.' };
     return { ok: true, fare: Math.max(100, Math.round(base.fare * 0.5 / 50) * 50), mins: Math.round(base.mins * 1.7) };
   }
   if (mode === 'car') {

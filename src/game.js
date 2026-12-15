@@ -118,7 +118,7 @@ export function advance(s, mins, mode = {}, notify = () => {}) {
 // Keke, okada, bus and your own car for one trip. Prices and times are game estimates.
 function rideVariants(to, A, dest) {
   const probe = { minutes: 720, car: true }, base = { fare: A.fare, mins: A.mins, offCampus: true };
-  return RIDE_MODES.map((M) => {
+  return RIDE_MODES.filter((M) => M.id !== 'bus' || A.id === 'gwagwalada').map((M) => {
     const q = rideQuote(probe, M.id, base), verb = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive' }[M.id];
     return { label: `${verb} ${to}`, mins: q.mins, cost: q.fare, ride: dest, mode: M.id,
       ...(M.id === 'okada' ? { hours: [6, 21] } : M.id === 'bus' ? { hours: [6, 20] } : {}),
