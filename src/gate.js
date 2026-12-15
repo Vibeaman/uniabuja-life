@@ -1,5 +1,5 @@
 // Mama Gate: the dress-code inspector at the Main Gate. Students coming in from off campus
-// (by keke, okada, car or the Gwagwalada school bus) pass her plastic chair. If she does not
+// (by keke, okada, car or the school bus from Giri, Iddo or Gwagwalada) pass her plastic chair. If she does not
 // like your hair, you do not enter, and you have to find another way in.
 // Pure game logic (no DOM or 3D), testable in Node.
 

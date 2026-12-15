@@ -621,7 +621,7 @@ function openArea(id) {
   openPanel({ id: A.id, name: A.name, blurb: A.blurb + (state.residence === A.id ? ' Your lodge is here.' : ''), actions: 'area-' + A.id });
 }
 
-const RIDE_VERB = { keke: 'Keke', okada: 'Okada', bus: 'Bus', car: 'Drive' };
+const RIDE_VERB = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive' };
 function arriveOnCampus(L) {
   state.away = null;
   player.visible = true;
@@ -701,7 +701,7 @@ async function rideKeke(dest, mode = 'keke') {
   if (A && from) return toast('Go back to campus first.', 'warn');
   const q = tripQuote(dest, mode);
   if (!q.ok) return toast(q.reason, 'warn');
-  const { fare, mins } = q, schoolBus = mode === 'bus' && (A?.id === 'gwagwalada' || from?.id === 'gwagwalada');
+  const { fare, mins } = q, schoolBus = mode === 'bus';
   const verb = schoolBus ? 'School bus' : RIDE_VERB[mode] || 'Keke';
   const name = (A || L).name;
   if (state.money < fare) return toast(`Not enough money for the ${mode === 'car' ? 'fuel' : verb.toLowerCase()} (${fmtMoney(fare)})`, 'bad');
@@ -765,10 +765,10 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v6';
+const NEWS_VERSION = 'v7';
 const WHATS_NEW = [
   ['👵🏾 Mama Gate', 'A 54-year-old dress code inspector now sits at the Main Gate on weekdays. Coming in from town with afro, dada, freeform, braids or dyed hair? She will turn you back. Beg, wait for her lunch break, sneak through the back fence, or go and barb it.'],
-  ['🚌 School bus', 'The Gwagwalada school bus drops you at the Main Gate, right in front of her chair.'],
+  ['🚌 School buses', 'School buses now run from Giri, Iddo and Gwagwalada (06:00–20:00). They drop you at the Main Gate, right in front of Mama Gate\'s chair.'],
   ['🎲 Your start', 'New games roll your background: Big Man Pikin, Average Family, Scholarship Student or Struggling Fresher. No reroll!'],
   ['🎓 School fees & NELFUND', 'Fees (with hostel accommodation) are due each session. Parents, a scholarship, NELFUND or you can pay. See Portal and the NELFUND app.'],
   ['👔 Jobs & skills', 'Part-time campus jobs with five levels. Finish all 4 shift tasks for a bonus; train skills to get promoted.'],

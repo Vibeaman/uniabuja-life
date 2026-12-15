@@ -59,7 +59,9 @@ test('a salon in town makes your hair decent', () => {
   restyle(s, 'bun'); assert.equal(s.appearance.hair, 'bun');
 });
 
-test('the Gwagwalada bus is the school bus', () => {
-  assert.ok(ACTIONS['area-gwagwalada'].some((a) => a.label === 'School bus back to campus'));
-  assert.ok(ACTIONS.keke.some((a) => a.label === 'School bus to Gwagwalada'));
+test('school buses run from Giri, Iddo and Gwagwalada', () => {
+  for (const [id, name] of [['giri', 'Giri'], ['iddo', 'Iddo'], ['gwagwalada', 'Gwagwalada']]) {
+    assert.ok(ACTIONS['area-' + id].some((a) => a.label === 'School bus back to campus' && a.mode === 'bus'), id);
+    assert.ok(ACTIONS.keke.some((a) => a.label === `School bus to ${name}`), id);
+  }
 });

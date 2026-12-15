@@ -119,7 +119,7 @@ export function advance(s, mins, mode = {}, notify = () => {}) {
 function rideVariants(to, A, dest) {
   const probe = { minutes: 720, car: true }, base = { fare: A.fare, mins: A.mins, offCampus: true };
   return RIDE_MODES.map((M) => {
-    const q = rideQuote(probe, M.id, base), verb = { keke: 'Keke', okada: 'Okada', bus: A.id === 'gwagwalada' ? 'School bus' : 'Bus', car: 'Drive' }[M.id];
+    const q = rideQuote(probe, M.id, base), verb = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive' }[M.id];
     return { label: `${verb} ${to}`, mins: q.mins, cost: q.fare, ride: dest, mode: M.id,
       ...(M.id === 'okada' ? { hours: [6, 21] } : M.id === 'bus' ? { hours: [6, 20] } : {}),
       ...(M.id === 'car' ? { cond: (s) => !!s.car, condMsg: () => 'You need a car (Rides app)' } : {}) };

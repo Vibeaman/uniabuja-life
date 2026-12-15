@@ -551,7 +551,7 @@ PLANS.keke = {
     ],
     stations: [
       { id: 'ride', label: 'Keke & okada rank', pattern: 'Keke|Okada|Drive', at: [-3, -2.6] },
-      { id: 'booth', label: 'Bus ticket booth', pattern: 'Bus', at: [6.5, 3.6] },
+      { id: 'booth', label: 'School bus ticket booth', pattern: 'Bus', at: [6.5, 3.6] },
       { id: 'toilet', label: 'Public toilet', pattern: 'public toilet', at: [8.3, -3.9] },
     ],
     people: [[-5.0, -3.0, 0, 'stand', 'driver'], [-1.0, -3.2, 90, 'stand', 'driver'], [-7.0, 2.4, 180, 'stand', 'driver'], [6.5, 1.75, 0, 'stand', 'seller'],

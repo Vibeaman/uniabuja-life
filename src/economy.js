@@ -195,7 +195,7 @@ export const carName = (s) => (s.car === 'camry' ? "Daddy's Camry" : s.car ? 'Yo
 export const RIDE_MODES = [
   { id: 'keke', name: 'Keke', icon: '🛺', blurb: 'The usual. Fair price, fair speed.' },
   { id: 'okada', name: 'Okada', icon: '🏍️', blurb: 'Faster and a bit dearer. Not after 21:00.' },
-  { id: 'bus', name: 'Bus', icon: '🚌', blurb: 'Cheapest, slowest. Only between campus and town, 06:00–20:00.' },
+  { id: 'bus', name: 'School bus', icon: '🚌', blurb: 'Cheapest, slowest. Runs from Giri, Iddo and Gwagwalada to the Main Gate, 06:00–20:00.' },
   { id: 'car', name: 'Drive', icon: '🚗', blurb: 'Fastest. You only pay for fuel.' },
 ];
 // base: { fare, mins, offCampus } for the keke trip.
