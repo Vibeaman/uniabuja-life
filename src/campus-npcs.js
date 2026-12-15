@@ -8,7 +8,21 @@ const SHIRTS = ['#c0392b', '#2980b9', '#8e44ad', '#f39c12', '#16a085', '#d35400'
 const BUILDS = ['average', 'slim', 'athletic', 'curvy', 'plus', 'average', 'slim'];
 const HEIGHT_MIX = ['average', 'tall', 'short', 'average', 'tall'];
 const HAIRS = ['short', 'braids', 'afro', 'locs', 'fade', 'boxbraids', 'puff', 'cornrows', 'twists', 'ponytail', 'bun', 'bald', 'bantu', 'long', 'bob'];
+// Varied clothes: everyday wear for most, native and formal wear for some.
+const TOPS = ['tee', 'polo', 'shirt', 'hoodie', 'jersey', 'blouse', 'sweatshirt', 'singlet', 'jacket', 'tee'];
+const BOTTOMS = ['jeans', 'joggers', 'trousers', 'sweatpants', 'shorts', 'skirt', 'jeans', 'longskirt'];
+const FULLS = ['none', 'none', 'none', 'senator', 'none', 'gown', 'none', 'agbada', 'none', 'iro', 'none', 'buba', 'none', 'suit'];
+const PAL = ['black', 'white', 'navy', 'royal', 'green', 'red', 'maroon', 'mustard', 'orange', 'pink', 'purple', 'grey', 'olive', 'sky', 'cream', 'khaki', 'denim', 'brown'];
+export const npcClothes = (i) => ({
+  top: TOPS[i % TOPS.length], bottom: BOTTOMS[(i * 3) % BOTTOMS.length], full: FULLS[(i * 5) % FULLS.length],
+  topColor: PAL[(i * 7) % PAL.length], bottomColor: ['denim', 'black', 'grey', 'navy', 'khaki', 'olive'][i % 6], fullColor: PAL[(i * 11) % PAL.length],
+  pattern: ['plain', 'plain', 'ankara', 'plain', 'adire', 'plain', 'asooke'][(i * 3) % 7],
+  shoes: ['sneakers', 'slides', 'sandals', 'loafers', 'boots', 'heels', 'sneakers'][i % 7], shoeColor: ['white', 'black', 'brown', 'red', 'navy'][(i * 2) % 5],
+  bag: ['backpack', 'none', 'sling', 'tote', 'laptop', 'handbag', 'backpack'][(i * 5) % 7], bagColor: PAL[(i * 13 + 3) % PAL.length],
+  tattoo: ['none', 'none', 'none', 'forearm', 'none', 'wrist', 'none', 'neck'][i % 8],
+});
 export const npcFace = (i) => ({
+  marks: ['none', 'none', 'none', 'none', 'pele', 'none', 'none', 'abaja', 'none', 'beauty'][i % 10],
   beard: ['none', 'none', 'beard', 'none', 'moustache', 'goatee', 'none', 'stubble'][i % 8], glasses: ['none', 'none', 'round', 'none', 'square', 'none', 'none', 'shades', 'none'][i % 9],
   earrings: ['none', 'studs', 'none', 'hoops'][i % 4], hat: ['none', 'none', 'none', 'cap', 'none', 'none', 'gele', 'none', 'kufi', 'none', 'beanie'][i % 11],
   eyes: ['round', 'almond', 'big', 'narrow'][i % 4], nose: ['medium', 'wide', 'small', 'long'][(i * 3) % 4], lips: ['natural', 'full', 'smile', 'natural', 'red'][i % 5], faceShape: ['oval', 'round', 'long', 'square'][(i * 5) % 4],
@@ -30,7 +44,7 @@ export function createCampusNpcs(scene, world) {
   return NPC_NAMES.map((name, i) => {
   const mesh = makeCharacter({
     shirt: SHIRTS[i % SHIRTS.length], skin: SKINS[i % SKINS.length], pants: i % 3 ? '#1e293b' : '#475569', bag: SHIRTS[(i + 5) % SHIRTS.length],
-    body: BUILDS[i % BUILDS.length], height: HEIGHT_MIX[(i * 7) % HEIGHT_MIX.length], hairStyle: HAIRS[(i * 3) % HAIRS.length], face: npcFace(i),
+    body: BUILDS[i % BUILDS.length], height: HEIGHT_MIX[(i * 7) % HEIGHT_MIX.length], hairStyle: HAIRS[(i * 3) % HAIRS.length], face: npcFace(i), clothes: npcClothes(i),
   });
   const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
   label.position.y = 2.7;

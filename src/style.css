@@ -393,3 +393,11 @@ body.clean .screen-tools { top: auto; bottom: 16px; transform: none; }
 .ph-news-item small { display: block; opacity: .8; margin-top: 2px; font-weight: 400; }
 #toasts { top: 84px; }
 @media (max-width: 640px) { #toasts { top: auto; } }
+/* Wardrobe: item chips with prices, colour swatches, tabs */
+.ph-chips.items button { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15; }
+.ph-chips.items button small { font-size: 10px; opacity: .8; font-weight: 600; }
+.ph-swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin: 4px 0 8px; }
+.ph-swatches .swatch { aspect-ratio: 1; min-height: 26px; border-radius: 50%; border: 2px solid #ffffff40; background: var(--c); cursor: pointer; padding: 0; }
+.ph-swatches .swatch.on { outline: 3px solid #4ade80; outline-offset: 1px; }
+.wardrobe-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.wardrobe-tabs button { flex: 1 1 auto; }

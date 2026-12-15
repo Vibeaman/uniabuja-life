@@ -11,7 +11,7 @@ import { drawMinimap as paintMinimap, mapColor } from './minimap.js';
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, outfitById } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById } from './wardrobe.js';
 import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
@@ -642,7 +642,7 @@ const APP_ICONS = { room: '🛏️', wardrobe: '👕', missions: '🎯', stories
 APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
 APPS.unshift(['room', 'My Room', '#f59e0b']);
-let avatarRotation = 0;
+let avatarRotation = 0, wardrobeTab = 'clothes';
 let roomCategory = 'bed', roomAngle = Math.PI / 4;
 function atOwnHome() {
   if (!state) return false;
@@ -716,20 +716,43 @@ function renderPhone() {
       `<button class="ph-row ph-btn" data-room-store="${roomCategory}" ${!home || !room.equipped[roomCategory] ? 'disabled' : ''}><span>Store current item<small>Keep it in storage; no cash refund.</small></span><b>↗</b></button><p class="ph-sub">Your design saves automatically on this browser. No cloud saves or friend invitations yet.</p>`;
   } else if (phoneApp === 'wardrobe') {
     ensureWardrobe(state);
-    const a = state.appearance;
+    const a = state.appearance, owned = (slot, id) => state.ownedItems.includes(`${slot}:${id}`);
+    const items = (slot) => CLOTHES[slot].map((o) => {
+      const have = owned(slot, o.id), on = a[slot] === o.id;
+      return `<button data-item="${slot}" data-value="${o.id}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${!have && state.money < o.price ? 'disabled' : ''}>${o.name}<small>${on ? 'Wearing' : have ? 'Owned' : fmtMoney(o.price)}</small></button>`;
+    }).join('');
+    const colours = (key) => `<div class="ph-swatches">${COLOURS.map((c) => `<button data-item-color="${key}" data-value="${c.id}" class="swatch ${a[key] === c.id ? 'on' : ''}" style="--c:${c.color}" aria-label="${c.name}" aria-pressed="${a[key] === c.id}" title="${c.name}"></button>`).join('')}</div>`;
+    const sec = (t) => `<h3 class="ph-section">${t}</h3>`;
+    const tabs = [['clothes', 'Clothes'], ['native', 'Native & formal'], ['shoes', 'Shoes & bags'], ['body', 'Body & art']];
     h = head('Wardrobe') + '<div id="avatar-preview" class="custom-preview"></div>' +
       '<div class="ph-chips"><button data-turn="-1" aria-label="Turn character left">↶ Turn</button><button data-turn="1" aria-label="Turn character right">Turn ↷</button></div>' +
-      `<p class="ph-sub">${esc(outfitById(a.outfit).name)} · Changes appear on your campus character and save automatically.</p><h3 class="ph-section">Outfits</h3>` +
-      OUTFITS.map((o) => {
-        const owned = state.ownedOutfits.includes(o.id), wearing = a.outfit === o.id;
-        return `<button class="ph-row ph-btn ${wearing ? 'selected' : ''}" data-outfit="${o.id}" aria-pressed="${wearing}" ${wearing || (!owned && state.money < o.price) ? 'disabled' : ''}><span><i class="fabric-swatch ${o.pattern || ''}" style="--fabric:${o.shirt}"></i>${o.name}<small>${wearing ? 'Wearing' : owned ? 'Owned · wear for free' : 'Buy once, keep forever'}</small></span><b>${wearing ? 'On' : owned ? 'Wear' : fmtMoney(o.price)}</b></button>`;
-      }).join('') + '<button class="ph-row ph-btn" data-app="style"><span>💇 Face & Hair<small>Hairstyles, hair colour, eyes, nose, lips, beard, glasses, earrings, headwear</small></span><b>›</b></button>' +
-      '<h3 class="ph-section">Skin tone · free</h3><div class="ph-chips">' +
-      SKIN_TONES.map((o) => `<button data-skin="${o.id}" class="${a.skin === o.id ? 'on' : ''}" aria-pressed="${a.skin === o.id}"><i class="skin-swatch" style="background:${o.color}"></i>${o.name}</button>`).join('') + '</div>' +
-      '<h3 class="ph-section">Body type · free</h3><div class="ph-chips">' +
-      BODY_TYPES.map((o) => `<button data-body="${o.id}" class="${a.body === o.id ? 'on' : ''}" aria-pressed="${a.body === o.id}">${o.name}</button>`).join('') +
-      '</div><h3 class="ph-section">Height · free</h3><div class="ph-chips">' +
-      HEIGHTS.map((o) => `<button data-height="${o.id}" class="${a.height === o.id ? 'on' : ''}" aria-pressed="${a.height === o.id}">${o.name}</button>`).join('') + '</div>';
+      `<div class="ph-tabs wardrobe-tabs">${tabs.map(([id, n]) => `<button data-wtab="${id}" class="${wardrobeTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>` +
+      '<p class="ph-sub">Buy each piece once and keep it. Colours are free. Changes save automatically.</p>';
+    if (wardrobeTab === 'clothes') {
+      h += sec('Quick looks') + OUTFITS.map((o) => {
+        const have = state.ownedOutfits.includes(o.id), wearing = a.outfit === o.id && a.full === (o.id === 'asooke' ? 'senator' : 'none');
+        return `<button class="ph-row ph-btn ${wearing ? 'selected' : ''}" data-outfit="${o.id}" ${!have && state.money < o.price ? 'disabled' : ''}><span><i class="fabric-swatch ${o.pattern || ''}" style="--fabric:${o.shirt}"></i>${o.name}<small>${have ? 'Owned · put on the whole look' : 'Buy the whole look'}</small></span><b>${have ? 'Wear' : fmtMoney(o.price)}</b></button>`;
+      }).join('') +
+        (a.full !== 'none' ? '<p class="ph-sub">You are wearing a native or formal outfit. Pick “None” under Native & formal to wear a top and bottoms.</p>' : '') +
+        sec('Tops') + `<div class="ph-chips items">${items('top')}</div>` + sec('Top colour') + colours('topColor') +
+        sec('Fabric pattern (tops and native wear)') + `<div class="ph-chips items">${items('pattern')}</div>` +
+        sec('Bottoms') + `<div class="ph-chips items">${items('bottom')}</div>` + sec('Bottom colour') + colours('bottomColor');
+    } else if (wardrobeTab === 'native') {
+      h += sec('Native & formal outfits') + `<div class="ph-chips items">${items('full')}</div>` + sec('Outfit colour') + colours('fullColor') +
+        sec('Fabric pattern') + `<div class="ph-chips items">${items('pattern')}</div>` + '<p class="ph-sub">Tip: pair an Iro & buba with a gele from Face & Hair → Headwear.</p>';
+    } else if (wardrobeTab === 'shoes') {
+      h += sec('Shoes') + `<div class="ph-chips items">${items('shoes')}</div>` + sec('Shoe colour') + colours('shoeColor') +
+        sec('Bags') + `<div class="ph-chips items">${items('bag')}</div>` + sec('Bag colour') + colours('bagColor');
+    } else {
+      const tattoo = FACE_FEATURES.find((f) => f.key === 'tattoo');
+      h += '<button class="ph-row ph-btn" data-app="style"><span>💇 Face & Hair<small>Hairstyles, hair colour, eyes, nose, lips, beard, facial marks, glasses, earrings, headwear</small></span><b>›</b></button>' +
+        sec('Skin tone · free') + '<div class="ph-chips">' +
+        SKIN_TONES.map((o) => `<button data-skin="${o.id}" class="${a.skin === o.id ? 'on' : ''}" aria-pressed="${a.skin === o.id}"><i class="skin-swatch" style="background:${o.color}"></i>${o.name}</button>`).join('') + '</div>' +
+        sec('Body type · free') + '<div class="ph-chips">' + BODY_TYPES.map((o) => `<button data-body="${o.id}" class="${a.body === o.id ? 'on' : ''}" aria-pressed="${a.body === o.id}">${o.name}</button>`).join('') + '</div>' +
+        sec('Height · free') + '<div class="ph-chips">' + HEIGHTS.map((o) => `<button data-height="${o.id}" class="${a.height === o.id ? 'on' : ''}" aria-pressed="${a.height === o.id}">${o.name}</button>`).join('') + '</div>' +
+        sec('Tattoo · free') + '<div class="ph-chips">' + tattoo.options.map((o) => `<button data-feature="tattoo" data-value="${o.id}" class="${a.tattoo === o.id ? 'on' : ''}" aria-pressed="${a.tattoo === o.id}">${o.name}</button>`).join('') + '</div>' +
+        '<p class="ph-sub">Tattoos show on bare skin, so wear short sleeves or a singlet to show them off.</p>';
+    }
   } else if (phoneApp === 'style') {
     ensureWardrobe(state);
     const a = state.appearance, chips = (key, opts) => opts.map((o) => `<button data-feature="${key}" data-value="${o.id}" class="${a[key] === o.id ? 'on' : ''}" aria-pressed="${a[key] === o.id}">${o.color ? `<i class="skin-swatch" style="background:${o.color}"></i>` : ''}${o.name}</button>`).join('');
@@ -737,7 +760,7 @@ function renderPhone() {
       '<div class="ph-chips"><button data-turn="-1" aria-label="Turn character left">↶ Turn</button><button data-turn="1" aria-label="Turn character right">Turn ↷</button><button data-style-random="1">🎲 Surprise me</button><button data-style-reset="1">Reset</button></div>' +
       '<p class="ph-sub">Everything here is free and saves automatically.</p>' +
       `<h3 class="ph-section">Hairstyle</h3><div class="ph-chips">${chips('hair', HAIRSTYLES)}</div>` +
-      FACE_FEATURES.map((f) => `<h3 class="ph-section">${f.label}</h3><div class="ph-chips">${chips(f.key, f.options)}</div>`).join('');
+      FACE_FEATURES.filter((f) => f.key !== 'tattoo').map((f) => `<h3 class="ph-section">${f.label}</h3><div class="ph-chips">${chips(f.key, f.options)}</div>`).join('');
   } else if (phoneApp === 'timetable') {
     const today = (state.day - 1) % 7;
     h = head('Timetable') + `<p class="ph-sub">${esc(state.dept)} · 100 Level</p>` +
@@ -895,6 +918,15 @@ $('phone-screen').addEventListener('click', (e) => {
     if (res.changed) toast(res.msg, 'good');
   }
   else if (b.dataset.turn) { avatarRotation += Number(b.dataset.turn) * Math.PI / 4; drawAvatarPreview($('avatar-preview'), state.appearance, avatarRotation, phoneApp === 'style' ? 'face' : 'body'); }
+  else if (b.dataset.wtab) { wardrobeTab = b.dataset.wtab; renderPhone(); }
+  else if (b.dataset.item || b.dataset.itemColor) {
+    const res = changeAppearance(state, b.dataset.item || b.dataset.itemColor, b.dataset.value);
+    if (!res.ok) return toast(res.msg, 'bad');
+    if (res.cost) { logTx(`Wardrobe: ${res.item.name}`, -res.cost); audio.sfx.spend(); }
+    applyCharacterAppearance(player, state.appearance);
+    renderHud(); renderPhone(); save();
+    if (res.cost) toast(res.msg, 'good');
+  }
   else if (b.dataset.feature || b.dataset.styleRandom || b.dataset.styleReset) {
     // Face & Hair: one feature, a random look, or back to the defaults. All free.
     const pick = (list) => list[Math.floor(Math.random() * list.length)].id;

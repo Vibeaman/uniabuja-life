@@ -49,9 +49,14 @@ Vercel hosts the static game, not this long-running server. Production works wit
 
 ## Wardrobe
 
-Open **Phone → Wardrobe** to change your campus character. Campus Green and Casual Navy are free. Buy Ankara, Adire or Aso-oke-inspired outfits once with in-game money, then wear them for free. Low cut, afro, braids, locs, four skin tones, five body types (Slim, Average, Athletic, Curvy, Plus-size) and three heights are free. Turn the 3D preview to see your look. Appearance and owned outfits are included in the existing local save; older saves receive starter defaults without resetting progress.
+Open **Phone → Wardrobe** to dress your character. Tabs:
 
-Run `npm test` for the customisation regression tests and `npm run build` to check the production build.
+- **Clothes:** the five ready-made looks, plus tops (T-shirt, singlet, polo, button-up shirt, football jersey, blouse, sweatshirt, hoodie, bomber jacket) and bottoms (jeans, chinos, joggers, sweatpants, shorts, short skirt, long skirt), in 18 free colours, with Ankara, Adire or Aso-oke fabric patterns.
+- **Native & formal:** senator kaftan, buba & sokoto, agbada, iro & buba, gown and suit, in any colour or fabric.
+- **Shoes & bags:** sneakers, palm slippers, sandals, loafers, boots, heels; backpack, sling bag, tote, laptop bag, handbag or none.
+- **Body & art:** skin tone, body type, height and tattoos (wrist, forearm, full sleeve, neck). Facial marks (Pele, Abaja, Gombo, beauty spot) are in Face & Hair.
+
+Each piece is bought once with in-game money and kept forever; colours, body and face choices are free. Older saves keep their look and anything they bought. Students on campus wear a mix of everyday, native and formal clothes.
 
 ## Face & Hair
 

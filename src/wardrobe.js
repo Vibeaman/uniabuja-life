@@ -28,6 +28,8 @@ export const FACE_FEATURES = [
   { key: 'beard', label: 'Facial hair', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'moustache', name: 'Moustache' }, { id: 'goatee', name: 'Goatee' }, { id: 'beard', name: 'Full beard' }, { id: 'stubble', name: 'Stubble' }] },
   { key: 'glasses', label: 'Glasses', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'round', name: 'Round' }, { id: 'square', name: 'Square' }, { id: 'shades', name: 'Sunglasses' }] },
   { key: 'earrings', label: 'Earrings', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'studs', name: 'Studs' }, { id: 'hoops', name: 'Hoops' }] },
+  { key: 'marks', label: 'Facial marks', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'pele', name: 'Pele (three lines)' }, { id: 'abaja', name: 'Abaja' }, { id: 'gombo', name: 'Gombo' }, { id: 'beauty', name: 'Beauty spot' }] },
+  { key: 'tattoo', label: 'Tattoo', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'wrist', name: 'Wrist' }, { id: 'forearm', name: 'Forearm' }, { id: 'sleeve', name: 'Full sleeve' }, { id: 'neck', name: 'Neck' }] },
   { key: 'hat', label: 'Headwear', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'cap', name: 'Face cap' }, { id: 'beanie', name: 'Beanie' }, { id: 'kufi', name: 'Kufi' }, { id: 'gele', name: 'Gele' }] },
 ];
 export const featureOption = (key, id) => FACE_FEATURES.find((f) => f.key === key)?.options.find((o) => o.id === id);
@@ -35,6 +37,59 @@ export const SKIN_TONES = [
   { id: 'deep', name: 'Deep', color: '#5a3418' }, { id: 'brown', name: 'Brown', color: '#8d5524' },
   { id: 'warm', name: 'Warm', color: '#a0672f' }, { id: 'golden', name: 'Golden', color: '#c68642' },
 ];
+// ---------- Clothing you mix and match ----------
+// Colours are free; each piece of clothing, shoe, bag and fabric pattern is bought once.
+export const COLOURS = [
+  { id: 'black', name: 'Black', color: '#1f2023' }, { id: 'white', name: 'White', color: '#f4f4f2' }, { id: 'grey', name: 'Grey', color: '#8a8f98' },
+  { id: 'navy', name: 'Navy', color: '#1e2a5a' }, { id: 'royal', name: 'Royal blue', color: '#2563eb' }, { id: 'sky', name: 'Sky', color: '#7dd3fc' },
+  { id: 'green', name: 'Green', color: '#15803d' }, { id: 'olive', name: 'Olive', color: '#5b6b2f' }, { id: 'red', name: 'Red', color: '#dc2626' },
+  { id: 'maroon', name: 'Maroon', color: '#7f1d1d' }, { id: 'mustard', name: 'Mustard', color: '#d4a017' }, { id: 'orange', name: 'Orange', color: '#ea580c' },
+  { id: 'pink', name: 'Pink', color: '#f472b6' }, { id: 'purple', name: 'Purple', color: '#7c3aed' }, { id: 'brown', name: 'Brown', color: '#6b4226' },
+  { id: 'cream', name: 'Cream', color: '#efe3c8' }, { id: 'denim', name: 'Denim', color: '#3b5b8c' }, { id: 'khaki', name: 'Khaki', color: '#b8a074' },
+];
+export const colourOf = (id) => COLOURS.find((c) => c.id === id)?.color || '#888888';
+export const CLOTHES = {
+  top: [
+    { id: 'tee', name: 'T-shirt', price: 0, sleeves: 'short' }, { id: 'singlet', name: 'Singlet', price: 0, sleeves: 'none' },
+    { id: 'polo', name: 'Polo', price: 1200, sleeves: 'short' }, { id: 'shirt', name: 'Button-up shirt', price: 1500, sleeves: 'long' },
+    { id: 'jersey', name: 'Football jersey', price: 1800, sleeves: 'short' }, { id: 'blouse', name: 'Blouse', price: 1500, sleeves: 'puff' },
+    { id: 'sweatshirt', name: 'Sweatshirt', price: 2000, sleeves: 'long' }, { id: 'hoodie', name: 'Hoodie', price: 2500, sleeves: 'long' },
+    { id: 'jacket', name: 'Bomber jacket', price: 3500, sleeves: 'long' },
+  ],
+  bottom: [
+    { id: 'jeans', name: 'Jeans', price: 0 }, { id: 'trousers', name: 'Chinos', price: 1500 }, { id: 'joggers', name: 'Joggers', price: 1800 },
+    { id: 'sweatpants', name: 'Sweatpants', price: 1600 }, { id: 'shorts', name: 'Shorts', price: 1000 }, { id: 'skirt', name: 'Short skirt', price: 1500 },
+    { id: 'longskirt', name: 'Long skirt', price: 1800 },
+  ],
+  full: [
+    { id: 'none', name: 'None (top + bottom)', price: 0 }, { id: 'senator', name: 'Senator kaftan', price: 5000 }, { id: 'buba', name: 'Buba & sokoto', price: 4500 },
+    { id: 'agbada', name: 'Agbada', price: 8000 }, { id: 'iro', name: 'Iro & buba', price: 4500 }, { id: 'gown', name: 'Gown', price: 4000 },
+    { id: 'suit', name: 'Suit', price: 6000 },
+  ],
+  pattern: [{ id: 'plain', name: 'Plain', price: 0 }, { id: 'ankara', name: 'Ankara', price: 1500 }, { id: 'adire', name: 'Adire', price: 1500 }, { id: 'asooke', name: 'Aso-oke', price: 2500 }],
+  shoes: [
+    { id: 'sneakers', name: 'Sneakers', price: 0 }, { id: 'slides', name: 'Palm slippers', price: 0 }, { id: 'sandals', name: 'Sandals', price: 1200 },
+    { id: 'loafers', name: 'Loafers', price: 2500 }, { id: 'boots', name: 'Boots', price: 3000 }, { id: 'heels', name: 'Heels', price: 3000 },
+  ],
+  bag: [
+    { id: 'backpack', name: 'Backpack', price: 0 }, { id: 'none', name: 'No bag', price: 0 }, { id: 'sling', name: 'Sling bag', price: 1200 },
+    { id: 'tote', name: 'Tote bag', price: 1500 }, { id: 'laptop', name: 'Laptop bag', price: 2500 }, { id: 'handbag', name: 'Handbag', price: 3000 },
+  ],
+};
+export const SLOTS = Object.keys(CLOTHES);
+export const COLOUR_SLOTS = { topColor: 'top', bottomColor: 'bottom', fullColor: 'full', shoeColor: 'shoes', bagColor: 'bag' };
+export const itemOf = (slot, id) => CLOTHES[slot]?.find((i) => i.id === id);
+// The five ready-made looks (bought as one) and what they put on.
+const LOOKS = {
+  campus: { top: 'tee', topColor: 'green', bottom: 'jeans', bottomColor: 'black', full: 'none', fullColor: 'white', pattern: 'plain', shoes: 'sneakers', shoeColor: 'white', bag: 'backpack', bagColor: 'white' },
+  casual: { top: 'tee', topColor: 'royal', bottom: 'trousers', bottomColor: 'grey', full: 'none', fullColor: 'white', pattern: 'plain', shoes: 'sneakers', shoeColor: 'black', bag: 'backpack', bagColor: 'mustard' },
+  ankara: { top: 'shirt', topColor: 'orange', bottom: 'trousers', bottomColor: 'navy', full: 'none', fullColor: 'white', pattern: 'ankara', shoes: 'loafers', shoeColor: 'brown', bag: 'backpack', bagColor: 'cream' },
+  adire: { top: 'shirt', topColor: 'navy', bottom: 'trousers', bottomColor: 'black', full: 'none', fullColor: 'white', pattern: 'adire', shoes: 'loafers', shoeColor: 'black', bag: 'backpack', bagColor: 'grey' },
+  asooke: { top: 'tee', topColor: 'maroon', bottom: 'trousers', bottomColor: 'maroon', full: 'senator', fullColor: 'maroon', pattern: 'asooke', shoes: 'loafers', shoeColor: 'brown', bag: 'none', bagColor: 'mustard' },
+};
+export const lookOf = (id) => LOOKS[id] || LOOKS.campus;
+const lookItems = (id) => { const L = lookOf(id); return SLOTS.map((k) => `${k}:${L[k]}`); };
+
 // Body type and height are free choices and only change how your character looks.
 export const BODY_TYPES = [
   { id: 'slim', name: 'Slim' }, { id: 'average', name: 'Average' }, { id: 'athletic', name: 'Athletic' },
@@ -50,13 +105,24 @@ export function normaliseAppearance(a = {}) {
     body: BODY_TYPES.some((b) => b.id === a?.body) ? a.body : 'average',
     height: HEIGHTS.some((h) => h.id === a?.height) ? a.height : 'average',
     ...Object.fromEntries(FACE_FEATURES.map((f) => [f.key, f.options.some((o) => o.id === a?.[f.key]) ? a[f.key] : f.def])),
+    // Clothing: anything missing comes from the old outfit set, so older saves look the same.
+    ...Object.fromEntries(SLOTS.map((k) => [k, itemOf(k, a?.[k]) ? a[k] : lookOf(a?.outfit)[k]])),
+    ...Object.fromEntries(Object.keys(COLOUR_SLOTS).map((k) => [k, COLOURS.some((c) => c.id === a?.[k]) ? a[k] : lookOf(a?.outfit)[k]])),
   };
 }
 export function ensureWardrobe(s) {
   const owned = Array.isArray(s.ownedOutfits) ? s.ownedOutfits.filter((id) => outfitById(id)) : [];
   s.ownedOutfits = [...new Set([...OUTFITS.filter((o) => !o.price).map((o) => o.id), ...owned])];
-  s.appearance = normaliseAppearance(s.appearance);
+  // A ready-made look you do not own goes back to the starter look (with its clothes).
+  const raw = s.appearance && typeof s.appearance === 'object' ? s.appearance : {};
+  s.appearance = normaliseAppearance(s.ownedOutfits.includes(raw.outfit) || raw.outfit === undefined ? raw
+    : Object.fromEntries(Object.entries({ ...raw, outfit: 'campus' }).filter(([k]) => !SLOTS.includes(k) && !Object.hasOwn(COLOUR_SLOTS, k))));
   if (!s.ownedOutfits.includes(s.appearance.outfit)) s.appearance.outfit = 'campus';
+  const items = Array.isArray(s.ownedItems) ? s.ownedItems.filter((k) => { const [slot, id] = String(k).split(':'); return !!itemOf(slot, id); }) : [];
+  const free = SLOTS.flatMap((k) => CLOTHES[k].filter((i) => !i.price).map((i) => `${k}:${i.id}`));
+  s.ownedItems = [...new Set([...free, ...s.ownedOutfits.flatMap(lookItems), ...items])];
+  // Never wear something you do not own (e.g. edited saves).
+  for (const k of SLOTS) if (!s.ownedItems.includes(`${k}:${s.appearance[k]}`)) s.appearance[k] = lookOf('campus')[k];
 }
 export function changeAppearance(s, category, id) {
   ensureWardrobe(s);
@@ -69,7 +135,26 @@ export function changeAppearance(s, category, id) {
     s.money -= cost;
     if (!s.ownedOutfits.includes(id)) s.ownedOutfits.push(id);
     s.appearance.outfit = id;
+    for (const k of lookItems(id)) if (!s.ownedItems.includes(k)) s.ownedItems.push(k);
+    Object.assign(s.appearance, lookOf(id));
     return { ok: true, changed: true, cost, msg: cost ? `${outfit.name} bought and equipped. It is yours to keep.` : `${outfit.name} equipped.` };
+  }
+  if (SLOTS.includes(category)) {
+    const item = itemOf(category, id);
+    if (!item) return { ok: false, msg: 'That item is not available.' };
+    if (s.appearance[category] === id) return { ok: true, changed: false, cost: 0, msg: `Already wearing ${item.name}.` };
+    const key = `${category}:${id}`, cost = s.ownedItems.includes(key) ? 0 : item.price;
+    if (cost > 0 && (!Number.isFinite(s.money) || s.money < cost)) return { ok: false, msg: `Not enough money for ${item.name}.` };
+    s.money -= cost;
+    if (!s.ownedItems.includes(key)) s.ownedItems.push(key);
+    s.appearance[category] = id;
+    return { ok: true, changed: true, cost, item, msg: cost ? `${item.name} bought. Yours to keep.` : `${item.name} on.` };
+  }
+  if (Object.hasOwn(COLOUR_SLOTS, category)) {
+    const c = COLOURS.find((x) => x.id === id);
+    if (!c) return { ok: false, msg: 'That colour is not available.' };
+    const changed = s.appearance[category] !== id; s.appearance[category] = id;
+    return { ok: true, changed, cost: 0, msg: `${c.name} selected.` };
   }
   const lists = { hair: HAIRSTYLES, skin: SKIN_TONES, body: BODY_TYPES, height: HEIGHTS, ...Object.fromEntries(FACE_FEATURES.map((f) => [f.key, f.options])) };
   const options = Object.hasOwn(lists, category) ? lists[category] : [];

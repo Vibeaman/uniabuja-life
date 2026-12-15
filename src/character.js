@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { normaliseAppearance, outfitById, SKIN_TONES, featureOption } from './wardrobe.js';
+import { normaliseAppearance, SKIN_TONES, featureOption } from './wardrobe.js';
 import { setFace, setHair } from './face.js';
+import { setClothes } from './clothes.js';
 
 export { setHair, setFace };
-import { fabricTexture } from './fabric.js';
 
 // Rounded, human-proportioned characters (about 2.1 units tall, facing +z).
 // Arms bend at the elbow and legs at the knee, so walking and sitting look natural.
@@ -31,11 +31,10 @@ const BODIES = {
 const HEIGHT = { short: 0.92, average: 1, tall: 1.08 };
 
 const FACE_DEFAULTS = normaliseAppearance({});
-export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8d5524', hair = '#1b1b1b', bag = '#c62828', body = 'average', height = 'average', hairStyle = 'short', face = {} } = {}) {
+export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8d5524', hair = '#1b1b1b', bag = '#c62828', body = 'average', height = 'average', hairStyle = 'short', face = {}, clothes = {} } = {}) {
   const g = new THREE.Group(), rig = new THREE.Group(); g.add(rig);
   const mat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, ...extra });
   const shirtM = mat(shirt), skinM = mat(skin, { roughness: 0.6 }), pantsM = mat(pants), hairM = mat(hair, { roughness: 0.9 }), bagM = mat(bag);
-  const shoeM = mat('#1f1f1f'), soleM = mat('#e5e5e5');
   const add = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => {
     const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o;
   };
@@ -43,7 +42,8 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   // Body.
   const hips = add(rig, sphere(0.2), pantsM, 0, 1.02, 0, 1.0, 0.55, 0.72);
   const torso = add(rig, torsoGeo, shirtM, 0, 0.98, 0, 1, 1, 0.68);
-  add(rig, cyl(0.068, 0.078, 0.14), skinM, 0, 1.68, 0);                    // neck
+  const neck = add(rig, cyl(0.068, 0.078, 0.14), skinM, 0, 1.68, 0);      // neck
+  const upperG = new THREE.Group(), lowerG = new THREE.Group(); rig.add(upperG, lowerG); // clothes on the torso / below the waist
   // Head and face.
   const head = new THREE.Group(); head.position.set(0, 1.87, 0); head.scale.setScalar(1.12); rig.add(head);
   const headMesh = add(head, sphere(0.17), skinM, 0, 0, 0, 0.95, 1.12, 1.0);
@@ -52,29 +52,31 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   const faceG = new THREE.Group(), hatG = new THREE.Group(), hairGroup = new THREE.Group(); head.add(faceG, hatG, hairGroup);
   // Backpack with straps.
   const bagG = new THREE.Group(); rig.add(bagG);
-  add(bagG, box(0.32, 0.38, 0.13), bagM, 0, 1.3, -0.205);
-  add(bagG, box(0.3, 0.1, 0.12), bagM, 0, 1.17, -0.25);
-  for (const s of [-1, 1]) add(bagG, box(0.03, 0.12, 0.05), bagM, s * 0.12, 1.53, -0.12);   // straps over the shoulders
 
   // Limbs on pivots: arms at the shoulders, legs at the hips, with elbow and knee joints.
-  const armParts = [], legParts = [];
+  const armParts = [], legParts = [], parts = { shoulders: [], upperArms: [], forearms: [], hands: [], thighs: [], shins: [], acc: {} };
   const pivot = (parent, x, y, z = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
+  const accOn = (pv, name) => { const a = new THREE.Group(); pv.add(a); parts.acc[name] = a; };
   const arm = (s) => {
     const sh = pivot(rig, s * 0.235, 1.53); sh.rotation.z = s * 0.07;
-    armParts.push(add(sh, sphere(0.072), shirtM, 0, 0, 0));          // shoulder
-    armParts.push(add(sh, capsule(0.068, 0.2), shirtM, 0, -0.17, 0)); // upper arm (sleeve)
+    const side = s < 0 ? 'L' : 'R';
+    parts.shoulders.push(add(sh, sphere(0.072), shirtM, 0, 0, 0));
+    parts.upperArms.push(add(sh, capsule(0.068, 0.2), shirtM, 0, -0.17, 0));
     const el = pivot(sh, 0, -0.33); el.rotation.x = -0.18;
-    armParts.push(add(el, capsule(0.055, 0.2), skinM, 0, -0.14, 0)); // forearm
-    add(el, sphere(0.06), skinM, 0, -0.32, 0.01, 0.85, 1.15, 0.7);   // hand
+    parts.forearms.push(add(el, capsule(0.055, 0.2), skinM, 0, -0.14, 0));
+    parts.hands.push(add(el, sphere(0.06), skinM, 0, -0.32, 0.01, 0.85, 1.15, 0.7));
+    armParts.push(parts.shoulders.at(-1), parts.upperArms.at(-1), parts.forearms.at(-1));
+    accOn(sh, 'shoulder' + side); accOn(el, 'elbow' + side);
     return [sh, el];
   };
   const leg = (s) => {
     const hip = pivot(rig, s * 0.105, 1.0);
-    legParts.push(add(hip, capsule(0.095, 0.3), pantsM, 0, -0.25, 0)); // thigh
+    const side = s < 0 ? 'L' : 'R';
+    parts.thighs.push(add(hip, capsule(0.095, 0.3), pantsM, 0, -0.25, 0));
     const kn = pivot(hip, 0, -0.5);
-    legParts.push(add(kn, capsule(0.08, 0.32), pantsM, 0, -0.24, 0));  // shin
-    add(kn, capsule(0.07, 0.15), shoeM, 0, -0.455, 0.05).rotation.x = Math.PI / 2; // shoe
-    add(kn, box(0.13, 0.025, 0.3), soleM, 0, -0.49, 0.05);
+    parts.shins.push(add(kn, capsule(0.08, 0.32), pantsM, 0, -0.24, 0));
+    legParts.push(parts.thighs.at(-1), parts.shins.at(-1));
+    accOn(hip, 'hip' + side); accOn(kn, 'knee' + side);
     return [hip, kn];
   };
   const [armL, elbowL] = arm(-1), [armR, elbowR] = arm(1), [legL, kneeL] = leg(-1), [legR, kneeR] = leg(1);
@@ -82,8 +84,11 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   g.userData.limbs = { armL, armR, legL, legR };
   g.userData.joints = { elbowL, elbowR, kneeL, kneeR };
   g.userData.appearanceParts = { shirtM, skinM, pantsM, hairM, bagM, hairGroup, hairId: null, head, headMesh, jaw, faceG, hatG, faceKey: null };
-  g.userData.body = { rig, torso, hips, bagG, armParts, legParts, id: null, height: null };
+  g.userData.body = { rig, torso, hips, bagG, armParts, legParts, upperG, lowerG, id: null, height: null };
+  g.userData.parts = { ...parts, neck, torso, hips, upperG, lowerG, bagG, rig };
   setBody(g, body, height);
+  // Clothes: NPCs pass plain hex colours; players' clothes come from their saved appearance.
+  setClothes(g, { ...FACE_DEFAULTS, topColor: shirt, bottomColor: pants, bagColor: bag, fullColor: shirt, shoeColor: '#1f1f1f', ...clothes });
   setHair(g, hairStyle);
   setFace(g, { ...FACE_DEFAULTS, ...face, hair: hairStyle });
   if (face.hairColor) hairM.color.set(featureOption('hairColor', face.hairColor)?.color || hair);
@@ -100,26 +105,22 @@ export function setBody(ch, bodyId = 'average', heightId = 'average') {
   b.torso.scale.set(B.torso[0], 1, 0.68 * B.torso[1]);
   b.hips.scale.set(B.hips, 0.55, 0.72 * Math.max(1, B.torso[1] * 0.95));
   b.bagG.position.z = -(B.torso[1] - 1) * 0.15;
+  b.upperG.scale.set(B.torso[0], 1, B.torso[1]); b.lowerG.scale.set(B.hips, 1, Math.max(1, B.torso[1] * 0.95));
   for (const m of b.armParts) m.scale.set(B.arm, m.scale.y, B.arm);
   for (const m of b.legParts) m.scale.set(B.leg, m.scale.y, B.leg);
   armL.position.x = -B.shoulder; armR.position.x = B.shoulder; legL.position.x = -B.hip; legR.position.x = B.hip;
 }
 
 export function applyCharacterAppearance(ch, input) {
-  const a = normaliseAppearance(input), outfit = outfitById(a.outfit);
+  const a = normaliseAppearance(input);
   const p = ch.userData.appearanceParts;
   if (!p) return;
-  const texture = fabricTexture(outfit.pattern);
-  p.shirtM.color.set(texture ? '#ffffff' : outfit.shirt);
-  p.shirtM.map = texture;
-  p.shirtM.needsUpdate = true;
-  p.pantsM.color.set(outfit.pants);
-  p.bagM.color.set(outfit.bag);
   p.skinM.color.set(SKIN_TONES.find((t) => t.id === a.skin).color);
   if (ch.userData.body && (ch.userData.body.id !== a.body || ch.userData.body.height !== a.height)) setBody(ch, a.body, a.height);
   p.hairM.color.set(featureOption('hairColor', a.hairColor)?.color || '#141414');
   setHair(ch, a.hair);
   setFace(ch, a);
+  setClothes(ch, a);
 }
 
 // Swing arms and legs; knees and elbows bend with the stride.

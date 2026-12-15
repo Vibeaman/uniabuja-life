@@ -24,7 +24,7 @@ const mats = (p) => {
       white: m('#f8fafc', { roughness: 0.3 }), iris: m('#2b1608', { roughness: 0.25 }), pupil: m('#050505', { roughness: 0.2 }),
       lip: m('#5b2a2a'), gold: m('#d4a017', { metalness: 0.8, roughness: 0.25 }), frame: m('#111827', { roughness: 0.4 }),
       lens: m('#0f172a', { transparent: true, opacity: 0.82, roughness: 0.1 }), clear: m('#e0f2fe', { transparent: true, opacity: 0.18, roughness: 0.05 }),
-      stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'),
+      stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), mark: m('#2a1408', { transparent: true, opacity: 0.6 }), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'),
     };
   }
   return p.faceMats;
@@ -36,7 +36,7 @@ function adder(group) {
 // Eyes, brows, nose, lips, facial hair, glasses, earrings, headwear and face shape.
 export function setFace(ch, a) {
   const p = ch.userData.appearanceParts; if (!p?.faceG) return;
-  const key = ['faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'beard', 'glasses', 'earrings', 'hat', 'hair'].map((k) => a[k]).join('|');
+  const key = ['faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'beard', 'glasses', 'earrings', 'hat', 'hair', 'marks'].map((k) => a[k]).join('|');
   if (p.faceKey === key) return;
   p.faceKey = key; p.faceG.clear(); p.hatG.clear();
   const M = mats(p), add = adder(p.faceG), hat = adder(p.hatG);
@@ -67,6 +67,14 @@ export function setFace(ch, a) {
   if (a.beard === 'goatee') add(sphere(0.035), p.hairM, 0, -0.14, 0.12, 1, 1.25, 0.8);
   if (a.beard === 'beard') add(sphere(0.13, 20, 14), p.hairM, 0, -0.105, 0.02, 0.98 * fs[3] / 0.92, 0.72, 0.92);
   if (a.beard === 'stubble') add(sphere(0.125, 20, 14), M.stubble, 0, -0.1, 0.018, 0.96 * fs[3] / 0.92, 0.7, 0.92);
+  // Facial marks on the cheeks (Pele, Abaja and Gombo are traditional Yoruba styles).
+  if (a.marks && a.marks !== 'none') for (const s of [-1, 1]) {
+    const cheek = (x, y, len, rz) => { const m = add(box(len, 0.006, 0.006), M.mark, s * x, y, 0.13); m.rotation.y = s * 0.62; m.rotation.z = s * rz; return m; };
+    if (a.marks === 'pele') for (let i = 0; i < 3; i++) cheek(0.1, -0.025 - i * 0.017, 0.04, 0);
+    if (a.marks === 'abaja') for (let i = 0; i < 4; i++) cheek(0.098, -0.015 - i * 0.015, 0.06, 0);
+    if (a.marks === 'gombo') for (let i = 0; i < 5; i++) cheek(0.1, -0.04, 0.05, -0.7 + i * 0.35);
+    if (a.marks === 'beauty' && s === 1) add(sphere(0.007), M.pupil, 0.085, -0.06, 0.14);
+  }
   // Glasses.
   if (a.glasses !== 'none') {
     const lens = a.glasses === 'shades' ? M.lens : M.clear;

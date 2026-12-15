@@ -4,7 +4,8 @@ import { newState } from '../src/game.js';
 import { OUTFITS, HAIRSTYLES, SKIN_TONES, ensureWardrobe, changeAppearance } from '../src/wardrobe.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk } from '../src/character.js';
 import { BODY_TYPES, HEIGHTS, FACE_FEATURES } from '../src/wardrobe.js';
-const DEFAULT_LOOK = { outfit: 'campus', hair: 'short', skin: 'brown', body: 'average', height: 'average', ...Object.fromEntries(FACE_FEATURES.map((f) => [f.key, f.def])) };
+import { normaliseAppearance, CLOTHES, COLOURS, SLOTS } from '../src/wardrobe.js';
+const DEFAULT_LOOK = normaliseAppearance({});
 
 test('old saves get free starters without losing progress', () => {
   const s = newState('Mayor'); s.money = 1234; s.day = 12;
@@ -88,4 +89,24 @@ test('every face feature and hairstyle is free, saved, and drawn on the characte
   assert.ok(HAIRSTYLES.length >= 12);
   assert.equal(changeAppearance(s, 'glasses', 'monocle').ok, false);
   const reloaded = JSON.parse(JSON.stringify(s)); ensureWardrobe(reloaded); assert.equal(reloaded.appearance.hat, s.appearance.hat);
+});
+test('mix-and-match clothes: buy each piece once, colours are free, old saves keep their look', () => {
+  const s = newState('Mayor'); s.money = 100000; ensureWardrobe(s);
+  for (const slot of SLOTS) for (const item of CLOTHES[slot]) {
+    const before = s.money, owned = s.ownedItems.includes(`${slot}:${item.id}`), r = changeAppearance(s, slot, item.id);
+    assert.ok(r.ok, `${slot}:${item.id}`); assert.equal(s.appearance[slot], item.id);
+    assert.equal(before - s.money, owned ? 0 : item.price);
+  }
+  const money = s.money; changeAppearance(s, 'top', 'tee'); changeAppearance(s, 'top', 'hoodie'); assert.equal(s.money, money);
+  for (const k of ['topColor', 'bottomColor', 'fullColor', 'shoeColor', 'bagColor']) { assert.equal(changeAppearance(s, k, 'pink').cost, 0); assert.equal(s.appearance[k], 'pink'); }
+  assert.equal(changeAppearance(s, 'topColor', 'rainbow').ok, false);
+  const broke = newState('B'); broke.money = 10; assert.equal(changeAppearance(broke, 'full', 'agbada').ok, false); assert.equal(broke.appearance.full, 'none');
+  // An old save that bought Ankara Friday still looks the same and owns its pieces.
+  const old = newState('Old'); old.ownedOutfits = ['campus', 'casual', 'ankara']; old.appearance = { outfit: 'ankara', hair: 'afro', skin: 'deep' };
+  ensureWardrobe(old); assert.equal(old.appearance.pattern, 'ankara'); assert.equal(old.appearance.top, 'shirt'); assert.ok(old.ownedItems.includes('pattern:ankara'));
+  assert.equal(changeAppearance(old, 'pattern', 'ankara').cost, 0);
+  const ch = makeCharacter();
+  for (const full of CLOTHES.full) for (const shoes of CLOTHES.shoes) applyCharacterAppearance(ch, { ...s.appearance, full: full.id, shoes: shoes.id, tattoo: 'sleeve', marks: 'pele' });
+  for (const top of CLOTHES.top) for (const bottom of CLOTHES.bottom) for (const bag of CLOTHES.bag) applyCharacterAppearance(ch, { ...s.appearance, full: 'none', top: top.id, bottom: bottom.id, bag: bag.id });
+  assert.ok(COLOURS.length >= 16);
 });
