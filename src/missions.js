@@ -8,7 +8,7 @@ const POOL = [
   { id: 'lecture', label: 'Attend a lecture', desc: 'Your department or GST', goal: 1, money: 1500, rep: 30, on: (e) => isAct(e) && (e.lecture || /lecture/i.test(e.label)) },
   { id: 'study', label: 'Study for 2 hours', desc: 'Library, faculty or hostel', goal: 120, unit: 'm', money: 1500, rep: 30, on: (e) => isAct(e) && !e.lecture && !/lecture/i.test(e.label) && e.fx?.knowledge > 0 && e.mins },
   { id: 'chat', label: 'Gist with 3 students', desc: 'Walk up to anyone and press E', goal: 3, money: 800, rep: 20, on: (e) => e.type === 'chat' },
-  { id: 'keke', label: 'Take 2 keke rides', desc: 'On campus or off campus', goal: 2, money: 600, rep: 15, on: (e) => e.type === 'ride' },
+  { id: 'keke', label: 'Take 2 rides', desc: 'Keke, okada, bus or your car', goal: 2, money: 600, rep: 15, on: (e) => e.type === 'ride' },
   { id: 'earn', label: 'Make ₦3,000 hustling', desc: 'Any side hustle', goal: 3000, unit: '₦', money: 2000, rep: 40, on: (e) => isAct(e) && e.earn },
   { id: 'bath', label: 'Stay fresh', desc: 'Take a bath', goal: 1, money: 500, rep: 10, on: (e) => isAct(e) && e.bath },
   { id: 'sport', label: 'Get active', desc: 'Football or the gym', goal: 1, money: 800, rep: 20, on: (e) => isAct(e) && e.here === 'sports' && e.fx?.energy < 0 },

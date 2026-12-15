@@ -5,17 +5,17 @@ import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBatter
 
 test('mood follows needs and names the worst one when it is very low', () => {
   const s = newState('Ada');
-  Object.assign(s, { energy: 95, hunger: 95, social: 95, hygiene: 95, bladder: 95 }); assert.equal(mood(s).label, 'Very Happy');
+  Object.assign(s, { energy: 95, hunger: 95, social: 95, hygiene: 95, bladder: 95, fun: 95 }); assert.equal(mood(s).label, 'Very Happy');
   s.energy = 10; assert.equal(mood(s).label, 'Tired');
-  Object.assign(s, { energy: 40, hunger: 40, social: 40, hygiene: 40, bladder: 40 }); assert.equal(mood(s).label, 'Stressed');
+  Object.assign(s, { energy: 40, hunger: 40, social: 40, hygiene: 40, bladder: 40, fun: 40 }); assert.equal(mood(s).label, 'Stressed');
   assert.ok(mood(s).factor < 1 && mood(s).testBonus < 0);
 });
 test('a good mood helps you learn more than a bad one', () => {
   const study = ACTIONS.library.find((a) => a.label === 'Study alone');
   const happy = newState('A'), sad = newState('B');
   for (const s of [happy, sad]) s.minutes = 9 * 60;
-  Object.assign(happy, { energy: 100, hunger: 100, social: 100, hygiene: 100, bladder: 100 });
-  Object.assign(sad, { energy: 30, hunger: 30, social: 30, hygiene: 30, bladder: 30 });
+  Object.assign(happy, { energy: 100, hunger: 100, social: 100, hygiene: 100, bladder: 100, fun: 100 });
+  Object.assign(sad, { energy: 30, hunger: 30, social: 30, hygiene: 30, bladder: 30, fun: 30 });
   perform(happy, study, () => {}); perform(sad, study, () => {});
   assert.ok(happy.knowledge > sad.knowledge, `${happy.knowledge} vs ${sad.knowledge}`);
 });

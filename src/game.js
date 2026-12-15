@@ -1,4 +1,7 @@
 import { FACULTIES, AREAS, lectureNow, nextLecture } from './campus.js';
+import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
+import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
+import { socialDay, addRel, markRel, campaignAction, officeHoursAction, dateAction, isElectionDay } from './social.js';
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const fmtMoney = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
@@ -13,7 +16,7 @@ export function gpa(s) {
 }
 
 export function newState(name, o = {}) {
-  return { name, faculty: o.faculty || 'science', dept: o.dept || 'Computer Science', deptCode: o.deptCode || 'CSC', residence: o.residence || 'hostel-ob', away: null, inbox: [], tx: [], day: 1, minutes: 7 * 60, money: 5000, energy: 85, hunger: 75, savings: 0, hygiene: 80, bladder: 80, social: 60, knowledge: 0, pantry: 2, grades: [], examDone: false, lastAllowanceDay: 1, strike: 0 };
+  return { name, faculty: o.faculty || 'science', dept: o.dept || 'Computer Science', deptCode: o.deptCode || 'CSC', residence: o.residence || 'hostel-ob', away: null, inbox: [], tx: [], day: 1, minutes: 7 * 60, money: 5000, energy: 85, hunger: 75, savings: 0, hygiene: 80, bladder: 80, fun: 70, social: 60, knowledge: 0, pantry: 2, grades: [], examDone: false, lastAllowanceDay: 1, strike: 0 };
 }
 
 function gradeFor(score) {
@@ -36,11 +39,10 @@ function newDay(s, notify) {
     s.strike -= 1;
     if (!s.strike) notify('ASUU has called off the strike. Lectures resume today!', 'good');
   }
-  if (s.day - s.lastAllowanceDay >= 7) {
-    s.lastAllowanceDay = s.day;
-    s.money += 10000;
-    notify('Your parents sent your weekly allowance: +₦10,000', 'good');
-  }
+  economyDay(s, notify);
+  socialDay(s, notify);
+  const dream = checkDream(s);
+  if (dream) notify(dream, 'good');
   if (s.savings > 0) s.savings += Math.round(s.savings * 0.01);
   campusEvent(s, notify);
   if (s.money < 1000) notify('Sapa don land! You have less than ₦1,000. Time to hustle.', 'bad');
@@ -53,7 +55,7 @@ function campusEvent(s, notify) {
     s.social = clamp(s.social + 10, 0, 100);
     return notify('Matriculation day! You took the oath as a bonafide UniAbuja student. +10 Social', 'good');
   }
-  if (s.day % 14 === 10) return notify('SUG election week. Aspirants are campaigning in every lecture hall. Vote at the SUG Building.', 'warn');
+  if (isElectionDay(s.day)) return notify('SUG election day! Vote at the SUG Building. Results come out tomorrow morning.', 'warn');
   if (s.strike > 0) return;
   const r = Math.random();
   if (r < 0.06 && s.day > 5) {
@@ -73,17 +75,28 @@ function campusEvent(s, notify) {
   }
 }
 
+// Businesses pay out every evening at 18:00.
+function sixPm(s, notify) {
+  if (!Object.keys(s.biz || {}).length) return;
+  const bonus = 1 + (skillLevel(s, 'business') - 1) * 0.04, dow = (s.day - 1) % 7;
+  const r = businessPayout(s, { powerCut: s.cutDay === s.day, testTomorrow: (s.day + 1) % 5 === 0, weekend: dow >= 4, bonus });
+  if (r.total) notify(`18:00 business payout: +${fmtMoney(r.total)} · ${r.lines.join(' · ')}`, 'good');
+  s.bizEarned = (s.bizEarned || 0) + r.total;
+}
+
 export function advance(s, mins, mode = {}, notify = () => {}) {
   let rem = mins;
   while (rem > 1e-6) {
     const step = Math.min(rem, 15);
     rem -= step;
-    const hrs = step / 60;
-    const eRate = mode.sleeping ? 0 : mode.running ? 7 : 4;
+    const hrs = step / 60, dm = decayMult(s);
+    const eRate = mode.sleeping ? 0 : (mode.running ? 7 : 4) * dm.energy;
     s.energy = clamp(s.energy - (eRate + (s.hunger <= 0 ? 6 : 0)) * hrs, 0, 100);
     s.hunger = clamp(s.hunger - (mode.sleeping ? 2.5 : 5) * hrs, 0, 100);
-    s.social = clamp(s.social - (s.hygiene < 20 ? 3.5 : 1.5) * hrs, 0, 100);
-    s.hygiene = clamp((s.hygiene ?? 80) - (mode.sleeping ? 1 : mode.running ? 5 : 3) * hrs, 0, 100);
+    s.social = clamp(s.social - (s.hygiene < 20 ? 3.5 : 1.5) * dm.social * hrs, 0, 100);
+    s.hygiene = clamp((s.hygiene ?? 80) - (mode.sleeping ? 1 : mode.running ? 5 : 3) * dm.hygiene * hrs, 0, 100);
+    s.fun = clamp((s.fun ?? 70) - (mode.sleeping ? 0.5 : 3) * hrs, 0, 100);
+    if (!powerOn(s)) s.cutDay = s.day;
     s.bladder = clamp((s.bladder ?? 80) - (mode.sleeping ? 2 : 7) * hrs, 0, 100);
     if (s.bladder <= 0) {
       s.bladder = 100;
@@ -91,12 +104,25 @@ export function advance(s, mins, mode = {}, notify = () => {}) {
       s.social = clamp(s.social - 15, 0, 100);
       notify('Ah! You could not hold it any longer. Embarrassing... −15 Social, −40 Hygiene', 'bad');
     }
+    const before = s.minutes;
     s.minutes += step;
+    if (before < 1080 && s.minutes >= 1080) sixPm(s, notify);
     if (s.minutes >= 1440) {
       s.minutes -= 1440;
       newDay(s, notify);
     }
   }
+}
+
+// Keke, okada, bus and your own car for one trip. Prices and times are game estimates.
+function rideVariants(to, A, dest) {
+  const probe = { minutes: 720, car: true }, base = { fare: A.fare, mins: A.mins, offCampus: true };
+  return RIDE_MODES.map((M) => {
+    const q = rideQuote(probe, M.id, base), verb = { keke: 'Keke', okada: 'Okada', bus: 'Bus', car: 'Drive' }[M.id];
+    return { label: `${verb} ${to}`, mins: q.mins, cost: q.fare, ride: dest, mode: M.id,
+      ...(M.id === 'okada' ? { hours: [6, 21] } : M.id === 'bus' ? { hours: [6, 20] } : {}),
+      ...(M.id === 'car' ? { cond: (s) => !!s.car, condMsg: () => 'You need a car (Rides app)' } : {}) };
+  });
 }
 
 const FACULTY = [
@@ -117,15 +143,18 @@ export const ACTIONS = {
     { label: 'Use the toilet', home: true, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
     { label: 'Cook noodles', home: true, mins: 30, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
     { label: 'Buy noodles at hostel shop', mins: 10, cost: 600, pantry: 1, msg: 'You bought a pack of noodles.' },
-    { label: 'Gist with roommates', mins: 60, fx: { social: 15 }, msg: 'Your roommates had gist for days.' },
+    { label: 'Gist with roommates', mins: 60, fx: { social: 15, fun: 8 }, msg: 'Your roommates had gist for days.' },
+    { label: 'Play Ludo with roommates', mins: 45, fx: { fun: 20, social: 5 }, msg: 'You won two games and somebody accused you of cheating.' },
+    { label: 'Watch Nollywood on your phone', home: true, mins: 60, fx: { fun: 15, energy: -2 }, msg: 'Another village people movie. The twist was wild.' },
+    { label: 'Hostel jam session (Fri & Sat nights)', mins: 120, hours: [20, 24], cond: (s) => [4, 5].includes((s.day - 1) % 7), condMsg: () => 'Only on Friday and Saturday nights', fx: { fun: 35, social: 15, energy: -8 }, msg: 'Afrobeats, a speaker and the whole floor dancing in the corridor.' },
     { label: 'Read at your reading table', home: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'Quiet hours at your reading table. A whole chapter done.' },
   ],
   cafeteria: [
     { label: 'Jollof rice & chicken', mins: 30, hours: [7, 21], cost: 1500, fx: { hunger: 50, social: 3 }, msg: 'That jollof hit different.' },
     { label: 'Rice & beans with dodo', mins: 30, hours: [7, 21], cost: 1000, fx: { hunger: 45 }, msg: 'Rice, beans and plantain. Correct combo.' },
     { label: 'Amala & ewedu', mins: 30, hours: [7, 21], cost: 900, fx: { hunger: 40 }, msg: 'Filling and sweet.' },
-    { label: 'Puff-puff & zobo', mins: 15, hours: [7, 21], cost: 400, fx: { hunger: 15, social: 3 }, msg: 'Quick snack, small gist.' },
-    { label: 'Hang out with friends', mins: 60, hours: [7, 21], cost: 300, fx: { social: 15 }, msg: 'Good vibes at the cafeteria.' },
+    { label: 'Puff-puff & zobo', mins: 15, hours: [7, 21], cost: 400, fx: { hunger: 15, social: 3, fun: 3 }, msg: 'Quick snack, small gist.' },
+    { label: 'Hang out with friends', mins: 60, hours: [7, 21], cost: 300, fx: { social: 15, fun: 10 }, msg: 'Good vibes at the cafeteria.' },
   ],
   library: [
     { label: 'Study alone', mins: 120, hours: [8, 22], fx: { knowledge: 12, energy: -8 }, msg: 'Deep focus. You covered two topics.' },
@@ -135,24 +164,29 @@ export const ACTIONS = {
   senate: [
     { label: 'Check your results', mins: 5, results: true },
     { label: 'Work-study job', mins: 180, hours: [8, 16], earn: 3000, fx: { energy: -15 }, msg: 'Filing and errands at the registry. +₦3,000' },
+    { label: 'Pay school fees at the bursary', mins: 30, hours: [8, 16], cond: (s) => !!s.fees && !feesPaid(s), condMsg: () => 'Your school fees are paid', run: (s) => { const r = payFeesYourself(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
     { label: 'Sort out course registration', reg: true, mins: 60, hours: [9, 15], fx: { knowledge: 2, social: -3 }, msg: 'The queue was long, but your courses are registered.' },
   ],
   sug: [
     { label: 'Attend SUG meeting', mins: 60, hours: [16, 20], fx: { social: 20 }, msg: 'Heated debate about hostel water supply.' },
-    { label: 'Play table tennis', mins: 60, hours: [8, 22], fx: { social: 10, energy: -5 }, msg: 'You won two out of three games.' },
+    { label: 'Play table tennis', mins: 60, hours: [8, 22], fx: { social: 10, energy: -5, fun: 15 }, msg: 'You won two out of three games.' },
+    { label: 'Movie night at the SUG', mins: 120, hours: [19, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'Projector, plastic chairs and popcorn. The whole hall screamed at the jump scare.' },
+    { label: 'Departmental dinner night', mins: 180, hours: [18, 23], cost: 3000, cond: (s) => [20, 21].includes(s.day % 28), condMsg: () => 'Departmental dinner holds on Day 20–21 of each semester', fx: { fun: 45, social: 25, hunger: 40, energy: -8 }, msg: 'Dinner outfits, awards and a DJ. Your class won "Most Lively Department".' },
     { label: 'Vote in SUG elections', mins: 45, hours: [9, 17], cond: (s) => s.day % 14 === 10 && s.votedDay !== s.day, condMsg: () => 'Only during SUG election week (Day 10, 24, ...)', vote: true, fx: { social: 10 }, msg: 'You voted. Your candidate promised constant light and water.' },
-    { label: 'Tutor junior students', mins: 120, hours: [10, 20], earn: 2500, fx: { knowledge: 3, energy: -10 }, msg: 'Teaching helps you learn too. +₦2,500' },
+    { label: 'Tutor junior students', mins: 120, hours: [10, 20], earn: 2500, skill: { teaching: 8 }, fx: { knowledge: 3, energy: -10 }, msg: 'Teaching helps you learn too. +₦2,500' },
   ],
   sports: [
-    { label: 'Play football', mins: 90, hours: [6, 20], fx: { energy: -18, hunger: -10, social: 18, hygiene: -25 }, msg: 'You scored a banger!' },
-    { label: 'Jog round the track', mins: 45, hours: [6, 20], fx: { energy: -8, social: 2 }, msg: 'You feel fit.' },
-    { label: 'Watch a match', mins: 60, hours: [16, 20], fx: { social: 12 }, msg: 'Faculty of Law vs Engineering. What a game!' },
+    { label: 'Play football', mins: 90, hours: [6, 20], fx: { energy: -18, hunger: -10, social: 18, hygiene: -25, fun: 15 }, msg: 'You scored a banger!' },
+    { label: 'Jog round the track', mins: 45, hours: [6, 20], fx: { energy: -8, social: 2, fun: 3 }, msg: 'You feel fit.' },
+    { label: 'Watch a match', mins: 60, hours: [16, 20], fx: { social: 12, fun: 20 }, msg: 'Faculty of Law vs Engineering. What a game!' },
   ],
   gate: [
-    { label: 'Run POS business', mins: 180, hours: [8, 20], earn: 3500, fx: { energy: -12, social: 5 }, msg: 'Withdrawals all day. +₦3,500' },
-    { label: 'Buy suya from the mallam', mins: 15, hours: [17, 23], cost: 700, fx: { hunger: 25 }, msg: 'Spicy and perfect.' },
+    { label: 'Run POS business', mins: 180, hours: [8, 20], earn: 3500, skill: { business: 6 }, fx: { energy: -12, social: 5 }, msg: 'Withdrawals all day. +₦3,500' },
+    { label: 'Buy suya from the mallam', mins: 15, hours: [17, 23], cost: 700, fx: { hunger: 25, fun: 3 }, msg: 'Spicy and perfect.' },
+    { label: 'Day out at Jabi Lake (bus to the city)', mins: 300, hours: [8, 15], cost: 4000, fx: { fun: 60, social: 10, energy: -15, hunger: 10 }, msg: 'Boat ride, grilled fish and pictures by the lake. Abuja is sweet.' },
+    { label: 'Cinema at a city mall', mins: 240, hours: [10, 19], cost: 5000, fx: { fun: 50, energy: -8 }, msg: 'Big screen, cold drink, and a Nollywood blockbuster.' },
   ],
-  keke: AREAS.map((A) => ({ label: `Keke to ${A.name}`, mins: A.mins, cost: A.fare, ride: A.id })),
+  keke: AREAS.flatMap((A) => rideVariants(`to ${A.name}`, A, A.id)),
   health: [
     { label: 'See the nurse', mins: 45, cost: 500, fx: { energy: 12 }, msg: 'Checked out. Rest well.' },
     { label: 'Buy vitamins', mins: 10, cost: 300, fx: { energy: 5 }, msg: 'Small boost.' },
@@ -161,6 +195,7 @@ export const ACTIONS = {
 
 const PUBLIC_TOILET = { label: 'Use the public toilet', mins: 10, fx: { bladder: 100, hygiene: -3 }, msg: 'The toilet was not the cleanest, but you managed.' };
 for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke']) ACTIONS[k]?.push(PUBLIC_TOILET);
+for (const [k, list] of Object.entries(TRAINING)) ACTIONS[k].push(...list);
 const AREA_ACTIONS = [
   { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' },
   { label: 'Use the toilet at your lodge', home: true, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
@@ -170,23 +205,25 @@ const AREA_ACTIONS = [
   { label: 'Read at your reading table', home: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
   { label: 'Eat at a mama put', mins: 30, hours: [7, 22], cost: 700, fx: { hunger: 40, social: 3 }, msg: 'Cheap and filling.' },
   { label: 'Buy foodstuff (3 packs of noodles)', mins: 30, hours: [7, 20], cost: 1800, pantry: 3, msg: 'Foodstuff secured.' },
-  { label: 'Hang out with friends', mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5 }, msg: 'Good vibes off campus.' },
+  { label: 'Hang out with friends', mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5, fun: 15 }, msg: 'Good vibes off campus.' },
+  { label: 'Play FIFA at the game centre', mins: 60, hours: [10, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'You scored a last-minute winner. The whole game centre shouted.' },
 ];
 const GWAGS = [
-  { label: 'Visit friends at the mini campus', mins: 90, hours: [8, 18], fx: { social: 15, energy: -4 }, msg: 'You linked up with your guys at the mini campus.' },
+  { label: 'Visit friends at the mini campus', mins: 90, hours: [8, 18], fx: { social: 15, energy: -4, fun: 10 }, msg: 'You linked up with your guys at the mini campus.' },
   { label: 'Market run (4 packs of noodles)', mins: 90, hours: [6, 20], cost: 2400, pantry: 4, msg: 'Market run done.' },
+  { label: 'Club night at a Gwags lounge', mins: 240, hours: [22, 24], cost: 3000, fx: { fun: 55, social: 20, energy: -25, hygiene: -10 }, msg: 'The DJ played your song three times. Your legs are finished.' },
 ];
-for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), { label: 'Keke back to campus', mins: A.mins, cost: A.fare, ride: 'keke' }];
+for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), ...rideVariants('back to campus', A, 'keke')];
 
 // Mood: one score from your needs. Very low single needs name the mood (Tired, Hungry…).
 // A good mood helps you learn a little more and do slightly better in tests; a bad one hurts.
 export function mood(s) {
-  const needs = { energy: s.energy, hunger: s.hunger, social: s.social, hygiene: s.hygiene, bladder: s.bladder };
-  const avg = Object.values(needs).reduce((a, b) => a + b, 0) / 5;
+  const needs = { energy: s.energy, hunger: s.hunger, social: s.social, hygiene: s.hygiene, bladder: s.bladder, fun: s.fun ?? 70 };
+  const avg = Object.values(needs).reduce((a, b) => a + b, 0) / 6;
   const [lowKey, low] = Object.entries(needs).sort((a, b) => a[1] - b[1])[0];
   const score = Math.round(clamp(avg - Math.max(0, 30 - low), 0, 100));
   let label, emoji;
-  if (low < 20) [label, emoji] = { energy: ['Tired', '😴'], hunger: ['Hungry', '😋'], social: ['Lonely', '😔'], hygiene: ['Uncomfortable', '😖'], bladder: ['Pressed', '😬'] }[lowKey];
+  if (low < 20) [label, emoji] = { energy: ['Tired', '😴'], hunger: ['Hungry', '😋'], social: ['Lonely', '😔'], hygiene: ['Uncomfortable', '😖'], bladder: ['Pressed', '😬'], fun: ['Bored', '🥱'] }[lowKey];
   else if (score >= 80) [label, emoji] = ['Very Happy', '😄'];
   else if (score >= 65) [label, emoji] = ['Happy', '🙂'];
   else if (score >= 50) [label, emoji] = ['Okay', '😐'];
@@ -212,6 +249,7 @@ export function actionStatus(s, a) {
   if (a.cost && s.money < a.cost) return { ok: false, reason: `Not enough money (${fmtMoney(a.cost)})` };
   if (a.pantry < 0 && s.pantry <= 0) return { ok: false, reason: 'No noodles left. Buy some first.' };
   if (a.home && s.residence !== s.here) return { ok: false, reason: "You don't live here" };
+  if (a.test && feesBlocked(s)) return { ok: false, reason: 'Pay your school fees first (Portal or Senate bursary)' };
   if (a.cond && !a.cond(s)) return { ok: false, reason: a.condMsg(s) };
   if (a.fx?.energy < 0 && s.energy < 8) return { ok: false, reason: 'Too tired. Rest first.' };
   return { ok: true };
@@ -234,7 +272,9 @@ export function perform(s, a, notify) {
   advance(s, a.mins + queue, { sleeping: !!a.sleep }, notify);
   const fx = { ...(a.fx || {}) };
   const m = mood(s);
-  if (fx.knowledge > 0) fx.knowledge = Math.max(1, Math.round(fx.knowledge * m.factor));
+  if (fx.knowledge > 0) fx.knowledge = Math.max(1, Math.round(fx.knowledge * m.factor * learnMult(s)));
+  if (fx.fun > 0) fx.fun = Math.round(fx.fun * funMult(s));
+  if (fx.hunger > 0 && a.cost && hasTrait(s, 'foodie')) { fx.hunger = Math.round(fx.hunger * 1.2); fx.fun = (fx.fun || 0) + 4; }
   let msg = a.msg || (a.sleep ? 'You feel rested.' : `${a.label}: done.`);
   let kind = 'good';
   if (a.nepa && night && Math.random() < 0.35) {
@@ -244,7 +284,7 @@ export function perform(s, a, notify) {
   }
   for (const [k, v] of Object.entries(fx)) s[k] = clamp(s[k] + v, 0, 100);
   if (a.cost) s.money -= a.cost;
-  if (a.earn) s.money += a.earn;
+  if (a.earn) s.money += Math.round(a.earn * earnMult(s));
   if (a.pantry) s.pantry += a.pantry;
   if (a.vote) s.votedDay = s.day;
   if (a.reg) s.registered = true;
@@ -252,6 +292,12 @@ export function perform(s, a, notify) {
     if (s.gigsDay !== s.day) { s.gigsDay = s.day; s.gigsDone = []; }
     s.gigsDone.push(a.gig);
   }
+  for (const [k, xp] of Object.entries(a.skill || {})) {
+    const up = addSkill(s, k, xp);
+    if (up) msg += ` ${skillById(k).icon} ${skillById(k).name} is now level ${up}!`;
+  }
+  if (a.rel) { const up = addRel(s, a.rel.name, a.rel.pts, a.rel.title); markRel(s, a); if (up) msg += ' ' + up; }
+  if (a.run) { const r = a.run(s, { mood: m, rng: Math.random }) || {}; if (r.msg) msg = r.msg; if (r.kind) kind = r.kind; }
   if (queue) msg += ' The morning bathroom queue cost you 30 extra minutes.';
   if (lec) { s.attended = s.day + '-' + lec.start; msg = `You attended ${lec.code}. Solid notes taken.`; }
   if (a.test) {
@@ -264,5 +310,17 @@ export function perform(s, a, notify) {
     msg = `You scored ${score}% (${grade}). CGPA now ${gpa(s).toFixed(2)}` + (m.testBonus >= 3 ? ' Your good mood helped.' : m.testBonus <= -3 ? ' Your mood dragged you down.' : '');
   }
   if (a.results) { msg = resultsText(s); kind = 'warn'; }
+  const dream = checkDream(s);
+  if (dream) { notify(dream, 'good'); }
   return { msg, kind };
+}
+
+// Actions that depend on your life right now: your job shift, SUG campaign and office hours,
+// and dates with your partner. `key` is the building's action list (e.g. 'cafeteria').
+const DATE_SPOTS = { cafeteria: ['the cafeteria', 2500], gate: ['Jabi Lake', 6000], 'area-gwagwalada': ['a Gwags shawarma spot', 3000], sug: ['movie night', 1500] };
+export function dynamicActions(s, key) {
+  const out = [shiftAction(s, key), campaignAction(s, key)];
+  if (key === 'sug') out.push(officeHoursAction(s));
+  if (DATE_SPOTS[key]) out.push(dateAction(s, ...DATE_SPOTS[key]));
+  return out.filter(Boolean);
 }

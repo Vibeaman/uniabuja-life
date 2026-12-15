@@ -2,7 +2,7 @@
 import { DAY_NAMES, fmtTime, fmtMoney, gpa, isExamDay, powerOn, mood } from './game.js';
 
 const $ = (id) => document.getElementById(id);
-export const NEEDS = [['energy', 'Energy', '#facc15', '⚡'], ['hunger', 'Food', '#fb923c', '🍲'], ['social', 'Social', '#34d399', '💬'], ['hygiene', 'Hygiene', '#38bdf8', '🚿'], ['bladder', 'Bladder', '#c084fc', '🚻'], ['knowledge', 'Test prep', '#60a5fa', '📚']];
+export const NEEDS = [['energy', 'Energy', '#facc15', '⚡'], ['hunger', 'Food', '#fb923c', '🍲'], ['social', 'Social', '#34d399', '💬'], ['hygiene', 'Hygiene', '#38bdf8', '🚿'], ['bladder', 'Bladder', '#c084fc', '🚻'], ['fun', 'Fun', '#f472b6', '🎉'], ['knowledge', 'Test prep', '#60a5fa', '📚']];
 export function buildHud() {
   const top = $('topbar');
   const m = document.createElement('span'); m.id = 'mood'; top.insertBefore(m, $('money'));

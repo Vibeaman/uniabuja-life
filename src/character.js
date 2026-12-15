@@ -135,6 +135,37 @@ export function animateWalk(ch, phase, amount) {
   }
 }
 
+// Gestures: wave, high five, hug, dance and so on. `t` is seconds since the gesture began.
+// Uses the same limb pivots as walking; call resetEmote when it ends.
+export function animateEmote(ch, kind, t) {
+  const { armL, armR, legL, legR } = ch.userData.limbs, j = ch.userData.joints, rig = ch.userData.body?.rig;
+  const k = Math.min(1, t * 4), sw = Math.sin(t * 10);
+  legL.rotation.x = legR.rotation.x = 0;
+  if (kind === 'wave' || kind === 'compliment') {
+    armR.rotation.x = -2.7 * k; armR.rotation.z = 0.25 + sw * 0.35 * k; armL.rotation.x = 0;
+    if (j) j.elbowR.rotation.x = -0.5 * k;
+  } else if (kind === 'highfive') {
+    armR.rotation.x = -2.9 * k; armR.rotation.z = 0.1; armL.rotation.x = 0;
+    if (j) j.elbowR.rotation.x = 0;
+  } else if (kind === 'hug') {
+    armL.rotation.x = armR.rotation.x = -1.35 * k; armL.rotation.z = -0.5 * k; armR.rotation.z = 0.5 * k;
+    if (j) j.elbowL.rotation.x = j.elbowR.rotation.x = -0.9 * k;
+  } else if (kind === 'treat') {
+    armR.rotation.x = -1.3 * k; armL.rotation.x = 0; if (j) j.elbowR.rotation.x = -0.4 * k;
+  } else { // dance
+    armL.rotation.x = -2.4 + Math.sin(t * 9) * 0.6; armR.rotation.x = -2.4 - Math.sin(t * 9) * 0.6;
+    armL.rotation.z = -0.4; armR.rotation.z = 0.4;
+    legL.rotation.x = Math.max(0, Math.sin(t * 9)) * 0.5; legR.rotation.x = Math.max(0, -Math.sin(t * 9)) * 0.5;
+    if (j) { j.kneeL.rotation.x = legL.rotation.x * 1.4; j.kneeR.rotation.x = legR.rotation.x * 1.4; j.elbowL.rotation.x = j.elbowR.rotation.x = -0.7; }
+    if (rig) rig.position.y = Math.abs(Math.sin(t * 9)) * 0.06;
+  }
+}
+export function resetEmote(ch) {
+  const { armL, armR } = ch.userData.limbs, rig = ch.userData.body?.rig;
+  armL.rotation.z = armR.rotation.z = 0;
+  if (rig) rig.position.y = 0;
+}
+
 // Sitting pose: thighs forward, shins down, hands on the lap. Returns how far to lower
 // the character (in its own units) so it sits on a chair seat.
 export function poseSit(ch) {

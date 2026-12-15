@@ -1,0 +1,195 @@
+// Part-time campus careers with levels and promotions, the skills they need, your two
+// personality traits and your dream. Pure game logic (no DOM or 3D), testable in Node.
+import { netWorth, ownedBiz, backgroundOf } from './economy.js';
+import { friendsCount } from './social.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
+
+// ---------- Skills ----------
+export const SKILLS = [
+  { id: 'tech', name: 'Tech', icon: '💻' }, { id: 'writing', name: 'Writing', icon: '✍️' }, { id: 'cooking', name: 'Cooking', icon: '🍳' },
+  { id: 'creative', name: 'Creative', icon: '🎨' }, { id: 'teaching', name: 'Teaching', icon: '📖' }, { id: 'business', name: 'Business', icon: '📈' },
+  { id: 'fitness', name: 'Fitness', icon: '🏃' },
+];
+export const SKILL_XP = [0, 20, 50, 100, 170, 260, 370, 500, 650, 820]; // XP needed for levels 1–10
+export const MAX_SKILL = SKILL_XP.length;
+export const skillById = (id) => SKILLS.find((k) => k.id === id);
+export function skillLevel(s, id) {
+  const xp = s.skills?.[id] || 0;
+  let l = 1; while (l < MAX_SKILL && xp >= SKILL_XP[l]) l++;
+  return l;
+}
+export function skillProgress(s, id) {
+  const l = skillLevel(s, id), xp = s.skills?.[id] || 0;
+  if (l >= MAX_SKILL) return 1;
+  return (xp - SKILL_XP[l - 1]) / (SKILL_XP[l] - SKILL_XP[l - 1]);
+}
+// Returns the new level when you level up, otherwise 0.
+export function addSkill(s, id, xp) {
+  if (!skillById(id) || !(xp > 0)) return 0;
+  s.skills ??= {};
+  const before = skillLevel(s, id);
+  s.skills[id] = (s.skills[id] || 0) + Math.round(xp * (backgroundOf(s).learn || 1));
+  const after = skillLevel(s, id);
+  return after > before ? after : 0;
+}
+
+// ---------- Personality traits (pick two) ----------
+export const TRAITS = [
+  { id: 'bookworm', name: 'Bookworm', icon: '📖', blurb: 'Learn 15% more from studying and lectures.' },
+  { id: 'hustler', name: 'Hustler', icon: '💼', blurb: 'Earn 15% more from jobs, shifts and gigs.' },
+  { id: 'butterfly', name: 'Social Butterfly', icon: '🦋', blurb: 'Social drops slower and friendships grow faster.' },
+  { id: 'party', name: 'Party Starter', icon: '🎉', blurb: 'Fun activities give 50% more fun.' },
+  { id: 'neat', name: 'Neat Freak', icon: '🧼', blurb: 'Hygiene drops slower.' },
+  { id: 'fit', name: 'Fitness Freak', icon: '💪', blurb: 'Energy drops slower.' },
+  { id: 'owl', name: 'Night Owl', icon: '🦉', blurb: 'Studying between 20:00 and 04:00 counts 25% more.' },
+  { id: 'foodie', name: 'Foodie', icon: '🍲', blurb: 'Meals fill you up 20% more and are a little fun.' },
+];
+export const hasTrait = (s, id) => (s.traits || []).includes(id);
+export function setTraits(s, ids) {
+  const ok = [...new Set(ids)].filter((id) => TRAITS.some((t) => t.id === id)).slice(0, 2);
+  if (ok.length !== 2) return { ok: false, msg: 'Pick two different traits.' };
+  s.traits = ok;
+  return { ok: true, msg: `Your traits: ${ok.map((id) => TRAITS.find((t) => t.id === id).name).join(' & ')}.` };
+}
+export function learnMult(s) {
+  const h = (s.minutes || 0) / 60;
+  return (hasTrait(s, 'bookworm') ? 1.15 : 1) * (hasTrait(s, 'owl') && (h >= 20 || h < 4) ? 1.25 : 1) * (backgroundOf(s).learn || 1);
+}
+export const earnMult = (s) => (hasTrait(s, 'hustler') ? 1.15 : 1) * (backgroundOf(s).earn || 1);
+export const funMult = (s) => (hasTrait(s, 'party') ? 1.5 : 1);
+// Multipliers on how fast needs drop.
+export const decayMult = (s) => ({ social: hasTrait(s, 'butterfly') ? 0.6 : 1, hygiene: hasTrait(s, 'neat') ? 0.6 : 1, energy: hasTrait(s, 'fit') ? 0.85 : 1 });
+
+// ---------- Careers ----------
+export const CAREERS = [
+  { id: 'cafe', name: 'Cafeteria crew', icon: '🍛', place: 'cafeteria', where: 'Cafeteria', skill: 'cooking', hours: [7, 20],
+    levels: ['Dishwasher', 'Server', 'Cook', 'Head Cook', 'Cafeteria Manager'], pay: [1800, 2400, 3200, 4300, 5600],
+    tasks: ['Wash the pots', 'Serve the lunch rush', 'Fry the plantain', 'Wipe the tables'] },
+  { id: 'lab', name: 'Lab work', icon: '🔬', place: 'faculty', where: 'any faculty', skill: 'tech', hours: [9, 17],
+    levels: ['Lab Attendant', 'Lab Assistant', 'Senior Lab Assistant', 'Lab Technologist', 'Chief Technologist'], pay: [2200, 2900, 3800, 5000, 6500],
+    tasks: ['Set up the practical', 'Fix a computer', 'Label the samples', 'Lock up the equipment'] },
+  { id: 'tutor', name: 'Tutoring', icon: '📖', place: 'library', where: 'Library', skill: 'teaching', hours: [10, 21],
+    levels: ['Peer Tutor', 'Tutorial Leader', 'Lead Tutor', 'Tutorial Coordinator', 'Academic Coach'], pay: [2000, 2700, 3600, 4800, 6200],
+    tasks: ['Explain past questions', 'Mark the practice test', 'Help a struggling fresher', 'Prepare tomorrow’s notes'] },
+  { id: 'registry', name: 'Registry office', icon: '🗂️', place: 'senate', where: 'Senate Building', skill: 'writing', hours: [8, 16],
+    levels: ['Messenger', 'Filing Clerk', 'Admin Assistant', 'Executive Officer', 'Registry Head'], pay: [1900, 2500, 3300, 4400, 5800],
+    tasks: ['Deliver memos', 'File the transcripts', 'Type the minutes', 'Calm the queue'] },
+  { id: 'photo', name: 'Campus photography', icon: '📸', place: 'sug', where: 'SUG Building', skill: 'creative', hours: [10, 22],
+    levels: ['Phone Snapper', 'Event Photographer', 'Studio Photographer', 'Brand Photographer', 'Creative Director'], pay: [2000, 2800, 3700, 4900, 6400],
+    tasks: ['Shoot the SUG event', 'Edit the pictures', 'Design the flyer', 'Post on the campus page'] },
+  { id: 'pos', name: 'POS & agency banking', icon: '💳', place: 'gate', where: 'Main Gate', skill: 'business', hours: [8, 20],
+    levels: ['Cash Runner', 'POS Attendant', 'POS Agent', 'Super Agent', 'Agency Banking Boss'], pay: [2000, 2700, 3600, 4700, 6200],
+    tasks: ['Count the cash', 'Run the withdrawals', 'Sort a failed transfer', 'Balance the books'] },
+  { id: 'coach', name: 'Sports & fitness', icon: '⚽', place: 'sports', where: 'Sports Complex', skill: 'fitness', hours: [6, 19],
+    levels: ['Ball Boy/Girl', 'Assistant Trainer', 'Gym Instructor', 'Team Coach', 'Head of Sports'], pay: [1700, 2400, 3300, 4400, 5800],
+    tasks: ['Set out the cones', 'Lead the warm-up', 'Train the faculty team', 'Pack up the kit'] },
+];
+export const JOB_SKILL = [1, 2, 4, 6, 8]; // skill level needed for each job level
+export const JOB_SHIFTS = [3, 4, 5, 6]; // shifts at a level before you can be promoted
+export const SHIFT_MINS = 180, TASKS = 4, FULL_BONUS = 0.15;
+export const careerById = (id) => CAREERS.find((c) => c.id === id);
+export const jobTitle = (s) => (s.job ? careerById(s.job.id).levels[s.job.level] : null);
+
+export function applyJob(s, id) {
+  const C = careerById(id);
+  if (!C) return { ok: false, msg: 'Unknown job.' };
+  if (s.job?.id === id) return { ok: false, msg: `You already work as ${jobTitle(s)}.` };
+  if (s.job) return { ok: false, msg: `Quit your job as ${jobTitle(s)} first. One job at a time.` };
+  s.job = { id, level: 0, shifts: 0, total: 0, lastShift: 0 };
+  return { ok: true, msg: `You got the job: ${C.levels[0]}! Work shifts at the ${C.where}, ${String(C.hours[0]).padStart(2, '0')}:00–${C.hours[1]}:00.` };
+}
+export function quitJob(s) {
+  if (!s.job) return { ok: false, msg: 'You do not have a job.' };
+  const t = jobTitle(s); s.job = null;
+  return { ok: true, msg: `You quit your job as ${t}.` };
+}
+
+// The "Work your shift" action, offered only at your job's building.
+export function shiftAction(s, placeKey) {
+  if (!s.job) return null;
+  const C = careerById(s.job.id);
+  if (!C || C.place !== placeKey) return null;
+  return {
+    label: `Work your shift: ${C.levels[s.job.level]}`, mins: SHIFT_MINS, hours: C.hours, fx: { energy: -12, hunger: -6 }, shift: true,
+    cond: (st) => st.job?.lastShift !== st.day, condMsg: () => 'You already worked today. Come back tomorrow.',
+    run: (st, ctx) => workShift(st, ctx.rng, ctx.mood?.score ?? 60),
+  };
+}
+
+export function workShift(s, rng = Math.random, moodScore = 60) {
+  const J = s.job, C = careerById(J.id), sk = skillLevel(s, C.skill);
+  const p = clamp(0.5 + 0.05 * sk + (moodScore - 50) / 200, 0.2, 0.95);
+  const done = C.tasks.map(() => rng() < p);
+  const n = done.filter(Boolean).length;
+  const base = C.pay[J.level] * earnMult(s);
+  const pay = Math.round(base * (n === TASKS ? 1 + FULL_BONUS : n <= 1 ? 0.8 : 1));
+  s.money += pay;
+  J.shifts += 1; J.total += pay; J.lastShift = s.day; J.allShifts = (J.allShifts || 0) + 1;
+  const up = addSkill(s, C.skill, 6 + 2 * n);
+  let msg = `${n}/${TASKS} tasks done: ${C.tasks.map((t, i) => (done[i] ? '✓ ' : '✗ ') + t).join(', ')}. +${money(pay)}` +
+    (n === TASKS ? ' (+15% bonus for all tasks!)' : n <= 1 ? ' (your manager docked your pay)' : '');
+  if (up) msg += ` ${skillById(C.skill).icon} ${skillById(C.skill).name} is now level ${up}.`;
+  let kind = n >= 3 ? 'good' : n <= 1 ? 'bad' : 'warn', promoted = false;
+  if (J.level < C.levels.length - 1 && J.shifts >= JOB_SHIFTS[J.level]) {
+    const need = JOB_SKILL[J.level + 1];
+    if (skillLevel(s, C.skill) >= need) {
+      J.level += 1; J.shifts = 0; promoted = true; kind = 'good';
+      J.best = Math.max(J.best || 0, J.level);
+      msg += ` 🎉 PROMOTED to ${C.levels[J.level]}! Pay is now ${money(Math.round(C.pay[J.level] * earnMult(s)))} a shift.`;
+    } else msg += ` Your boss wants ${skillById(C.skill).name} level ${need} before promoting you.`;
+  }
+  s.topJobLevel = Math.max(s.topJobLevel || 0, J.level);
+  return { msg, kind, pay, tasks: n, promoted };
+}
+
+// Practice actions that train a skill. Added to the buildings' action lists by the game.
+export const TRAINING = {
+  library: [{ label: 'Practise coding on the e-library computers', mins: 90, hours: [8, 22], skill: { tech: 12 }, fx: { knowledge: 2, energy: -6 }, msg: 'You built a small website. The e-library Wi-Fi even behaved.' },
+    { label: 'Write an article for the campus magazine', mins: 90, hours: [8, 22], skill: { writing: 12 }, fx: { energy: -5 }, msg: 'Your article on hostel water made the editor laugh.' }],
+  cafeteria: [{ label: 'Learn to cook in the kitchen', mins: 60, hours: [7, 20], skill: { cooking: 12 }, fx: { hunger: 10, energy: -5 }, msg: 'The cook showed you how to make proper jollof. No more burnt pot.' }],
+  sug: [{ label: 'Design flyers on the SUG computer', mins: 90, hours: [9, 21], skill: { creative: 12 }, fx: { energy: -5, fun: 4 }, msg: 'Your flyer design is clean. Even the SUG president liked it.' }],
+  gate: [{ label: 'Learn the trade from the POS traders', mins: 60, hours: [8, 20], skill: { business: 10 }, fx: { social: 3, energy: -3 }, msg: 'Buy low, sell high, and never give credit to a friend.' }],
+  sports: [{ label: 'Train at the gym', mins: 60, hours: [6, 20], skill: { fitness: 12 }, fx: { energy: -10, hygiene: -15, fun: 5 }, msg: 'Push-ups, squats and a lot of sweat.' }],
+  faculty: [{ label: 'Help in the computer lab', mins: 60, hours: [9, 17], skill: { tech: 8 }, fx: { knowledge: 2, energy: -4 }, msg: 'You fixed three computers and learnt a new trick.' }],
+  hostel: [{ label: 'Read a business book', home: true, mins: 60, skill: { business: 6 }, fx: { energy: -3 }, msg: '“Rich Dad Poor Dad” again. Small small, you dey learn.' }],
+};
+
+// ---------- Dreams ----------
+export const DREAMS = [
+  { id: 'firstclass', name: 'First Class', icon: '🏅', blurb: 'Reach a CGPA of 4.50 or more after at least 6 tests.' },
+  { id: 'rich', name: 'Big Money', icon: '💰', blurb: 'Build a net worth of ₦500,000 (cash, savings and businesses).' },
+  { id: 'president', name: 'SUG President', icon: '🏛️', blurb: 'Win the SUG presidential election.' },
+  { id: 'celeb', name: 'Campus Celebrity', icon: '🌟', blurb: 'Have 8 friends or closer.' },
+  { id: 'mogul', name: 'Business Mogul', icon: '🏪', blurb: 'Own 3 businesses at the same time.' },
+  { id: 'boss', name: 'Top of the Ladder', icon: '👔', blurb: 'Reach the top level of any job.' },
+];
+export const DREAM_REWARD = 50000;
+export const dreamById = (id) => DREAMS.find((d) => d.id === id);
+export function setDream(s, id) {
+  if (!dreamById(id)) return { ok: false, msg: 'Pick a dream.' };
+  if (s.dreamDone) return { ok: false, msg: 'You already achieved your dream!' };
+  s.dream = id;
+  return { ok: true, msg: `Your dream: ${dreamById(id).name}.` };
+}
+export function dreamProgress(s) {
+  const id = s.dream;
+  const g = s.grades?.length ? s.grades.reduce((a, x) => a + x.points, 0) / s.grades.length : 0;
+  switch (id) {
+    case 'firstclass': return { pct: Math.min(1, (s.grades?.length || 0) / 6) * Math.min(1, g / 4.5), text: `CGPA ${g ? g.toFixed(2) : '—'} · ${s.grades?.length || 0}/6 tests`, done: (s.grades?.length || 0) >= 6 && g >= 4.5 };
+    case 'rich': { const w = netWorth(s); return { pct: Math.min(1, w / 500000), text: `Net worth ${money(w)} / ₦500,000`, done: w >= 500000 }; }
+    case 'president': return { pct: s.sug?.wasPresident ? 1 : s.sug?.run?.office === 'president' ? 0.5 : 0, text: s.sug?.wasPresident ? 'You won!' : 'Declare for president at the SUG Building', done: !!s.sug?.wasPresident };
+    case 'celeb': { const f = friendsCount(s); return { pct: Math.min(1, f / 8), text: `${f}/8 friends`, done: f >= 8 }; }
+    case 'mogul': { const b = ownedBiz(s).length; return { pct: Math.min(1, b / 3), text: `${b}/3 businesses`, done: b >= 3 }; }
+    case 'boss': { const top = s.topJobLevel || 0; return { pct: top / 4, text: s.job || top ? `Best job level ${top + 1}/5` : 'Get a job in the Jobs app', done: top >= 4 }; }
+    default: return { pct: 0, text: 'Pick a dream in the Me app', done: false };
+  }
+}
+// Call after actions and every day. Pays the reward once.
+export function checkDream(s) {
+  if (!s.dream || s.dreamDone) return null;
+  if (!dreamProgress(s).done) return null;
+  s.dreamDone = s.day; s.money += DREAM_REWARD;
+  return `🌠 DREAM ACHIEVED: ${dreamById(s.dream).name}! +${money(DREAM_REWARD)}. You did it!`;
+}

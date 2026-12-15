@@ -6,7 +6,7 @@ import { buildItem, mat, setScreens } from './interior-furniture.js';
 import { model as roomModel } from './room-view.js';
 import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
 import { seededName, roleOf, ROLES } from './talk.js';
-import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit } from './character.js';
+import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, animateEmote, resetEmote } from './character.js';
 import { npcFace, npcClothes } from './campus-npcs.js';
 
 export { INTERIORS, interiorStations };
@@ -560,6 +560,22 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       b.scale.multiplyScalar(1 / SCALE); b.position.y = (P.pose === 'lie' ? 1.2 : 2.85) / SCALE; P.ch.add(b); P.bubble = b; bubbles.push({ b, until: t + 6 });
     }
   }
+  // Gestures with the person you are talking to: you both wave, hug, dance…
+  let gesture = null;
+  function emote(kind, id) {
+    let P = null;
+    for (const F of floors) for (const Q of F.people) if (Q.npc.id === id) P = Q;
+    if (P) player.rotation.y = Math.atan2(P.ch.position.x - me.x, P.ch.position.z - me.z);
+    endGesture();
+    gesture = { kind, P: P?.pose === 'stand' ? P : null, start: t, until: t + 2.2 };
+  }
+  function endGesture() {
+    if (!gesture) return;
+    resetEmote(player);
+    const ch = gesture.P?.ch;
+    if (ch) { resetEmote(ch); const { armL, armR, legL, legR } = ch.userData.limbs; armL.rotation.x = armR.rotation.x = legL.rotation.x = legR.rotation.x = 0; }
+    gesture = null;
+  }
   const roomAt = (p) => plan.floors[me.floor].rooms.find((r) => p.x >= r.rect[0] && p.x <= r.rect[2] && p.z >= r.rect[1] && p.z <= r.rect[3])?.name;
 
   // ---------- day, night and power cuts ----------
@@ -608,7 +624,11 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
         player.rotation.y = Math.atan2(mx, mz); me.phase += dt * 11; animateWalk(player, me.phase, 1);
         stepT -= dt; if (stepT <= 0) { stepT = 0.34; sound?.sfx?.step(SOFT.has(surfaceAt(me)) ? 'soft' : 'hard'); }
       }
+    } else if (gesture) {
+      if (t > gesture.until) endGesture();
+      else { animateEmote(player, gesture.kind, t - gesture.start); if (gesture.P) animateEmote(gesture.P.ch, gesture.kind === 'treat' ? 'wave' : gesture.kind, t - gesture.start); }
     } else animateWalk(player, me.phase, 0);
+    if (gesture && (me.path.length || held.size)) endGesture();
     player.position.set(me.x, 0.04, me.z);
     if (inside) followCamera(dt, me.path.length > 0 || held.size > 0); else player.visible = true;
     const f = floors[me.floor];
@@ -627,7 +647,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   resize(); frame = requestAnimationFrame(tick);
 
   return {
-    say,
+    say, emote,
     // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
     snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {

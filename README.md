@@ -15,7 +15,7 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 - Pick your faculty, department and where you live: one of the five hostels (Old Boys, Old Girls, New Girls, International, Postgraduate) or an off-campus lodge in Giri, Iddo or Gwagwalada.
 - Each department has its own weekly timetable. Lectures only count at your faculty during your slots.
-- Keke rides around campus (₦100) and to Giri, Iddo and Gwagwalada.
+- Rides around campus and to Giri, Iddo and Gwagwalada by keke, okada (faster, not after 21:00), bus (cheapest, town only) or your own car (fuel only).
 - Default aerial camera, adjustable zoom and a follow-view toggle. Tap navigation is available directly in the 3D world and gameplay map.
 - Full-screen, detailed 3D cutaway interiors for hostels, faculties, library, cafeteria, Senate, SUG and health centre, with separate rooms, doors, windows and people. Hostels have a lobby with a shop, a common room, kitchen, toilets and showers, and upstairs bedrooms with bunk beds, reading tables, wardrobes and lockers. The library has a reading hall, bookshelves, book stacks, quiet study carrels, an e-library and a photocopy centre. Faculties, the Senate, SUG and the library have a first floor reached by the stairs (use the floor buttons or tap the stairs). Tap furniture or a room to walk there through the doorways; tapping a station such as the bunk bed, kitchen or reading table shows its actions. Drag to turn the building, zoom with scroll or ＋/−, and toggle a top view. These are stylized game rooms, not surveyed university interiors.
 - Phone (press P): gameplay map with automatic walking, a separate offline geographic reference map (OpenStreetMap-derived outlines), timetable, keke, wallet, messages and optional live presence. Real geographic reference points are not the same as the simplified 3D game coordinates.
@@ -33,11 +33,25 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 - **Inside camera:** in any building tap **👤 Inside** for a close-up view behind your character (drag to look around, scroll or ＋/− to move closer, WASD/arrow keys to walk). **🏠 Above** goes back to the cutaway.
 - **Mood:** shown in the top bar and worked out from your needs (Very Happy, Happy, Okay, Stressed, Tired, Hungry…). A good mood helps you learn a little more and adds up to +5 to test scores; a bad mood takes away.
-- **Slim top bar:** time, mood, money and six small need bars. Tap it for full details (values, CGPA, noodles, test day).
+- **Slim top bar:** time, mood, money and seven small need bars (including Fun). Tap it for full details (values, CGPA, noodles, test day).
 - **Place card:** near or inside a building, a card at the bottom shows its name, a greeting from someone there and **Enter**, **🏠 Go home** and **📍 Go to…** buttons.
 - **Phone home screen:** big clock, day and place, phone battery (charges at home when there is light), light/no-light, mood, a "What's new" banner and your semester Wrapped.
 - **Semester Wrapped:** every 28 days you get a shareable card with lectures attended, hours studied, CGPA, money earned and spent, favourite food spot, best gist partner and a fun title. Open it any time from Phone → Wrapped.
 - **Photo mode:** 📷 takes a captioned picture of the scene to share or save; 👁 hides all the panels first.
+
+## Student life
+
+- **Your start (no reroll):** a new game rolls your family background. **Big Man Pikin** (₦120,000, ₦30,000 a week, Daddy pays fees, Daddy's Camry), **Average Family** (₦15,000, ₦10,000 a week, parents pay fees, sometimes late, plus foodstuff from Mum), **Scholarship Student** (fees and an ₦8,000 weekly stipend while CGPA stays at 3.50+, learn 20% faster) or **Struggling Fresher** (₦6,000, no allowance, earn 25% more).
+- **School fees:** due at the start of every session (two 28-day semesters) and payable within 14 days. **Hostel accommodation is part of school fees**; off-campus lodges are not. Unpaid fees after the deadline mean no tests. Pay in **Portal**, at the Senate bursary, or let parents, a scholarship or NELFUND pay. Amounts are game estimates.
+- **NELFUND student loan:** apply in the **NELFUND** app once your course registration is done. It is interest-free, pays your school fees straight to the university and can add ₦20,000 monthly upkeep (sometimes late). The app shows your loan balance; repayment would start two years after NYSC at 10% of salary.
+- **Jobs and skills:** seven part-time campus careers (cafeteria, lab, tutoring, registry, photography, POS, sports), each with five levels. Work one 3-hour shift a day at the job's building; finish all 4 tasks for a 15% bonus. Promotions need shifts and the right skill level. Train seven skills at buildings and on the job.
+- **Businesses:** charging stand (earns more on power-cut days), POS stand, provision shop, salon, food stall and printing centre (booms before tests). Profit lands every day at 18:00; selling returns 60%.
+- **Personality and dream:** pick two traits (Bookworm, Hustler, Social Butterfly, Party Starter, Neat Freak, Fitness Freak, Night Owl, Foodie) and a dream (First Class, Big Money, SUG President, Campus Celebrity, Business Mogul, Top of the Ladder). Achieving your dream pays ₦50,000.
+- **Fun and nightlife:** a new Fun need. Ludo, Nollywood on your phone, Friday/Saturday hostel jam sessions, SUG movie night, departmental dinner, FIFA at the game centre, club nights in Gwagwalada, cinema and a day out at Jabi Lake.
+- **Run for SUG office:** buy a nomination form (CGPA rules apply), campaign once a day at different places, and the result comes out the morning after election day. Winners earn a daily allowance until the next election and can hold office hours.
+- **Friends and dating:** friendships grow from Stranger to Best friend as you gist, help and text people. Gestures (wave, compliment, high five, buy a snack, dance, hug) unlock as you get closer and play out in the room. Ask a close friend out, then go on dates.
+
+See [MULTIPLAYER.md](MULTIPLAYER.md) for how these systems are set up for a future online version.
 
 ## Players online
 
