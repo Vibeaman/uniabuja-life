@@ -54,7 +54,7 @@ export function markDone(s, id) { const ids = today(s); if (!ids.includes(id)) i
 export function talkActions(npc, line) {
   const role = roleOf(npc.role), help = HELP[role];
   return [
-    { label: `Gist with ${npc.name}`, mins: 15, fx: { social: 6 }, msg: `${npc.name}: "${line}" (+6 Social)`, chat: true, onceId: `gist:${npc.id}`,
+    { label: `Gist with ${npc.name}`, mins: 15, fx: { social: 6 }, msg: `${npc.name}: "${line}" (+6 Social)`, chat: true, friend: npc.name, onceId: `gist:${npc.id}`,
       cond: (s) => !doneToday(s, `gist:${npc.id}`), condMsg: () => `You already gisted with ${npc.name} today.` },
     { ...help, onceId: `help:${npc.id}`, cond: (s) => !doneToday(s, `help:${npc.id}`), condMsg: () => `${npc.name} has nothing else for you today.` },
   ];

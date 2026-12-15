@@ -126,7 +126,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   const zoomOut = document.createElement('button'); zoomOut.textContent = '−'; zoomOut.setAttribute('aria-label', 'Zoom out');
   const turn = document.createElement('button'); turn.textContent = '⟳'; turn.setAttribute('aria-label', 'Turn the building');
   const topView = document.createElement('button'); topView.textContent = 'Top'; topView.setAttribute('aria-label', 'Toggle top-down view');
-  hud.append(floorTag, zoomIn, zoomOut, turn, topView);
+  const viewBtn = document.createElement('button'); viewBtn.className = 'interior-view'; viewBtn.textContent = '👤 Inside'; viewBtn.setAttribute('aria-label', 'Switch to the close-up camera behind you');
+  hud.append(floorTag, viewBtn, zoomIn, zoomOut, turn, topView);
   if (sound) {
     const mute = document.createElement('button'), show = () => { mute.textContent = sound.isMuted() ? '🔇' : '🔊'; mute.setAttribute('aria-label', sound.isMuted() ? 'Turn sound on' : 'Turn sound off'); };
     mute.onclick = () => { sound.setMuted(!sound.isMuted()); show(); }; show(); hud.append(mute);
@@ -149,6 +150,10 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   // ---------- scene ----------
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe6f1');
   const camera = new THREE.OrthographicCamera(-10, 10, 6, -6, 0.1, 200);
+  // Close-up "Inside" camera: follows behind your character at head height.
+  const pcam = new THREE.PerspectiveCamera(62, 1.6, 0.05, 90);
+  let inside = false;
+  const activeCam = () => (inside ? pcam : camera);
   const hemi = new THREE.HemisphereLight('#ffffff', '#6d8f5f', 1.5); scene.add(hemi);
   const DAY = new THREE.Color('#cfe6f1'), NIGHT = new THREE.Color('#0d1a2c');
   const sun = new THREE.DirectionalLight('#fff6e5', 1.9); sun.position.set(9, 20, 12); sun.castShadow = true;
@@ -344,10 +349,11 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const halfW = Math.max(11.8, 8.6 * aspect) / zoom;
     camera.left = -halfW; camera.right = halfW; camera.top = halfW / aspect; camera.bottom = -halfW / aspect;
     camera.updateProjectionMatrix();
-    // Drop exterior walls that face the camera so the rooms stay visible.
+    pcam.aspect = aspect; pcam.updateProjectionMatrix();
+    // Drop exterior walls that face the camera so the rooms stay visible (all walls stand in close-up).
     const vx = Math.sin(az), vz = Math.cos(az);
     for (const f of floors) for (const [k, [nx, nz]] of Object.entries(sides)) {
-      const facing = top || nx * vx + nz * vz > 0.25;
+      const facing = !inside && (top || nx * vx + nz * vz > 0.25);
       f.full[k].visible = !facing; f.low[k].visible = facing;
     }
   }
@@ -428,26 +434,83 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     if (onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
   } else controls.append(exit);
   if (!onExit && fullscreen && onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
-  zoomIn.onclick = () => { zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
-  zoomOut.onclick = () => { zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
-  turn.onclick = () => { az += Math.PI / 2; placeCamera(); };
+  let camYaw = 0, camDist = 3.4, camPitch = 0.42;
+  function setInside(on) {
+    inside = on; viewBtn.textContent = on ? '🏠 Above' : '👤 Inside'; viewBtn.classList.toggle('active', on);
+    viewBtn.setAttribute('aria-label', on ? 'Switch back to the view from above' : 'Switch to the close-up camera behind you');
+    topView.disabled = on; camYaw = player.rotation.y; youTag.visible = !on; exitTag.visible = !on;
+    for (const F of floors) for (const m of F.markers.values()) m.userData.marker.pin.visible = !on;
+    for (const F of floors) F.g.traverse((o) => { if (o.userData.label) o.visible = !on; });
+    stage.classList.toggle('closeup', on); placeCamera();
+  }
+  viewBtn.onclick = () => setInside(!inside);
+  zoomIn.onclick = () => { if (inside) camDist = Math.max(1.4, camDist - 0.5); else zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
+  zoomOut.onclick = () => { if (inside) camDist = Math.min(6, camDist + 0.5); else zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
+  turn.onclick = () => { if (inside) camYaw += Math.PI / 2; else az += Math.PI / 2; placeCamera(); };
   topView.onclick = () => { top = !top; topView.classList.toggle('active', top); placeCamera(); };
-  canvas.onwheel = (e) => { e.preventDefault(); zoom = Math.max(0.8, Math.min(2.6, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); placeCamera(); };
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    if (inside) camDist = Math.max(1.4, Math.min(6, camDist * (e.deltaY < 0 ? 0.9 : 1.1)));
+    else zoom = Math.max(0.8, Math.min(2.6, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    placeCamera();
+  };
+  // Keyboard walking (WASD / arrows), relative to the camera.
+  const held = new Set();
+  const onKey = (e) => {
+    if (e.target.closest?.('input, textarea, select')) return;
+    const k = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' }[e.code];
+    if (!k) return;
+    if (e.type === 'keydown') { held.add(k); me.path = []; me.after = null; e.preventDefault(); } else held.delete(k);
+  };
+  addEventListener('keydown', onKey); addEventListener('keyup', onKey);
+  const headV = new THREE.Vector3(), backV = new THREE.Vector3();
+  function followCamera(dt, walking) {
+    if (walking && !down) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
+    headV.set(me.x, 1.35, me.z);
+    // Pull the camera in front of any wall behind you (furniture is low enough to look over).
+    const rects = wallRects[me.floor];
+    const reach = (pitch, yaw = camYaw) => {
+      for (let d = 0.2; d <= camDist; d += 0.1) {
+        const hd = d * Math.cos(pitch), x = me.x - Math.sin(yaw) * hd, z = me.z - Math.cos(yaw) * hd, y = 1.35 + Math.sin(pitch) * d;
+        if (Math.abs(x) > W / 2 - 0.35 || Math.abs(z) > D / 2 - 0.35 || rects.some((r) => y > r.y0 && y < r.h + 0.1 && x > r.x1 - 0.15 && x < r.x2 + 0.15 && z > r.z1 - 0.15 && z < r.z2 + 0.15)) return Math.max(0.4, d - 0.25);
+      }
+      return camDist;
+    };
+    // In a tight spot (just inside a door, in a corner) swing round to where there is room.
+    let pitch = camPitch, dist = reach(pitch);
+    if (dist < 1.8 && !down) {
+      let best = camYaw, bestScore = dist;
+      for (const off of [0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI]) { const d = reach(pitch, camYaw + off); if (d - Math.abs(off) * 0.25 > bestScore) { bestScore = d - Math.abs(off) * 0.25; best = camYaw + off; } }
+      camYaw = lerpAngle(camYaw, best, Math.min(1, dt * 4)); dist = reach(pitch);
+    }
+    backV.set(-Math.sin(camYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(camYaw) * Math.cos(pitch));
+    pcam.position.copy(headV).addScaledVector(backV, dist);
+    pcam.lookAt(me.x, 1.15, me.z);
+    player.visible = dist > 0.6;
+  }
+  // Walls and the tops of doorways, for keeping the close-up camera inside the room.
+  const wallRects = plan.floors.map((f, fi) => wallPieces(f, fi === 0 ? plan.entrance : null).filter((p) => !(p.door && p.h)).map((p) => ({
+    x1: Math.min(p.x1, p.x2) - WALL / 2, x2: Math.max(p.x1, p.x2) + WALL / 2, z1: Math.min(p.z1, p.z2) - WALL / 2, z2: Math.max(p.z1, p.z2) + WALL / 2,
+    y0: p.door ? (p.outer ? 2.15 : 2.05) : -1, h: p.h || (p.outer ? OUT_H : INNER_H),
+  })));
+  const lerpAngle = (a, b, k) => a + ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * k;
 
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let down = null, dragged = false;
-  canvas.onpointerdown = (e) => { down = { x: e.clientX, y: e.clientY, az }; dragged = false; canvas.setPointerCapture?.(e.pointerId); };
+  canvas.onpointerdown = (e) => { down = { x: e.clientX, y: e.clientY, az, yaw: camYaw, pitch: camPitch }; dragged = false; canvas.setPointerCapture?.(e.pointerId); };
   canvas.onpointermove = (e) => {
     if (!down) { hover(e); return; }
-    const dx = e.clientX - down.x;
-    if (Math.abs(dx) > 6 || Math.abs(e.clientY - down.y) > 6) dragged = true;
-    if (dragged) { az = down.az - dx * 0.008; placeCamera(); }
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) dragged = true;
+    if (!dragged) return;
+    if (inside) { camYaw = down.yaw - dx * 0.008; camPitch = Math.max(0.05, Math.min(1.1, down.pitch + dy * 0.005)); }
+    else { az = down.az - dx * 0.008; placeCamera(); }
   };
   canvas.onpointerup = (e) => { const was = down; down = null; if (was && !dragged) pick(e); };
   canvas.onpointercancel = () => { down = null; };
   function cast(e) {
     const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ndc, camera);
+    ray.setFromCamera(ndc, activeCam());
     const objs = [floors[me.floor].g, me.floor === 0 ? mat3 : null, ground, pave].filter(Boolean);
     return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.parent?.userData.station) && visibleChain(h.object));
   }
@@ -528,8 +591,23 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       if (d < 0.03) { me.path.shift(); if (!me.path.length) { const a = me.after; me.after = null; a?.(); } }
       else { me.x += (dx / d) * step; me.z += (dz / d) * step; player.rotation.y = Math.atan2(dx, dz); }
       me.phase += dt * 11; animateWalk(player, me.phase, 1);
+    } else if (held.size) {
+      // Keyboard walking relative to the camera, sliding along walls and furniture.
+      const yaw = inside ? camYaw : Math.atan2(-Math.sin(az), -Math.cos(az));
+      const fwd = (held.has('f') ? 1 : 0) - (held.has('b') ? 1 : 0), side = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0);
+      let mx = Math.sin(yaw) * fwd - Math.cos(yaw) * side, mz = Math.cos(yaw) * fwd + Math.sin(yaw) * side;
+      const len = Math.hypot(mx, mz);
+      if (len > 0) {
+        mx /= len; mz /= len; const step = dt * 2.6, nav = floors[me.floor].nav;
+        if (nav.walkable({ x: me.x + mx * step, z: me.z + mz * step })) { me.x += mx * step; me.z += mz * step; }
+        else if (nav.walkable({ x: me.x + mx * step, z: me.z })) me.x += mx * step;
+        else if (nav.walkable({ x: me.x, z: me.z + mz * step })) me.z += mz * step;
+        player.rotation.y = Math.atan2(mx, mz); me.phase += dt * 11; animateWalk(player, me.phase, 1);
+        stepT -= dt; if (stepT <= 0) { stepT = 0.34; sound?.sfx?.step(SOFT.has(surfaceAt(me)) ? 'soft' : 'hard'); }
+      }
     } else animateWalk(player, me.phase, 0);
     player.position.set(me.x, 0.04, me.z);
+    if (inside) followCamera(dt, me.path.length > 0 || held.size > 0); else player.visible = true;
     const f = floors[me.floor];
     for (const p of f.people) {
       if (p.pose === 'walk') {
@@ -539,7 +617,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       } else if (p.pose === 'stand') { p.ch.rotation.y = p.rot * Math.PI / 180 + Math.sin(t * 0.7 + p.phase) * 0.25; }
     }
     for (const m of f.markers.values()) { const k = m.userData.marker; k.pin.position.y = 2.4 + Math.sin(t * 3) * 0.08; k.ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08); }
-    renderer.render(scene, camera);
+    renderer.render(scene, activeCam());
     frame = requestAnimationFrame(tick);
   }
   setFloor(0); me.x = start.x; me.z = start.z;
@@ -547,6 +625,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
 
   return {
     say,
+    // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
+    snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {
       room = next; plan = planFor(type, { room, area });
       floors.forEach((F, fi) => { if (plan.floors[fi].rooms.some((r) => r.own)) { F.nav = buildNav(plan, fi); buildOwn(fi); } });
@@ -554,6 +634,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     },
     dispose() {
       disposed = true; cancelAnimationFrame(frame); ro.disconnect();
+      removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.onwheel = null;
       scene.traverse((o) => {
         if (o instanceof THREE.Sprite) { o.material.map?.dispose(); o.material.dispose(); }

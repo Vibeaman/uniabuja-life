@@ -178,6 +178,24 @@ const GWAGS = [
 ];
 for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), { label: 'Keke back to campus', mins: A.mins, cost: A.fare, ride: 'keke' }];
 
+// Mood: one score from your needs. Very low single needs name the mood (Tired, Hungry…).
+// A good mood helps you learn a little more and do slightly better in tests; a bad one hurts.
+export function mood(s) {
+  const needs = { energy: s.energy, hunger: s.hunger, social: s.social, hygiene: s.hygiene, bladder: s.bladder };
+  const avg = Object.values(needs).reduce((a, b) => a + b, 0) / 5;
+  const [lowKey, low] = Object.entries(needs).sort((a, b) => a[1] - b[1])[0];
+  const score = Math.round(clamp(avg - Math.max(0, 30 - low), 0, 100));
+  let label, emoji;
+  if (low < 20) [label, emoji] = { energy: ['Tired', '😴'], hunger: ['Hungry', '😋'], social: ['Lonely', '😔'], hygiene: ['Uncomfortable', '😖'], bladder: ['Pressed', '😬'] }[lowKey];
+  else if (score >= 80) [label, emoji] = ['Very Happy', '😄'];
+  else if (score >= 65) [label, emoji] = ['Happy', '🙂'];
+  else if (score >= 50) [label, emoji] = ['Okay', '😐'];
+  else if (score >= 35) [label, emoji] = ['Stressed', '😟'];
+  else [label, emoji] = ['Miserable', '😫'];
+  // 0.8x (miserable) to 1.2x (very happy) on what you learn; -5 to +5 on test scores.
+  return { score, label, emoji, factor: 0.8 + (score / 100) * 0.4, testBonus: Math.round((score - 50) / 10) };
+}
+
 // NEPA schedule: on most days the light goes off for a few hours. Same answer for the
 // same day and time, so every screen agrees.
 export function powerOn(s) {
@@ -215,6 +233,8 @@ export function perform(s, a, notify) {
   const queue = a.bath && h >= 6 && h < 9 ? 30 : 0;
   advance(s, a.mins + queue, { sleeping: !!a.sleep }, notify);
   const fx = { ...(a.fx || {}) };
+  const m = mood(s);
+  if (fx.knowledge > 0) fx.knowledge = Math.max(1, Math.round(fx.knowledge * m.factor));
   let msg = a.msg || (a.sleep ? 'You feel rested.' : `${a.label}: done.`);
   let kind = 'good';
   if (a.nepa && night && Math.random() < 0.35) {
@@ -235,13 +255,13 @@ export function perform(s, a, notify) {
   if (queue) msg += ' The morning bathroom queue cost you 30 extra minutes.';
   if (lec) { s.attended = s.day + '-' + lec.start; msg = `You attended ${lec.code}. Solid notes taken.`; }
   if (a.test) {
-    const score = clamp(Math.round(30 + s.knowledge * 0.6 + (s.energy - 50) * 0.15 + (Math.random() * 16 - 8)), 0, 100);
+    const score = clamp(Math.round(30 + s.knowledge * 0.6 + (s.energy - 50) * 0.15 + (Math.random() * 16 - 8) + m.testBonus), 0, 100);
     const [grade, points] = gradeFor(score);
     s.grades.push({ day: s.day, score, grade, points });
     s.knowledge = 0;
     s.examDone = true;
     kind = points >= 3 ? 'good' : 'bad';
-    msg = `You scored ${score}% (${grade}). CGPA now ${gpa(s).toFixed(2)}`;
+    msg = `You scored ${score}% (${grade}). CGPA now ${gpa(s).toFixed(2)}` + (m.testBonus >= 3 ? ' Your good mood helped.' : m.testBonus <= -3 ? ' Your mood dragged you down.' : '');
   }
   if (a.results) { msg = resultsText(s); kind = 'warn'; }
   return { msg, kind };

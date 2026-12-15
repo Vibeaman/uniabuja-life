@@ -29,6 +29,16 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 - **Talk to people:** tap anyone inside (or **💬 Talk to someone**) to gist and to get one small daily job from them, such as helping the porter or washing the keke.
 - **Sound:** footsteps, doors, coins and background sound for each place, generated in the browser (no audio files). Toggle with 🔊.
 
+## Camera, mood and sharing
+
+- **Inside camera:** in any building tap **👤 Inside** for a close-up view behind your character (drag to look around, scroll or ＋/− to move closer, WASD/arrow keys to walk). **🏠 Above** goes back to the cutaway.
+- **Mood:** shown in the top bar and worked out from your needs (Very Happy, Happy, Okay, Stressed, Tired, Hungry…). A good mood helps you learn a little more and adds up to +5 to test scores; a bad mood takes away.
+- **Slim top bar:** time, mood, money and six small need bars. Tap it for full details (values, CGPA, noodles, test day).
+- **Place card:** near or inside a building, a card at the bottom shows its name, a greeting from someone there and **Enter**, **🏠 Go home** and **📍 Go to…** buttons.
+- **Phone home screen:** big clock, day and place, phone battery (charges at home when there is light), light/no-light, mood, a "What's new" banner and your semester Wrapped.
+- **Semester Wrapped:** every 28 days you get a shareable card with lectures attended, hours studied, CGPA, money earned and spent, favourite food spot, best gist partner and a fun title. Open it any time from Phone → Wrapped.
+- **Photo mode:** 📷 takes a captioned picture of the scene to share or save; 👁 hides all the panels first.
+
 ## Players online
 
 ```bash

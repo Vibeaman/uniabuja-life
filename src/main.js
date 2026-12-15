@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { createNavigator } from './navigation.js';
 import { PLANS } from './interior-plans.js';
 import * as audio from './audio.js';
-import { talkActions, lineFor, markDone } from './talk.js';
+import { talkActions, lineFor, markDone, seededName } from './talk.js';
+import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
+import { showPlaceCard, setupScreenTools, showWrapped } from './screens.js';
 import { buildWorld, makeLabel } from './world.js';
 import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js';
 import { drawMinimap as paintMinimap, mapColor } from './minimap.js';
@@ -13,7 +15,7 @@ import { OUTFITS, HAIRSTYLES, SKIN_TONES, ensureWardrobe, changeAppearance, outf
 import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
-import { ACTIONS, newState, advance, perform, actionStatus, powerOn, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp } from './game.js';
+import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp } from './game.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
@@ -287,6 +289,45 @@ function updateNearby() {
   if (isTouch) { $('interact-btn').textContent = nearby.type === 'loc' ? 'Enter' : 'Chat'; $('interact-btn').classList.remove('hidden'); }
 }
 
+// ---------- place card ----------
+const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour' };
+const PLACE_ICON = { hostel: '🛏️', faculty: '🎓', library: '📚', cafeteria: '🍛', health: '🏥', senate: '🏛️', sug: '📣', sports: '⚽', gate: '🚧', keke: '🛺', lodge: '🏠' };
+const greetings = new Map();
+function greeting(L) {
+  const k = `${L.id}:${state.day}`;
+  if (!greetings.has(k)) greetings.set(k, { speaker: seededName(`${L.id}:greeter`), line: lineFor(PLACE_ROLE[interiorType(L)] || 'student') });
+  return greetings.get(k);
+}
+function placeInfo(L, mode) {
+  const g = greeting(L), home = L.id === state.residence, buttons = [];
+  if (mode === 'near') buttons.push({ label: 'Enter', primary: true, onClick: () => tryInteract() });
+  if (!home) buttons.push({ label: '🏠 Go home', onClick: goHome });
+  buttons.push({ label: '📍 Go to…', onClick: goTo });
+  return { mode, icon: PLACE_ICON[interiorType(L)] || '📍', name: L.name, sub: home ? 'Your home' : state.away ? 'Off campus' : 'UniAbuja main campus', speaker: g.speaker, line: g.line, buttons };
+}
+function updatePlaceCard() {
+  if (!state || phoneApp || busy || collapsing) return showPlaceCard(null);
+  if (panelOpen && panelLoc && hasInterior(panelLoc)) return showPlaceCard(placeInfo(panelLoc, 'inside'));
+  if (!panelOpen && nearby?.type === 'loc') return showPlaceCard(placeInfo(nearby.loc, 'near'));
+  showPlaceCard(null);
+}
+function goHome() {
+  if (busy) return;
+  const home = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
+  if (state.away) { if (state.away === state.residence) return toast('You are already home.'); return rideKeke('keke'); }
+  if (panelOpen) closePanel();
+  if (panelOpen) return;
+  const dest = home || locById('keke');
+  guideTo(dest); walkTo(dest.doorPoint, dest);
+  if (!home) toast(`Walk to the Keke Park and take a keke home to ${A?.name || 'your lodge'}.`);
+}
+function goTo() {
+  if (busy) return;
+  if (state.away) return openPhone('keke');
+  if (panelOpen) closePanel();
+  openGameMap();
+}
+
 function tryInteract() {
   if (busy) return;
   if (panelOpen) { closePanel(); return; }
@@ -304,6 +345,7 @@ function chat(n) {
   state.social = clamp(state.social + 6, 0, 100);
   toast(`${n.name}: "${LINES[Math.floor(Math.random() * LINES.length)]}"  (+6 Social)`);
   applyRewards(track(state, { type: 'chat' }));
+  recordFriend(state, n.name);
 }
 
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder' };
@@ -444,6 +486,8 @@ async function doAction(a) {
     applyRewards(track(state, { type: 'action', ...a, here }));
     if (a.onceId) markDone(state, a.onceId);
     if (a.chat) applyRewards(track(state, { type: 'chat' }));
+    if (a.friend) recordFriend(state, a.friend);
+    recordAction(state, a, state.money - before, panelLoc?.name);
     if (a.storyOpt !== undefined) { applyRewards(storyAdvance(state, a.storyOpt)); renderPanel(true); }
   }
   save();
@@ -558,6 +602,7 @@ async function rideKeke(dest) {
   fade(false);
   toast(`You arrived at ${name}.`, 'good');
   applyRewards(track(state, { type: 'ride' }));
+  recordRide(state);
   save();
 }
 
@@ -583,8 +628,17 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const APPS = [['missions', 'Missions', '#ef4444'], ['stories', 'Stories', '#f59e0b'], ['map', 'Map', '#22c55e'], ['timetable', 'Timetable', '#3b82f6'], ['keke', 'Keke', '#facc15'], ['chow', 'Chow', '#f43f5e'], ['hustle', 'Hustle', '#84cc16'], ['bank', 'Bank', '#0ea5e9'], ['wallet', 'Wallet', '#a855f7'], ['gist', 'Gist', '#ec4899'], ['portal', 'Portal', '#6366f1'], ['messages', 'Messages', '#f97316'], ['online', 'Online', '#14b8a6']];
-const APP_ICONS = { room: '🛏️', wardrobe: '👕', missions: '🎯', stories: '📖', map: '🗺️', timetable: '🗓️', keke: '🛺', chow: '🍲', hustle: '💼', bank: '🏦', wallet: '👛', gist: '💬', portal: '🎓', messages: '✉️', online: '🌐' };
+const NEWS_VERSION = 'v4';
+const WHATS_NEW = [
+  ['👤 Inside camera', 'Tap “Inside” in any building for a close-up view behind your character. Drag to look around.'],
+  ['😄 Mood', 'Your mood comes from your needs. A good mood helps you learn and do better in tests.'],
+  ['📍 Place cards', 'Near or inside a building you see who is there, plus quick Go home and Go to buttons.'],
+  ['🎁 Semester Wrapped', 'A shareable summary of every semester: lectures, CGPA, money, food spot and best friend.'],
+  ['📷 Photo mode', 'Snap the scene and share it. Use 👁 to hide the panels first.'],
+  ['🏠 Your room, lodges and more', 'Your decorated room appears in your hostel or lodge, plus power cuts, sound and people to talk to.'],
+];
+const APPS = [['missions', 'Missions', '#ef4444'], ['stories', 'Stories', '#f59e0b'], ['map', 'Map', '#22c55e'], ['timetable', 'Timetable', '#3b82f6'], ['keke', 'Keke', '#facc15'], ['chow', 'Chow', '#f43f5e'], ['hustle', 'Hustle', '#84cc16'], ['bank', 'Bank', '#0ea5e9'], ['wallet', 'Wallet', '#a855f7'], ['gist', 'Gist', '#ec4899'], ['portal', 'Portal', '#6366f1'], ['messages', 'Messages', '#f97316'], ['online', 'Online', '#14b8a6'], ['wrapped', 'Wrapped', '#d946ef'], ['news', "What's new", '#0d9488']];
+const APP_ICONS = { room: '🛏️', wardrobe: '👕', missions: '🎯', stories: '📖', map: '🗺️', timetable: '🗓️', keke: '🛺', chow: '🍲', hustle: '💼', bank: '🏦', wallet: '👛', gist: '💬', portal: '🎓', messages: '✉️', online: '🌐', wrapped: '🎁', news: '✨' };
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
 APPS.unshift(['room', 'My Room', '#f59e0b']);
 let avatarRotation = 0;
@@ -619,7 +673,27 @@ function renderPhone() {
   $('phone-time').textContent = fmtTime(state.minutes);
   let h = '';
   if (phoneApp === 'home') {
-    h = `<div class="ph-greet">Hi ${esc(state.name)}<small>${esc(state.dept)} · ${fac}</small></div><div class="ph-grid">${APPS.map(([id, n, c]) => `<button class="ph-app" data-app="${id}"><i aria-hidden="true" style="--app-color:${c}">${APP_ICONS[id]}</i>${n}</button>`).join('')}</div>`;
+    // Lock-screen style top: big clock, date and place, battery, light and mood.
+    const hour = state.minutes / 60, light = powerOn(state), m = mood(state), bat = Math.round(state.battery ?? 100);
+    const place = state.away ? AREAS.find((x) => x.id === state.away)?.name : 'UniAbuja main campus';
+    const sem = semesterOf(state.day);
+    h = `<div class="ph-lock"><div class="ph-status"><span>UniNet 4G</span><span class="ph-battery ${bat <= 15 ? 'low' : ''}" aria-label="Phone battery ${bat}%"><i style="width:${bat}%"></i></span><span>${bat}%</span></div>` +
+      `<div class="ph-clock">${fmtTime(state.minutes)}</div><div class="ph-date">${DAY_NAMES[(state.day - 1) % 7]} · Day ${state.day} · ${esc(place)}</div>` +
+      `<div class="ph-pills"><span>${hour >= 6 && hour < 19 ? '☀️ Day' : '🌙 Night'}</span><span>${light ? '💡 Light dey' : '🕯️ No light'}</span><span>${m.emoji} ${m.label}</span></div>` +
+      (state.newsSeen === NEWS_VERSION ? '' : `<div class="ph-news"><span>✨ New in UniAbuja Life</span><button data-app="news">See what's new</button><button class="ph-x" data-news-dismiss="1" aria-label="Dismiss">✕</button></div>`) +
+      `<button class="ph-wrap" data-app="wrapped"><small>SEMESTER ${sem} WRAPPED</small><b>${state.day % 28 === 0 || state.day > sem * 28 - 3 ? 'Your semester is almost done.' : 'See your semester so far.'}</b><span>Open my Wrapped ›</span></button></div>` +
+      `<div class="ph-greet">Hi ${esc(state.name)}<small>${esc(state.dept)} · ${fac}</small></div><div class="ph-grid">${APPS.map(([id, n, c]) => `<button class="ph-app" data-app="${id}"><i aria-hidden="true" style="--app-color:${c}">${APP_ICONS[id]}</i>${n}</button>`).join('')}</div>`;
+  } else if (phoneApp === 'wrapped') {
+    const cur = semesterOf(state.day), w = wrapped(state, cur);
+    h = head('Wrapped') + `<p class="ph-sub">Semester ${cur} · Days ${w.from}–${w.to}. A shareable summary of your semester. It opens by itself when a semester ends.</p>` +
+      `<div class="ph-bal">${w.title}<small>Your semester title so far</small></div>` +
+      [['Lectures attended', w.lectures], ['Hours studied', w.studyHours], ['Money earned', fmtMoney(w.earned)], ['Money spent', fmtMoney(w.spent)], ['Favourite food spot', w.favFood || '—'], ['Best gist partner', w.bestFriend || '—'], ['Keke rides', w.rides]]
+        .map(([k, v]) => `<div class="ph-row"><span>${k}</span><b>${esc(v)}</b></div>`).join('') +
+      `<button class="ph-row ph-btn" data-wrapped="${cur}"><span>Open my Wrapped card</span><b>›</b></button>` +
+      Array.from({ length: cur - 1 }, (_, i) => cur - 1 - i).map((n) => `<button class="ph-row ph-btn" data-wrapped="${n}"><span>Semester ${n} Wrapped</span><b>›</b></button>`).join('');
+  } else if (phoneApp === 'news') {
+    state.newsSeen = NEWS_VERSION;
+    h = head("What's new") + WHATS_NEW.map(([t, d]) => `<div class="ph-row ph-news-item"><span><b>${t}</b><small>${d}</small></span></div>`).join('');
   } else if (phoneApp === 'room') {
     const room = ensureRoom(state), home = atOwnHome(), L = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
     const name = L?.name || `${A?.name || 'Your'} lodge`;
@@ -783,6 +857,8 @@ $('phone-screen').addEventListener('click', (e) => {
   if (!b) return;
   if (b.disabled || busy) return;
   if (b.dataset.app) { phoneApp = b.dataset.app; renderPhone(); }
+  else if (b.dataset.newsDismiss) { state.newsSeen = NEWS_VERSION; renderPhone(); }
+  else if (b.dataset.wrapped) showWrapped(wrapped(state, Number(b.dataset.wrapped)), state.name);
   else if (b.dataset.roomTab) { roomCategory = b.dataset.roomTab; renderPhone(); }
   else if (b.dataset.roomTurn) {
     roomAngle = clamp(roomAngle + Number(b.dataset.roomTurn) * Math.PI / 8, 0.12, Math.PI / 2 - 0.12);
@@ -897,6 +973,7 @@ function startGame(s, pos, rot) {
   $('phone-btn').classList.remove('hidden');
   $('online').classList.remove('hidden');
   audio.ambience('campus');
+  screenTools.show(true);
   setTimeout(loadInteriors, 4000); // fetch the interiors in the background so the first door opens fast
   pingPresence();
   player.visible = !state.away;
@@ -905,6 +982,12 @@ function startGame(s, pos, rot) {
   setTimeout(() => toast('Tap a spot to walk there automatically. Open Map for any destination. At a yellow entrance, tap Enter to explore inside.'), 1200);
   setTimeout(() => toast('Your first test is on Day 5. Study at the library and attend lectures!'), 2600);
 }
+
+// Photo mode and clean screen.
+const screenTools = setupScreenTools({
+  snapshot: () => { if (interior) return interior.snapshot(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.92); },
+  caption: () => `${state.name} · Day ${state.day}, ${fmtTime(state.minutes)} · ${panelOpen && panelLoc ? panelLoc.name : 'UniAbuja campus'}`,
+});
 
 // Sound: browsers allow audio only after a tap, so unlock on the first one.
 addEventListener('pointerdown', audio.unlock); addEventListener('keydown', audio.unlock);
@@ -944,7 +1027,7 @@ addEventListener('resize', () => {
 });
 
 const timer = new THREE.Timer();
-let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null;
+let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null, lastAbs = null, lowBattery = false;
 updateCamera(true);
 function loop() {
   requestAnimationFrame(loop);
@@ -974,6 +1057,19 @@ function loop() {
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
     hudTimer = 0; renderHud(); renderPanel(); drawMinimap();
+    updatePlaceCard();
+    const nowAbs = state.day * 1440 + state.minutes;
+    if (lastAbs !== null && nowAbs > lastAbs) {
+      const charging = powerOn(state) && (atOwnHome() || (panelOpen && panelLoc?.id === state.residence));
+      const bat = tickBattery(state, nowAbs - lastAbs, charging);
+      if (bat <= 10 && !lowBattery) { lowBattery = true; toast('Phone battery low. Charge it at home when there is light.', 'warn'); }
+      if (bat > 30) lowBattery = false;
+    }
+    lastAbs = nowAbs;
+    // A new semester: show the Wrapped card for the one that just ended.
+    const sem = semesterOf(state.day);
+    state.wrapSeen ??= sem;
+    if (sem > state.wrapSeen && !busy) { state.wrapSeen = sem; showWrapped(wrapped(state, sem - 1), state.name); }
     const power = powerOn(state);
     if (lastPower !== null && power !== lastPower) toast(power ? 'Light don come back! ⚡' : 'NEPA took light! No power for a few hours.', power ? 'good' : 'warn');
     lastPower = power;

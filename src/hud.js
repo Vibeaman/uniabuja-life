@@ -1,17 +1,27 @@
-// The needs panel in the top-left corner: clock, money, needs bars, CGPA and test badge.
-import { DAY_NAMES, fmtTime, fmtMoney, gpa, isExamDay, powerOn } from './game.js';
+// The slim top bar: time, mood and money, with a row of small need icons. Tap it to see details.
+import { DAY_NAMES, fmtTime, fmtMoney, gpa, isExamDay, powerOn, mood } from './game.js';
 
 const $ = (id) => document.getElementById(id);
-export const NEEDS = [['energy', 'Energy', '#facc15'], ['hunger', 'Food', '#fb923c'], ['social', 'Social', '#34d399'], ['hygiene', 'Hygiene', '#38bdf8'], ['bladder', 'Bladder', '#c084fc'], ['knowledge', 'Test prep', '#60a5fa']];
+export const NEEDS = [['energy', 'Energy', '#facc15', '⚡'], ['hunger', 'Food', '#fb923c', '🍲'], ['social', 'Social', '#34d399', '💬'], ['hygiene', 'Hygiene', '#38bdf8', '🚿'], ['bladder', 'Bladder', '#c084fc', '🚻'], ['knowledge', 'Test prep', '#60a5fa', '📚']];
 export function buildHud() {
+  const top = $('topbar');
+  const m = document.createElement('span'); m.id = 'mood'; top.insertBefore(m, $('money'));
   $('needs').innerHTML =
-  NEEDS.map(([k, label, col]) => `<div class="need"><span class="dot" style="background:${col}"></span><span class="lbl">${label}</span><div class="bar"><div class="fill" id="f-${k}" style="background:${col}"></div></div><span class="val" id="v-${k}"></span></div>`).join('') +
-  '<div id="gpa-row"><span id="gpa"></span><span id="power" class="hidden">🕯️ No light</span><span id="pantry"></span></div><div id="exam-badge" class="hidden"></div>';
+    NEEDS.map(([k, label, col, icon]) => `<div class="need" title="${label}"><span class="ic" aria-hidden="true">${icon}</span><span class="lbl">${label}</span><div class="bar"><div class="fill" id="f-${k}" style="background:${col}"></div></div><span class="val" id="v-${k}"></span></div>`).join('') +
+    '<div id="gpa-row"><span id="gpa"></span><span id="power" class="hidden">🕯️ No light</span><span id="pantry"></span></div><div id="exam-badge" class="hidden"></div>';
+  const hud = $('hud');
+  hud.setAttribute('role', 'button'); hud.tabIndex = 0; hud.setAttribute('aria-label', 'Show or hide need details');
+  const toggle = () => hud.classList.toggle('expanded');
+  hud.addEventListener('click', toggle);
+  hud.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
 }
 
 export function renderHud(state) {
   if (!state) return;
-  $('clock').textContent = `Day ${state.day} · ${DAY_NAMES[(state.day - 1) % 7]} ${fmtTime(state.minutes)}`;
+  const h = state.minutes / 60, m = mood(state);
+  $('clock').textContent = `${h >= 6 && h < 19 ? '☀️' : '🌙'} Day ${state.day} · ${DAY_NAMES[(state.day - 1) % 7]} ${fmtTime(state.minutes)}`;
+  $('mood').textContent = `${m.emoji} ${m.label}`;
+  $('mood').title = `Mood ${m.score}/100. A good mood helps you learn and do better in tests.`;
   $('money').textContent = fmtMoney(state.money);
   for (const [k] of NEEDS) {
     const v = Math.round(state[k]);
