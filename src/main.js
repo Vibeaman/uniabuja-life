@@ -1,3 +1,4 @@
+import './compat.js';
 import '@fontsource-variable/bricolage-grotesque';
 import * as THREE from 'three';
 import { createNavigator } from './navigation.js';
@@ -176,6 +177,10 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
+// Touch screens get a clean screen like LagosLife: tap the ground to walk, drag to look around,
+// pinch to zoom. The camera buttons, joystick and photo buttons are hidden (photo and sound live in the Me app).
+const touchUI = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+document.body.classList.toggle('touch', touchUI);
 const cv = renderer.domElement;
 // Two fingers pinch to zoom (phones); one finger drags the camera or taps to walk.
 const touches = new Map(); let pinch = null;
@@ -728,7 +733,7 @@ buildHud();
 function renderHud() { paintHud(state); }
 
 const mm = $('minimap'), mctx = mm.getContext('2d');
-function drawMinimap() { paintMinimap(mm, mctx, world, npcs, player); }
+function drawMinimap() { try { paintMinimap(mm, mctx, world, npcs, player); } catch (e) { console.warn('minimap', e); } }
 
 // ---------- lighting ----------
 function updateLighting(h) { paintSky({ scene, hemi, sun, world }, h, player.position, state ? powerOn(state) : true); }
@@ -979,8 +984,9 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v11';
+const NEWS_VERSION = 'v12';
 const WHATS_NEW = [
+  ['📱 Cleaner phone screen', 'On phones: tap the ground to walk, drag to look around, pinch to zoom. No more camera buttons or joystick. Sound and photos are in the Me app. The minimap now shows on older iPhones too.'],
   ['📄 Statement of Result', 'Every semester ends with a result slip: matric number, CGPA, net worth, carryovers and your dream. Save it or share it to WhatsApp, X or TikTok. Find it any time in the Me app.'],
   ['🔦 NEPA at 9 PM', 'Most nights NEPA takes light at 9:00 PM with a heavy buzz. The screen goes dark except for your phone torch. A lamp or generator at home helps. "UP NEPA!" when it returns.'],
   ['🔔 Sounds of campus', 'Bank alert chimes, WhatsApp pops, keke engines near the park, bukka chatter, and soft lo-fi beats in your room.'],
@@ -1222,6 +1228,7 @@ function renderPhone() {
   } else if (phoneApp === 'online') {
     h = head('Online') + `<div class="ph-bal">${online ?? '—'}<small>${online ? 'players online now' : 'Single-player mode · live presence unavailable'}</small></div><p class="ph-sub">The static Vercel game works without a presence server. World characters and game messages are simulated, not live player chats. A separately hosted presence server is optional.</p>`;
   } else if (LIFE_APPS.some(([id]) => id === phoneApp)) {
+    state._muted = audio.isMuted();
     h = lifeApp(phoneApp, state, head);
   } else if (phoneApp === 'map') {
     h = head('Map') + `<div class="ph-tabs"><button data-tab="campus" class="${mapTab === 'campus' ? 'on' : ''}">Walk here</button><button data-tab="geographic" class="${mapTab === 'geographic' ? 'on' : ''}">Geographic map</button></div>` +
@@ -1379,6 +1386,8 @@ $('phone-screen').addEventListener('click', (e) => {
     if (!r) return;
     if (r.scorecard) return showScorecard();
     if (r.slip) return showResultSlip();
+    if (r.photo) { closePhone(); setTimeout(() => screenTools.photo(), 350); return; }
+    if (r.sound) { audio.setMuted(!audio.isMuted()); renderSoundBtn(); renderPhone(); return; }
     if (r.guide) { const L = world.locations.find((x) => x.actions === r.guide && (r.guide !== 'faculty' || x.id === state.faculty)) || world.locations.find((x) => x.actions === r.guide); if (L) { closePhone(); walkTo(L.doorPoint, L); } return; }
     if (r.cost) { logTx(r.label || 'Payment', -r.cost); audio.sfx.spend(); }
     if (r.gain) { logTx(r.label || 'Sale', r.gain); audio.sfx.coin(); }

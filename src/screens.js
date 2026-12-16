@@ -36,7 +36,7 @@ export function setupScreenTools({ snapshot, caption }) {
     flash();
     showImage(await compose(shot, caption()), 'Photo saved for sharing', 'uniabuja-life-photo.jpg');
   };
-  return { show(on) { tools.classList.toggle('hidden', !on); if (!on) setClean(false); }, setClean };
+  return { show(on) { tools.classList.toggle('hidden', !on); if (!on) setClean(false); }, setClean, photo: () => photo.onclick() };
 }
 function flash() { const f = el('div', 'photo-flash'); document.body.append(f); setTimeout(() => f.remove(), 450); }
 
