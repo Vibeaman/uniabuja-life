@@ -146,6 +146,14 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const corner = document.createElement('div'); corner.className = 'interior-corner';
     side.append(note, status, floorsBar, controls);
     stage.append(side, corner);
+    // Touch screens: the room list is tucked behind a small "Rooms" button so the building stays in view.
+    if (matchMedia('(pointer: coarse)').matches) {
+      side.classList.add('tucked');
+      const rooms = document.createElement('button'); rooms.className = 'interior-rooms-btn'; rooms.textContent = '🗺 Rooms';
+      rooms.onclick = () => { side.classList.toggle('tucked'); rooms.classList.toggle('active', !side.classList.contains('tucked')); };
+      controls.addEventListener('click', (e) => { if (e.target.closest('button')) { side.classList.add('tucked'); rooms.classList.remove('active'); } });
+      corner.append(rooms);
+    }
     host.append(stage);
     host._corner = corner;
   } else host.append(note, stage, status, floorsBar, controls);
@@ -504,8 +512,21 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
 
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let down = null, dragged = false;
-  canvas.onpointerdown = (e) => { down = { x: e.clientX, y: e.clientY, az, yaw: camYaw, pitch: camPitch }; dragged = false; canvas.setPointerCapture?.(e.pointerId); };
+  // Two fingers pinch to zoom; one finger drags to turn or taps to walk.
+  const fingers = new Map(); let pinch = null;
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  canvas.onpointerdown = (e) => {
+    if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) { pinch = { d: spread(), zoom, camDist }; down = null; dragged = true; return; }
+    down = { x: e.clientX, y: e.clientY, az, yaw: camYaw, pitch: camPitch }; dragged = false; canvas.setPointerCapture?.(e.pointerId);
+  };
   canvas.onpointermove = (e) => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && fingers.size === 2) {
+      const k = spread() / pinch.d;
+      if (inside) camDist = Math.max(1.4, Math.min(6, pinch.camDist / k)); else zoom = Math.max(0.8, Math.min(2.6, pinch.zoom * k));
+      placeCamera(); return;
+    }
     if (!down) { hover(e); return; }
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (Math.abs(dx) > 6 || Math.abs(dy) > 6) dragged = true;
@@ -513,8 +534,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     if (inside) { camYaw = down.yaw - dx * 0.008; camPitch = Math.max(0.05, Math.min(1.1, down.pitch + dy * 0.005)); }
     else { az = down.az - dx * 0.008; placeCamera(); }
   };
-  canvas.onpointerup = (e) => { const was = down; down = null; if (was && !dragged) pick(e); };
-  canvas.onpointercancel = () => { down = null; };
+  canvas.onpointerup = (e) => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; const was = down; down = null; if (was && !dragged) pick(e); };
+  canvas.onpointercancel = (e) => { fingers.delete(e.pointerId); pinch = null; down = null; };
   function cast(e) {
     const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, activeCam());

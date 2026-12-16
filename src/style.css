@@ -611,3 +611,20 @@ body.touch .pc-buttons button.primary { min-height: 44px; padding: 0 18px; }
 body.touch #toasts { top: calc(env(safe-area-inset-top, 0px) + 66px); bottom: auto; width: min(74vw, 330px); left: 12px; transform: none; align-items: flex-start; pointer-events: none; }
 body.touch .toast { font-size: 12px; line-height: 1.3; padding: 6px 10px; border-radius: 12px; text-align: left; }
 body.touch #toasts > :nth-last-child(n+3) { display: none; }
+/* Touch screens (phones and tablets): inside a building the action list stays tucked away. It opens as a
+   small sheet when you tap a spot in the room or the ☰ Actions button. */
+body.touch #panel.interior-mode #panel-actions { display: none; top: auto; left: auto; right: 12px; width: min(360px, calc(100vw - 24px)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 84px); max-height: 46dvh; z-index: 4; }
+body.touch #panel.interior-mode.at-station #panel-actions, body.touch #panel.interior-mode.show-actions #panel-actions { display: block; }
+@media (max-width: 640px) { body.touch #panel.interior-mode #panel-actions { left: 8px; right: 8px; width: auto; } }
+body.touch .interior-actions-btn { display: block; }
+/* Touch: inside buildings, pinch/drag replace the camera buttons, and the room list is behind "Rooms". */
+body.touch .interior-hud button { display: none; }
+body.touch .interior-side .interior-note:first-child { display: none; }
+body.touch .interior-side.tucked { display: none; }
+body.touch .interior-side { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 80px); max-height: 50dvh; }
+.interior-rooms-btn { min-height: 48px; padding: 0 16px; border-radius: 14px; border: 0; font: inherit; font-weight: 800; font-size: 15px; background: #fff; color: #173e32; box-shadow: 0 6px 18px #0004; cursor: pointer; }
+.interior-rooms-btn.active { background: #facc15; color: #111; }
+@media (max-width: 640px) { .interior-rooms-btn { min-height: 42px; font-size: 13px; padding: 0 12px; } }
+body.touch .interior-corner { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 80px); }
+body.touch #panel.interior-mode #panel-actions, body.touch .interior-side { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 142px); }
+body.touch.inside .place-card { display: none !important; }

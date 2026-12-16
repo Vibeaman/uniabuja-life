@@ -595,6 +595,9 @@ function renderPanel(force = false) {
     b.append(strong, small);
     b.onclick = () => doAction(a);
     if (station && !extra.includes(a) && (extra.length || !new RegExp(station.pattern, 'i').test(a.label)) && a.storyOpt === undefined) b.classList.add('hidden');
+    // Actions you can never do here (another student's room) are left out. On touch screens the
+    // whole list shows only what you can do right now; tapping a spot in the room still explains why not.
+    if (!st.ok && (st.reason === "You don't live here" || (touchUI && !station))) b.classList.add('hidden');
     box.appendChild(b);
   });
   if (L.id === state.residence && !extra.length) {
