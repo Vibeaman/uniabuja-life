@@ -151,7 +151,8 @@ const keys = new Set();
 const cam = { yaw: 0, pitch: 1.05, dist: 42, aerial: true, free: false };
 // Free camera: fly around campus while your character stays where it is.
 const freeTarget = new THREE.Vector3();
-const zoomLimits = () => (cam.free ? [6, 130] : cam.aerial ? [22, 85] : [4, 24]);
+const zoomLimits = () => (mapMode ? [55, 240] : cam.free ? [6, 130] : cam.aerial ? [22, 85] : [4, 24]);
+let mapMode = null;
 function setFreeCam(on) {
   if (on === cam.free) return;
   cam.free = on;
@@ -165,12 +166,13 @@ let drag = null;
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') { if (e.code === 'Enter') $('start').click(); return; }
   if (e.code === 'KeyP' && state) { togglePhone(); return; }
-  if (e.code === 'KeyM' && state) { e.preventDefault(); openGameMap(); return; }
+  if (e.code === 'KeyM' && state) { e.preventDefault(); toggleMap(); return; }
+  if (e.code === 'Escape' && (tripOpen() || mapMode)) { if (tripOpen()) closeTrip(); else exitMap(); return; }
   if (e.code === 'Escape') closePhone();
   if (phoneApp) return;
   keys.add(e.code);
   if (!state) return;
-  if (e.code === 'KeyC' && !panelOpen && !busy) { setFreeCam(!cam.free); return; }
+  if (e.code === 'KeyC' && !panelOpen && !busy && !mapMode) { setFreeCam(!cam.free); return; }
   if (e.code === 'KeyE' && !cam.free) tryInteract();
   if (e.code === 'Escape') closePanel();
 });
@@ -203,6 +205,7 @@ cv.addEventListener('pointermove', (e) => {
   if (pinch) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < (e.pointerType === 'touch' ? 14 : 8)) return;
   drag.moved = true;
+  if (mapMode) { panMap(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; return; }
   cam.yaw -= (e.clientX - drag.x) * 0.006;
   cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.004, cam.free ? 0.12 : cam.aerial ? 0.7 : 0.08, cam.free ? 1.5 : 1.4);
   drag.x = e.clientX; drag.y = e.clientY;
@@ -210,6 +213,7 @@ cv.addEventListener('pointermove', (e) => {
 const endDrag = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const tap = !drag.moved && !pinch && e.type === 'pointerup'; drag = null;
+  if (tap && mapMode) return mapTap(e);
   if (tap && state && !panelOpen && !phoneApp && !busy && !state.away && !cam.free) {
     tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
     raycaster.setFromCamera(tapPoint, camera);
@@ -223,7 +227,7 @@ cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('wheel', (e) => { cam.dist = clamp(cam.dist + e.deltaY * 0.02, ...zoomLimits()); }, { passive: true });
 
 function openGameMap() { mapTab = 'campus'; openPhone('map'); }
-$('map-btn').onclick = openGameMap;
+$('map-btn').onclick = () => toggleMap();
 $('minimap').onclick = openGameMap;
 $('minimap').setAttribute('aria-label', 'Open gameplay map');
 $('minimap').setAttribute('role', 'button'); $('minimap').tabIndex = 0;
@@ -292,7 +296,7 @@ async function autoRun(plan) {
 $('stop-travel').onclick = () => { pauseAuto(); stopTravel(); };
 $('dock-home').onclick = () => openPhone('room');
 $('dock-buy').onclick = () => { openPhone('room'); setDock('buy'); $('room-shop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-$('dock-map').onclick = openGameMap;
+$('dock-map').onclick = () => toggleMap();
 $('dock-phone').onclick = () => openPhone('home');
 function setDock(id) {
   for (const key of ['home', 'buy', 'map', 'phone']) { const b = $(`dock-${key}`); b.classList.toggle('selected', key === id); if (key === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
@@ -308,7 +312,8 @@ function routeLength(from, to) {
   let d = 0, prev = from; for (const p of r) { d += Math.hypot(p.x - prev.x, p.z - prev.z); prev = p; }
   return d;
 }
-function chooseTrip(L) {
+function chooseTrip(L) { return openTrip(L); }
+function chooseTripDialog(L) {
   if (!state || busy) return;
   if (state.away) return toast('Take a keke back to campus first.', 'warn');
   closePhone();
@@ -326,8 +331,131 @@ function chooseTrip(L) {
     ],
   });
 }
+// ---------- Map mode (LagosLife style) ----------
+// The Map tab zooms the real 3D campus out into an overview with big name boards. Drag to pan,
+// pinch or scroll to zoom, tap a building to open the travel sheet, and pick how to get there.
+let mapNames = true;
+const youPin = makeLabel('📍 You', { size: 64, scale: 4.5, bg: 'rgba(11,90,53,0.95)' }); youPin.visible = false; scene.add(youPin);
+const mapChips = document.createElement('div'); mapChips.id = 'map-chips'; mapChips.className = 'hidden';
+mapChips.innerHTML = '<button data-mm="off">📍 UniAbuja <span aria-hidden="true">▾</span></button><button data-mm="names" aria-pressed="true">🏷 Names</button><button data-mm="me">🎯 Me</button><button data-mm="close" aria-label="Close the map">✕</button>';
+document.body.append(mapChips);
+mapChips.onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mm === 'off') openOffCampus();
+  if (b.dataset.mm === 'names') { mapNames = !mapNames; b.setAttribute('aria-pressed', String(mapNames)); }
+  if (b.dataset.mm === 'me') freeTarget.set(player.position.x, 0, player.position.z);
+  if (b.dataset.mm === 'close') exitMap();
+};
+function toggleMap() { if (mapMode) exitMap(); else enterMap(); }
+function enterMap() {
+  if (!state || busy) return;
+  if (state.away) return openOffCampus();
+  if (panelOpen) closePanel();
+  closePhone(); showPlaceCard(null);
+  mapMode = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, free: cam.free, target: freeTarget.clone() };
+  cam.free = true; cam.yaw = 0; cam.pitch = 1.12; cam.dist = 165;
+  freeTarget.set(clamp(player.position.x * 0.4, -40, 40), 0, clamp(player.position.z * 0.4 + 8, -40, 40));
+  document.body.classList.add('map-mode'); mapChips.classList.remove('hidden'); youPin.visible = true;
+  setDock('map');
+}
+function exitMap() {
+  if (!mapMode) return;
+  closeTrip();
+  Object.assign(cam, { yaw: mapMode.yaw, pitch: mapMode.pitch, dist: mapMode.dist, free: mapMode.free });
+  freeTarget.copy(mapMode.target); mapMode = null;
+  scene.fog.near = 90; scene.fog.far = 240;
+  document.body.classList.remove('map-mode'); mapChips.classList.add('hidden'); youPin.visible = false;
+  setDock(panelOpen && hasInterior(panelLoc) ? 'home' : null);
+  updateCamera(true);
+}
+function panMap(dx, dy) {
+  // The ground moves with your finger: right = (cos yaw, −sin yaw), forward = (−sin yaw, −cos yaw).
+  const k = cam.dist / Math.max(320, innerHeight) * 1.25, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+  freeTarget.x = clamp(freeTarget.x - (c * dx + s * dy) * k, -110, 110);
+  freeTarget.z = clamp(freeTarget.z + (s * dx - c * dy) * k, -110, 110);
+}
+function mapTap(e) {
+  tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+  raycaster.setFromCamera(tapPoint, camera);
+  const hit = raycaster.intersectObjects(world.buildings, true)[0];
+  let L = null;
+  if (hit) { let o = hit.object; while (o && !o.userData.location) o = o.parent; L = o?.userData.location || null; }
+  if (!L && raycaster.ray.intersectPlane(groundPlane, groundHit)) {
+    let best = 14;
+    for (const x of world.locations) { const d = Math.max(Math.abs(groundHit.x - x.x) - x.w / 2, Math.abs(groundHit.z - x.z) - x.d / 2, 0); if (d < best) { best = d; L = x; } }
+  }
+  if (L) openTrip(L);
+}
+
+// ---------- Travel sheet ----------
+const tripEl = document.createElement('div'); tripEl.id = 'trip-sheet'; tripEl.className = 'hidden'; tripEl.setAttribute('role', 'dialog'); tripEl.setAttribute('aria-modal', 'false');
+document.body.append(tripEl);
+const tripOpen = () => !tripEl.classList.contains('hidden');
+function closeTrip() { tripEl.classList.add('hidden'); tripEl.innerHTML = ''; }
+// rows: [{ id, icon, name, mins, price, ok, note, go }]
+function showTrip({ icon, title, sub, blurb, rows, here = null }) {
+  const usable = rows.filter((r) => r.ok);
+  const quickest = usable.length > 1 ? usable.reduce((a, b) => (b.mins < a.mins ? b : a)) : null;
+  let pick = usable[0] || null;
+  const paint = () => {
+    tripEl.innerHTML = `<div class="ts-grip" aria-hidden="true"></div>
+      <header><span class="ts-icon" aria-hidden="true">${icon}</span><div><h2 id="ts-title">${esc(title)}</h2><p>${esc(sub)}</p></div><button class="ts-x" data-ts="close" aria-label="Close">✕</button></header>
+      ${blurb ? `<p class="ts-blurb">${esc(blurb)}</p>` : ''}
+      ${here ? `<button class="ts-go" data-ts="here">${esc(here.label)}</button>` : `<div class="ts-rows" role="radiogroup" aria-labelledby="ts-title">${rows.map((r, i) => `<button class="ts-row${r === pick ? ' on' : ''}" role="radio" aria-checked="${r === pick}" data-i="${i}" ${r.ok ? '' : 'disabled'}>
+        <span class="ts-ri" aria-hidden="true">${r.icon}</span><span class="ts-rn"><b>${esc(r.name)}</b><small>${r.ok ? `${r.mins} min${r === quickest ? ' · Quickest' : ''}` : esc(r.note || 'Not available')}</small></span><em>${esc(r.price)}</em></button>`).join('')}</div>
+      <button class="ts-go" data-ts="go" ${pick ? '' : 'disabled'}>${pick ? `Go · ${esc(pick.price)}` : 'No way to get there now'}</button>`}`;
+    tripEl.setAttribute('aria-labelledby', 'ts-title');
+  };
+  tripEl.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.ts === 'close') return closeTrip();
+    if (b.dataset.ts === 'here') { closeTrip(); exitMap(); return here.go(); }
+    if (b.dataset.ts === 'go' && pick) { const r = pick; closeTrip(); exitMap(); return r.go(); }
+    if (b.dataset.i !== undefined) { pick = rows[+b.dataset.i]; paint(); tripEl.querySelector('.ts-go')?.focus(); }
+  };
+  paint();
+  tripEl.classList.remove('hidden');
+  tripEl.querySelector('.ts-row.on, .ts-go, .ts-x')?.focus({ preventScroll: true });
+}
+function openTrip(L) {
+  if (!state || busy) return;
+  if (state.away) return toast('Take a keke back to campus first.', 'warn');
+  closePhone();
+  const icon = PLACE_ICON[interiorType(L)] || '📍';
+  const metres = routeLength(player.position, L.doorPoint);
+  const near = metres !== null && metres < 8;
+  const sub = `${L.id === state.residence ? 'Your home' : 'UniAbuja main campus'}${metres !== null ? ` · ${Math.round(metres)} m` : ''}`;
+  if (near) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, rows: [], here: { label: 'You are here · Go inside', go: () => tryInteract() } });
+  if (metres === null) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, rows: [{ icon: '🚶', name: 'Walk', mins: 0, price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) }] });
+  const q = campusKekeQuote(state, metres);
+  showTrip({ icon, title: L.name, sub, blurb: L.blurb, rows: [
+    { icon: '🚶', name: 'Walk', mins: tripMins(metres, WALK_SPEED), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) },
+    { icon: '🛺', name: 'Campus keke', mins: q.mins || tripMins(metres, KEKE_SPEED), price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
+    { icon: '🏍️', name: 'Okada', mins: 0, price: '—', ok: false, note: 'Not allowed inside school', go: () => {} },
+  ] });
+}
+// Off campus: Giri, Iddo, Gwagwalada (and back to campus when you are out).
+function openOffCampus() {
+  if (!state || busy) return;
+  const here = state.away && AREAS.find((x) => x.id === state.away);
+  const dests = here ? [{ id: 'keke', name: 'Back to campus', icon: '🎓', blurb: 'Back through the Main Gate.' }] : AREAS.map((A) => ({ id: A.id, name: A.name, icon: A.id === state.residence ? '🏠' : '🏘️', blurb: A.blurb }));
+  if (dests.length === 1) return openAreaTrip(dests[0]);
+  showTrip({ icon: '📍', title: 'Off campus', sub: 'Pick where you are going', blurb: '', rows: dests.map((d) => ({ icon: d.icon, name: d.name + (d.id === state.residence ? ' (home)' : ''), mins: AREAS.find((x) => x.id === d.id)?.mins || 0, price: 'Choose ›', ok: true, go: () => openAreaTrip(d) })) });
+  tripEl.querySelector('.ts-go').textContent = 'Next ›';
+}
+function openAreaTrip(d) {
+  const rows = RIDE_MODES.filter((m) => m.id !== 'car' || state.car).map((m) => {
+    const q = tripQuote(d.id, m.id);
+    return { icon: m.icon, name: m.name + (q.rush ? ' · rush hour' : '') + (q.scarce ? ' · fuel scarcity' : ''), mins: q.mins || 0, price: q.ok ? (q.fare ? fmtMoney(q.fare) : 'Free') : '—', ok: !!q.ok && state.money >= (q.fare || 0), note: q.ok ? `You need ${fmtMoney(q.fare)}` : q.reason, go: () => rideKeke(d.id, m.id) };
+  });
+  const tr = ACTIONS[`area-${state.away}`]?.find((a) => a.mode === 'foot');
+  if (state.away && tr) rows.push({ icon: '🚶', name: 'Trek back', mins: tr.mins, price: 'Free', ok: actionStatus(state, tr).ok, note: actionStatus(state, tr).reason, go: () => doAction(tr) });
+  showTrip({ icon: d.icon, title: d.name, sub: state.away ? 'From ' + AREAS.find((x) => x.id === state.away).name : 'From the Keke Park / Main Gate', blurb: d.blurb, rows });
+}
+
 function walkTo(destination, L = null, { keke = 0 } = {}) {
   if (!state || busy) return;
+  if (mapMode) exitMap();
   if (!autoWalking) pauseAuto();
   if (state.away) return toast('Take a keke back to campus first.', 'warn');
   if (panelOpen) closePanel();
@@ -535,9 +663,9 @@ function goHome() {
 }
 function goTo() {
   if (busy) return;
-  if (state.away) return openPhone('keke');
+  if (state.away) return openOffCampus();
   if (panelOpen) closePanel();
-  openGameMap();
+  enterMap();
 }
 
 function tryInteract() {
@@ -767,7 +895,7 @@ function checkVitals() {
 }
 
 // ---------- HUD ----------
-buildHud();
+buildHud({ onSound: () => { audio.setMuted(!audio.isMuted()); renderSoundBtn?.(); }, isMuted: () => audio.isMuted(), onMoney: () => openPhone('wallet') });
 function renderHud() { paintHud(state); }
 
 const mm = $('minimap'), mctx = mm.getContext('2d');
@@ -1022,8 +1150,10 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v13';
+const NEWS_VERSION = 'v14';
 const WHATS_NEW = [
+  ['🗺 New map', 'Tap Map: the campus zooms out into an overview. Drag to look around, tap any building, then pick Walk or Campus keke and tap Go. "📍 UniAbuja" shows rides to Giri, Iddo and Gwagwalada.'],
+  ['✨ Slimmer top bar', 'Time, mood and money in one bar. It warns you when a need gets low; tap it to see all your needs. The + opens OPay.'],
   ['🛺 Campus keke', 'Pick a place on the map and choose: walk for free, or take a campus keke (₦100–₦200, about 2–3× faster, 6:30 AM to 9 PM). No okada inside school.'],
   ['📱 Cleaner phone screen', 'On phones: tap the ground to walk, drag to look around, pinch to zoom. No more camera buttons or joystick. Sound and photos are in the Me app. The minimap now shows on older iPhones too.'],
   ['📄 Statement of Result', 'Every semester ends with a result slip: matric number, CGPA, net worth, carryovers and your dream. Save it or share it to WhatsApp, X or TikTok. Find it any time in the Me app.'],
@@ -1796,11 +1926,14 @@ function loop() {
   for (const n of npcs) updateNpc(n, dt, player, camera);
   const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.08;
   for (const r of world.rings) r.scale.setScalar(pulse);
+  if (mapMode) { youPin.position.set(player.position.x, 9, player.position.z); youPin.scale.copy(youPin.userData.base ??= youPin.scale.clone()).multiplyScalar(clamp(cam.dist / 110, 0.8, 2.2)); }
   for (const l of world.labels) {
     const d = camera.position.distanceTo(l.position);
-    l.scale.copy(l.userData.base).multiplyScalar(clamp(d / 45, 0.3, 1) * (cam.aerial ? 0.6 : 1));
+    l.scale.copy(l.userData.base).multiplyScalar(mapMode ? clamp(d / 150, 0.55, 1.5) : clamp(d / 45, 0.3, 1) * (cam.aerial ? 0.6 : 1));
+    l.visible = !mapMode || mapNames;
   }
   updateLighting(state ? state.minutes / 60 : 9.5);
+  if (mapMode) { scene.fog.near = 400; scene.fog.far = 900; } // a crisp overview, no haze
   updateCamera();
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
