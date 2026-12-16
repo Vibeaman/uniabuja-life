@@ -7,6 +7,9 @@ import * as audio from './audio.js';
 import { talkActions, lineFor, markDone, seededName } from './talk.js';
 import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
 import { placeLines } from './place-lines.js';
+import { npcLook } from './campus-npcs.js';
+import { ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
+import { dropCard, albumOf, ladderOf } from './collect.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
 import { buildWorld, makeLabel, makeKeke } from './world.js';
 import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js';
@@ -15,13 +18,13 @@ import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
 import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, lookFor } from './wardrobe.js';
-import { drawAvatarPreview } from './preview.js';
+import { drawAvatarPreview, portraitURL } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
 import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, rideQuote, RIDE_MODES, carName, CAR, feesPaid, feesBlocked, campusKekeQuote, tripMins, WALK_SPEED, KEKE_SPEED } from './economy.js';
 import { TRAITS, DREAMS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
-import { socialActions, addRel, relList } from './social.js';
+import { socialActions, addRel, relList, friendsCount } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
 import { MAMA, mamaStatus, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
 import { ROLES } from './talk.js';
@@ -693,6 +696,7 @@ function chat(n) {
     const off = hairOffence(state.appearance, state.gender), lines = ROLES.mamagate.lines;
     toast(`Mama Gate: "${off ? `Is that ${off} I am seeing? Hmm. ` : ''}${lines[Math.floor(Math.random() * lines.length)]}"`);
     const up = addRel(state, MAMA.name, 3, MAMA.title);
+    drop('mamagate');
     state.social = clamp(state.social + 3, 0, 100);
     if (up) toast(up + ' She might let you pass one day.', 'good');
     renderHud(); save();
@@ -797,6 +801,7 @@ function openPanel(L) {
     document.body.classList.add('inside'); $('panel').classList.add('interior-mode');
     $('panel-interior').innerHTML = '<p class="interior-loading">Opening the door…</p>';
     audio.sfx.door(); audio.ambience(audio.BED_FOR[type]);
+    if (!home) drop(type === 'lodge' ? null : type);
     loadInteriors().then(({ mountInterior }) => {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
       interior = mountInterior($('panel-interior'), type, {
@@ -805,9 +810,11 @@ function openPanel(L) {
         env: () => ({ minutes: state.minutes, power: powerOn(state) }),
         onStation: (s) => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
         onActions: () => { $('panel').classList.toggle('show-actions'); },
+        onEvent: (ev) => { if (ev.type === 'goal') drop('goal', { sure: true }); },
         onTalk: (npc) => {
           if (!panelOpen || busy) return;
           const line = lineFor(npc.role);
+          drop(npc.role);
           interior?.say(npc.id, line);
           station = { label: `${npc.name} · ${npc.title}`, pattern: '(?!)', npcId: npc.id, extra: [...talkActions(npc, line), ...socialActions(state, npc)] };
           renderPanel(true); $('panel-actions').scrollTop = 0;
@@ -1116,6 +1123,7 @@ async function rideKeke(dest, mode = 'keke') {
   if (A) {
     state.away = A.id;
     openArea(A.id);
+    drop(A.id, { rnd: Math.random() * 0.5 });
   } else {
     // Coming in from town: Mama Gate inspects everyone at the Main Gate. Buses stop at the gate.
     const into = mode === 'bus' && from ? locById('gate') : L;
@@ -1161,12 +1169,14 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v17';
+const NEWS_VERSION = 'v18';
 const WHATS_NEW = [
-  ['⚽ Buildings come alive', 'Walk into the Sports Complex: a live five-a-side (red vs white) with real goals, joggers on the track and fans cheering in the stands.'],
-  ['🍛 People doing things', 'Students eat, queue for food, read, write notes, chat and scroll their phones. Lecturers pace and point at the board. Cooks stir the pot.'],
-  ['🧍 Better-looking people', 'Smaller heads and longer bodies, so everyone looks more natural.'],
-  ['💬 What is going on', 'The place card and the building note now change every few seconds to tell you what is going on inside.'],
+  ['📱 A brand-new phone', 'Glossy 3D app icons, an Abuja skyline with Zuma Rock, and your favourite apps right under the clock. Red dots show unread chats and new cards.'],
+  ['💬 Chats', 'Your family, course rep and friends message you through the day. See where they are right now, reply, and tap “Go there” to meet them.'],
+  ['📸 UniGram & Campus Gist', 'Post photos of where you are and watch the likes roll in. Gist is now like X: For you, Trending, Saved, likes and your own posts.'],
+  ['👛 Wallet documents', 'OPay now holds your Student ID, admission letter, hostel allocation and more. Missing ones show how to get them. Tap 👁 to hide your balance.'],
+  ['🪜 Campus Ladder', 'Climb from Fresher to Graduate on a winding road, one rung at a time.'],
+  ['🃏 Campus Album', '29 collectible cards drop as you play: buildings, people and campus moments. Finish a set for cash.'],
 ];
 const APPS = [['missions', 'Missions', '#ef4444'], ['stories', 'Stories', '#f59e0b'], ['map', 'Map', '#22c55e'], ['timetable', 'Timetable', '#3b82f6'], ['keke', 'Rides', '#facc15'], ['chow', 'Chow', '#f43f5e'], ['hustle', 'Hustle', '#84cc16'], ['bank', 'Bank', '#0ea5e9'], ['wallet', 'Wallet', '#a855f7'], ['gist', 'Gist', '#ec4899'], ['portal', 'Portal', '#6366f1'], ['messages', 'Messages', '#f97316'], ['online', 'Online', '#14b8a6'], ['wrapped', 'Wrapped', '#d946ef'], ['news', "What's new", '#0d9488']];
 const APP_ICONS = { room: '🛏️', wardrobe: '👕', missions: '🎯', stories: '📖', map: '🗺️', timetable: '🗓️', keke: '🛺', chow: '🍲', hustle: '💼', bank: '🏦', wallet: '👛', gist: '💬', portal: '🎓', messages: '✉️', online: '🌐', wrapped: '🎁', news: '✨', style: '💇' };
@@ -1177,8 +1187,11 @@ for (const [id, , , icon] of LIFE_APPS) APP_ICONS[id] = icon;
 APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
 APPS.unshift(['room', 'My Room', '#f59e0b']);
+APPS.push(['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e']);
+// The first page shows the apps you use most, under the clock. The rest follow on the next pages.
+const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'map', 'ladder', 'album'];
 let avatarRotation = 0, wardrobeTab = 'clothes';
-const APPS_PER_PAGE = 16, NEW_APPS = ['whatsapp', 'wallet', 'me', 'gist'];
+const APPS_PER_PAGE = 16, NEW_APPS = ['unigram', 'ladder', 'album', 'chats'];
 let phonePage = 0;
 // Phone home: keep the page you were on, light up the dots as you swipe, search apps as you type.
 function wirePhoneHome() {
@@ -1194,7 +1207,7 @@ function wirePhoneHome() {
     const v = q.value.trim().toLowerCase();
     res.hidden = !v;
     if (!v) return res.replaceChildren();
-    const hits = [...pages.querySelectorAll('.ph-apps .ph-app')].filter((b) => b.dataset.name.includes(v));
+    const hits = [...pages.querySelectorAll('.ph-apps .ph-app, .ph-favs .ph-app')].filter((b) => b.dataset.name.includes(v));
     res.innerHTML = hits.length ? `<div class="ph-grid">${hits.map((b) => b.outerHTML).join('')}</div>` : '<p class="ph-sub">No app with that name.</p>';
   };
 }
@@ -1218,11 +1231,12 @@ function openPhone(app = 'home') {
   setDock(app === 'room' ? 'home' : app === 'map' ? 'map' : 'phone');
   keys.clear(); joy.x = joy.y = 0; stick.style.transform = '';
   $('phone').classList.remove('hidden');
+  document.body.classList.add('phone-open');
   $('phone').classList.toggle('app-home', app === 'home');
   renderPhone();
   $('phone-screen').scrollTop = 0;
 }
-function closePhone() { lastMapKey = ''; phoneApp = null; $('phone').classList.add('hidden'); setDock(panelOpen && hasInterior(panelLoc) ? 'home' : 'map'); }
+function closePhone() { lastMapKey = ''; phoneApp = null; $('phone').classList.add('hidden'); document.body.classList.remove('phone-open'); setDock(panelOpen && hasInterior(panelLoc) ? 'home' : 'map'); }
 function renderPhone() {
   $('phone').classList.toggle('app-home', phoneApp === 'home');
   const scr = $('phone-screen');
@@ -1236,17 +1250,19 @@ function renderPhone() {
     const place = state.away ? AREAS.find((x) => x.id === state.away)?.name : 'UniAbuja';
     const sem = semesterOf(state.day);
     const seen = state.appsSeen || [];
-    const icon = ([id, n, c]) => `<button class="ph-app" data-app="${id}" data-name="${esc(n.toLowerCase())}"><i aria-hidden="true" style="--app-color:${c}">${APP_ICONS[id]}</i>${NEW_APPS.includes(id) && !seen.includes(id) && !(id === 'whatsapp' && state.chatUnread) ? '<em class="ph-new">NEW</em>' : ''}<span>${esc(n)}</span>${id === 'whatsapp' && state.chatUnread ? `<b class="ph-badge">${Math.min(99, state.chatUnread)}</b>` : ''}</button>`;
+    const badge = { whatsapp: state.chatUnread || 0, chats: unreadChats(state), album: albumOf(state).last && state.albumSeen !== albumOf(state).last ? 1 : 0 };
+    const icon = ([id, n, c]) => `<button class="ph-app" data-app="${id}" data-name="${esc(n.toLowerCase())}"><i aria-hidden="true" style="--app-color:${c}"><img src="${iconSrc(id)}" alt="" draggable="false" onerror="this.replaceWith(document.createTextNode('${APP_ICONS[id] || '📱'}'))"></i>${NEW_APPS.includes(id) && !seen.includes(id) && !badge[id] ? '<em class="ph-new">NEW</em>' : ''}<span>${esc(n)}</span>${badge[id] ? `<b class="ph-badge">${Math.min(99, badge[id])}</b>` : ''}</button>`;
+    const favs = FAV_APPS.map((id) => APPS.find((a) => a[0] === id)).filter(Boolean), rest = APPS.filter((a) => !FAV_APPS.includes(a[0]));
     const pages = [];
-    for (let i = 0; i < APPS.length; i += APPS_PER_PAGE) pages.push(APPS.slice(i, i + APPS_PER_PAGE));
+    for (let i = 0; i < rest.length; i += APPS_PER_PAGE) pages.push(rest.slice(i, i + APPS_PER_PAGE));
     h = `<div class="ph-pages" id="ph-pages">` +
       `<section class="ph-page ph-lock" aria-label="Home"><div class="ph-status"><span>UniNet 4G</span><span class="ph-battery ${bat <= 15 ? 'low' : ''}" aria-label="Phone battery ${bat}%"><i style="width:${bat}%"></i></span><span>${bat}%</span></div>` +
       `<div class="ph-clock">${fmtTime(state.minutes)}</div><div class="ph-date">${DAY_NAMES[(state.day - 1) % 7]} · Day ${state.day} · ${esc(place)}</div>` +
-      `<div class="ph-pills"><span>${hour >= 6 && hour < 19 ? '☀️ Day mode' : '🌙 Night mode'}</span><span>${light ? '💡 Light dey' : '🕯️ No light'}</span><button data-app="news">✨ What's new</button></div>` +
+      `<div class="ph-pills"><span>${hour >= 6 && hour < 19 ? '☀️ Day mode' : '🌙 Night mode'}</span><span>${light ? '💡 Light dey' : '🕯️ No light'}</span><button data-app="news" class="${state.newsSeen === NEWS_VERSION ? '' : 'has-new'}">✨ What's new</button></div>` +
       `<label class="ph-search"><span aria-hidden="true">🔍</span><input id="ph-search" type="search" placeholder="Search apps" autocomplete="off" aria-label="Search apps"></label><div class="ph-results" id="ph-results" hidden></div>` +
-      (state.newsSeen === NEWS_VERSION ? '' : `<div class="ph-news"><span>✨ New in UniAbuja Life</span><button data-app="news">See what's new</button><button class="ph-x" data-news-dismiss="1" aria-label="Dismiss">✕</button></div>`) +
+
       `<button class="ph-wrap" data-app="wrapped"><small>SEMESTER ${sem} WRAPPED</small><b>${state.day % 28 === 0 || state.day > sem * 28 - 3 ? 'Your semester is almost done.' : 'See your semester so far.'}</b><span>Open my Wrapped ›</span></button>` +
-      `<p class="ph-swipe" aria-hidden="true">Swipe for your apps ›</p></section>` +
+      `<div class="ph-grid ph-favs">${favs.map(icon).join('')}</div><p class="ph-swipe" aria-hidden="true">Swipe for more apps ›</p></section>` +
       pages.map((pg, i) => `<section class="ph-page ph-apps" aria-label="Apps, page ${i + 1}"><div class="ph-grid">${pg.map(icon).join('')}</div></section>`).join('') +
       `</div><div class="ph-dots" role="tablist" aria-label="Phone pages">${[0, ...pages.map((_, i) => i + 1)].map((i) => `<button role="tab" data-page="${i}" aria-label="${i ? `Apps page ${i}` : 'Home'}" ${i === phonePage ? 'aria-selected="true" class="on"' : ''}></button>`).join('')}</div>`;
   } else if (phoneApp === 'wrapped') {
@@ -1342,8 +1358,11 @@ function renderPhone() {
       (rideMode === 'car' && state.car ? `<p class="ph-sub">You drive ${esc(carName(state))}.</p>` : '') +
       dests.map((d) => { const q = tripQuote(d.id, rideMode); return `<button class="ph-row ph-btn" data-ride="${d.id}" data-mode="${rideMode}" ${q.ok ? '' : 'disabled'}><span>${esc(d.name)}<small>${q.ok ? `${q.mins} min${q.fuel ? ' · fuel' : ''}` : esc(q.reason)}</small></span><b>${q.ok ? fmtMoney(q.fare) : '—'}</b></button>`; }).join('') +
       '<p class="ph-sub">Prices and times are game estimates.</p>';
-  } else if (phoneApp === 'wallet' || phoneApp === 'whatsapp') {
-    if (phoneApp === 'whatsapp') state.chatUnread = 0;
+  } else if (phoneApp === 'wallet') {
+    const R = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
+    h = head('OPay') + walletTop(state, { residenceName: R?.name || `${A?.name || ''} lodge`, isHostel: R?.actions === 'hostel', matric: matricNo(state) }) + campusApp('wallet', state, head);
+  } else if (phoneApp === 'whatsapp') {
+    state.chatUnread = 0;
     h = campusApp(phoneApp, state, head);
   } else if (phoneApp === 'wallet-old') {
     h = head('Wallet') + `<div class="ph-bal">${fmtMoney(state.money)}<small>${backgroundOf(state).allowance ? `${esc(backgroundOf(state).from)}: +${fmtMoney(backgroundOf(state).allowance)} every 7 days` : 'No allowance. Hustle, jobs, businesses and NELFUND upkeep.'}</small></div>` +
@@ -1393,7 +1412,15 @@ function renderPhone() {
       `<div class="ph-chips">${[['dep:1000', 'Save ₦1k'], ['dep:5000', 'Save ₦5k'], ['wd:1000', 'Withdraw ₦1k'], ['wd:all', 'Withdraw all']].map(([k, n]) => `<button data-bank="${k}">${n}</button>`).join('')}</div>` +
       '<button class="ph-row ph-btn" data-bank="ask"><span>Ask home for money<small>Once every 3 days. No promises.</small></span><b>›</b></button>';
   } else if (phoneApp === 'gist') {
-    h = head('Campus Gist') + gistHeader(state) + gistFeed(state).map(([u, t, hot, likes]) => `<div class="ph-post ${hot ? 'hot' : ''}"><b>${u}</b><p>${esc(t)}</p><small>${likes} likes</small></div>`).join('');
+    h = gistApp(state, head, gistFeed(state), gistHeader(state).replace(/<h3 class="ph-section">Latest gist<\/h3>$/, ''), state.name, powerOn(state));
+  } else if (phoneApp === 'chats') {
+    h = chatsApp(state, head);
+  } else if (phoneApp === 'unigram') {
+    h = gramApp(state, head, state.name, powerOn(state));
+  } else if (phoneApp === 'album') {
+    h = albumApp(state, head);
+  } else if (phoneApp === 'ladder') {
+    h = ladderApp(state, head, state.name);
   } else if (phoneApp === 'portal') {
     const g = gpa(state), res = (locById(state.residence) || AREAS.find((A) => A.id === state.residence))?.name || '';
     h = head('Student Portal') + `<div class="ph-card"><b>${esc(state.name)}</b><small>${matricNo(state)}</small><small>${esc(state.dept)} · ${fac} · ${levelOf(state.day)} Level</small><small>Residence: ${esc(res)}</small></div>` +
@@ -1414,6 +1441,9 @@ function renderPhone() {
   }
   scr.innerHTML = h;
   if (phoneApp === 'home') wirePhoneHome();
+  fillPortraits(scr);
+  if (phoneApp === 'wallet' && $('doc-photo')) drawAvatarPreview($('doc-photo'), state.appearance, 0, 'id', { h: 92, bg: 0xdbeafe });
+  if (phoneApp === 'ladder') { const here = scr.querySelector('.ld-node.here'); if (here && renderedPhoneKey !== 'ladder') setTimeout(() => here.scrollIntoView({ block: 'center' }), 30); }
   const renderKey = phoneApp + (phoneApp === 'map' ? ':' + mapTab : '');
   if (renderKey !== renderedPhoneKey) scr.scrollTop = 0;
   renderedPhoneKey = renderKey;
@@ -1423,8 +1453,47 @@ function renderPhone() {
   if (phoneApp === 'map' && mapTab === 'campus') $('map-destinations').innerHTML = world.locations.map(L => `<button class="ph-row ph-btn" data-walk="${L.id}"><span>Go to ${esc(L.name)}<small>Walk or take a keke</small></span><b>›</b></button>`).join('');
 }
 // Every game event feeds the daily hustles, the wants, and a few feelings.
+// Face photos in the phone: rendered once per person and cached.
+function fillPortraits(root) {
+  for (const img of root.querySelectorAll('img[data-portrait]')) {
+    const n = img.dataset.portrait, me = n === state.name;
+    const url = me ? portraitURL(`me:${JSON.stringify(state.appearance)}`, state.appearance) : portraitURL(n, npcLook(genderFor(n), lookSeed(n)));
+    if (url) img.src = url; else img.replaceWith(Object.assign(document.createElement('span'), { className: img.className + ' pinit', textContent: n[0] || '?' }));
+  }
+}
+// UniGram: snap the current view, shrink it, and post it.
+function snapScene() { if (interior) return interior.snapshot(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.92); }
+function postToGram() {
+  closePhone();
+  setTimeout(() => {
+    const shot = snapScene(); if (!shot) return toast('Could not take a photo here.', 'bad');
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'), w = 480, h = Math.round(w * Math.min(1.25, img.height / img.width)); c.width = w; c.height = h;
+      const g = c.getContext('2d'), sh = img.width * (h / w); g.drawImage(img, 0, (img.height - sh) / 2, img.width, sh, 0, 0, w, h);
+      const place = (panelOpen && panelLoc?.name) || AREAS.find((A) => A.id === state.away)?.name || 'UniAbuja';
+      const r = addGramPost(state, c.toDataURL('image/jpeg', 0.72), place);
+      toast(r.msg, r.ok ? 'good' : 'bad'); renderHud(); save();
+      if (r.ok) { audio.sfx.waPop?.(); setTimeout(() => openPhone('unigram'), 700); }
+    };
+    img.src = shot;
+  }, 350);
+}
+// Album cards drop as you play. Shows a toast for a new card.
+function drop(id, opts) {
+  if (!state) return;
+  const r = dropCard(state, id, opts); if (!r) return;
+  if (r.reward) logTx(`Album set complete`, r.reward);
+  if (r.isNew) { notify(r.msg, 'good'); audio.sfx.coin?.(); if (phoneApp === 'home') renderPhone(); save(); }
+}
 function trackAll(e) {
   if (!state) return;
+  if (e.type === 'action' && (e.lecture || /lecture/i.test(e.label || ''))) drop('first-lecture', { sure: true });
+  if (e.type === 'action' && /rag day|matric|old school|faculty week|party|jam|club/i.test(e.label || '')) drop('owambe', { sure: true });
+  if (e.type === 'ride') drop('first-keke', { sure: true });
+  if (friendsCount(state) >= 1) drop('first-friend', { sure: true });
+  if (feesPaid(state)) drop('fees-paid', { sure: true });
+  if ((state.grades || []).some((g) => /^A/.test(g.grade || ''))) drop('a-grade', { sure: true });
   if (e.type === 'action') {
     if (e.here === 'cafeteria' && (e.fx?.hunger || 0) > 0 && (e.cost || 0) > 0) addFeeling(state, 'fresh-food', '🍛', 'Fresh food', 'Hot jollof straight from the pot.', 4, 3);
     if (/rag day|matric|old school|faculty week|party|jam|club/i.test(e.label || '')) addFeeling(state, 'vibes', '🎉', 'Owambe vibes', 'That was a proper enjoyment.', 6, 5);
@@ -1732,7 +1801,18 @@ $('phone-screen').addEventListener('click', (e) => {
   const cr = campusClick(b, state);
   if (cr && b.dataset.gear && cr.kind === 'good') setTimeout(() => trackAll({ type: 'buy', id: b.dataset.gear }), 0);
   if (cr) { renderHud(); renderPhone(); renderPanel(true); save(); if (cr.msg) toast(cr.msg, cr.kind === 'quiet' ? undefined : cr.kind); if (cr.kind === 'good' && !cr.msg?.includes('already')) audio.sfx.coin?.(); return; }
-  if (b.dataset.app) { phoneApp = b.dataset.app; renderPhone(); }
+  const sr = chatsClick(b, state, (where) => (where === 'faculty' ? state.faculty : world.locations.find((L) => L.actions === where)?.id)) || gramClick(b, state) || gistClick(b, state) || walletClick(b, state) || albumClick(b);
+  if (sr) {
+    if (sr.rel) { const m = addRel(state, sr.rel, 2); if (m) notify(m, 'good'); }
+    if (sr.social) state.social = clamp((state.social ?? 60) + sr.social, 0, 100);
+    if (sr.gramPost) return postToGram();
+    renderPhone(); save();
+    if (sr.scrollTo) $('phone-screen').querySelector(sr.scrollTo)?.scrollIntoView({ behavior: 'smooth' });
+    if (sr.msg) toast(sr.msg, sr.kind === 'quiet' ? undefined : sr.kind);
+    if (sr.rel || sr.msg) trackAll({ type: 'chat' });
+    return;
+  }
+  if (b.dataset.app) { if (b.dataset.app === 'chats') resetChat(); phoneApp = b.dataset.app; renderPhone(); }
   else if (b.dataset.newsDismiss) { state.newsSeen = NEWS_VERSION; renderPhone(); }
   else if (b.dataset.wrapped) showWrapped(wrapped(state, Number(b.dataset.wrapped)), state.name);
   else if (b.dataset.roomTab) { roomCategory = b.dataset.roomTab; renderPhone(); }
@@ -2000,7 +2080,7 @@ function coachTick() {
 
 // Photo mode and clean screen.
 const screenTools = setupScreenTools({
-  snapshot: () => { if (interior) return interior.snapshot(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.92); },
+  snapshot: () => snapScene(),
   caption: () => `${state.name} · Day ${state.day}, ${fmtTime(state.minutes)} · ${panelOpen && panelLoc ? panelLoc.name : 'UniAbuja campus'}`,
 });
 
@@ -2247,7 +2327,7 @@ function loop() {
     if (lastPower !== null && power !== lastPower) {
       const night = state.minutes >= 20 * 60 || state.minutes < 6 * 60;
       if (power) { audio.sfx.nepaBack(); toast('UP NEPA! 💡 Light don come back!', 'good'); }
-      else { audio.sfx.nepaOut(); toast(night ? 'NEPA has taken light! 🔦 Phone torch on. Charge your lamp next time.' : 'NEPA took light! No power for a few hours.', 'warn'); }
+      else { audio.sfx.nepaOut(); drop('blackout', { sure: true }); toast(night ? 'NEPA has taken light! 🔦 Phone torch on. Charge your lamp next time.' : 'NEPA took light! No power for a few hours.', 'warn'); }
     }
     lastPower = power;
     applyRewards(ensureDay(state));

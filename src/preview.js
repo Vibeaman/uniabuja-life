@@ -34,3 +34,29 @@ export function drawAvatarPreview(container, appearance, rotation = 0, focus = '
   avatarCamera.updateProjectionMatrix();
   renderPreview(container, avatarScene, avatarCamera, opts);
 }
+
+// Face photos for chats, posts and the ladder: rendered once per person, then cached as images.
+let pRenderer, pScene, pChar, pCam;
+const portraits = new Map();
+export function portraitURL(key, appearance, size = 112) {
+  if (portraits.has(key)) return portraits.get(key);
+  try {
+    if (!pRenderer) {
+      pRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      pRenderer.setPixelRatio(1); pRenderer.setSize(size, size); pRenderer.setClearColor(0x000000, 0);
+      pScene = new THREE.Scene();
+      pScene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 2.6));
+      const l = new THREE.DirectionalLight(0xffffff, 2.2); l.position.set(2, 3, 5); pScene.add(l);
+      pChar = makeCharacter(); pScene.add(pChar);
+      pCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+    }
+    applyCharacterAppearance(pChar, appearance);
+    const h = pChar.userData.body?.rig.scale.y || 1;
+    pCam.position.set(0.12, 1.88 * h, 1.75); pCam.lookAt(0, 1.8 * h, 0);
+    pRenderer.render(pScene, pCam);
+    const url = pRenderer.domElement.toDataURL('image/png');
+    portraits.set(key, url);
+    return url;
+  } catch { return ''; }
+}
+export const forgetPortrait = (key) => portraits.delete(key);

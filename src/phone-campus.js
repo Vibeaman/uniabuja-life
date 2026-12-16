@@ -24,8 +24,9 @@ export const CAMPUS_APPS = [['whatsapp', 'Class Group', '#25d366', '💬'], ['wa
 function opay(s, head) {
   const days = dailyTotals(s, 7), max = Math.max(1, ...days.map((d) => d.spent)), today = days[days.length - 1] || { spent: 0, got: 0 };
   const bg = backgroundOf(s);
-  let h = head('OPay') + `<div class="op-card"><small>Wallet balance</small><b>${fmtMoney(s.money)}</b><span>Today: −${fmtMoney(today.spent)} spent · +${fmtMoney(today.got)} received</span>` +
-    `<span>${bg.allowance ? `${esc(bg.from)} sends ${fmtMoney(bg.allowance)} every 7 days` : 'No family allowance. Hustle, jobs, businesses and NELFUND upkeep.'}</span></div>`;
+  // The balance card and documents come from walletTop (phone-social.js); this is the rest.
+  let h = `<p class="ph-sub op-today">Today: −${fmtMoney(today.spent)} spent · +${fmtMoney(today.got)} received. ${bg.allowance ? `${esc(bg.from)} sends ${fmtMoney(bg.allowance)} every 7 days.` : 'No family allowance. Hustle, jobs, businesses and NELFUND upkeep.'}</p>`;
+  void head;
   if ((s.money || 0) < BROKE) {
     const who = SOS_FROM[s.background] || 'your family', amt = SOS_AMOUNT[s.background] || 2000;
     h += canCallHome(s)
@@ -41,7 +42,7 @@ function opay(s, head) {
     if (s.rent) h += `<button class="ph-row ph-btn" data-bill="rent" ${s.rent.paid || s.money < s.rent.amount ? 'disabled' : ''}><span>🏠 Lodge rent · session ${s.rent.session}<small>${s.rent.paid ? `Paid${s.rent.by ? ' by your parents' : ''}` : rentLocked(s) ? 'Overdue: you are locked out!' : `Due by Day ${s.rent.due}`}</small></span><b>${s.rent.paid ? '✓' : fmtMoney(s.rent.amount)}</b></button>`;
     if (s.nepaBill) h += `<button class="ph-row ph-btn" data-bill="nepa" ${s.nepaBill.paid || s.money < s.nepaBill.amount ? 'disabled' : ''}><span>💡 NEPA electricity bill<small>${s.nepaBill.paid ? 'Paid' : nepaCutOff(s) ? 'Disconnected! Pay to get light back' : `Due by Day ${s.nepaBill.due}`}</small></span><b>${s.nepaBill.paid ? '✓' : fmtMoney(s.nepaBill.amount)}</b></button>`;
   }
-  h += sec('Alerts') + `<div class="ph-tabs">${[['all', 'All'], ['in', 'Credits'], ['out', 'Debits']].map(([k, n]) => `<button data-opay-tab="${k}" class="${opayTab === k ? 'on' : ''}" aria-pressed="${opayTab === k}">${n}</button>`).join('')}</div>`;
+  h += `<h3 class="ph-section" id="op-history">Alerts</h3>` + `<div class="ph-tabs">${[['all', 'All'], ['in', 'Credits'], ['out', 'Debits']].map(([k, n]) => `<button data-opay-tab="${k}" class="${opayTab === k ? 'on' : ''}" aria-pressed="${opayTab === k}">${n}</button>`).join('')}</div>`;
   const list = (s.tx || []).filter((t) => (opayTab === 'in' ? t.amt > 0 : opayTab === 'out' ? t.amt < 0 : true)).slice(0, 40);
   h += list.length ? list.map((t) => `<div class="op-alert ${t.amt > 0 ? 'in' : 'out'}"><i aria-hidden="true">${t.amt > 0 ? '↓' : '↑'}</i><span><b>${t.amt > 0 ? 'Credit alert' : 'Debit alert'}</b><small>${esc(t.label)} · ${t.t}</small></span><em>${t.amt > 0 ? '+' : '−'}${fmtMoney(Math.abs(t.amt))}</em></div>`).join('') : '<p class="ph-sub">No transactions yet.</p>';
   return h;

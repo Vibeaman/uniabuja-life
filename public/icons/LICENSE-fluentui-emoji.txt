@@ -1,0 +1,4 @@
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+(Microsoft Fluent UI Emoji, MIT License, https://github.com/microsoft/fluentui-emoji)
