@@ -188,7 +188,7 @@ function addField(scene, L, out) {
   out.boxes.push({ minX: x - w / 2, maxX: x + w / 2, minZ: sz - 2.5, maxZ: sz + 0.4 });
 }
 
-function makeKeke() {
+export function makeKeke() {
   const g = new THREE.Group();
   g.add(mesh(new THREE.BoxGeometry(1.3, 1.1, 2.2), std(0xfacc15), 0, 0.9, 0));
   g.add(mesh(new THREE.BoxGeometry(1.4, 0.12, 2.1), std(0x111111), 0, 2.05, 0));

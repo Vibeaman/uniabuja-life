@@ -7,7 +7,7 @@ import * as audio from './audio.js';
 import { talkActions, lineFor, markDone, seededName } from './talk.js';
 import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
-import { buildWorld, makeLabel } from './world.js';
+import { buildWorld, makeLabel, makeKeke } from './world.js';
 import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js';
 import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './minimap.js';
 import { updateLighting as paintSky } from './sky.js';
@@ -18,7 +18,7 @@ import { drawAvatarPreview } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
-import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, rideQuote, RIDE_MODES, carName, CAR } from './economy.js';
+import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, rideQuote, RIDE_MODES, carName, CAR, campusKekeQuote, tripMins, WALK_SPEED, KEKE_SPEED } from './economy.js';
 import { TRAITS, DREAMS, setTraits, setDream, careerById, checkDream } from './career.js';
 import { socialActions, addRel } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
@@ -298,9 +298,35 @@ function setDock(id) {
   for (const key of ['home', 'buy', 'map', 'phone']) { const b = $(`dock-${key}`); b.classList.toggle('selected', key === id); if (key === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
 }
 function stopTravel() {
+  if (riding) { player.remove(riding.mesh); riding = null; }
   travelRoute = []; travelLoc = null; routeLine.visible = destinationRing.visible = false; $('travel').classList.add('hidden');
 }
-function walkTo(destination, L = null) {
+// ---------- Getting around campus: walk or take a campus keke (no okada inside school) ----------
+let riding = null;
+function routeLength(from, to) {
+  const r = navigator.route(from, to); if (!r) return null;
+  let d = 0, prev = from; for (const p of r) { d += Math.hypot(p.x - prev.x, p.z - prev.z); prev = p; }
+  return d;
+}
+function chooseTrip(L) {
+  if (!state || busy) return;
+  if (state.away) return toast('Take a keke back to campus first.', 'warn');
+  closePhone();
+  const metres = routeLength(player.position, L.doorPoint);
+  if (metres === null) return walkTo(L.doorPoint, L);
+  if (metres < 8) return walkTo(L.doorPoint, L);
+  const q = campusKekeQuote(state, metres);
+  showDialog({
+    title: `Go to ${L.name}`, sub: `About ${Math.round(metres)} m away`, accent: '#0b5a35',
+    line: q.ok ? (q.scarce ? 'Fuel scarcity: keke drivers have added to their fare.' : 'Walk, or flag down a campus keke. No okada inside school.') : 'Walk there, or flag down a campus keke. No okada inside school.',
+    closeLabel: 'Cancel', closeSmall: 'Stay here',
+    options: [
+      { label: '🚶 Walk', small: `Free · about ${tripMins(metres, WALK_SPEED)} min`, run: () => { walkTo(L.doorPoint, L); return {}; } },
+      { label: `🛺 Keke${q.fare ? ` · ₦${q.fare}` : ''}`, small: q.ok ? `About ${q.mins} min` : q.reason, disabled: !q.ok, run: () => { walkTo(L.doorPoint, L, { keke: q.fare }); return {}; } },
+    ],
+  });
+}
+function walkTo(destination, L = null, { keke = 0 } = {}) {
   if (!state || busy) return;
   if (!autoWalking) pauseAuto();
   if (state.away) return toast('Take a keke back to campus first.', 'warn');
@@ -324,6 +350,12 @@ function walkTo(destination, L = null) {
   routeLine.geometry.dispose(); routeLine.geometry = new THREE.BufferGeometry().setFromPoints([player.position, ...route].map(p => new THREE.Vector3(p.x, 0.12, p.z)));
   routeLine.visible = destinationRing.visible = true; destinationRing.position.set(destination.x, 0.15, destination.z);
   $('travel-status').textContent = L ? `Walking to ${L.name}` : 'Walking to tapped spot'; $('travel').classList.remove('hidden');
+  if (keke && L) {
+    state.money -= keke; logTx(`Campus keke to ${L.name}`, -keke, 'transport');
+    riding = { mesh: makeKeke() }; player.add(riding.mesh);
+    audio.sfx.spend(); renderHud(); save();
+    $('travel-status').textContent = `🛺 Keke to ${L.name}`;
+  }
   closePhone(); guideTo(L);
 }
 
@@ -407,7 +439,7 @@ function updatePlayer(dt) {
   if (len > 1) { ix /= len; iy /= len; }
   isRunning = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92;
   if (exhausted) isRunning = false;
-  const speed = exhausted ? 3 : isRunning ? 8.5 : 4.5;
+  const speed = riding ? KEKE_SPEED : exhausted ? 3 : isRunning ? 8.5 : 4.5;
   // Low energy: shoulders drop and the head hangs.
   const up = player.userData.parts?.upperG; if (up) up.rotation.x += ((exhausted ? 0.32 : 0) - up.rotation.x) * 0.1;
   if (len > 0.05) { pauseAuto(); if (travelRoute.length) { stopTravel(); guideTo(null); } }
@@ -441,9 +473,12 @@ function updatePlayer(dt) {
     resolve(p);
     player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(mx, mz), 0.2);
     const prevStep = Math.floor(walkPhase / Math.PI);
-    walkPhase += dt * speed * 2.2;
-    if (Math.floor(walkPhase / Math.PI) !== prevStep) audio.sfx.step('soft');
-    animateWalk(player, walkPhase, Math.min(1, mag));
+    if (riding) { animateWalk(player, walkPhase, 0); riding.mesh.position.y = Math.sin(performance.now() / 60) * 0.02; }
+    else {
+      walkPhase += dt * speed * 2.2;
+      if (Math.floor(walkPhase / Math.PI) !== prevStep) audio.sfx.step('soft');
+      animateWalk(player, walkPhase, Math.min(1, mag));
+    }
   } else animateWalk(player, walkPhase, 0);
 }
 
@@ -791,7 +826,7 @@ function arriveOnCampus(L) {
 
 // A dialogue box for campus characters and events: a portrait, what they say, and choices.
 // Each option's run() returns { msg, kind, mins } and may keep the box open with keep: true.
-function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose }) {
+function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose, closeLabel = 'Leave', closeSmall = 'Walk away' }) {
   document.getElementById('npc-dialog')?.remove();
   const el = document.createElement('div'); el.id = 'npc-dialog';
   const close = () => { el.remove(); renderHud(); renderPanel(true); save(); onClose?.(); };
@@ -800,7 +835,7 @@ function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a',
     el.innerHTML = `<div class="gate-card dlg-card" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="border-top-color:${accent}">
       <div class="gate-head">${appearance ? '<div id="dlg-photo" aria-hidden="true"></div>' : ''}<div><h2 id="dlg-title" style="color:${accent}">${esc(title)}</h2><p>${esc(sub || '')}</p></div></div>
       <blockquote class="gate-line ${kind}">${esc(said)}</blockquote>
-      <div class="gate-opts">${opts.map((o, i) => `<button data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.small || '')}</small></button>`).join('')}<button data-i="close">Leave<small>Walk away</small></button></div></div>`;
+      <div class="gate-opts">${opts.map((o, i) => `<button data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.small || '')}</small></button>`).join('')}<button data-i="close">${esc(closeLabel)}<small>${esc(closeSmall)}</small></button></div></div>`;
     if (appearance) drawAvatarPreview($('dlg-photo'), normaliseAppearance(appearance), 0.25, 'face', { h: 96, bg: 0xe0e7ff });
     el.querySelector('.gate-opts').onclick = (e) => {
       const b = e.target.closest('button[data-i]'); if (!b || b.disabled) return;
@@ -987,8 +1022,9 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v12';
+const NEWS_VERSION = 'v13';
 const WHATS_NEW = [
+  ['🛺 Campus keke', 'Pick a place on the map and choose: walk for free, or take a campus keke (₦100–₦200, about 2–3× faster, 6:30 AM to 9 PM). No okada inside school.'],
   ['📱 Cleaner phone screen', 'On phones: tap the ground to walk, drag to look around, pinch to zoom. No more camera buttons or joystick. Sound and photos are in the Me app. The minimap now shows on older iPhones too.'],
   ['📄 Statement of Result', 'Every semester ends with a result slip: matric number, CGPA, net worth, carryovers and your dream. Save it or share it to WhatsApp, X or TikTok. Find it any time in the Me app.'],
   ['🔦 NEPA at 9 PM', 'Most nights NEPA takes light at 9:00 PM with a heavy buzz. The screen goes dark except for your phone torch. A lamp or generator at home helps. "UP NEPA!" when it returns.'],
@@ -1246,7 +1282,7 @@ function renderPhone() {
   if (phoneApp === 'wardrobe' || phoneApp === 'style') drawAvatarPreview($('avatar-preview'), state.appearance, avatarRotation, phoneApp === 'style' ? 'face' : 'body');
   if (phoneApp === 'room') drawRoomPreview($('room-preview'), ensureRoom(state), roomAngle);
   if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(renderKey !== lastMapKey), lastMapKey = renderKey;
-  if (phoneApp === 'map' && mapTab === 'campus') $('map-destinations').innerHTML = world.locations.map(L => `<button class="ph-row ph-btn" data-walk="${L.id}"><span>Walk to ${esc(L.name)}</span><b>›</b></button>`).join('');
+  if (phoneApp === 'map' && mapTab === 'campus') $('map-destinations').innerHTML = world.locations.map(L => `<button class="ph-row ph-btn" data-walk="${L.id}"><span>Go to ${esc(L.name)}<small>Walk or take a keke</small></span><b>›</b></button>`).join('');
 }
 function applyRewards(list) {
   for (const r of list) { if (r.money) logTx(r.label, r.money); notify(r.msg, 'good'); }
@@ -1321,10 +1357,11 @@ function drawPhoneMap(fresh = false) {
     tapPoint.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
     raycaster.setFromCamera(tapPoint, mapCam);
     const hit = raycaster.intersectObjects(world.buildings, true)[0];
-    if (hit) { let o = hit.object; while (o && !o.userData.location) o = o.parent; if (o) return walkTo(o.userData.location.doorPoint, o.userData.location); }
+    if (hit) { let o = hit.object; while (o && !o.userData.location) o = o.parent; if (o) return chooseTrip(o.userData.location); }
     if (raycaster.ray.intersectPlane(groundPlane, groundHit)) {
       const L = world.locations.find((l) => Math.abs(groundHit.x - l.x) < l.w / 2 + 3 && Math.abs(groundHit.z - l.z) < l.d / 2 + 3);
-      walkTo(L ? L.doorPoint : { x: clamp(groundHit.x, -106, 106), z: clamp(groundHit.z, -106, 106) }, L);
+      if (L) return chooseTrip(L);
+      walkTo({ x: clamp(groundHit.x, -106, 106), z: clamp(groundHit.z, -106, 106) });
     }
   };
 }
@@ -1401,7 +1438,7 @@ $('phone-screen').addEventListener('click', (e) => {
   else if (b.dataset.chow) { closePhone(); doAction(chowAction(+b.dataset.chow)); }
   else if (b.dataset.gig) { closePhone(); doAction(GIGS.find((g) => g.id === b.dataset.gig)); }
   else if (b.dataset.bank) bank(b.dataset.bank);
-  else if (b.dataset.guide || b.dataset.walk) { const L = locById(b.dataset.guide || b.dataset.walk); if (L) walkTo(L.doorPoint, L); }
+  else if (b.dataset.guide || b.dataset.walk) { const L = locById(b.dataset.guide || b.dataset.walk); if (L) chooseTrip(L); }
   else if (b.dataset.story) {
     if (b.dataset.story === 'quit') { state.story = null; toast('Story abandoned.', 'warn'); }
     else { const S = storyById(b.dataset.story); state.story = { id: S.id, step: 0 }; toast(`Story started: ${S.title}. ${S.steps[0].hint}`, 'good'); }

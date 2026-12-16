@@ -244,3 +244,19 @@ export function netWorth(s) {
   const biz = ownedBiz(s).reduce((a, id) => a + bizById(id).price * SELL_BACK, 0);
   return Math.round((s.money || 0) + (s.savings || 0) + biz + (s.car === CAR.id ? CAR.price * 0.7 : 0));
 }
+
+// ---------- Campus keke (inside the school) ----------
+// Okada are banned inside UniAbuja, so on campus it is walk or keke. Kekes run 06:30–21:00;
+// a drop costs ₦100 for short hops, ₦150 across campus and ₦200 for the far ends (more in fuel scarcity).
+export const WALK_SPEED = 4.5, KEKE_SPEED = 11;
+export const tripMins = (metres, speed) => Math.max(1, Math.round((metres / speed) * 1.5));
+export function campusKekeQuote(s, metres) {
+  const h = (s.minutes || 0) / 60;
+  if (h < 6.5 || h >= 21) return { ok: false, reason: 'No kekes now (they run 6:30 AM – 9 PM)' };
+  if (metres < 45) return { ok: false, reason: 'Too close. Just walk.' };
+  let fare = metres < 110 ? 100 : metres < 200 ? 150 : 200;
+  const scarce = (s.fuelScarce || 0) >= (s.day || 1);
+  if (scarce) fare = Math.round((fare * 1.6) / 50) * 50;
+  if ((s.money || 0) < fare) return { ok: false, fare, reason: `You need ₦${fare}`, scarce };
+  return { ok: true, fare, mins: tripMins(metres, KEKE_SPEED), scarce };
+}
