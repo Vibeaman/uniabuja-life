@@ -491,7 +491,7 @@ PLANS.sports = {
     ],
     walls: [[-9, -2.5, 4, -2.5, [[-3, 1.6], [1.5, 1.6]], 0.9], [3, -2.5, 3, 6, [[-1.4, 1.6]], 0.9], [4, -2.5, 9, -2.5, [[6.5, 1.4]]], [4, -6, 4, -2.5]],
     items: [
-      ['goal', -8.5, 1.75, 90, 'football'], ['goal', 2.5, 1.75, 270, 'football'], ['ball', -3.0, 1.75, 0, 'football'],
+      ['goal', -8.5, 1.75, 90, 'football'], ['goal', 2.5, 1.75, 270, 'football'],
       ...[-7.5, -4.5, -1.5, 1.5].map((x) => ['cone', x, -4.25, 0, 'jog']),
       ['stands', 7.6, 1.75, 270, 'watch'], ['bench', 4.3, 4.8, 90], ['flag', 8.6, 5.6], ['water', 3.5, -2.0],
       ['locker', 4.4, -5.7], ['locker', 4.95, -5.7], ['locker', 5.5, -5.7], ['bench', 5.0, -4.3], ['wc', 7.15, -5.27, 0, 'toilet'], ['wc', 8.35, -5.27, 0, 'toilet'], ['basins', 8.7, -3.6, 270, 'toilet'],
@@ -502,8 +502,10 @@ PLANS.sports = {
       { id: 'watch', label: 'Stands', pattern: 'Watch', at: [6.0, 1.75] },
       { id: 'toilet', label: 'Changing room', pattern: 'toilet', at: [6.5, -3.3] },
     ],
-    people: [[-5.5, 2.5, 90, 'walk', 'student'], [-1.0, 0.8, 270, 'stand', 'student'], [-7.6, 1.75, 90, 'stand', 'student'], [0.5, 3.6, 270, 'walk', 'student'],
-      [-6.0, -4.9, 90, 'walk', 'student'], [7.6, 0.4, 270, 'sit', 'student'], [7.6, 2.6, 270, 'sit', 'student'], [4.8, 3.0, 270, 'stand', 'coach']],
+    // Goalkeepers and the coach; the match, joggers and fans come from interior-life.js.
+    people: [[-8.1, 1.75, 90, 'stand', 'student', 'idle', { top: 'jersey', topColor: 'green', bottom: 'shorts', bottomColor: 'black', full: 'none', bag: 'none', hat: 'none' }],
+      [2.1, 1.75, 270, 'stand', 'student', 'idle', { top: 'jersey', topColor: 'mustard', bottom: 'shorts', bottomColor: 'black', full: 'none', bag: 'none', hat: 'none' }],
+      [3.5, 4.6, 270, 'stand', 'coach'], [7.6, 0.4, 270, 'sit', 'student'], [7.6, 2.3, 270, 'sit', 'student']],
   }],
 };
 

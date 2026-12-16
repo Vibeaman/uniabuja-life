@@ -68,6 +68,8 @@ export const sfx = {
   },
   // "UP NEPA!": the light comes back and the whole hostel shouts.
   nepaBack() { tone(110, 0.4, { type: 'square', vol: 0.03, to: 440 }); burst(1.2, { freq: 900, q: 0.7, vol: 0.14, at: 0.15 }); burst(0.9, { freq: 1500, q: 0.9, vol: 0.06, at: 0.35 }); },
+  // A goal: the referee's whistle and the crowd roars.
+  cheer() { tone(2600, 0.25, { type: 'square', vol: 0.04 }); tone(2400, 0.2, { type: 'square', vol: 0.04, at: 0.3 }); burst(1.6, { freq: 800, q: 0.6, vol: 0.22, at: 0.1 }); burst(1.2, { freq: 1400, q: 0.8, vol: 0.1, at: 0.4 }); },
   // Low energy: a slow heartbeat.
   heartbeat() { tone(62, 0.12, { vol: 0.16, to: 45 }); tone(58, 0.14, { vol: 0.11, at: 0.24, to: 42 }); },
 };

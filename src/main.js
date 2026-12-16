@@ -6,6 +6,7 @@ import { PLANS } from './interior-plans.js';
 import * as audio from './audio.js';
 import { talkActions, lineFor, markDone, seededName } from './talk.js';
 import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
+import { placeLines } from './place-lines.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
 import { buildWorld, makeLabel, makeKeke } from './world.js';
 import { createCampusNpcs, updateNpc, lerpAngle, LINES } from './campus-npcs.js';
@@ -650,7 +651,7 @@ function placeInfo(L, mode) {
   if (mode === 'near') buttons.push({ label: 'Enter', primary: true, onClick: () => tryInteract() });
   if (!home) buttons.push({ label: '🏠 Go home', onClick: goHome });
   buttons.push({ label: '📍 Go to…', onClick: goTo });
-  return { mode, icon: PLACE_ICON[interiorType(L)] || '📍', name: L.name, sub: home ? 'Your home' : state.away ? 'Off campus' : 'UniAbuja main campus', speaker: g.speaker, line: g.line, buttons };
+  return { mode, icon: PLACE_ICON[interiorType(L)] || '📍', name: L.name, sub: home ? 'Your home' : state.away ? 'Off campus' : 'UniAbuja main campus', speaker: g.speaker, line: g.line, lines: placeLines(interiorType(L), Math.floor((state.minutes ?? 720) / 60) % 24), buttons };
 }
 function updatePlaceCard() {
   if (!state || phoneApp || busy || collapsing) return showPlaceCard(null);
@@ -800,7 +801,7 @@ function openPanel(L) {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
       interior = mountInterior($('panel-interior'), type, {
         onExit: state.away ? null : closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
-        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND,
+        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => ({ minutes: state.minutes, power: powerOn(state) }),
         onStation: (s) => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
         onActions: () => { $('panel').classList.toggle('show-actions'); },
@@ -1160,53 +1161,12 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v16';
+const NEWS_VERSION = 'v17';
 const WHATS_NEW = [
-  ['🎯 Daily Hustles', 'Tap 🎯 0/3: three new hustles every day (Grind, Life, Link-up) with money and XP, a Go button and one free swap. Do all three for a bonus.'],
-  ['🔥 Streaks, levels and a daily chest', 'Come back every day to grow your streak and rewards. Freezes save a missed day. Levels now have Bronze, Silver and Gold tiers.'],
-  ['💭 Feelings', 'Tap the top bar: Needs, Feelings (why you feel the way you do), Goals, Skills, People and Career.'],
-  ['✨ Wants', 'Three small wishes at the bottom-left, each with a timer. Do them for XP, clout and a good feeling.'],
-  ['📍 Where to? and ⋯', 'Search any place with its walk time and opening hours. The ⋯ menu has the radio, camera views, your room and photos.'],
-  ['📱 A real phone', 'Your phone now has a big clock and app search on the first page. Swipe for pages of app icons, with NEW tags and unread counts.'],
-  ['💊 Pills, not pop-ups', 'Small pills under the top bar tell you what is next (your class, a test, fees, class group) with one tap to go. Characters and events show as one clean card.'],
-  ['🗺 New map', 'Tap Map: the campus zooms out into an overview. Drag to look around, tap any building, then pick Walk or Campus keke and tap Go. "📍 UniAbuja" shows rides to Giri, Iddo and Gwagwalada.'],
-  ['✨ Slimmer top bar', 'Time, mood and money in one bar. It warns you when a need gets low; tap it to see all your needs. The + opens OPay.'],
-  ['🛺 Campus keke', 'Pick a place on the map and choose: walk for free, or take a campus keke (₦100–₦200, about 2–3× faster, 6:30 AM to 9 PM). No okada inside school.'],
-  ['📱 Cleaner phone screen', 'On phones: tap the ground to walk, drag to look around, pinch to zoom. No more camera buttons or joystick. Sound and photos are in the Me app. The minimap now shows on older iPhones too.'],
-  ['📄 Statement of Result', 'Every semester ends with a result slip: matric number, CGPA, net worth, carryovers and your dream. Save it or share it to WhatsApp, X or TikTok. Find it any time in the Me app.'],
-  ['🔦 NEPA at 9 PM', 'Most nights NEPA takes light at 9:00 PM with a heavy buzz. The screen goes dark except for your phone torch. A lamp or generator at home helps. "UP NEPA!" when it returns.'],
-  ['🔔 Sounds of campus', 'Bank alert chimes, WhatsApp pops, keke engines near the park, bukka chatter, and soft lo-fi beats in your room.'],
-  ['😵 Exhaustion', 'When energy drops into the danger zone you hear your heartbeat, the screen pulses and you walk slowly. Sleep or nap.'],
-  ['🆘 Sapa rescue', 'Broke? Call home for urgent money in OPay (once a week), borrow from your roommate, beg them for food, doze on a bench, or trek back from town for free.'],
-  ['📱 Better on phones', 'Pinch to zoom, steadier taps, cleaner buttons, and Day 1 tips that walk new players to their first lecture.'],
-  ['🤖 Your student has a mind of their own', 'When you leave them alone, they look after themselves: toilet when pressed, food when hungry, a bath, a nap, bed at night, some fun. Give any command (walk, tap a place, open a building) and they follow you instead.'],
-  ['💚 OPay alerts', 'Every naira is tracked: credit alerts when allowance or hustle money lands, plus your daily spending, categories and bills.'],
-  ['💬 Class WhatsApp group', 'Your course rep posts cancelled 8 AM classes, venue changes, handout and assignment deadlines. Buy handouts, print assignments at the cybercafé and clear carryovers.'],
-  ['📰 Clout', 'The Gist app shows your clout and the campus celebs. Earn it at Matriculation, Rag Day, Old School Day, Faculty Week, photoshoots and SUG rallies. You need 40 to run for President.'],
-  ['🔦 Gear & upkeep', 'Buy a rechargeable lamp, power bank, solar fan, hotplate, gas or mini-fridge in My Room. Off campus you pay rent, NEPA bills and generator fuel. Cook to save money when sapa holds you.'],
-  ['🚕 Morning rush & fuel scarcity', 'Rides from town crawl and cost more before 8:30. Fuel scarcity hikes every fare. Street-Smart students pay less.'],
-  ['🧑🏾‍🏫 Campus characters', 'Meet your HOD, Femi the handout plug and Hadiza the photographer. Your roommate may also keep you up at night.'],
-  ['🎓 Graduation scorecard', 'Check your projected scorecard in the Me app. Graduate after 400 level with no carryovers.'],
-  ['🧑🏾‍🎓 Gender', 'Choose Male or Female on your ID card or in the Me app. It sets your hostel options and what Mama Gate allows: girls may keep their braids.'],
-  ['🧪 New science departments', 'Biochemistry, Geology and Statistics join the Faculty of Science.'],
-  ['🎥 Free camera & 3D map', 'Fly around campus without moving, see buildings modelled on the real campus, and use the new 3D map.'],
-  ['👵🏾 Mama Gate', 'A 54-year-old dress code inspector now sits at the Main Gate on weekdays. Coming in from town with afro, dada, freeform, braids or dyed hair? She will turn you back. Beg, wait for her lunch break, sneak through the back fence, or go and barb it.'],
-  ['🚌 School bus', 'The school bus runs from Gwagwalada (06:00–20:00) and drops you at the Main Gate, right in front of Mama Gate\'s chair. From Iddo and Giri, students come by keke or okada.'],
-  ['🎲 Your start', 'New games roll your background: Big Man Pikin, Average Family, Scholarship Student or Struggling Fresher. No reroll!'],
-  ['🎓 School fees & NELFUND', 'Fees (with hostel accommodation) are due each session. Parents, a scholarship, NELFUND or you can pay. See Portal and the NELFUND app.'],
-  ['👔 Jobs & skills', 'Part-time campus jobs with five levels. Finish all 4 shift tasks for a bonus; train skills to get promoted.'],
-  ['🏪 Businesses', 'Open a charging stand, POS, provision shop, salon, food stall or printing centre. Profit every day at 18:00.'],
-  ['🙋 Traits & dream', 'Pick two personality traits and a dream in the Me app. Achieve it for ₦50,000.'],
-  ['🎉 Fun & nightlife', 'A new Fun need. Ludo, jam sessions, movie night, departmental dinner, FIFA, club nights and Jabi Lake.'],
-  ['🗳️ Run for SUG', 'Buy a nomination form, campaign around campus and win an office with a daily allowance.'],
-  ['🏍️ More rides', 'Okada, bus and your own car, alongside the keke.'],
-  ['💛 Friends & dating', 'Friendships grow as you talk. Wave, high five, dance, hug, text, and ask a close friend out.'],
-  ['👤 Inside camera', 'Tap “Inside” in any building for a close-up view behind your character. Drag to look around.'],
-  ['😄 Mood', 'Your mood comes from your needs. A good mood helps you learn and do better in tests.'],
-  ['📍 Place cards', 'Near or inside a building you see who is there, plus quick Go home and Go to buttons.'],
-  ['🎁 Semester Wrapped', 'A shareable summary of every semester: lectures, CGPA, money, food spot and best friend.'],
-  ['📷 Photo mode', 'Snap the scene and share it. Use 👁 to hide the panels first.'],
-  ['🏠 Your room, lodges and more', 'Your decorated room appears in your hostel or lodge, plus power cuts, sound and people to talk to.'],
+  ['⚽ Buildings come alive', 'Walk into the Sports Complex: a live five-a-side (red vs white) with real goals, joggers on the track and fans cheering in the stands.'],
+  ['🍛 People doing things', 'Students eat, queue for food, read, write notes, chat and scroll their phones. Lecturers pace and point at the board. Cooks stir the pot.'],
+  ['🧍 Better-looking people', 'Smaller heads and longer bodies, so everyone looks more natural.'],
+  ['💬 What is going on', 'The place card and the building note now change every few seconds to tell you what is going on inside.'],
 ];
 const APPS = [['missions', 'Missions', '#ef4444'], ['stories', 'Stories', '#f59e0b'], ['map', 'Map', '#22c55e'], ['timetable', 'Timetable', '#3b82f6'], ['keke', 'Rides', '#facc15'], ['chow', 'Chow', '#f43f5e'], ['hustle', 'Hustle', '#84cc16'], ['bank', 'Bank', '#0ea5e9'], ['wallet', 'Wallet', '#a855f7'], ['gist', 'Gist', '#ec4899'], ['portal', 'Portal', '#6366f1'], ['messages', 'Messages', '#f97316'], ['online', 'Online', '#14b8a6'], ['wrapped', 'Wrapped', '#d946ef'], ['news', "What's new", '#0d9488']];
 const APP_ICONS = { room: '🛏️', wardrobe: '👕', missions: '🎯', stories: '📖', map: '🗺️', timetable: '🗓️', keke: '🛺', chow: '🍲', hustle: '💼', bank: '🏦', wallet: '👛', gist: '💬', portal: '🎓', messages: '✉️', online: '🌐', wrapped: '🎁', news: '✨', style: '💇' };

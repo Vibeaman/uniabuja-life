@@ -866,3 +866,7 @@ body:not(.touch) #more-menu { bottom: 126px; }
 #more-btn:focus-visible, .want-btn:focus-visible, .pill.dp:focus-visible, .bs-go:focus-visible, .bs-swap:focus-visible, .cs-tabs button:focus-visible, #more-menu button:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
 body.touch #wants, body.touch #more-btn { bottom: calc(env(safe-area-inset-bottom, 0px) + 168px); }
 body.touch #more-menu { bottom: calc(env(safe-area-inset-bottom, 0px) + 224px); }
+
+/* Place card: rotating lines fade between each other */
+.place-card .pc-text small { transition: opacity .25s; }
+.place-card .pc-text small.swap { opacity: 0; }

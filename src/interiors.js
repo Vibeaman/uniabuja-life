@@ -10,6 +10,7 @@ import { MAMA } from './gate.js';
 import { normaliseAppearance } from './wardrobe.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, animateEmote, resetEmote } from './character.js';
 import { npcLook } from './campus-npcs.js';
+import { defaultAct, extraPeople, standSeat, animate as animatePerson, football } from './interior-life.js';
 
 export { INTERIORS, interiorStations };
 
@@ -110,7 +111,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onActions, onTalk, appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onActions, onTalk, onEvent, lines = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -270,23 +271,29 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const markers = new Map();
     for (const s of floor.stations) addMarker(g, markers, s);
     // People.
-    const people = (floor.people || []).map(([x, z, rot, pose, role], i) => {
+    const rows = [...(floor.people || []), ...(fi === 0 ? extraPeople(type) : [])];
+    const people = rows.map(([x, z, rot, pose, role, act, kit], i) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const id = `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : genderOf(id);
       const ch = makeCharacter();
-      applyCharacterAppearance(ch, npcLook(gender, n * 2 + i + fi * 5 + type.length * 7));
+      applyCharacterAppearance(ch, { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...(kit || {}) });
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
+      // Fans sit on the stand tiers, not on chair height.
+      if (pose === 'sit' && type === 'sports' && x > 6.6) ch.position.y += standSeat(x) - 0.537;
       if (pose === 'lie') { ch.rotation.set(-Math.PI / 2, 0, 0); ch.position.set(x, 0.92, z + 0.72); }
       const r = roleOf(role || (type === 'lodge' ? 'neighbour' : 'student'));
       if (r === 'mamagate') { applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance)); if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE; }
       ch.userData.npc = { id, gender, name: r === 'mamagate' ? MAMA.name : seededName(id, gender), role: r, title: ROLES[r].title, floor: fi, index: i };
       g.add(ch);
-      return { ch, x, z, rot, pose, phase: i * 1.7, npc: ch.userData.npc };
+      return { ch, x, z, rot, pose, phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
     });
     mergeStatic(st, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
     freezeStatic(g);
     for (const p of people) p.ch.traverse((c) => { c.matrixAutoUpdate = true; });
+    // A live five-a-side match on the sports complex pitch.
+    const players = people.filter((p) => p.act === 'play');
+    const match = players.length >= 2 ? football(g, players, SCALE) : null;
     for (const m of markers.values()) m.traverse((c) => { c.matrixAutoUpdate = true; });
     // Ceiling lights for each room: dark at night and during power cuts.
     const lamps = floor.rooms.filter((r) => !r.small).slice(0, 7).map((r) => {
@@ -297,7 +304,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     });
     const ownG = new THREE.Group(); g.add(ownG);
     scene.add(g);
-    return { g, full, low, markers, people, lamps, ownG, nav: buildNav(plan, fi) };
+    return { g, full, low, markers, people, lamps, ownG, match, nav: buildNav(plan, fi) };
   });
 
   // ---------- the player's own room (rebuilt when they redecorate) ----------
@@ -624,6 +631,9 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
 
   // ---------- loop ----------
   let frame, last = performance.now(), disposed = false, t = 0;
+  let hype = 0; const score = [0, 0];
+  // When nothing else is being said, the note line tells you what is going on in here.
+  let lineAt = 0, lineN = 0, lastNote = status.textContent;
   function tick(now) {
     if (disposed) return;
     const dt = Math.min((now - last) / 1000, 0.12); last = now; t += dt;
@@ -657,7 +667,16 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     player.position.set(me.x, 0.04, me.z);
     if (inside) followCamera(dt, me.path.length > 0 || held.size > 0); else player.visible = true;
     const f = floors[me.floor];
+    if (f.match) {
+      const goal = f.match.update(dt, t);
+      if (goal) { hype = 2.5; score[goal === 'red' ? 0 : 1]++; status.textContent = `GOAL! ⚽ The ${goal} team scores. Red ${score[0]} – ${score[1]} White`; sound?.sfx?.cheer?.(); onEvent?.({ type: 'goal', team: goal, score: [...score] }); }
+    }
+    hype = Math.max(0, hype - dt);
+    if (status.textContent !== lastNote) { lastNote = status.textContent; lineAt = t; }
+    if (lines.length && t - lineAt > 9) { status.textContent = lastNote = lines[lineN++ % lines.length]; lineAt = t; }
     for (const p of f.people) {
+      if (p.act === 'play') continue;
+      if (p.pose !== 'walk' && p.pose !== 'lie') { animatePerson(p, t, dt, Math.min(1, hype)); continue; }
       if (p.pose === 'walk') {
         p.phase += dt; const s = Math.sin(p.phase * 0.6) * 1.8, dir = Math.cos(p.phase * 0.6) >= 0 ? 1 : -1;
         const a = p.rot * Math.PI / 180; p.ch.position.set(p.x + Math.sin(a) * s, 0.04, p.z + Math.cos(a) * s); p.ch.rotation.y = a + (dir > 0 ? 0 : Math.PI);

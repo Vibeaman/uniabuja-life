@@ -6,15 +6,25 @@ const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 // ---------- place card ----------
 const card = el('section', 'place-card hidden'); card.id = 'place-card'; card.setAttribute('aria-live', 'polite');
 document.body.append(card);
-let cardKey = '';
+let cardKey = '', lineTimer = 0;
 export function showPlaceCard(info) {
-  if (!info) { card.classList.add('hidden'); cardKey = ''; document.body.classList.remove('place-near'); return; }
+  if (!info) { clearInterval(lineTimer); card.classList.add('hidden'); cardKey = ''; document.body.classList.remove('place-near'); return; }
   const key = JSON.stringify([info.name, info.line, info.mode, info.buttons.map((b) => b.label)]);
   document.body.classList.add('place-near');
   card.classList.remove('hidden'); card.classList.toggle('inside', info.mode === 'inside');
   if (key === cardKey) return;
   cardKey = key;
   card.innerHTML = `<div class="pc-icon" aria-hidden="true">${info.icon}</div><div class="pc-text"><b>${esc(info.name)}</b><small>${esc(info.sub)}${info.line ? ` · <i>${esc(info.speaker)}: “${esc(info.line)}”</i>` : ''}</small></div><div class="pc-buttons"></div>`;
+  // Cycle the subtitle through what is going on inside, every few seconds.
+  clearInterval(lineTimer);
+  const lines = [info.line ? `${info.speaker}: “${info.line}”` : null, ...(info.lines || [])].filter(Boolean);
+  if (lines.length > 1) {
+    let n = 0; const small = card.querySelector('.pc-text small');
+    lineTimer = setInterval(() => {
+      n = (n + 1) % lines.length; small.classList.add('swap');
+      setTimeout(() => { small.innerHTML = `${esc(info.sub)} · <i>${esc(lines[n])}</i>`; small.classList.remove('swap'); }, 250);
+    }, 5500);
+  }
   const box = card.querySelector('.pc-buttons');
   for (const b of info.buttons) { const btn = el('button', b.primary ? 'primary' : '', esc(b.label)); btn.onclick = b.onClick; box.append(btn); }
 }

@@ -45,7 +45,7 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   const neck = add(rig, cyl(0.068, 0.078, 0.14), skinM, 0, 1.68, 0);      // neck
   const upperG = new THREE.Group(), lowerG = new THREE.Group(); rig.add(upperG, lowerG); // clothes on the torso / below the waist
   // Head and face.
-  const head = new THREE.Group(); head.position.set(0, 1.87, 0); head.scale.setScalar(1.12); rig.add(head);
+  const head = new THREE.Group(); head.position.set(0, 1.85, 0); head.scale.setScalar(0.92); rig.add(head); // about 1:5.5 head-to-body, less chibi
   const headMesh = add(head, sphere(0.17), skinM, 0, 0, 0, 0.95, 1.12, 1.0);
   const jaw = add(head, sphere(0.12), skinM, 0, -0.1, 0.012, 0.92, 0.66, 0.85);  // jaw and chin
   for (const s of [-1, 1]) add(head, sphere(0.04), skinM, s * 0.162, -0.01, -0.005, 0.6, 1, 0.9);   // ears
