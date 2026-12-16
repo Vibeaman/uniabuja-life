@@ -1,3 +1,4 @@
+import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
 import { FACULTIES, AREAS, lectureNow, nextLecture } from './campus.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
@@ -266,7 +267,7 @@ export function mood(s) {
   const [lowKey, low] = Object.entries(needs).sort((a, b) => a[1] - b[1])[0];
   // Sapa (being nearly broke) weighs on everyone.
   const sapa = (s.money ?? 5000) < 2000;
-  const score = Math.round(clamp(avg - Math.max(0, 30 - low) - (sapa ? 8 : 0), 0, 100));
+  const score = Math.round(clamp(avg - Math.max(0, 30 - low) - (sapa ? 8 : 0) + feelingsMoodBonus(s), 0, 100));
   let label, emoji;
   if (sapa && low >= 20 && score < 65) [label, emoji] = ['Sapa', '😩'];
   else if (low < 20) [label, emoji] = { energy: ['Tired', '😴'], hunger: ['Hungry', '😋'], social: ['Lonely', '😔'], hygiene: ['Uncomfortable', '😖'], bladder: ['Pressed', '😬'], fun: ['Bored', '🥱'] }[lowKey];

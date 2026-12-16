@@ -4,7 +4,7 @@ import { DAY_NAMES, fmtTime, fmtMoney, gpa, isExamDay, powerOn, mood } from './g
 
 const $ = (id) => document.getElementById(id);
 export const NEEDS = [['energy', 'Energy', '#facc15', '⚡'], ['hunger', 'Food', '#fb923c', '🍲'], ['social', 'Social', '#34d399', '💬'], ['hygiene', 'Hygiene', '#38bdf8', '🚿'], ['bladder', 'Bladder', '#c084fc', '🚻'], ['fun', 'Fun', '#f472b6', '🎉'], ['knowledge', 'Test prep', '#60a5fa', '📚']];
-export function buildHud({ onSound, isMuted, onMoney } = {}) {
+export function buildHud({ onSound, isMuted, onMoney, onOpen } = {}) {
   const top = $('topbar');
   const m = document.createElement('span'); m.id = 'mood'; top.insertBefore(m, $('money'));
   const alert = document.createElement('span'); alert.id = 'need-alert'; alert.className = 'hidden'; top.insertBefore(alert, $('money'));
@@ -19,8 +19,8 @@ export function buildHud({ onSound, isMuted, onMoney } = {}) {
     NEEDS.map(([k, label, col, icon]) => `<div class="need" title="${label}"><span class="ic" aria-hidden="true">${icon}</span><span class="lbl">${label}</span><div class="bar"><div class="fill" id="f-${k}" style="background:${col}"></div></div><span class="val" id="v-${k}"></span></div>`).join('') +
     '<div id="gpa-row"><span id="gpa"></span><span id="power" class="hidden">🕯️ No light</span><span id="pantry"></span></div><div id="exam-badge" class="hidden"></div>';
   const hud = $('hud');
-  hud.setAttribute('role', 'button'); hud.tabIndex = 0; hud.setAttribute('aria-label', 'Show or hide need details');
-  const toggle = () => hud.classList.toggle('expanded');
+  hud.setAttribute('role', 'button'); hud.tabIndex = 0; hud.setAttribute('aria-label', 'Open your character: needs, feelings, goals and more');
+  const toggle = () => (onOpen ? onOpen() : hud.classList.toggle('expanded'));
   hud.addEventListener('click', toggle);
   hud.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
 }

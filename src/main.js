@@ -19,8 +19,8 @@ import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, dec
 import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
 import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, rideQuote, RIDE_MODES, carName, CAR, feesPaid, feesBlocked, campusKekeQuote, tripMins, WALK_SPEED, KEKE_SPEED } from './economy.js';
-import { TRAITS, DREAMS, setTraits, setDream, careerById, checkDream } from './career.js';
-import { socialActions, addRel } from './social.js';
+import { TRAITS, DREAMS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
+import { socialActions, addRel, relList } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
 import { MAMA, mamaStatus, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
 import { ROLES } from './talk.js';
@@ -37,7 +37,9 @@ import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } 
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
 import { ROADS_Z } from './world.js';
-import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS } from './missions.js';
+import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS, CATS, MILESTONES, swapHustle, checkIn, chestReady, openChest, tomorrowReward } from './missions.js';
+import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLOUT } from './wants.js';
+import { feelings, addFeeling } from './feelings.js';
 
 const $ = (id) => document.getElementById(id);
 const GAME_MIN_PER_SEC = 1.5;
@@ -337,11 +339,12 @@ function chooseTripDialog(L) {
 let mapNames = true;
 const youPin = makeLabel('📍 You', { size: 64, scale: 4.5, bg: 'rgba(11,90,53,0.95)' }); youPin.visible = false; scene.add(youPin);
 const mapChips = document.createElement('div'); mapChips.id = 'map-chips'; mapChips.className = 'hidden';
-mapChips.innerHTML = '<button data-mm="off">📍 UniAbuja <span aria-hidden="true">▾</span></button><button data-mm="names" aria-pressed="true">🏷 Names</button><button data-mm="me">🎯 Me</button><button data-mm="close" aria-label="Close the map">✕</button>';
+mapChips.innerHTML = '<button data-mm="where">🔍 Where to?</button><button data-mm="off">📍 UniAbuja <span aria-hidden="true">▾</span></button><button data-mm="names" aria-pressed="true">🏷 Names</button><button data-mm="me">🎯 Me</button><button data-mm="close" aria-label="Close the map">✕</button>';
 document.body.append(mapChips);
 mapChips.onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.mm === 'off') openOffCampus();
+  if (b.dataset.mm === 'where') openWhereTo();
   if (b.dataset.mm === 'names') { mapNames = !mapNames; b.setAttribute('aria-pressed', String(mapNames)); }
   if (b.dataset.mm === 'me') freeTarget.set(player.position.x, 0, player.position.z);
   if (b.dataset.mm === 'close') exitMap();
@@ -700,7 +703,7 @@ function chat(n) {
   advance(state, 10, {}, notify);
   state.social = clamp(state.social + 6, 0, 100);
   toast(`${n.name}: "${LINES[Math.floor(Math.random() * LINES.length)]}"  (+6 Social)`);
-  applyRewards(track(state, { type: 'chat' }));
+  trackAll({ type: 'chat' });
   recordFriend(state, n.name);
   const up = addRel(state, n.name, 3, 'Student');
   if (up) toast(up, 'good');
@@ -834,6 +837,7 @@ async function doAction(a) {
   if (busy) return;
   if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
     const ev = roommateEvent(state);
+    if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
     if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }) });
   }
   const before = state.money, txBefore = state.txId || 0, t0 = state.day * 1440 + state.minutes, here = state.here;
@@ -856,9 +860,9 @@ async function doAction(a) {
   toast(res.msg, res.kind);
   busy = false;
   if (state.day * 1440 + state.minutes > t0) {
-    applyRewards(track(state, { type: 'action', ...a, here }));
+    trackAll({ type: 'action', ...a, here });
     if (a.onceId) markDone(state, a.onceId);
-    if (a.chat) applyRewards(track(state, { type: 'chat' }));
+    if (a.chat) trackAll({ type: 'chat' });
     if (a.friend) { recordFriend(state, a.friend); const up = addRel(state, a.friend, 5); if (up) toast(up, 'good'); }
     if (a.restyle) applyCharacterAppearance(player, state.appearance);
     recordAction(state, a, state.money - before, panelLoc?.name);
@@ -899,7 +903,7 @@ function checkVitals() {
 }
 
 // ---------- HUD ----------
-buildHud({ onSound: () => { audio.setMuted(!audio.isMuted()); renderSoundBtn?.(); }, isMuted: () => audio.isMuted(), onMoney: () => openPhone('wallet') });
+buildHud({ onSound: () => { audio.setMuted(!audio.isMuted()); renderSoundBtn?.(); }, isMuted: () => audio.isMuted(), onMoney: () => openPhone('wallet'), onOpen: () => openCharSheet() });
 function renderHud() { paintHud(state); }
 
 const mm = $('minimap'), mctx = mm.getContext('2d');
@@ -1022,6 +1026,7 @@ function showScorecard() {
 
 // Stopped by Mama Gate: beg, wait for her break, sneak through the back fence, or go back to town.
 function showGateStop(check, into, from) {
+  addFeeling(state, 'gate', '🧕', 'Mama Gate wahala', 'She stopped you at the gate in front of everybody.', -5, 4);
   document.getElementById('gate-stop')?.remove();
   const el = document.createElement('div'); el.id = 'gate-stop';
   const close = () => { el.remove(); renderHud(); save(); };
@@ -1117,7 +1122,7 @@ async function rideKeke(dest, mode = 'keke') {
       const g = gateCheck(state);
       if (!g.pass) {
         recordTurnBack(state); renderHud(); fade(false); save();
-        applyRewards(track(state, { type: 'ride' })); recordRide(state);
+        trackAll({ type: 'ride' }); recordRide(state);
         return showGateStop(g, into, from);
       }
       if (g.msg) setTimeout(() => toast(`At the gate: ${g.msg}`, 'good'), 1200);
@@ -1128,7 +1133,7 @@ async function rideKeke(dest, mode = 'keke') {
   renderHud();
   fade(false);
   toast(schoolBus && !A ? 'The school bus dropped you at the Main Gate.' : `You arrived at ${arrivedAt}.`, 'good');
-  applyRewards(track(state, { type: 'ride' }));
+  trackAll({ type: 'ride' });
   recordRide(state);
   save();
 }
@@ -1155,8 +1160,13 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v15';
+const NEWS_VERSION = 'v16';
 const WHATS_NEW = [
+  ['🎯 Daily Hustles', 'Tap 🎯 0/3: three new hustles every day (Grind, Life, Link-up) with money and XP, a Go button and one free swap. Do all three for a bonus.'],
+  ['🔥 Streaks, levels and a daily chest', 'Come back every day to grow your streak and rewards. Freezes save a missed day. Levels now have Bronze, Silver and Gold tiers.'],
+  ['💭 Feelings', 'Tap the top bar: Needs, Feelings (why you feel the way you do), Goals, Skills, People and Career.'],
+  ['✨ Wants', 'Three small wishes at the bottom-left, each with a timer. Do them for XP, clout and a good feeling.'],
+  ['📍 Where to? and ⋯', 'Search any place with its walk time and opening hours. The ⋯ menu has the radio, camera views, your room and photos.'],
   ['📱 A real phone', 'Your phone now has a big clock and app search on the first page. Swipe for pages of app icons, with NEW tags and unread counts.'],
   ['💊 Pills, not pop-ups', 'Small pills under the top bar tell you what is next (your class, a test, fees, class group) with one tap to go. Characters and events show as one clean card.'],
   ['🗺 New map', 'Tap Map: the campus zooms out into an overview. Drag to look around, tap any building, then pick Walk or Campus keke and tap Go. "📍 UniAbuja" shows rides to Giri, Iddo and Gwagwalada.'],
@@ -1452,18 +1462,238 @@ function renderPhone() {
   if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(renderKey !== lastMapKey), lastMapKey = renderKey;
   if (phoneApp === 'map' && mapTab === 'campus') $('map-destinations').innerHTML = world.locations.map(L => `<button class="ph-row ph-btn" data-walk="${L.id}"><span>Go to ${esc(L.name)}<small>Walk or take a keke</small></span><b>›</b></button>`).join('');
 }
+// Every game event feeds the daily hustles, the wants, and a few feelings.
+function trackAll(e) {
+  if (!state) return;
+  if (e.type === 'action') {
+    if (e.here === 'cafeteria' && (e.fx?.hunger || 0) > 0 && (e.cost || 0) > 0) addFeeling(state, 'fresh-food', '🍛', 'Fresh food', 'Hot jollof straight from the pot.', 4, 3);
+    if (/rag day|matric|old school|faculty week|party|jam|club/i.test(e.label || '')) addFeeling(state, 'vibes', '🎉', 'Owambe vibes', 'That was a proper enjoyment.', 6, 5);
+  }
+  applyRewards([...track(state, e), ...trackWants(state, e)]);
+}
 function applyRewards(list) {
   for (const r of list) { if (r.money) logTx(r.label, r.money); notify(r.msg, 'good'); }
   if (list.length) { renderHud(); renderMissionChip(); if (phoneApp) renderPhone(); save(); }
 }
+// ---------- Daily loops (LagosLife style): pills top-left, Hustles, Streak & level ----------
+const dailyEl = Object.assign(document.createElement('div'), { id: 'daily-pills' });
 function renderMissionChip() {
-  const chip = $('mission-chip');
-  chip.classList.toggle('hidden', !state?.ms);
   if (!state?.ms) return;
-  const done = state.ms.list.filter((m) => m.done).length, L = level(state.rep);
-  chip.innerHTML = `<b>Today's Missions ${done}/3</b><small>Lv ${L.idx} · ${L.name} · streak ${state.streak}</small>`;
+  if (!dailyEl.parentNode && typeof leftStack !== 'undefined') leftStack.prepend(dailyEl);
+  const done = state.ms.list.filter((m) => m.done).length, L = level(state.rep), st = state.checkin?.count || 0;
+  const chest = chestReady(state);
+  const sig = `${done}|${L.idx}|${st}|${chest}|${Math.round(L.pct * 20)}`;
+  if (dailyEl.dataset.sig === sig) return;
+  dailyEl.dataset.sig = sig;
+  const deg = Math.round(L.pct * 360);
+  dailyEl.innerHTML = `<div class="dp-row"><button class="pill dp" data-daily="hustles" aria-label="Today's hustles, ${done} of 3 done"><i aria-hidden="true">🎯</i><b>${done}/3</b></button>` +
+    `<button class="pill dp dp-level" data-daily="streak" aria-label="Level ${L.idx}, ${st}-day streak"><span class="dp-ring" style="--deg:${deg}deg;--tier:${L.color}"><b>${L.idx}</b></span><b>🔥 ${st}</b></button></div>` +
+    (chest ? `<div class="pill nudge"><i aria-hidden="true">✨</i><span>Daily chest</span><button class="pill-go" data-daily="chest">Collect</button></div>` : '');
 }
-$('mission-chip').onclick = () => openPhone('missions');
+dailyEl.onclick = (e) => {
+  const b = e.target.closest('[data-daily]'); if (!b) return;
+  if (b.dataset.daily === 'hustles') openHustles();
+  if (b.dataset.daily === 'streak') openStreak();
+  if (b.dataset.daily === 'chest') { const r = openChest(state); applyRewards([r]); audio.sfx.bankAlert?.(); renderMissionChip(); }
+};
+// A tall dark sheet for Hustles, Streak, the character sheet and Where to?.
+const bigSheet = Object.assign(document.createElement('div'), { id: 'big-sheet', className: 'hidden' });
+bigSheet.setAttribute('role', 'dialog'); document.body.append(bigSheet);
+let bigSheetOn = null;
+function openBigSheet(kind, paint) {
+  bigSheetOn = { kind, paint };
+  closeTrip(); showPlaceCard(null);
+  paint(); bigSheet.classList.remove('hidden');
+  bigSheet.querySelector('.bs-x')?.focus({ preventScroll: true });
+}
+function closeBigSheet() { bigSheet.classList.add('hidden'); bigSheet.innerHTML = ''; bigSheetOn = null; }
+const bsHead = (title, sub) => `<div class="ts-grip" aria-hidden="true"></div><header class="bs-head"><div><h2 id="bs-title">${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="bs-x" data-bs="close" aria-label="Close">✕</button></header>`;
+bigSheet.setAttribute('aria-labelledby', 'bs-title');
+const goPlace = (where) => {
+  closeBigSheet();
+  const id = where === 'home' ? state.residence : where === 'faculty' ? state.faculty : where;
+  const L = locById(id);
+  if (L) return openTrip(L);
+  if (AREAS.some((a) => a.id === id)) return openAreaTrip({ id, name: AREAS.find((a) => a.id === id).name, icon: '🏠', blurb: '' });
+};
+function openHustles() {
+  ensureDay(state);
+  const paint = () => {
+    const ms = state.ms, done = ms.list.filter((m) => m.done).length, st = state.checkin?.count || 0;
+    const h = 24 - state.minutes / 60;
+    bigSheet.innerHTML = bsHead('Hustles', `New hustles in ${Math.floor(h)}h ${Math.round((h % 1) * 60)}m (game time)`) +
+      `<div class="bs-card bs-streak"><span class="bs-fire" aria-hidden="true">🔥</span><div><b>${st}-day streak</b><small>Daily chest, streak rewards and levels</small></div><button class="bs-link" data-bs="streak">Open</button></div>` +
+      `<div class="bs-card bs-today"><span class="bs-count">${done}/3</span><div><b>Today's Hustles</b><small>Do all 3 for the daily bonus · +${fmtMoney(BONUS.money)} and +${BONUS.rep} XP${ms.bonus ? ' ✓' : ''}</small></div><span aria-hidden="true">🎁</span></div>` +
+      ms.list.map((m, i) => {
+        const d = missionDef(m.id), [tag, col] = CATS[d.cat];
+        const prog = d.unit === '₦' ? `${fmtMoney(m.prog)} / ${fmtMoney(d.goal)}` : d.unit === 'm' ? `${m.prog} / ${d.goal} min` : `${m.prog} / ${d.goal}`;
+        const go = m.done ? '<span class="bs-done">✓ Done</span>' : `<button class="bs-go" data-bs="go" data-i="${i}">Go</button>`;
+        return `<div class="bs-card bs-hustle ${m.done ? 'done' : ''}"><span class="bs-ic" aria-hidden="true">${d.icon}</span><div class="bs-main"><small class="bs-tag" style="color:${col}">${tag}</small><b>${esc(d.label)}</b><small>${esc(d.desc)} · ${prog}</small>` +
+          `<details><summary>How?</summary><p>${esc(d.how)}</p></details><div class="bs-chips"><span class="bs-money">+${fmtMoney(d.money)}</span><span class="bs-xp">+${d.rep} XP</span></div></div>` +
+          `<div class="bs-side">${!m.done && !ms.swapped ? `<button class="bs-swap" data-bs="swap" data-i="${i}" aria-label="Swap this hustle">↻</button>` : ''}${go}</div></div>`;
+      }).join('') +
+      `<p class="bs-note">${ms.swapped ? 'You used today\'s free swap.' : '1 free swap today: tap ↻ on a hustle.'}</p>`;
+  };
+  openBigSheet('hustles', paint);
+}
+function openStreak() {
+  const paint = () => {
+    const L = level(state.rep), c = state.checkin || { count: 0, freezes: 1, best: 0 }, lit = ((Math.max(1, c.count) - 1) % 7) + 1;
+    bigSheet.innerHTML = bsHead('Streak & level', 'Come back every day to keep your streak') +
+      `<div class="bs-card bs-level"><span class="dp-ring big" style="--deg:${Math.round(L.pct * 360)}deg;--tier:${L.color}"><small>LEVEL</small><b>${L.idx}</b></span><div class="bs-main"><span class="bs-tier" style="background:${L.color}">${L.tier.toUpperCase()}</span><b>${esc(L.name)}</b>` +
+      `<div class="bs-bar"><i style="width:${Math.round(L.pct * 100)}%"></i></div><small>${state.rep} XP${L.next ? ` · ${L.next - state.rep} to Level ${L.idx + 1}` : ' · max level'}</small></div></div>` +
+      `<div class="bs-card bs-col"><div class="bs-row"><b>🔥 ${c.count}-day streak</b><span class="bs-freeze">❄️ ${c.freezes} freeze${c.freezes === 1 ? '' : 's'}</span></div>` +
+      `<small>Checked in today ✓ · Tomorrow: ${fmtMoney(tomorrowReward(state))} + 20 XP</small>` +
+      `<div class="bs-week">${STREAK_REWARDS.map((m, i) => `<span class="${i < lit ? 'on' : ''}">D${i + 1}<small>₦${m >= 1000 ? m / 1000 + 'k' : m}</small></span>`).join('')}</div>` +
+      `<div class="bs-miles">${MILESTONES.map(([d, b, n]) => `<span class="${c.best >= d ? 'on' : ''}"><b>${d >= 365 ? '👑' : d >= 100 ? '💯' : d >= 30 ? '🏅' : '🔥'}</b>${d} days<small>${n}</small></span>`).join('')}</div>` +
+      `<small>Best streak: ${c.best} day${c.best === 1 ? '' : 's'}. Miss a day and a freeze saves you; earn freezes at milestones.</small></div>` +
+      `<div class="bs-card"><span class="bs-ic" aria-hidden="true">✨</span><div class="bs-main"><b>Daily chest</b><small>${chestReady(state) ? 'Tap to open: money, food or XP' : 'Opened today. Come back tomorrow.'}</small></div>${chestReady(state) ? '<button class="bs-go" data-bs="chest">Open</button>' : '<span class="bs-done">✓</span>'}</div>`;
+  };
+  openBigSheet('streak', paint);
+}
+bigSheet.onclick = (e) => {
+  const b = e.target.closest('button[data-bs]'); if (!b) return;
+  const k = b.dataset.bs, i = +b.dataset.i;
+  if (k === 'close') return closeBigSheet();
+  if (k === 'streak') return openStreak();
+  if (k === 'chest') { applyRewards([openChest(state)]); renderMissionChip(); return bigSheetOn?.paint(); }
+  if (k === 'swap') { const r = swapHustle(state, i); toast(r.msg, r.ok ? 'good' : 'warn'); save(); renderMissionChip(); return bigSheetOn?.paint(); }
+  if (k === 'go') {
+    const d = missionDef(state.ms.list[i].id);
+    if (d.where) return goPlace(d.where);
+    closeBigSheet();
+    return openPhone({ earn: 'hustle', gear: 'room', friend: 'friends' }[d.id] || 'missions');
+  }
+  if (k === 'tab') { charTab = b.dataset.tab; return bigSheetOn?.paint(); }
+  if (k === 'trip') { const id = b.dataset.id; closeBigSheet(); if (mapMode && !locById(id)) exitMap(); return locById(id) ? openTrip(locById(id)) : openAreaTrip(AREAS_DEST(id)); }
+};
+bigSheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBigSheet(); });
+const AREAS_DEST = (id) => { const A = AREAS.find((x) => x.id === id); return { id, name: A?.name || 'Campus', icon: id === state.residence ? '🏠' : '🏘️', blurb: A?.blurb || '' }; };
+
+// ---------- Character sheet (tap the top bar) ----------
+let charTab = 'needs';
+function openCharSheet() {
+  const paint = () => {
+    const m = mood(state), tabs = [['needs', 'Needs'], ['feel', 'Feelings'], ['goals', 'Goals'], ['skills', 'Skills'], ['people', 'People'], ['career', 'Career']];
+    let body = '';
+    if (charTab === 'needs') {
+      body = NEED_ROWS.map(([k, label, col, icon]) => { const v = Math.round(state[k] ?? 0); return `<div class="cs-need"><span aria-hidden="true">${icon}</span><b>${label}</b><span class="cs-val">${v}</span><div class="bs-bar"><i style="width:${v}%;background:${col}"></i></div></div>`; }).join('') +
+        `<p class="bs-note">CGPA ${gpa(state) === null ? '—' : gpa(state).toFixed(2)} · Noodles ${state.pantry || 0} · ${powerOn(state) ? '💡 Light dey' : '🕯️ No light'}</p>`;
+    } else if (charTab === 'feel') {
+      const list = feelings(state);
+      body = `<p class="bs-note">Mood ${m.score}/100: ${m.emoji} ${m.label}. These are the reasons.</p>` + (list.length ? list.map((f) => `<div class="bs-card cs-feel"><span class="bs-ic" aria-hidden="true">${f.icon}</span><div class="bs-main"><b>${esc(f.name)}</b><small>${esc(f.line)}</small></div><em class="${f.score >= 0 ? 'pos' : 'neg'}">${f.score >= 0 ? '+' : '−'}${Math.abs(f.score)}</em></div>`).join('') : '<p class="bs-note">Nothing special. A normal day on campus.</p>');
+    } else if (charTab === 'goals') {
+      const D = DREAMS.find((d) => d.id === state.dream), p = D ? dreamProgress(state) : null;
+      body = `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${D?.icon || '🌠'}</span><div class="bs-main"><b>${D ? esc(D.name) : 'No dream yet'}</b><small>${p ? esc(p.text) : 'Pick a dream in the Me app'}</small>${p ? `<div class="bs-bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}</div></div>` +
+        `<p class="bs-sec">Wants right now</p>` + ensureWants(state).map((w) => { const d = wantDef(w.id), l = minsLeft(state, w); return `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${d.icon}</span><div class="bs-main"><b>${esc(d.title)}</b><small>${esc(d.desc)} · ${Math.floor(l / 60)}h ${l % 60}m left</small></div></div>`; }).join('') +
+        `<p class="bs-sec">Today's hustles</p>` + state.ms.list.map((x) => { const d = missionDef(x.id); return `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${d.icon}</span><div class="bs-main"><b>${esc(d.label)}</b><small>${x.done ? '✓ Done' : esc(d.desc)}</small></div></div>`; }).join('');
+    } else if (charTab === 'skills') {
+      body = SKILLS.map((k) => { const l = skillLevel(state, k.id); return `<div class="cs-need"><span aria-hidden="true">${k.icon}</span><b>${k.name}</b><span class="cs-val">Lv ${l}</span><div class="bs-bar"><i style="width:${l * 10}%"></i></div></div>`; }).join('');
+    } else if (charTab === 'people') {
+      const rl = relList(state);
+      body = rl.length ? rl.slice(0, 20).map((r) => `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${/Dating/.test(r.stage) ? '❤️' : '🙂'}</span><div class="bs-main"><b>${esc(r.name)}</b><small>${esc(r.stage)}</small><div class="bs-bar"><i style="width:${Math.min(100, r.pts)}%"></i></div></div></div>`).join('') : '<p class="bs-note">No friends yet. Walk up to students and gist.</p>';
+    } else {
+      const L = level(state.rep);
+      body = [['🎓', 'Studies', `${state.dept} · ${FACULTIES[state.faculty].name}`], ['🏅', 'Level', `Level ${L.idx} · ${L.name} (${L.tier})`], ['👔', 'Job', state.job ? jobTitle(state) : 'None yet (Jobs app)'], ['🏪', 'Businesses', `${Object.keys(state.biz || {}).length || 'None yet'}`], ['🌟', 'Clout', `${Math.round(state.clout || 0)}`], ['💰', 'Money', fmtMoney(state.money)]]
+        .map(([i, k, v]) => `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${i}</span><div class="bs-main"><b>${k}</b><small>${esc(v)}</small></div></div>`).join('');
+    }
+    bigSheet.innerHTML = bsHead(esc(state.name), `${m.emoji} ${m.label} · ${state.away ? 'Off campus' : 'UniAbuja'}`) +
+      `<div class="cs-tabs" role="tablist">${tabs.map(([id, n]) => `<button role="tab" data-bs="tab" data-tab="${id}" aria-selected="${charTab === id}" class="${charTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`;
+  };
+  openBigSheet('char', paint);
+}
+const NEED_ROWS = [['hunger', 'Hunger', '#fb923c', '🍲'], ['energy', 'Energy', '#facc15', '⚡'], ['fun', 'Fun', '#f472b6', '🎉'], ['social', 'Social', '#34d399', '💬'], ['hygiene', 'Hygiene', '#38bdf8', '🚿'], ['bladder', 'Bladder', '#c084fc', '🚻'], ['knowledge', 'Test prep', '#60a5fa', '📚']];
+
+// ---------- Wants: three round buttons bottom-left ----------
+const wantsEl = Object.assign(document.createElement('div'), { id: 'wants' });
+document.body.append(wantsEl);
+let wantOpen = -1;
+function paintWants() {
+  if (!state) return;
+  const list = ensureWants(state);
+  const sig = list.map((w) => w.id).join() + wantOpen + (wantOpen >= 0 ? Math.floor(minsLeft(state, list[wantOpen]) / 5) : '');
+  if (wantsEl.dataset.sig === sig) return;
+  wantsEl.dataset.sig = sig;
+  const card = wantOpen >= 0 ? (() => { const w = list[wantOpen], d = wantDef(w.id), l = minsLeft(state, w); return `<div class="want-card" role="dialog" aria-label="Want: ${esc(d.title)}"><button class="pill-x want-x" data-want="close" aria-label="Close">✕</button><small class="bs-tag" style="color:#f6b800">WANT</small><div class="want-title"><span aria-hidden="true">${d.icon}</span><b>${esc(d.title)}</b></div><p>${esc(d.desc)}</p><div class="bs-chips"><span class="bs-xp">+${WANT_XP} XP</span><span class="bs-money">+${WANT_CLOUT} clout</span><span class="want-vibe">${d.vibe}</span><span class="want-left">${Math.floor(l / 60)}h ${l % 60}m left</span></div><button class="want-swap" data-want="swap">↻ Swap for another</button></div>`; })() : '';
+  wantsEl.innerHTML = card + `<div class="want-row">${list.map((w, i) => `<button class="want-btn ${i === wantOpen ? 'on' : ''}" data-want="${i}" aria-label="Want: ${esc(wantDef(w.id).title)}">${wantDef(w.id).icon}</button>`).join('')}</div>`;
+}
+wantsEl.onclick = (e) => {
+  const b = e.target.closest('[data-want]'); if (!b) return;
+  const k = b.dataset.want;
+  if (k === 'close') wantOpen = -1;
+  else if (k === 'swap') { const d = swapWant(state, wantOpen); toast(`New want: ${d.title}`); save(); }
+  else wantOpen = wantOpen === +k ? -1 : +k;
+  wantsEl.dataset.sig = ''; paintWants();
+};
+
+// ---------- Where to? (search every place) ----------
+const OPEN_HOURS = { library: [8, 22], cafeteria: [7, 21], senate: [8, 16], sug: [8, 22], sports: [6, 20], health: [0, 24] };
+const hoursOf = (L) => OPEN_HOURS[L.id] || (L.actions === 'faculty' ? [7, 19] : null);
+function openWhereTo(query = '') {
+  const paint = () => {
+    const q = (bigSheet.querySelector('#wt-q')?.value ?? query).trim().toLowerCase(), h = state.minutes / 60;
+    const rows = world.locations.filter((L) => !q || L.name.toLowerCase().includes(q)).map((L) => {
+      const m = state.away ? null : routeLength(player.position, L.doorPoint), hrs = hoursOf(L);
+      const closed = hrs && !(h >= hrs[0] && h < hrs[1]);
+      const k = m !== null ? campusKekeQuote(state, m) : null;
+      const sub = closed ? `🔒 Closed now · opens ${p2(hrs[0])}:00` : m === null ? 'On campus' : `${tripMins(m, WALK_SPEED)} min walk${k?.ok ? ` · keke ₦${k.fare}` : ''}`;
+      return { L, m: m ?? 999, sub, closed };
+    }).sort((a, b) => a.m - b.m);
+    const near = rows.filter((r) => r.m < 70), far = rows.filter((r) => r.m >= 70);
+    const areas = AREAS.filter((A) => !q || A.name.toLowerCase().includes(q) || 'off campus'.includes(q));
+    const row = (r) => `<button class="ts-row" data-bs="trip" data-id="${r.L.id}"><span class="ts-ri" aria-hidden="true">${PLACE_ICON[interiorType(r.L)] || '📍'}</span><span class="ts-rn"><b>${esc(r.L.name)}</b><small>${r.sub}</small></span><em>›</em></button>`;
+    const html = bsHead('Where to?', 'Pick a place, then walk or take a keke') +
+      `<label class="ph-search wt-search"><span aria-hidden="true">🔍</span><input id="wt-q" type="search" placeholder="Search a place on campus or off campus" value="${esc(q)}" autocomplete="off" aria-label="Search places"></label>` +
+      (state.away ? '' : (near.length ? `<p class="bs-sec">Near you</p><div class="ts-rows">${near.map(row).join('')}</div>` : '') + (far.length ? `<p class="bs-sec">Across campus</p><div class="ts-rows">${far.map(row).join('')}</div>` : '')) +
+      (areas.length ? `<p class="bs-sec">Off campus</p><div class="ts-rows">${(state.away ? [{ id: 'keke', name: 'Back to campus' }] : areas).map((A) => `<button class="ts-row" data-bs="trip" data-id="${A.id}"><span class="ts-ri" aria-hidden="true">${A.id === state.residence ? '🏠' : A.id === 'keke' ? '🎓' : '🏘️'}</span><span class="ts-rn"><b>${esc(A.name)}</b><small>${A.id === 'keke' ? 'Keke, okada or trek' : `Keke ${fmtMoney(A.fare)} · about ${A.mins} min`}</small></span><em>›</em></button>`).join('')}</div>` : '');
+    const had = document.activeElement?.id === 'wt-q', pos = had ? document.activeElement.selectionStart : null;
+    bigSheet.innerHTML = html;
+    const inp = bigSheet.querySelector('#wt-q');
+    inp.oninput = () => paint();
+    if (had) { inp.focus(); inp.setSelectionRange(pos, pos); }
+  };
+  openBigSheet('where', paint);
+}
+
+// ---------- ⋯ quick menu ----------
+const moreBtn = Object.assign(document.createElement('button'), { id: 'more-btn', textContent: '⋯' });
+moreBtn.setAttribute('aria-label', 'More options'); moreBtn.setAttribute('aria-expanded', 'false');
+const moreMenu = Object.assign(document.createElement('div'), { id: 'more-menu', className: 'hidden' });
+document.body.append(moreBtn, moreMenu);
+function paintMore() {
+  const tt = timetable(state.deptCode)[(state.day - 1) % 7] || [], h = state.minutes / 60, next = tt.find((l) => l.start + 0.5 > h);
+  const view = cam.free ? 'free' : cam.aerial ? 'above' : 'close';
+  moreMenu.innerHTML = `<button data-more="where"><span aria-hidden="true">📍</span><b>Where to?</b><small>Search every place</small></button>` +
+    `<button data-more="radio"><span aria-hidden="true">📻</span><b>Radio</b><small>${state.radio ? 'UniAbuja FM (lo-fi) · on' : 'Off · tap to play lo-fi'}</small></button>` +
+    `<button data-more="sound"><span aria-hidden="true">${audio.isMuted() ? '🔇' : '🔊'}</span><b>Sound</b><small>${audio.isMuted() ? 'Off' : 'On'}</small></button>` +
+    `<button data-more="room"><span aria-hidden="true">🛏️</span><b>Your room</b><small>Furniture and gear</small></button>` +
+    `<div class="mm-info"><span aria-hidden="true">🗓️</span><b>Next class</b><small>${next ? `${next.code} at ${p2(next.start)}:00` : 'No more classes today'}</small></div>` +
+    `<p class="bs-sec">View</p><div class="mm-views">${[['above', '🏙️', 'Above'], ['close', '👤', 'Close'], ['free', '🎥', 'Free look']].map(([id, i, n]) => `<button data-more="view" data-v="${id}" class="${view === id ? 'on' : ''}" aria-pressed="${view === id}"><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>` +
+    `<button data-more="photo"><span aria-hidden="true">📸</span><b>Take a photo</b><small>Snap and share</small></button>`;
+}
+function toggleMore(on = moreMenu.classList.contains('hidden')) {
+  if (on && state) paintMore();
+  moreMenu.classList.toggle('hidden', !on); moreBtn.setAttribute('aria-expanded', String(on));
+  if (on) moreMenu.querySelector('button')?.focus({ preventScroll: true });
+}
+moreBtn.onclick = () => toggleMore();
+moreMenu.onclick = (e) => {
+  const b = e.target.closest('[data-more]'); if (!b || !state) return;
+  const k = b.dataset.more;
+  if (k === 'where') { toggleMore(false); return openWhereTo(); }
+  if (k === 'radio') { state.radio = !state.radio; toast(state.radio ? '📻 UniAbuja FM: soft lo-fi beats on.' : '📻 Radio off.'); save(); }
+  if (k === 'sound') { audio.setMuted(!audio.isMuted()); renderSoundBtn?.(); }
+  if (k === 'room') { toggleMore(false); return openPhone('room'); }
+  if (k === 'photo') { toggleMore(false); return setTimeout(() => screenTools.photo(), 200); }
+  if (k === 'view') {
+    const v = b.dataset.v;
+    if (mapMode) exitMap();
+    if (v === 'free') setFreeCam(true);
+    else { setFreeCam(false); cam.aerial = v === 'above'; cam.pitch = cam.aerial ? 1.05 : 0.38; cam.dist = cam.aerial ? 42 : 10; updateCamera(true); }
+  }
+  paintMore();
+};
+addEventListener('pointerdown', (e) => { if (!moreMenu.classList.contains('hidden') && !e.target.closest('#more-menu, #more-btn')) toggleMore(false); });
 const MAP_R = 112;
 // The phone Map is a real 3D snapshot of the campus from a tilted bird's-eye camera, with
 // labels, your position and your route drawn on top. Taps are raycast through the same camera.
@@ -1540,6 +1770,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (!b) return;
   if (b.disabled || busy) return;
   const cr = campusClick(b, state);
+  if (cr && b.dataset.gear && cr.kind === 'good') setTimeout(() => trackAll({ type: 'buy', id: b.dataset.gear }), 0);
   if (cr) { renderHud(); renderPhone(); renderPanel(true); save(); if (cr.msg) toast(cr.msg, cr.kind === 'quiet' ? undefined : cr.kind); if (cr.kind === 'good' && !cr.msg?.includes('already')) audio.sfx.coin?.(); return; }
   if (b.dataset.app) { phoneApp = b.dataset.app; renderPhone(); }
   else if (b.dataset.newsDismiss) { state.newsSeen = NEWS_VERSION; renderPhone(); }
@@ -1669,6 +1900,7 @@ function startGame(s, pos, rot) {
   state = s;
   migrate(state);
   placeCrew();
+  setTimeout(() => { applyRewards(checkIn(state)); ensureWants(state); renderMissionChip(); paintWants(); }, 1500);
   applyCharacterAppearance(player, state.appearance);
   player.position.set(pos[0], 0, pos[1]);
   player.rotation.y = rot;
@@ -1977,6 +2209,7 @@ function juiceTick() {
     mix.engine = Math.max(near('keke', 32), near('gate', 28) * 0.8);
     mix.crowd = Math.max(near('cafeteria', 30), near('sug', 24) * 0.6, near('sports', 26) * 0.5);
   }
+  if (state.radio) mix.lofi = Math.max(mix.lofi, 0.6);
   audio.setLayers(mix);
 }
 updateCamera(true);
@@ -2058,7 +2291,8 @@ function loop() {
     }
     lastPower = power;
     applyRewards(ensureDay(state));
-    renderMissionChip();
+    ensureWants(state);
+    renderMissionChip(); paintWants();
     if (phoneApp) { $('phone-time').textContent = fmtTime(state.minutes); if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(); }
   }
   saveTimer += dt;
