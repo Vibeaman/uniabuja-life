@@ -6,6 +6,7 @@
     <title>UniAbuja Life</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/campus-dock.css" />
   </head>
   <body>
     <div id="app"></div>
@@ -32,10 +33,15 @@
     <button id="mission-chip" class="glass hidden"></button>
     <button id="phone-btn" class="glass hidden">Phone <kbd>P</kbd></button>
     <nav id="mobile-dock" class="hidden" aria-label="Campus apps">
-      <button id="dock-home"><span aria-hidden="true">⌂</span>My Room</button>
-      <button id="dock-buy"><span aria-hidden="true">🛋️</span>Buy</button>
-      <button id="dock-map" class="selected" aria-current="page"><span aria-hidden="true">🗺️</span>Map</button>
-      <button id="dock-phone"><span aria-hidden="true">📱</span>Phone</button>
+      <button id="dock-me" title="My character and needs" aria-label="My character and needs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg></button>
+      <div class="campus-links">
+        <button id="dock-home" title="My room"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9"/></svg>Room</button>
+        <button id="dock-buy" title="Buy furniture"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M5 12V8a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v4M5 20v-2m14 2v-2M4 18h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0v4a2 2 0 0 0 2 2Z"/></svg>Buy</button>
+        <button id="dock-map" title="Campus map (M)" aria-keyshortcuts="m" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>Map</button>
+      </div>
+      <button id="dock-phone" title="Phone (P)" aria-label="Phone" aria-controls="phone" aria-expanded="false" aria-keyshortcuts="p">
+        <span class="handset" aria-hidden="true"></span><b id="dock-unread" aria-hidden="true"></b>
+      </button>
     </nav>
     <div id="online" class="glass hidden off">Offline mode</div>
     <div id="guide" class="glass hidden"></div>
