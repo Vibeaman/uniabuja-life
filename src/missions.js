@@ -21,7 +21,7 @@ const POOL = [
   { id: 'eat', cat: 'life', icon: '🍛', label: 'Chop two good meals', desc: 'Cafeteria, mama put or cook', how: 'Any meal counts: the cafeteria, a buka or your own pot.', where: 'cafeteria', goal: 2, money: 1000, rep: 20, on: (e) => isAct(e) && e.fx?.hunger > 0 },
   { id: 'bath', cat: 'life', icon: '🚿', label: 'Stay fresh', desc: 'Take a bath at home', how: 'Go home and take a bath (bring water if the taps are dry).', where: 'home', goal: 1, money: 500, rep: 15, on: (e) => isAct(e) && (e.bath || /bath/i.test(e.label)) },
   { id: 'cook', cat: 'life', icon: '🍲', label: 'Cook at home', desc: 'Noodles, stew, anything', how: 'You need a hotplate or gas. Buy one in My Room → Gear.', where: 'home', goal: 1, money: 1200, rep: 25, on: (e) => isAct(e) && /cook/i.test(e.label) },
-  { id: 'sleep', cat: 'life', icon: '😴', label: 'Get a full night\'s sleep', desc: 'Sleep 8 hours at home', how: 'Sleep (8h) in your own room.', where: 'home', goal: 1, money: 800, rep: 20, on: (e) => isAct(e) && e.sleep && (e.mins || 0) >= 300 },
+  { id: 'sleep', cat: 'life', icon: '😴', label: 'Get a full night\'s sleep', desc: 'Sleep properly at home', how: 'Sleep in your own bed.', where: 'home', goal: 1, money: 800, rep: 20, on: (e) => isAct(e) && e.sleep && (e.mins || 0) >= 300 },
   { id: 'keke', cat: 'life', icon: '🛺', label: 'Take 2 rides', desc: 'Keke, okada, bus or your car', how: 'Pick a place on the Map and choose Campus keke.', where: 'keke', goal: 2, money: 600, rep: 15, on: (e) => e.type === 'ride' },
   { id: 'gear', cat: 'life', icon: '🔦', label: 'Upgrade your room', desc: 'Buy one piece of gear', how: 'My Room → Gear: a lamp, power bank, fan or hotplate.', where: null, goal: 1, money: 1500, rep: 30, on: (e) => e.type === 'buy' },
   // Link-up

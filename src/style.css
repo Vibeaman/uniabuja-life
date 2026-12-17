@@ -1066,3 +1066,5 @@ body.phone-open #task-pill { bottom: auto; top: 64px; }
 
 .dr { grid-template-rows: repeat(8, 1fr); } .dr button { aspect-ratio: 1; min-height: 0; }
 .ev-type .ev-ico { flex: 0 0 auto !important; } .ev-type span:not(.ev-ico) { text-align: left; }
+
+#quest-card.in-stack { position: static; transform: none; max-width: none; width: 100%; box-sizing: border-box; pointer-events: auto; top: auto; left: auto; }

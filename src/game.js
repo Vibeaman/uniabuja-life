@@ -160,7 +160,7 @@ const FACULTY = [
 export const ACTIONS = {
   faculty: FACULTY,
   hostel: [
-    { label: 'Sleep (8h)', home: true, mins: 480, sleep: true, nepa: true, fx: { energy: 75 } },
+    { label: 'Sleep', home: true, mins: 480, sleep: true, nepa: true, fx: { energy: 75 } },
     { label: 'Take a nap', home: true, mins: 60, sleep: true, fx: { energy: 14 } },
     { label: 'Take a bath', home: true, bath: true, mins: 20, cond: (s) => s.noWaterDay !== s.day, condMsg: () => 'No water today. Buy water to bath.', fx: { hygiene: 70 }, msg: 'Fresh! Bucket bath done.' },
     { label: 'Bath with bought water', home: true, bath: true, mins: 20, cost: 300, fx: { hygiene: 70 }, msg: 'You bought two jerrycans of water and had a proper bath.' },
@@ -237,7 +237,7 @@ const AREA_ACTIONS = [
   { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' },
   { label: 'Use the toilet at your lodge', home: true, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
   { label: 'Use a public toilet', mins: 10, cost: 50, fx: { bladder: 100, hygiene: -3 }, msg: 'Paid ₦50 at the public convenience.' },
-  { label: 'Sleep at your lodge (8h)', mins: 480, sleep: true, nepa: true, home: true, fx: { energy: 75 } },
+  { label: 'Sleep at your lodge', mins: 480, sleep: true, nepa: true, home: true, fx: { energy: 75 } },
   { label: 'Cook noodles at your lodge', mins: 30, home: true, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
   { label: 'Read at your reading table', home: true, read: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
   { label: 'Eat at a mama put', mins: 30, hours: [7, 22], cost: 700, fx: { hunger: 40, social: 3 }, msg: 'Cheap and filling.' },

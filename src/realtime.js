@@ -4,6 +4,7 @@
 import { advance, perform, ACTIONS, clamp } from './game.js';
 import { lectureNow } from './campus.js';
 import { logTx } from './ledger.js';
+import { recordAction } from './life.js';
 
 const LAGOS_MS = 3600 * 1000, DAY_MS = 86400 * 1000;
 const lagosDayIndex = (ms) => Math.floor((ms + LAGOS_MS) / DAY_MS);
@@ -62,7 +63,7 @@ export function catchUp(s, mins, notify = () => {}) {
       const here = s.here; s.here = s.faculty;
       const r = perform(s, LECTURE, () => {}, { clock: false, force: true });
       s.here = here;
-      if (r.kind !== 'bad') out.lectures.push(lec.code);
+      if (r.kind !== 'bad') { out.lectures.push(lec.code); recordAction(s, LECTURE, 0, 'Lecture hall'); }
     }
   }
   if (out.spent) logTx(s, 'Food while you were away', -out.spent, 'food');

@@ -336,8 +336,8 @@ function chooseTripDialog(L) {
     line: q.ok ? (q.scarce ? 'Fuel scarcity: keke drivers have added to their fare.' : 'Walk, or flag down a campus keke. No okada inside school.') : 'Walk there, or flag down a campus keke. No okada inside school.',
     closeLabel: 'Cancel', closeSmall: 'Stay here',
     options: [
-      { label: '🚶 Walk', small: `Free · about ${tripMins(metres, WALK_SPEED)} min`, run: () => { walkTo(L.doorPoint, L); return {}; } },
-      { label: `🛺 Keke${q.fare ? ` · ₦${q.fare}` : ''}`, small: q.ok ? `About ${q.mins} min` : q.reason, disabled: !q.ok, run: () => { walkTo(L.doorPoint, L, { keke: q.fare }); return {}; } },
+      { label: '🚶 Walk', small: `Free · about ${secsTxt(metres / 4.5)}`, run: () => { walkTo(L.doorPoint, L); return {}; } },
+      { label: `🛺 Keke${q.fare ? ` · ₦${q.fare}` : ''}`, small: q.ok ? `About ${secsTxt(metres / KEKE_SPEED)}` : q.reason, disabled: !q.ok, run: () => { walkTo(L.doorPoint, L, { keke: q.fare }); return {}; } },
     ],
   });
 }
@@ -404,6 +404,8 @@ document.body.append(tripEl);
 const tripOpen = () => !tripEl.classList.contains('hidden');
 function closeTrip() { tripEl.classList.add('hidden'); tripEl.innerHTML = ''; }
 // rows: [{ id, icon, name, mins, price, ok, note, go }]
+// Real travel time: the game clock is real, and you walk 4.5 m and ride a keke 11 m each second.
+const secsTxt = (s) => (s < 60 ? `${Math.max(5, Math.round(s / 5) * 5)} seconds` : `${Math.round(s / 60)} min`);
 function showTrip({ icon, title, sub, blurb, rows, here = null }) {
   const usable = rows.filter((r) => r.ok);
   const quickest = usable.length > 1 ? usable.reduce((a, b) => (b.mins < a.mins ? b : a)) : null;
@@ -1587,6 +1589,11 @@ function paintQuest() {
     questEl.querySelector('.qc-go').onclick = () => { if (q.app) openPhone(q.app); else if (q.go) { const L = locById(q.go); if (L) chooseTrip(L); else openPhone('map'); } };
     questEl.querySelector('.qc-x').onclick = () => { questHideUntil = performance.now() + 20 * 60e3; questEl.classList.add('hidden'); };
   }
+  // On narrower screens the card joins the left column of pills so nothing overlaps.
+  const stack = document.getElementById('left-stack'), small = innerWidth <= 1100;
+  if (small && stack && questEl.parentElement !== stack) stack.prepend(questEl);
+  if (!small && questEl.parentElement !== document.body) document.body.appendChild(questEl);
+  questEl.classList.toggle('in-stack', small);
   questEl.classList.remove('hidden');
 }
 setInterval(paintQuest, 1500);
