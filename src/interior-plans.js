@@ -272,6 +272,54 @@ export const PLANS = {
     ],
   },
 
+  // Adelabu Market: a plaza of small shops around an open courtyard.
+  market: {
+    name: 'Adelabu Market', entrance: 0,
+    floors: [
+      {
+        name: 'Plaza',
+        rooms: [
+          { name: 'Phone repair', rect: [-9, -6, -5.4, -2], floor: 'tile' },
+          { name: 'Jewellery', rect: [-5.4, -6, -1.8, -2], floor: 'red' },
+          { name: 'Perfumes', rect: [-1.8, -6, 1.8, -2], floor: 'wood' },
+          { name: 'Cyber café', rect: [1.8, -6, 5.4, -2], floor: 'blue' },
+          { name: 'Toilets', rect: [5.4, -6, 9, -2], floor: 'tile' },
+          { name: 'Buka restaurant', rect: [-9, 2, -4, 6], floor: 'checker' },
+          { name: 'Provision shop', rect: [4, 2, 9, 6], floor: 'terrazzo' },
+          { name: 'Courtyard', rect: [-9, -2, 9, 2], floor: 'cement' },
+          { name: 'Mai shai corner', rect: [-4, 2, 4, 6], floor: 'cement', small: true },
+        ],
+        walls: [[-9, -2, 9, -2, [[-7.2, 1.4], [-3.6, 1.4], [0, 1.4], [3.6, 1.4], [7.2, 1.4]]], [-5.4, -6, -5.4, -2], [-1.8, -6, -1.8, -2], [1.8, -6, 1.8, -2], [5.4, -6, 5.4, -2],
+          [-9, 2, -4, 2, [[-4.9, 1.4]]], [-4, 2, -4, 6, [[4.6, 1.4]]], [4, 2, 9, 2, [[4.9, 1.4]]], [4, 2, 4, 6, [[4.6, 1.4]]]],
+        items: [
+          ['counter', -7.2, -2.9, 0, 'phone'], ['shelf', -7.2, -5.6, 0], ['pcdesk', -8.3, -4.6, 90],
+          ['counter', -3.6, -2.9, 0, 'jewel'], ['shelf2', -3.6, -5.45, 0],
+          ['counter', 0, -2.9, 0, 'perfume'], ['shelf2', 0, -5.45, 0],
+          ['pcdesk', 2.6, -4.8, 0, 'cyber'], ['pcdesk', 4.5, -4.8, 0, 'cyber'], ['copier', 4.9, -2.7, 0, 'cyber'],
+          ...toiletRow([6.2, 8.2]).map((i) => [...i, 0, 'toilet']), ['basins', 8.65, -3.2, 270, 'toilet'],
+          ['counter', -7.6, 2.6, 180, 'buka'], ['dtable', -7.6, 4.9, 0, 'buka'], ['dtable', -5.6, 4.9, 0, 'buka'],
+          ['counter', 7.2, 2.6, 180, 'provision'], ['shelf', 8.6, 3.7, 270], ['drinks', 8.55, 5.35, 270], ['shelf', 5.3, 5.45, 0],
+          ['kiosk', -2.4, 2.9, 0, 'maishai'], ['bench', 2.4, 2.9, 0, 'maishai'], ['suya', 2.8, 0.6, 0, 'corn'], ['pos', -2.8, 0.6, 0, 'corn'],
+          ['plant', -8.6, -1.4], ['plant', 8.6, 1.4], ['banner', 0, 1.9, 180],
+        ],
+        stations: [
+          { id: 'provision', label: 'Provision shop', pattern: 'Provision shop|ankara', at: [6.6, 3.7] },
+          { id: 'maishai', label: 'Mai shai (indomie spot)', pattern: 'Mai shai', at: [-1.0, 3.9] },
+          { id: 'buka', label: 'Buka restaurant', pattern: 'Buka', at: [-6.6, 3.7] },
+          { id: 'phone', label: 'Phone repair', pattern: 'Phone repair', at: [-7.2, -1.6] },
+          { id: 'jewel', label: 'Jewellery shop', pattern: 'Jewellery', at: [-3.6, -1.6] },
+          { id: 'perfume', label: 'Perfume shop', pattern: 'Perfume', at: [0, -1.6] },
+          { id: 'cyber', label: 'Cyber café', pattern: 'Cyber|cybercafé|Print', at: [3.6, -1.6] },
+          { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [7.2, -1.6] },
+          { id: 'corn', label: 'Courtyard vendors', pattern: 'corn|airtime', at: [0, 0.4] },
+        ],
+        people: [[-7.2, -3.8, 0, 'stand', 'seller'], [-3.6, -3.8, 0, 'stand', 'seller'], [0, -3.8, 0, 'stand', 'seller'], [2.6, -4.1, 180, 'sit'], [4.5, -4.1, 180, 'sit'],
+          [-7.4, 2.0, 180, 'stand', 'cook'], [-7.6, 5.55, 180, 'sit'], [-5.6, 4.25, 0, 'sit'], [7.2, 2.0, 180, 'stand', 'seller'], [-2.4, 2.25, 0, 'stand', 'cook'],
+          [2.0, 3.0, 180, 'sit'], [2.8, 3.0, 180, 'sit'], [2.8, 1.3, 180, 'stand', 'seller'], [-3.0, -0.6, 90, 'walk'], [5.0, 0.2, 270, 'walk'], [-6.8, 0.6, 90, 'walk']],
+      },
+    ],
+  },
+
   cafeteria: {
     name: 'Cafeteria', entrance: 0,
     floors: [

@@ -207,23 +207,26 @@ function addGate(scene, L, out) {
 }
 
 function addMarket(scene, L, out) {
-  // Rows of open stalls with colourful tarps and zinc roofs, goods piled on the tables, and a sign at the entrance.
-  const { x, z, w, d } = L, wood = std(0x8b5a2b), pole = std(0x6b7280);
-  const tarps = [0x2563eb, 0xdc2626, 0xf59e0b, 0x16a34a, 0x9ca3af, 0x7c3aed, 0x0891b2, 0x9ca3af];
-  const goods = [0xf97316, 0xfde047, 0x84cc16, 0xb45309, 0xef4444, 0xf5f5f4, 0x22c55e, 0xa16207];
-  let k = 0;
-  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++, k++) {
-    const sx = x - w / 2 + 3.6 + col * 6.4, sz = z - d / 2 + 4 + row * 6.6;
-    scene.add(mesh(new THREE.BoxGeometry(4.2, 0.9, 2.6), wood, sx, 0.45, sz));
-    for (const [px, pz] of [[-2, -1.2], [2, -1.2], [-2, 1.2], [2, 1.2]]) scene.add(mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), pole, sx + px, 1.3, sz + pz));
-    const roof = mesh(new THREE.BoxGeometry(4.8, 0.12, 3.4), std(tarps[k % tarps.length], { roughness: 0.8 }), sx, 2.65, sz); roof.rotation.x = 0.08; scene.add(roof);
-    for (let g = 0; g < 4; g++) scene.add(mesh(new THREE.BoxGeometry(0.7, 0.35 + (g % 2) * 0.25, 0.7), std(goods[(k + g * 3) % goods.length]), sx - 1.4 + g * 0.95, 1.05, sz + ((g % 2) - 0.5) * 0.6));
-  }
-  // Entrance arch with the market name.
+  // A two-storey plaza of small shops with bright signboards, and an arch over the entrance.
+  const { x, z, w, d, h } = L, dz = L.door?.[1] || 1, front = z + dz * d / 2;
+  scene.add(mesh(new THREE.BoxGeometry(w, h + 2, d), wallMaterials('#fff7e6', w, d, h + 2), x, (h + 2) / 2, z));
+  scene.add(mesh(new THREE.BoxGeometry(w + 0.8, 0.4, d + 0.8), std(0x9ca3af, { roughness: 0.6 }), x, h + 2.2, z));
+  const SHOPS = [['PHONE REPAIRS', '#1d4ed8'], ['MAI SHAI', '#ea580c'], ['BUKA', '#16a34a'], ['PERFUMES', '#7c3aed'], ['CYBER CAFÉ', '#0891b2'], ['JEWELLERY', '#ca8a04'], ['PROVISIONS', '#dc2626'], ['TOILETS', '#475569']];
+  const boards = (list, sideX, sideZ, along, ry) => list.forEach(([txt, bg], i) => {
+    const tex = canvasTex(256, 64, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = 'bold 30px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, H / 2 + 1); }, false);
+    const o = (i - (list.length - 1) / 2) * along;
+    const b = mesh(new THREE.PlaneGeometry(along * 0.92, 0.9), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), sideX(o), h - 0.4, sideZ(o)); b.rotation.y = ry; scene.add(b);
+  });
+  // Signboards along the front (either side of the entrance) and along both long sides.
+  boards(SHOPS.slice(0, 2), (o) => x + (o < 0 ? -1 : 1) * (Math.abs(o) + 4), () => front + dz * 0.03, 5, dz > 0 ? 0 : Math.PI);
+  boards(SHOPS.slice(2, 5), () => x - w / 2 - 0.03, (o) => z + o, 7, -Math.PI / 2);
+  boards(SHOPS.slice(5, 8), () => x + w / 2 + 0.03, (o) => z + o, 7, Math.PI / 2);
+  // Entrance arch with the plaza name.
   const sign = canvasTex(512, 96, (g, W, H) => { g.fillStyle = '#15803d'; g.fillRect(0, 0, W, H); g.fillStyle = '#fef3c7'; g.font = 'bold 54px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ADELABU MARKET', W / 2, H / 2 + 2); }, false);
   const signM = new THREE.MeshStandardMaterial({ map: sign, roughness: 0.6 }), white = std(0xf8fafc);
-  for (const s of [-1, 1]) scene.add(mesh(new THREE.BoxGeometry(0.5, 4.2, 0.5), white, x + s * 4.5, 2.1, z + d / 2 + 0.6));
-  scene.add(mesh(new THREE.BoxGeometry(9.6, 1.1, 0.4), [white, white, white, white, signM, signM], x, 4.4, z + d / 2 + 0.6));
+  for (const s of [-1, 1]) scene.add(mesh(new THREE.BoxGeometry(0.6, h + 3, 0.6), white, x + s * 2.6, (h + 3) / 2, front + dz * 0.5));
+  scene.add(mesh(new THREE.BoxGeometry(6.4, 1.3, 0.4), [white, white, white, white, signM, signM], x, h + 3.2, front + dz * 0.5));
+  scene.add(mesh(new THREE.BoxGeometry(3.6, 3.2, 0.2), std(0x334155), x, 1.6, front + dz * 0.02));
   out.boxes.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
 }
 

@@ -212,14 +212,33 @@ export const ACTIONS = {
     { label: 'Cinema at a city mall', mins: 240, hours: [10, 19], cost: 5000, fx: { fun: 50, energy: -8 }, msg: 'Big screen, cold drink, and a Nollywood blockbuster.' },
   ],
   market: [
-    { label: 'Buy foodstuff: rice, beans & garri (6 meals)', mins: 30, hours: [7, 23], cost: 3600, haggle: true, pantry: 6, msg: 'Mama Ngozi threw in extra pepper. Your locker is full again.' },
-    { label: 'Buy provisions: noodles, milk & Milo (3 meals)', mins: 20, hours: [7, 23], cost: 1700, haggle: true, pantry: 3, msg: 'Provisions sorted for the week.' },
-    { label: 'Buy toiletries: soap, toothpaste & sponge', mins: 15, hours: [7, 23], cost: 1500, haggle: true, fx: { hygiene: 15 }, msg: 'Fresh soap and a new sponge. You smell like money.' },
-    { label: 'Buy airtime & data', mins: 10, hours: [7, 23], cost: 1000, fx: { fun: 6, social: 6 }, msg: 'Data loaded. Back online.' },
+    // Provision shop
+    { label: 'Provision shop: foodstuff — rice, beans & garri (6 meals)', mins: 30, hours: [7, 23], cost: 3600, haggle: true, pantry: 6, msg: 'Mama Ngozi threw in extra pepper. Your locker is full again.' },
+    { label: 'Provision shop: noodles, milk & Milo (3 meals)', mins: 20, hours: [7, 23], cost: 1700, haggle: true, pantry: 3, msg: 'Provisions sorted for the week.' },
+    { label: 'Provision shop: toiletries — soap, toothpaste & sponge', mins: 15, hours: [7, 23], cost: 1500, haggle: true, fx: { hygiene: 15 }, msg: 'Fresh soap and a new sponge. You smell like money.' },
+    { label: 'Provision shop: help arrange goods', mins: 120, hours: [7, 18], earn: 1500, skill: { business: 4 }, fx: { energy: -10, social: 8 }, msg: 'Mama Ngozi paid you and said you have good hands. +₦1,500' },
+    // Mai shai (the aboki indomie spot)
+    { label: 'Mai shai: indomie & egg', mins: 20, hours: [6, 24], cost: 800, haggle: true, fx: { hunger: 38, fun: 4 }, msg: 'The aboki fried your indomie with two eggs and plenty pepper. Na him sabi.' },
+    { label: 'Mai shai: tea & bread', mins: 15, hours: [6, 11], cost: 500, fx: { hunger: 22, energy: 4 }, msg: 'Hot Lipton with milk and Agege bread. Perfect morning.' },
+    // Restaurant (buka)
+    { label: 'Buka: rice, stew & beef', mins: 30, hours: [8, 22], cost: 1300, haggle: true, fx: { hunger: 48, fun: 5 }, msg: 'Mama Put gave you a correct portion. You are satisfied.' },
+    { label: 'Buka: amala, ewedu & gbegiri', mins: 30, hours: [9, 21], cost: 1500, fx: { hunger: 52, fun: 6 }, msg: 'Soft amala and hot gbegiri. You may need a nap now.' },
+    { label: 'Buka: catfish pepper soup', mins: 30, hours: [17, 23], cost: 2500, fx: { hunger: 40, fun: 12, social: 4 }, msg: 'The pepper soup cleared your sinuses and your sorrows.' },
+    // Phone repair
+    { label: 'Phone repair: charge your phone', mins: 30, hours: [8, 21], cost: 200, fx: { fun: 4, social: 4 }, msg: 'Phone at 100%. You can go back online.' },
+    { label: 'Phone repair: fix your cracked screen', mins: 60, hours: [8, 19], cost: 6000, haggle: true, fx: { fun: 10 }, msg: 'New screen, no more cracks. The repair guy even added a screen guard.' },
+    { label: 'Phone repair: help the technician', mins: 120, hours: [9, 18], earn: 2000, skill: { tech: 5 }, fx: { energy: -8, knowledge: 1 }, msg: 'You learnt to change a charging port. +₦2,000' },
+    // Cyber café
+    { label: 'Cyber café: browse & research (1 hour)', mins: 60, hours: [8, 22], cost: 500, fx: { knowledge: 3, fun: 3 }, msg: 'Research done, plus a small YouTube break.' },
+    { label: 'Cyber café: photocopy past questions', mins: 20, hours: [8, 21], cost: 400, fx: { knowledge: 2 }, msg: 'You photocopied last year\'s past questions. Gold.' },
+    // Jewellery and perfume
+    { label: 'Jewellery shop: buy a chain or bracelet', mins: 20, hours: [9, 20], cost: 3500, haggle: true, clout: 2, fx: { fun: 8 }, msg: 'Shining like a star. +2 Clout' },
+    { label: 'Perfume shop: buy perfume oil', mins: 15, hours: [9, 21], cost: 2500, haggle: true, clout: 1, fx: { hygiene: 10, social: 6 }, msg: 'Oud oil that people will ask you about. +1 Clout' },
+    // Courtyard
     { label: 'Roasted corn & ube from the roadside', mins: 15, hours: [16, 23], cost: 400, haggle: true, fx: { hunger: 20, fun: 4 }, msg: 'Hot corn and soft ube. Harmattan snack of champions.' },
+    { label: 'Buy airtime & data', mins: 10, hours: [7, 23], cost: 1000, fx: { fun: 6, social: 6 }, msg: 'Data loaded. Back online.' },
     { label: 'Buy ankara fabric', mins: 20, hours: [8, 20], cost: 2500, haggle: true, cond: (s) => !(s.ownedItems || []).includes('pattern:ankara'), condMsg: () => 'You already have ankara fabric',
       run: (s) => { (s.ownedItems ??= []).push('pattern:ankara'); return { msg: 'Six yards of bright ankara. It is in your wardrobe now: pick it under Pattern.', kind: 'good' }; } },
-    { label: 'Help a trader arrange goods', mins: 120, hours: [7, 18], earn: 1500, skill: { business: 4 }, fx: { energy: -10, social: 8 }, msg: 'Mama Ngozi paid you and said you have good hands. +₦1,500' },
   ],
   mosque: [
     { label: 'Pray (Salah)', mins: 20, fx: { fun: 5, social: 4 }, msg: 'You prayed in the cool of the mosque. Your mind feels calm and clear.' },
@@ -235,10 +254,10 @@ export const ACTIONS = {
 };
 
 const PUBLIC_TOILET = { label: 'Use the public toilet', mins: 10, fx: { bladder: 100, hygiene: -3 }, msg: 'The toilet was not the cleanest, but you managed.' };
-for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke']) ACTIONS[k]?.push(PUBLIC_TOILET);
+for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke', 'market']) ACTIONS[k]?.push(PUBLIC_TOILET);
 for (const [k, list] of Object.entries(TRAINING)) ACTIONS[k].push(...list);
 const PRINT = { label: 'Print your assignment at the cybercafé', mins: 20, hours: [8, 20], cond: (s) => { const a = currentAssignment(s); return !!a && !a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Already submitted' : a.printed ? 'Already printed' : 'Deadline passed'; }, run: (s) => { const r = printAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } };
-ACTIONS.library.push(PRINT); ACTIONS.gate.push(PRINT);
+ACTIONS.library.push(PRINT); ACTIONS.gate.push(PRINT); ACTIONS.market.push(PRINT);
 // Gear, cooking and cheap food at home (hostel and lodge).
 const HOME_LIFE = [
   { label: 'Soak garri with groundnut & sugar', home: true, mins: 10, cost: 150, fx: { hunger: 25, fun: -2 }, msg: 'Sapa meal of champions. Cold, sweet and filling.' },
