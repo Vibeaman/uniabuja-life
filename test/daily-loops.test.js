@@ -50,7 +50,7 @@ test('wants: three at a time, they expire, swap, and pay out with a good feeling
   assert.equal(ensureWants(s).length, 3);
   s.wants[0] = { id: 'keke', until: s.day * 1440 + s.minutes + WANT_MINS };
   const rep = s.rep || 0;
-  assert.equal(trackWants(s, { type: 'ride' }).length, 1);
+  assert.ok(trackWants(s, { type: 'ride' }).length >= 1); // another slot may also want a keke ride
   assert.ok(s.rep > rep); assert.notEqual(s.wants[0].id, 'keke');
   assert.ok(feelings(s).some((f) => f.name === 'Got what I wanted'));
   s.wants[1].until = 0; ensureWants(s); assert.ok(s.wants[1].until > 0);

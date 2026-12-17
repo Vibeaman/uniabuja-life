@@ -7,6 +7,7 @@ import * as audio from './audio.js';
 import { talkActions, lineFor, markDone, seededName } from './talk.js';
 import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
 import { placeLines } from './place-lines.js';
+import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
 import { ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
 import { dropCard, albumOf, ladderOf } from './collect.js';
@@ -46,7 +47,6 @@ import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLO
 import { feelings, addFeeling } from './feelings.js';
 
 const $ = (id) => document.getElementById(id);
-const GAME_MIN_PER_SEC = 1.5;
 const SAVE_KEY = 'uniabuja-life-v1';
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -150,7 +150,7 @@ player.rotation.y = Math.PI;
 scene.add(player);
 let playerLabel = null;
 
-const npcs = createCampusNpcs(scene, world);
+const npcs = createCampusNpcs(scene, world, navigator);
 
 // ---------- input ----------
 const keys = new Set();
@@ -263,7 +263,7 @@ function autoPlaces() {
 function autoTick(now) {
   if (!state || now < autoNext) return;
   autoNext = now + 1200;
-  if (autoBusy || busy || collapsing || phoneApp || cam.free || now < autoPause || document.getElementById('npc-dialog') || document.querySelector('.gate-stop, #gate-stop')) return;
+  if (autoBusy || busy || collapsing || taskActive() || phoneApp || cam.free || now < autoPause || document.getElementById('npc-dialog') || document.querySelector('.gate-stop, #gate-stop')) return;
   if (travelRoute.length) return; // on the way somewhere (auto or your own trip)
   if (moving) return;
   const homeArea = AREAS.some((x) => x.id === state.residence) ? state.residence : null;
@@ -462,6 +462,7 @@ function openAreaTrip(d) {
 
 function walkTo(destination, L = null, { keke = 0 } = {}) {
   if (!state || busy) return;
+  if (taskActive()) return taskNag();
   if (mapMode) exitMap();
   if (!autoWalking) pauseAuto();
   if (state.away) return toast('Take a keke back to campus first.', 'warn');
@@ -483,7 +484,7 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
   stopTravel(); travelRoute = route; travelLoc = L;
   keys.clear(); joy.x = joy.y = 0; stick.style.transform = '';
   routeLine.geometry.dispose(); routeLine.geometry = new THREE.BufferGeometry().setFromPoints([player.position, ...route].map(p => new THREE.Vector3(p.x, 0.12, p.z)));
-  routeLine.visible = destinationRing.visible = true; destinationRing.position.set(destination.x, 0.15, destination.z);
+  destinationRing.visible = true; destinationRing.position.set(destination.x, 0.15, destination.z);
   $('travel-status').textContent = L ? `Walking to ${L.name}` : 'Walking to tapped spot'; $('travel').classList.remove('hidden');
   if (keke && L) {
     state.money -= keke; logTx(`Campus keke to ${L.name}`, -keke, 'transport');
@@ -565,6 +566,40 @@ function resolve(p) {
   p.z = clamp(p.z, -108, 108);
 }
 
+// ---- Real-time tasks: an action keeps you busy for a few real minutes. The clock never jumps.
+const taskEl = Object.assign(document.createElement('div'), { id: 'task-pill', className: 'hidden' });
+taskEl.setAttribute('role', 'status');
+document.body.appendChild(taskEl);
+let taskNagAt = 0;
+const taskActive = () => !!(state?.task && state.task.until > Date.now());
+const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
+const realDur = (mins) => { const s = taskSecs(mins); return s >= 60 ? `${Math.round(s / 60)} min` : `${s}s`; };
+function startTask(label, secs, { sleep = false, icon = '⏳', done = '' } = {}) {
+  if (secs < 5) return;
+  const until = Math.max(state.task?.until || 0, Date.now()) + secs * 1000;
+  state.task = { label, icon, until, sleep, done };
+  paintTask(); save();
+}
+function paintTask() {
+  if (!state?.task) { taskEl.classList.add('hidden'); return; }
+  if (!taskActive()) {
+    const T = state.task; state.task = null; taskEl.classList.add('hidden');
+    if (T.done) toast(T.done, 'good');
+    return save();
+  }
+  const left = state.task.until - Date.now();
+  const txt = `${state.task.icon} ${state.task.label} · ${fmtLeft(left)} left`;
+  if (taskEl.textContent !== txt) taskEl.textContent = txt;
+  taskEl.classList.remove('hidden');
+}
+function taskNag() {
+  if (performance.now() < taskNagAt) return;
+  taskNagAt = performance.now() + 3500;
+  toast(`You are busy: ${state.task.label} (${fmtLeft(state.task.until - Date.now())} left).`, 'warn');
+}
+// Things that used to skip the clock now just keep you busy for a short real time.
+function spend(mins, label, opts) { if (mins >= 15) startTask(label, taskSecs(mins), opts); }
+
 function updatePlayer(dt) {
   let ix = 0, iy = 0;
   if (!panelOpen && !busy && !phoneApp) {
@@ -573,6 +608,7 @@ function updatePlayer(dt) {
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
     ix += joy.x; iy += joy.y;
+    if (taskActive() && (ix || iy)) { taskNag(); ix = iy = 0; }
   }
   const len = Math.hypot(ix, iy);
   if (len > 1) { ix /= len; iy /= len; }
@@ -692,7 +728,6 @@ function chat(n) {
   if (n.charId) return openCharacter(n);
   if (n.isMama) {
     n.chatCooldown = 40;
-    advance(state, 10, {}, notify);
     const off = hairOffence(state.appearance, state.gender), lines = ROLES.mamagate.lines;
     toast(`Mama Gate: "${off ? `Is that ${off} I am seeing? Hmm. ` : ''}${lines[Math.floor(Math.random() * lines.length)]}"`);
     const up = addRel(state, MAMA.name, 3, MAMA.title);
@@ -705,7 +740,6 @@ function chat(n) {
   n.chatCooldown = 40;
   n.pause = 3;
   n.mesh.lookAt(player.position.x, 0, player.position.z);
-  advance(state, 10, {}, notify);
   state.social = clamp(state.social + 6, 0, 100);
   toast(`${n.name}: "${LINES[Math.floor(Math.random() * LINES.length)]}"  (+6 Social)`);
   trackAll({ type: 'chat' });
@@ -716,7 +750,7 @@ function chat(n) {
 
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder', fun: 'Fun' };
 function describe(a) {
-  const parts = [fmtDur(a.mins)];
+  const parts = [`⏱ ${realDur(a.mins)}`];
   if (a.cost) parts.push(`−${fmtMoney(a.cost)}`);
   if (a.earn) parts.push(`+${fmtMoney(a.earn)}`);
   for (const [k, v] of Object.entries(a.fx || {})) parts.push(`${v > 0 ? '+' : '−'}${Math.abs(v)} ${FX_NAMES[k]}`);
@@ -843,6 +877,7 @@ function closePanel() {
 async function doAction(a) {
   if (a.ride) return rideKeke(a.ride, a.mode);
   if (busy) return;
+  if (taskActive()) return taskNag();
   if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
     const ev = roommateEvent(state);
     if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
@@ -854,7 +889,7 @@ async function doAction(a) {
   const gesture = !!(a.emote && interior && actionStatus(state, a).ok);
   if (gesture) { interior.emote?.(a.emote, station?.npcId); if (a.sayLine && station?.npcId) interior.say(station.npcId, a.sayLine); await sleep(1300); }
   else { fade(true, `${a.label}…`); await sleep(850); }
-  const res = perform(state, a, notify);
+  const res = perform(state, a, notify, { clock: false });
   if (state.money !== before) {
     // Pay and payouts that were logged on their own (shift pay, 18:00 payouts) are not counted twice.
     const logged = (state.tx || []).filter((e) => e.id > txBefore).reduce((s, e) => s + e.amt, 0);
@@ -867,7 +902,10 @@ async function doAction(a) {
   if (!gesture) { await sleep(200); fade(false); }
   toast(res.msg, res.kind);
   busy = false;
-  if (state.day * 1440 + state.minutes > t0) {
+  void t0;
+  if (!res.fail) {
+    const qm = a.bath && state.minutes >= 360 && state.minutes < 540 ? 30 : 0;
+    startTask(a.label.replace(/\s*\(.*\)$/, ''), taskSecs(a.mins + qm), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '' });
     trackAll({ type: 'action', ...a, here });
     if (a.onceId) markDone(state, a.onceId);
     if (a.chat) trackAll({ type: 'chat' });
@@ -888,8 +926,8 @@ async function collapse() {
   await sleep(1500);
   const H = world.locations.find((l) => l.id === 'health');
   player.position.set(H.doorPoint.x + 1.5, 0, H.doorPoint.z);
-  advance(state, 240, { sleeping: true }, notify);
   state.energy = 40;
+  setTimeout(() => startTask('Recovering at the Health Centre', 90, { sleep: true, icon: '🏥', done: 'You feel a bit better. Eat and sleep properly!' }), 0);
   const fee = Math.min(state.money, 1000);
   state.money -= fee;
   fade(false);
@@ -987,7 +1025,7 @@ function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a',
       if (b.dataset.i === 'close') return close();
       const o = opts[Number(b.dataset.i)], before = state.money, txBefore = state.txId || 0;
       const r = o.run() || {};
-      if (r.mins) advance(state, r.mins, {}, notify);
+      if (r.mins) spend(r.mins, o.label);
       const logged = (state.tx || []).filter((x) => x.id > txBefore).reduce((a, x) => a + x.amt, 0);
       if (state.money !== before + logged) logTx(o.label, state.money - before - logged);
       if (state.money !== before) audio.sfx[state.money > before ? 'coin' : 'spend']();
@@ -1048,7 +1086,7 @@ function showGateStop(check, into, from) {
       <blockquote class="gate-line ${kind}">${line}</blockquote>
       <div class="gate-opts">
         <button data-g="beg">🙏 Beg her<small>"Abeg ma, I have lectures!" · 10 min · she rarely agrees</small></button>
-        ${st.here ? `<button data-g="wait">⏳ Wait for ${waitTo === 12.5 ? 'her lunch break' : 'her to go home'}<small>Until ${waitTo === 12.5 ? '12:30' : `${waitTo}:00`} · ${fmtDur(waitMins)} at the gate</small></button>` : ''}
+        ${st.here ? `<button data-g="wait">⏳ Wait for ${waitTo === 12.5 ? 'her lunch break' : 'her to go home'}<small>Until ${waitTo === 12.5 ? '12:30' : `${waitTo}:00`} · about ${realDur(waitMins)} at the gate</small></button>` : ''}
         <button data-g="sneak" ${caught ? 'disabled' : ''}>🧗 Sneak in through the back fence<small>${caught ? 'Security is watching the fence now' : `${SNEAK_MINS} min · dusty · security may catch you`}</small></button>
         <button data-g="back">🚌 Go back to ${from.name}<small>${fmtMoney(from.fare)} · find a barber or salon there</small></button>
       </div>
@@ -1059,27 +1097,26 @@ function showGateStop(check, into, from) {
       const b = e.target.closest('button[data-g]'); if (!b || b.disabled) return;
       const g = b.dataset.g;
       if (g === 'beg') {
-        advance(state, 10, {}, notify);
         const r = begMama(state);
         if (r.pass) return enter(into, r.msg);
         return paint(r.msg, 'bad');
       }
       if (g === 'wait') {
-        advance(state, waitMins, {}, notify);
+        spend(waitMins, 'Waiting at the gate', { icon: '⏳' });
         return enter(into, `You waited ${fmtDur(waitMins)} under the gate tree. The chair is empty now. You walk in.`);
       }
       if (g === 'sneak') {
-        advance(state, SNEAK_MINS, {}, notify);
+        spend(SNEAK_MINS, 'Sneaking around the fence', { icon: '🤫' });
         state.hygiene = clamp(state.hygiene - 15, 0, 100); state.energy = clamp(state.energy - 6, 0, 100);
         const r = sneakIn(state);
         if (r.pass) return enter(locById(state.faculty) || into, r.msg);
-        state.gate.caughtDay = state.day; advance(state, 20, {}, notify);
+        state.gate.caughtDay = state.day; spend(20, 'Being lectured by Mama Gate', { icon: '😬' });
         return paint(r.msg, 'bad');
       }
       if (g === 'back') {
         if (state.money < from.fare) return paint(`You do not even have ${fmtMoney(from.fare)} for transport. Mama Gate shakes her head.`, 'bad');
         close();
-        advance(state, from.mins, {}, notify); state.money -= from.fare; logTx(`Back to ${from.name}`, -from.fare);
+        state.money -= from.fare; logTx(`Back to ${from.name}`, -from.fare);
         openArea(from.id);
         toast(`Back in ${from.name}. The barbing salon and hair salon are here.`, 'warn');
       }
@@ -1113,7 +1150,7 @@ async function rideKeke(dest, mode = 'keke') {
   busy = true;
   fade(true, `${verb} to ${name}… ${fmtMoney(fare)}${mode === 'car' ? ' fuel' : ''}`);
   await sleep(1100);
-  advance(state, mins, {}, notify);
+  void mins;
   state.money -= fare;
   if (fare) logTx(`${verb} to ${name}${mode === 'car' ? ' (fuel)' : ''}`, -fare);
   if (mode === 'foot') { state.energy = clamp(state.energy - 15, 0, 100); state.hygiene = clamp(state.hygiene - 12, 0, 100); notify('Your legs are paining you, but you made it. Sapa is real.', 'warn'); }
@@ -1155,7 +1192,7 @@ scene.add(guideArrow, beacon);
 let guide = null, guideText = '';
 function guideTo(L) {
   guide = L;
-  guideArrow.visible = beacon.visible = !!L;
+  guideArrow.visible = !!L; beacon.visible = false; // no tall light beam, just the arrow and the ring
   $('guide').classList.toggle('hidden', !L);
   if (L) beacon.position.set(L.doorPoint.x, 20, L.doorPoint.z);
 }
@@ -1169,8 +1206,12 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v18';
+const NEWS_VERSION = 'v19';
 const WHATS_NEW = [
+  ['🕰️ Real time', 'The game clock is now real Lagos time, and the days match the real calendar. Lectures happen at their real hours.'],
+  ['⏳ Actions take real minutes', 'A bath takes about 2 minutes, a lecture about 12, sleep about 15. A pill shows how long is left. The clock never jumps.'],
+  ['🛌 Life goes on while you are away', 'Close the game and your character keeps living: sleeps at night, eats, bathes and goes to lectures. You get a summary when you come back.'],
+  ['🚶 No more walking through walls', 'Students around campus now walk the paths around buildings, and the yellow route line is gone.'],
   ['📱 A brand-new phone', 'Glossy 3D app icons, an Abuja skyline with Zuma Rock, and your favourite apps right under the clock. Red dots show unread chats and new cards.'],
   ['💬 Chats', 'Your family, course rep and friends message you through the day. See where they are right now, reply, and tap “Go there” to meet them.'],
   ['📸 UniGram & Campus Gist', 'Post photos of where you are and watch the likes roll in. Gist is now like X: For you, Trending, Saved, likes and your own posts.'],
@@ -1939,6 +1980,12 @@ setInterval(() => state && pingPresence(), 20000);
 function startGame(s, pos, rot) {
   state = s;
   migrate(state);
+  // Real time: new games start now; older saves move to today's weekday and catch up.
+  if (!state.realtime) {
+    if (state.day === 1 && state.minutes === 420 && !(state.tx || []).length) startRealtime(state);
+    else migrateRealtime(state);
+  }
+  if (state.task) setTimeout(paintTask, 0);
   placeCrew();
   setTimeout(() => { applyRewards(checkIn(state)); ensureWants(state); renderMissionChip(); paintWants(); }, 1500);
   applyCharacterAppearance(player, state.appearance);
@@ -2253,12 +2300,24 @@ function juiceTick() {
   audio.setLayers(mix);
 }
 updateCamera(true);
+let frameN = 0;
+function awayCatchUp(gap) {
+  const r = catchUp(state, gap, notify);
+  if (gap >= 60) notify(awayText(r), 'good');
+  renderHud(); renderPanel(true); save();
+}
 function loop() {
   requestAnimationFrame(loop);
   timer.update();
   const dt = Math.min(timer.getDelta(), 0.1);
+  if (state && state.realtime && !collapsing) {
+    // The game clock is real Lagos time. A long gap means the tab was closed or hidden.
+    const gap = realAbs(state) - gameAbs(state);
+    if (gap > 30) awayCatchUp(gap);
+    else if (gap >= 1) advance(state, gap, { running: isRunning && moving, sleeping: !!(taskActive() && state.task.sleep) }, notify);
+    if (state.task && (frameN++ % 15 === 0)) paintTask();
+  }
   if (state && !busy) {
-    advance(state, dt * GAME_MIN_PER_SEC, { running: isRunning && moving }, notify);
     updatePlayer(dt);
     updateNearby();
     updateGuide();
@@ -2342,4 +2401,4 @@ function loop() {
 }
 loop();
 
-if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, get state() { return state; }, get route() { return travelRoute; } };

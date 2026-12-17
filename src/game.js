@@ -321,14 +321,15 @@ function resultsText(s) {
   return `CGPA ${g.toFixed(2)} / 5.00 · Last test: ${last.score}% (${last.grade})`;
 }
 
-export function perform(s, a, notify) {
-  const st = actionStatus(s, a);
-  if (!st.ok) return { msg: st.reason, kind: 'bad' };
+export function perform(s, a, notify, opts = {}) {
+  const st = opts.force ? { ok: true } : actionStatus(s, a);
+  if (!st.ok) return { msg: st.reason, kind: 'bad', fail: true };
   const h = s.minutes / 60;
   const night = h >= 20 || h < 5;
   const lec = a.lecture ? lectureNow(s) : null;
   const queue = a.bath && h >= 6 && h < 9 ? 30 : 0;
-  advance(s, a.mins + queue, { sleeping: !!a.sleep }, notify);
+  // In real time the clock is not skipped: the action plays out over real minutes instead.
+  if (opts.clock !== false) advance(s, a.mins + queue, { sleeping: !!a.sleep }, notify);
   const fx = { ...(a.fx || {}) };
   const m = mood(s);
   if (fx.knowledge > 0) fx.knowledge = Math.max(1, Math.round(fx.knowledge * m.factor * learnMult(s)));
@@ -362,7 +363,7 @@ export function perform(s, a, notify) {
   }
   if (a.rel) { const up = addRel(s, a.rel.name, a.rel.pts, a.rel.title); markRel(s, a); if (up) msg += ' ' + up; }
   if (a.run) { const r = a.run(s, { mood: m, rng: Math.random }) || {}; if (r.msg) msg = r.msg; if (r.kind) kind = r.kind; }
-  if (queue) msg += ' The morning bathroom queue cost you 30 extra minutes.';
+  if (queue) msg += opts.clock === false ? ' There was a morning queue for the bathroom.' : ' The morning bathroom queue cost you 30 extra minutes.';
   if (lec) { s.attended = s.day + '-' + lec.start; msg = `You attended ${lec.code}. Solid notes taken.`; }
   if (a.test) {
     const tm = testModifier(s);

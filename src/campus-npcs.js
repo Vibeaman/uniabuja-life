@@ -60,7 +60,7 @@ export function npcLook(gender, i) {
   return { ...base, ...c };
 }
 
-export function createCampusNpcs(scene, world) {
+export function createCampusNpcs(scene, world, nav = null) {
   return NPC_PEOPLE.map(({ name, gender }, i) => {
   const mesh = makeCharacter();
   applyCharacterAppearance(mesh, npcLook(gender, i));
@@ -68,9 +68,9 @@ export function createCampusNpcs(scene, world) {
   label.position.y = 2.7;
   mesh.add(label);
   const loc = world.locations[i % world.locations.length];
-  mesh.position.set(loc.doorPoint.x + (Math.random() - 0.5) * 3, 0, loc.doorPoint.z + (Math.random() - 0.5) * 3);
+  mesh.position.set(loc.doorPoint.x, 0, loc.doorPoint.z);
   scene.add(mesh);
-  return { name, gender, mesh, label, loc, route: [], idx: 0, wait: Math.random() * 3, pause: 0, inside: false, off: (Math.random() - 0.5) * 4, phase: 0, chatCooldown: 0, speed: 2 + Math.random() * 0.8, world };
+  return { name, gender, mesh, label, loc, route: [], idx: 0, wait: Math.random() * 3, pause: 0, inside: false, off: (Math.random() - 0.5) * 4, phase: 0, chatCooldown: 0, speed: 2 + Math.random() * 0.8, world, nav };
   });
 }
 
@@ -83,10 +83,11 @@ function planRoute(n) {
   const world = n.world, from = n.loc;
   let to = from;
   while (to === from) to = world.locations[Math.floor(Math.random() * world.locations.length)];
-  const o = n.off, fr = from.roadPoint, tr = to.roadPoint;
-  n.route = [
-    { x: fr.x + o, z: fr.z + o }, { x: o, z: fr.z + o }, { x: o, z: tr.z + o }, { x: tr.x + o, z: tr.z + o }, { ...to.doorPoint },
-  ];
+  // Walk along open paths around buildings, the same way the player is routed.
+  const path = n.nav?.route(n.mesh.position, to.doorPoint);
+  if (n.nav && !path) { n.wait = 2 + Math.random() * 3; return; }
+  if (path) n.route = path.map((p) => ({ x: p.x, z: p.z }));
+  else { const o = n.off, fr = from.roadPoint, tr = to.roadPoint; n.route = [{ x: fr.x + o, z: fr.z + o }, { x: o, z: fr.z + o }, { x: o, z: tr.z + o }, { x: tr.x + o, z: tr.z + o }, { ...to.doorPoint }]; }
   n.idx = 0;
   n.loc = to;
 }

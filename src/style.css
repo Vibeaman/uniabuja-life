@@ -995,3 +995,8 @@ body.touch.phone-open #left-stack, body.touch.phone-open #daily-pills { display:
 @media (max-width: 700px) { body.phone-open #left-stack, body.phone-open #daily-pills { display: none !important; } }
 #phone .ph-pills { flex-wrap: nowrap; gap: 4px; } #phone .ph-pills > * { font-size: 11px !important; padding: 4px 8px !important; white-space: nowrap; }
 #phone .ph-lock .ph-wrap small { display: none; }
+
+/* Real-time task pill: what you are busy doing and how long is left */
+#task-pill { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 30; background: rgba(15,23,42,.92); color: #fff; border: 1px solid #ffffff22; border-radius: 999px; padding: 9px 16px; font-weight: 700; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+#task-pill.hidden { display: none; }
+body.phone-open #task-pill { bottom: auto; top: 64px; }
