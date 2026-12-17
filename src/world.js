@@ -13,30 +13,32 @@ export const LOCATIONS = [
     blurb: 'Main gate of the permanent site on Airport Road. It was renamed Yakubu Gowon University in 2024, but everyone still says UniAbuja. POS stands by day, suya mallams at night.' },
   { id: 'keke', name: 'Keke Park', actions: 'keke', x: 18, z: 85, w: 10, d: 8, h: 4, door: [-1, 0], kind: 'shed', roof: 0x222222,
     blurb: 'Grab a keke to Gwagwalada for the market, the mini campus, or a night out in town.' },
-  { id: 'health', name: 'Health Centre', actions: 'health', x: -22, z: 80, w: 14, d: 10, h: 6, door: [1, 0], color: '#f4f8fb', roof: 0xc62828,
+  { id: 'health', name: 'Health Centre', actions: 'health', x: 90, z: -80, w: 14, d: 10, h: 6, door: [0, 1], color: '#f4f8fb', roof: 0xc62828,
     blurb: 'Feeling run down? The nurses will patch you up.' },
-  { id: 'cafeteria', name: 'Cafeteria', actions: 'cafeteria', x: -25, z: 55, w: 18, d: 12, h: 6, door: [0, -1], color: '#fff3d6', roof: 0xe07a1f,
+  { id: 'cafeteria', name: 'Cafeteria', actions: 'cafeteria', x: 65, z: 55, w: 18, d: 12, h: 6, door: [0, -1], color: '#fff3d6', roof: 0xe07a1f,
     blurb: 'Jollof, amala, rice and beans, puff-puff and plenty gist. Open 07:00–21:00.' },
-  { id: 'sug', name: 'SUG Building', actions: 'sug', x: 25, z: 55, w: 18, d: 12, h: 8, door: [0, -1], color: '#e3f0fb', roof: 0x2e7d32,
+  { id: 'sug', name: 'SUG Building', actions: 'sug', x: 28, z: 55, w: 18, d: 12, h: 8, door: [0, -1], color: '#e3f0fb', roof: 0x2e7d32,
     blurb: 'Students\' Union Government. Meetings, games and side hustles.' },
-  { id: 'education', name: 'Faculty of Education', actions: 'faculty', x: -65, z: 55, w: 20, d: 12, h: 9, door: [0, -1], color: '#fef9e7', roof: 0x00838f, blurb: FAC_BLURB },
-  { id: 'envsci', name: 'Faculty of Environmental Sciences', actions: 'faculty', x: 65, z: 55, w: 20, d: 12, h: 9, door: [0, -1], color: '#f1f8e9', roof: 0x558b2f, blurb: FAC_BLURB },
+  { id: 'education', name: 'Faculty of Education', actions: 'faculty', x: 47, z: -80, w: 20, d: 14, h: 9, door: [0, 1], color: '#fef9e7', roof: 0x00838f, blurb: FAC_BLURB },
+  { id: 'envsci', name: 'Faculty of Environmental Sciences', actions: 'faculty', x: 65, z: 15, w: 20, d: 14, h: 9, door: [0, 1], color: '#f1f8e9', roof: 0x558b2f, blurb: FAC_BLURB },
   { id: 'senate', name: 'Senate Building', actions: 'senate', x: -28, z: 15, w: 22, d: 14, h: 14, door: [0, 1], color: '#efe4cf', roof: 0x7a5a45, kind: 'senate',
     blurb: 'University administration. Check your results, register courses or find a work-study job.' },
   { id: 'library', name: 'University Library', actions: 'library', x: 28, z: 15, w: 22, d: 14, h: 12, door: [0, 1], color: '#e7ddd5', roof: 0x5d4037,
     blurb: 'The main library on the permanent site. Quiet (mostly). Study here to prepare for tests. Open 08:00–22:00.' },
-  { id: 'science', name: 'Faculty of Science', actions: 'faculty', x: -65, z: 15, w: 20, d: 14, h: 10, door: [0, 1], color: '#fff3e0', roof: 0x1565c0, blurb: FAC_BLURB },
-  { id: 'engineering', name: 'Faculty of Engineering', actions: 'faculty', x: 65, z: 15, w: 20, d: 14, h: 10, door: [0, 1], color: '#eceff1', roof: 0x37474f, blurb: FAC_BLURB },
-  { id: 'mgmt', name: 'Faculty of Management Sciences', actions: 'faculty', x: -65, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#e8eaf6', roof: 0x283593, blurb: FAC_BLURB },
-  { id: 'law', name: 'Faculty of Law', actions: 'faculty', x: -28, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#fdecea', roof: 0x8e0000, blurb: FAC_BLURB },
-  { id: 'socsci', name: 'Faculty of Social Sciences', actions: 'faculty', x: 28, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#eef6ee', roof: 0x6a1b9a, blurb: FAC_BLURB },
-  { id: 'arts', name: 'Faculty of Arts', actions: 'faculty', x: 65, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#fce4ec', roof: 0xad1457, blurb: FAC_BLURB },
-  { id: 'hostel-og', name: 'Old Girls Hostel', actions: 'hostel', x: -82, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#f8e1e7', roof: 0x6d4c41, blurb: HOSTEL_BLURB },
-  { id: 'hostel-ng', name: 'New Girls Hostel', actions: 'hostel', x: -61, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#fbe9f0', roof: 0x8d6e63, blurb: HOSTEL_BLURB },
-  { id: 'hostel-ob', name: 'Old Boys Hostel', actions: 'hostel', x: -40, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#f0e0c0', roof: 0x4e342e, blurb: HOSTEL_BLURB },
-  { id: 'hostel-int', name: 'International Hostel', actions: 'hostel', x: -19, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#e3f2fd', roof: 0x1e3a8a, blurb: HOSTEL_BLURB },
-  { id: 'hostel-pg', name: 'Postgraduate Hostel', actions: 'hostel', x: 15, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#ede7f6', roof: 0x4a148c, blurb: HOSTEL_BLURB },
-  { id: 'sports', name: 'Sports Complex', actions: 'sports', x: 45, z: -82, w: 40, d: 26, h: 3, door: [0, 1], kind: 'field', roof: 0x2e7d32,
+  { id: 'science', name: 'Faculty of Science', actions: 'faculty', x: 28, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#fff3e0', roof: 0x1565c0, blurb: FAC_BLURB },
+  { id: 'engineering', name: 'Faculty of Engineering', actions: 'faculty', x: 65, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#eceff1', roof: 0x37474f, blurb: FAC_BLURB },
+  { id: 'mgmt', name: 'Faculty of Management Sciences', actions: 'faculty', x: -65, z: 15, w: 20, d: 14, h: 10, door: [0, 1], color: '#e8eaf6', roof: 0x283593, blurb: FAC_BLURB },
+  { id: 'law', name: 'Faculty of Law', actions: 'faculty', x: -65, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#fdecea', roof: 0x8e0000, blurb: FAC_BLURB },
+  { id: 'socsci', name: 'Faculty of Social Sciences', actions: 'faculty', x: -28, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#eef6ee', roof: 0x6a1b9a, blurb: FAC_BLURB },
+  { id: 'arts', name: 'Faculty of Arts', actions: 'faculty', x: 20, z: -80, w: 20, d: 14, h: 10, door: [0, 1], color: '#fce4ec', roof: 0xad1457, blurb: FAC_BLURB },
+  { id: 'hostel-og', name: 'Old Girls Hostel', actions: 'hostel', x: -22, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#f8e1e7', roof: 0x6d4c41, blurb: HOSTEL_BLURB },
+  { id: 'hostel-ng', name: 'New Girls Hostel', actions: 'hostel', x: -80, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#fbe9f0', roof: 0x8d6e63, blurb: HOSTEL_BLURB },
+  { id: 'hostel-ob', name: 'Old Boys Hostel', actions: 'hostel', x: -62, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#f0e0c0', roof: 0x4e342e, blurb: HOSTEL_BLURB },
+  { id: 'hostel-int', name: 'International Hostel', actions: 'hostel', x: -44, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#e3f2fd', roof: 0x1e3a8a, blurb: HOSTEL_BLURB },
+  { id: 'hostel-pg', name: 'Postgraduate Hostel', actions: 'hostel', x: -90, z: 58, w: 16, d: 14, h: 12, door: [0, -1], color: '#ede7f6', roof: 0x4a148c, blurb: HOSTEL_BLURB },
+  { id: 'mosque', name: 'Central Mosque', actions: 'mosque', x: -98, z: -80, w: 14, d: 14, h: 6, door: [0, 1], kind: 'mosque', color: '#f8fafc', roof: 0x15803d,
+    blurb: 'The campus Central Mosque. Daily prayers, Jumu\'ah on Fridays and a Qur\'an study circle in the evenings.' },
+  { id: 'sports', name: 'Sports Complex', actions: 'sports', x: -46, z: 66, w: 40, d: 26, h: 3, door: [0, -1], kind: 'field', roof: 0x2e7d32,
     blurb: 'Football, jogging and inter-faculty matches.' },
 ];
 
@@ -202,6 +204,27 @@ function addGate(scene, L, out) {
   out.boxes.push({ minX: wx - 4.5, maxX: wx + 4.5, minZ: wz - 0.4, maxZ: wz + 0.4 });
 }
 
+function addMosque(scene, L, out) {
+  // White prayer hall with a green dome and two minarets, like the campus Central Mosque.
+  const { x, z, w, d, h } = L, white = std(0xf8fafc), green = std(0x15803d, { roughness: 0.5 }), gold = std(0xd4a017, { metalness: 0.4, roughness: 0.4 });
+  scene.add(mesh(new THREE.BoxGeometry(w, h, d), wallMaterials('#f8fafc', w, d, h), x, h / 2, z));
+  scene.add(mesh(new THREE.BoxGeometry(w + 0.6, 0.5, d + 0.6), white, x, h + 0.25, z));
+  const dome = mesh(new THREE.SphereGeometry(w * 0.32, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), green, x, h + 0.5, z);
+  scene.add(dome); scene.add(mesh(new THREE.CylinderGeometry(w * 0.33, w * 0.33, 1, 24), white, x, h + 0.5, z));
+  scene.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), gold, x, h + 0.5 + w * 0.32 + 0.8, z));
+  scene.add(mesh(new THREE.TorusGeometry(0.35, 0.07, 8, 16, Math.PI * 1.5), gold, x, h + 0.5 + w * 0.32 + 1.7, z));
+  for (const s of [-1, 1]) {
+    const mx = x + s * (w / 2 - 0.2), mz = z + d / 2 - 0.2;
+    scene.add(mesh(new THREE.CylinderGeometry(0.55, 0.7, h + 8, 12), white, mx, (h + 8) / 2, mz));
+    scene.add(mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.35, 12), white, mx, h + 5.5, mz));
+    scene.add(mesh(new THREE.ConeGeometry(0.62, 1.8, 12), green, mx, h + 8.9, mz));
+    out.boxes.push({ minX: mx - 0.7, maxX: mx + 0.7, minZ: mz - 0.7, maxZ: mz + 0.7 });
+  }
+  // Arched entrance in green.
+  scene.add(mesh(new THREE.BoxGeometry(3.4, 3.8, 0.3), green, x, 1.9, z + d / 2 + 0.05));
+  out.boxes.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+}
+
 function addField(scene, L, out) {
   const { x, z, w, d } = L;
   const pitch = canvasTex(800, 520, (g, W, H) => {
@@ -221,9 +244,10 @@ function addField(scene, L, out) {
     for (const oz of [-2.4, 2.4]) scene.add(mesh(new THREE.BoxGeometry(0.15, 2.4, 0.15), white, gx, 1.2, z + oz));
     scene.add(mesh(new THREE.BoxGeometry(0.15, 0.15, 4.95), white, gx, 2.4, z));
   }
-  const sz = z - d / 2 - 2.5;
-  for (let i = 0; i < 3; i++) scene.add(mesh(new THREE.BoxGeometry(w, 1, 1.2), std(i % 2 ? 0x15803d : 0xe5e7eb), x, 0.5 + i, sz - 1 + i * 0.9 - 0.9));
-  out.boxes.push({ minX: x - w / 2, maxX: x + w / 2, minZ: sz - 2.5, maxZ: sz + 0.4 });
+  // The stands sit on the side away from the entrance.
+  const dz = L.door?.[1] || 1, sz = z - dz * (d / 2 + 2.5);
+  for (let i = 0; i < 3; i++) scene.add(mesh(new THREE.BoxGeometry(w, 1, 1.2), std(i % 2 ? 0x15803d : 0xe5e7eb), x, 0.5 + i, sz + dz * (-1.9 + i * 0.9)));
+  out.boxes.push(dz > 0 ? { minX: x - w / 2, maxX: x + w / 2, minZ: sz - 2.5, maxZ: sz + 0.4 } : { minX: x - w / 2, maxX: x + w / 2, minZ: sz - 0.4, maxZ: sz + 2.5 });
 }
 
 export function makeKeke() {
@@ -359,6 +383,7 @@ export function buildWorld(scene) {
     let top;
     const building = new THREE.Group(); building.userData.location = L;
     if (L.kind === 'gate') { addGate(scene, L, out); top = L.h + 2; }
+    else if (L.kind === 'mosque') { addMosque(scene, L, out); top = L.h + 9; }
     else if (L.kind === 'field') { addField(scene, L, out); top = 5; }
     else if (L.kind === 'shed') { addShed(scene, L, out); top = L.h + 0.5; }
     else { top = buildDesign(building, L, out) ?? addBuilding(building, L, out); scene.add(building); out.buildings.push(building); }

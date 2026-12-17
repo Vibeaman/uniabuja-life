@@ -1216,8 +1216,10 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v22';
+const NEWS_VERSION = 'v23';
 const WHATS_NEW = [
+  ['🗺️ Campus laid out like the real UniAbuja', 'Buildings now sit where they are on the real main campus: the sports field just inside the gate, the Senate at the heart, faculties around it, and the hostels and Medical Centre at the far end.'],
+  ['🕌 Central Mosque', 'The campus mosque is here: daily prayer, Jumu\'ah on Fridays and an evening Qur\'an study circle. In Gwagwalada you can attend Sunday service and midweek fellowship at the Chapel of Love on the mini campus.'],
   ['🧕🏾 Muslim clothing', 'New in Wardrobe and Style: hijab, khimar (long hijab), hula cap, jalabiya (long kaftan) and abaya. The hijab matches your outfit colour, and you will see them around campus too.'],
   ['🏛️ The real UniAbuja look', 'The Main Gate now has its red-brick arches, white spire and crest, plus the famous white sign wall. The Senate Building is white with its green pyramid-roofed entrance.'],
   ['🧱 Solid buildings', 'Nobody walks through buildings any more: not you, not the students around campus.'],

@@ -211,6 +211,12 @@ export const ACTIONS = {
     { label: 'Day out at Jabi Lake (bus to the city)', mins: 300, hours: [8, 15], cost: 4000, fx: { fun: 60, social: 10, energy: -15, hunger: 10 }, msg: 'Boat ride, grilled fish and pictures by the lake. Abuja is sweet.' },
     { label: 'Cinema at a city mall', mins: 240, hours: [10, 19], cost: 5000, fx: { fun: 50, energy: -8 }, msg: 'Big screen, cold drink, and a Nollywood blockbuster.' },
   ],
+  mosque: [
+    { label: 'Pray (Salah)', mins: 20, fx: { fun: 5, social: 4 }, msg: 'You prayed in the cool of the mosque. Your mind feels calm and clear.' },
+    { label: 'Jumu\'ah prayer', mins: 90, hours: [13, 15], cond: (s) => (s.day - 1) % 7 === 4, condMsg: () => 'Jumu\'ah is on Fridays, 1pm to 3pm', fx: { social: 18, fun: 6 }, msg: 'Jumu\'ah done. The khutbah was about patience during exams. You greeted plenty friends after.' },
+    { label: 'Join the Qur\'an study circle', mins: 60, hours: [16, 20], fx: { knowledge: 2, social: 10 }, msg: 'Good discussion at the study circle tonight.' },
+    { label: 'Help clean the mosque (volunteer)', mins: 45, hours: [7, 18], fx: { social: 8, energy: -5, hygiene: -5 }, clout: 1, msg: 'The imam thanked you. People are noticing your good heart.' },
+  ],
   keke: AREAS.flatMap((A) => rideVariants(`to ${A.name}`, A, A.id)),
   health: [
     { label: 'See the nurse', mins: 45, cost: 500, fx: { energy: 12 }, msg: 'Checked out. Rest well.' },
@@ -255,6 +261,8 @@ const GWAGS = [
   { label: 'Visit friends at the mini campus', mins: 90, hours: [8, 18], fx: { social: 15, energy: -4, fun: 10 }, msg: 'You linked up with your guys at the mini campus.' },
   { label: 'Market run (4 packs of noodles)', mins: 90, hours: [6, 20], cost: 2400, haggle: true, pantry: 4, msg: 'Market run done.' },
   { label: 'Shawarma & Chapman at a Gwags spot', mins: 40, hours: [12, 24], cost: 3000, fx: { hunger: 40, fun: 15, social: 5 }, msg: 'Double sausage shawarma and a cold Chapman. Allowance well spent.' },
+  { label: 'Sunday service at the Chapel of Love (mini campus)', mins: 120, hours: [8, 13], cond: (s) => (s.day - 1) % 7 === 6, condMsg: () => 'Service is on Sundays, 8am to 1pm', fx: { social: 15, fun: 8 }, msg: 'Praise and worship was on fire at the Chapel of Love. You met coursemates after service.' },
+  { label: 'Midweek fellowship at the Chapel of Love', mins: 90, hours: [17, 20], cond: (s) => (s.day - 1) % 7 === 2, condMsg: () => 'Fellowship is on Wednesdays, 5pm to 8pm', fx: { social: 12, knowledge: 1 }, msg: 'Bible study and small chops at fellowship.' },
   { label: 'Club night at a Gwags lounge', mins: 240, hours: [22, 24], cost: 3000, fx: { fun: 55, social: 20, energy: -25, hygiene: -10 }, msg: 'The DJ played your song three times. Your legs are finished.' },
 ];
 for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), ...rideVariants('back to campus', A, 'keke'),
