@@ -211,6 +211,16 @@ export const ACTIONS = {
     { label: 'Day out at Jabi Lake (bus to the city)', mins: 300, hours: [8, 15], cost: 4000, fx: { fun: 60, social: 10, energy: -15, hunger: 10 }, msg: 'Boat ride, grilled fish and pictures by the lake. Abuja is sweet.' },
     { label: 'Cinema at a city mall', mins: 240, hours: [10, 19], cost: 5000, fx: { fun: 50, energy: -8 }, msg: 'Big screen, cold drink, and a Nollywood blockbuster.' },
   ],
+  market: [
+    { label: 'Buy foodstuff: rice, beans & garri (6 meals)', mins: 30, hours: [7, 23], cost: 3600, haggle: true, pantry: 6, msg: 'Mama Ngozi threw in extra pepper. Your locker is full again.' },
+    { label: 'Buy provisions: noodles, milk & Milo (3 meals)', mins: 20, hours: [7, 23], cost: 1700, haggle: true, pantry: 3, msg: 'Provisions sorted for the week.' },
+    { label: 'Buy toiletries: soap, toothpaste & sponge', mins: 15, hours: [7, 23], cost: 1500, haggle: true, fx: { hygiene: 15 }, msg: 'Fresh soap and a new sponge. You smell like money.' },
+    { label: 'Buy airtime & data', mins: 10, hours: [7, 23], cost: 1000, fx: { fun: 6, social: 6 }, msg: 'Data loaded. Back online.' },
+    { label: 'Roasted corn & ube from the roadside', mins: 15, hours: [16, 23], cost: 400, haggle: true, fx: { hunger: 20, fun: 4 }, msg: 'Hot corn and soft ube. Harmattan snack of champions.' },
+    { label: 'Buy ankara fabric', mins: 20, hours: [8, 20], cost: 2500, haggle: true, cond: (s) => !(s.ownedItems || []).includes('pattern:ankara'), condMsg: () => 'You already have ankara fabric',
+      run: (s) => { (s.ownedItems ??= []).push('pattern:ankara'); return { msg: 'Six yards of bright ankara. It is in your wardrobe now: pick it under Pattern.', kind: 'good' }; } },
+    { label: 'Help a trader arrange goods', mins: 120, hours: [7, 18], earn: 1500, skill: { business: 4 }, fx: { energy: -10, social: 8 }, msg: 'Mama Ngozi paid you and said you have good hands. +₦1,500' },
+  ],
   mosque: [
     { label: 'Pray (Salah)', mins: 20, fx: { fun: 5, social: 4 }, msg: 'You prayed in the cool of the mosque. Your mind feels calm and clear.' },
     { label: 'Jumu\'ah prayer', mins: 90, hours: [13, 15], cond: (s) => (s.day - 1) % 7 === 4, condMsg: () => 'Jumu\'ah is on Fridays, 1pm to 3pm', fx: { social: 18, fun: 6 }, msg: 'Jumu\'ah done. The khutbah was about patience during exams. You greeted plenty friends after.' },
@@ -237,7 +247,7 @@ const HOME_LIFE = [
   { label: 'Eat from your pot of stew', home: true, mins: 15, cond: (s) => potMeals(s) > 0, condMsg: () => 'No stew left (or it spoiled)', fx: { hunger: 45, fun: 3 }, run: (s) => { s.pot.meals -= 1; return { msg: `Warm stew and rice. ${s.pot.meals} plate${s.pot.meals === 1 ? '' : 's'} left.`, kind: 'good' }; } },
 ];
 for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE, ...ROOMMATE_ACTIONS);
-for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'senate', 'gate', 'keke', 'health']) ACTIONS[k]?.push(BENCH_NAP);
+for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'senate', 'gate', 'keke', 'health', 'market']) ACTIONS[k]?.push(BENCH_NAP);
 
 const AREA_ACTIONS = [
   { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' },

@@ -1218,6 +1218,7 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v23';
 const WHATS_NEW = [
+  ['🛒 Adelabu Market', 'The campus market is open! Buy foodstuff and provisions, toiletries, data, ankara fabric and roasted corn, haggle with the traders, or earn by helping a trader.'],
   ['🗺️ Campus laid out like the real UniAbuja', 'Buildings now sit where they are on the real main campus: the sports field just inside the gate, the Senate at the heart, faculties around it, and the hostels and Medical Centre at the far end.'],
   ['🕌 Central Mosque', 'The campus mosque is here: daily prayer, Jumu\'ah on Fridays and an evening Qur\'an study circle. In Gwagwalada you can attend Sunday service and midweek fellowship at the Chapel of Love on the mini campus.'],
   ['🧕🏾 Muslim clothing', 'New in Wardrobe and Style: hijab, khimar (long hijab), hula cap, jalabiya (long kaftan) and abaya. The hijab matches your outfit colour, and you will see them around campus too.'],

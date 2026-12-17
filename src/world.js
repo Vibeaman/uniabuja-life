@@ -36,6 +36,8 @@ export const LOCATIONS = [
   { id: 'hostel-ob', name: 'Old Boys Hostel', actions: 'hostel', x: -62, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#f0e0c0', roof: 0x4e342e, blurb: HOSTEL_BLURB },
   { id: 'hostel-int', name: 'International Hostel', actions: 'hostel', x: -44, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#e3f2fd', roof: 0x1e3a8a, blurb: HOSTEL_BLURB },
   { id: 'hostel-pg', name: 'Postgraduate Hostel', actions: 'hostel', x: -90, z: 58, w: 16, d: 14, h: 12, door: [0, -1], color: '#ede7f6', roof: 0x4a148c, blurb: HOSTEL_BLURB },
+  { id: 'market', name: 'Adelabu Market', actions: 'market', x: -93, z: 15, w: 20, d: 28, h: 4, door: [0, 1], kind: 'market', roof: 0x9ca3af,
+    blurb: 'The campus market by Mohammed Maccido Road. Foodstuff, provisions, toiletries, data, ankara and plenty haggling. Open 06:40–23:30.' },
   { id: 'mosque', name: 'Central Mosque', actions: 'mosque', x: -98, z: -80, w: 14, d: 14, h: 6, door: [0, 1], kind: 'mosque', color: '#f8fafc', roof: 0x15803d,
     blurb: 'The campus Central Mosque. Daily prayers, Jumu\'ah on Fridays and a Qur\'an study circle in the evenings.' },
   { id: 'sports', name: 'Sports Complex', actions: 'sports', x: -46, z: 66, w: 40, d: 26, h: 3, door: [0, -1], kind: 'field', roof: 0x2e7d32,
@@ -202,6 +204,27 @@ function addGate(scene, L, out) {
   scene.add(mesh(new THREE.BoxGeometry(9, 2.4, 0.8), [brickM, brickM, whiteM, whiteM, new THREE.MeshStandardMaterial({ map: wallSign, roughness: 0.7 }), whiteM], wx, 1.2, wz));
   scene.add(mesh(new THREE.BoxGeometry(9.4, 0.25, 1), greenM, wx, 2.5, wz));
   out.boxes.push({ minX: wx - 4.5, maxX: wx + 4.5, minZ: wz - 0.4, maxZ: wz + 0.4 });
+}
+
+function addMarket(scene, L, out) {
+  // Rows of open stalls with colourful tarps and zinc roofs, goods piled on the tables, and a sign at the entrance.
+  const { x, z, w, d } = L, wood = std(0x8b5a2b), pole = std(0x6b7280);
+  const tarps = [0x2563eb, 0xdc2626, 0xf59e0b, 0x16a34a, 0x9ca3af, 0x7c3aed, 0x0891b2, 0x9ca3af];
+  const goods = [0xf97316, 0xfde047, 0x84cc16, 0xb45309, 0xef4444, 0xf5f5f4, 0x22c55e, 0xa16207];
+  let k = 0;
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++, k++) {
+    const sx = x - w / 2 + 3.6 + col * 6.4, sz = z - d / 2 + 4 + row * 6.6;
+    scene.add(mesh(new THREE.BoxGeometry(4.2, 0.9, 2.6), wood, sx, 0.45, sz));
+    for (const [px, pz] of [[-2, -1.2], [2, -1.2], [-2, 1.2], [2, 1.2]]) scene.add(mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), pole, sx + px, 1.3, sz + pz));
+    const roof = mesh(new THREE.BoxGeometry(4.8, 0.12, 3.4), std(tarps[k % tarps.length], { roughness: 0.8 }), sx, 2.65, sz); roof.rotation.x = 0.08; scene.add(roof);
+    for (let g = 0; g < 4; g++) scene.add(mesh(new THREE.BoxGeometry(0.7, 0.35 + (g % 2) * 0.25, 0.7), std(goods[(k + g * 3) % goods.length]), sx - 1.4 + g * 0.95, 1.05, sz + ((g % 2) - 0.5) * 0.6));
+  }
+  // Entrance arch with the market name.
+  const sign = canvasTex(512, 96, (g, W, H) => { g.fillStyle = '#15803d'; g.fillRect(0, 0, W, H); g.fillStyle = '#fef3c7'; g.font = 'bold 54px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ADELABU MARKET', W / 2, H / 2 + 2); }, false);
+  const signM = new THREE.MeshStandardMaterial({ map: sign, roughness: 0.6 }), white = std(0xf8fafc);
+  for (const s of [-1, 1]) scene.add(mesh(new THREE.BoxGeometry(0.5, 4.2, 0.5), white, x + s * 4.5, 2.1, z + d / 2 + 0.6));
+  scene.add(mesh(new THREE.BoxGeometry(9.6, 1.1, 0.4), [white, white, white, white, signM, signM], x, 4.4, z + d / 2 + 0.6));
+  out.boxes.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
 }
 
 function addMosque(scene, L, out) {
@@ -384,6 +407,7 @@ export function buildWorld(scene) {
     const building = new THREE.Group(); building.userData.location = L;
     if (L.kind === 'gate') { addGate(scene, L, out); top = L.h + 2; }
     else if (L.kind === 'mosque') { addMosque(scene, L, out); top = L.h + 9; }
+    else if (L.kind === 'market') { addMarket(scene, L, out); top = L.h + 3; }
     else if (L.kind === 'field') { addField(scene, L, out); top = 5; }
     else if (L.kind === 'shed') { addShed(scene, L, out); top = L.h + 0.5; }
     else { top = buildDesign(building, L, out) ?? addBuilding(building, L, out); scene.add(building); out.buildings.push(building); }

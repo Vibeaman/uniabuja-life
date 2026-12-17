@@ -11,6 +11,7 @@ const LINES = {
   sug: ['A meeting is going on', 'Posters for the next election are up', 'Someone is making a speech'],
   gate: ['Security is checking IDs', 'Kekes are lining up outside'],
   keke: ['Drivers are calling for passengers', 'A keke just left full'],
+  market: ['Traders are calling: "Fine customer, come and buy!"', 'Fresh tomatoes just arrived', 'Somebody is haggling hard over garri', 'Data vendors are shouting MTN, Glo, Airtel!', 'Ankara sellers are folding new fabric'],
   mosque: ['Quiet and peaceful inside', 'Students are making ablution', 'The study circle meets this evening', 'Shoes lined up neatly at the door'],
 };
 const NIGHT = { sports: ['Floodlights on: a late kickabout'], cafeteria: ['Last orders before closing'], library: ['Night readers are in for the long haul'], hostel: ['Lights out soon, the corridor is quieting down'] };
