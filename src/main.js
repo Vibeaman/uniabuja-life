@@ -7,6 +7,10 @@ import * as audio from './audio.js';
 import { talkActions, lineFor, markDone, seededName } from './talk.js';
 import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
 import { placeLines } from './place-lines.js';
+import { extraActions, certBonus, trackSeason, partyLive, seasonNow, seasonState, caseState, caseById, nextClue, placeName } from './campus-life3.js';
+import { casesApp, casesClick, coursesApp, coursesClick, healthApp, healthClick, eventsApp, eventsClick } from './phone-campus3.js';
+import { gamesHome, gameClick, startGame as startHostelGame, aiStep, checkOver, gameOn } from './hostel-games.js';
+import { contacts } from './phone-social.js';
 import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
 import { ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
@@ -771,7 +775,7 @@ function renderPanel(force = false) {
   if (!panelOpen) return;
   const L = panelLoc;
   const extra = station?.extra || [];
-  const list = [...extra, ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]];
+  const list = [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]];
   const statuses = list.map((a) => actionStatus(state, a));
   const sig = statuses.map((s) => s.ok + (s.reason || '')).join('|') + state.pantry + (state.story ? state.story.id + state.story.step : '');
   if (!force && sig === panelSig) return;
@@ -840,7 +844,7 @@ function openPanel(L) {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
       interior = mountInterior($('panel-interior'), type, {
         onExit: state.away ? null : closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
-        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
+        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => ({ minutes: state.minutes, power: powerOn(state) }),
         onStation: (s) => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
         onActions: () => { $('panel').classList.toggle('show-actions'); },
@@ -904,6 +908,9 @@ async function doAction(a) {
   busy = false;
   void t0;
   if (!res.fail) {
+    const bonus = (a.gig || a.earn) ? certBonus(state, a.label, state.money - before) : 0;
+    if (bonus) { state.money += bonus; logTx('Certificate bonus', bonus); toast(`🎓 Your certificate earned you an extra ${fmtMoney(bonus)}.`, 'good'); }
+    if (a.party) setTimeout(() => trackAll({ type: 'party' }), 0);
     const qm = a.bath && state.minutes >= 360 && state.minutes < 540 ? 30 : 0;
     startTask(a.label.replace(/\s*\(.*\)$/, ''), taskSecs(a.mins + qm), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '' });
     trackAll({ type: 'action', ...a, here });
@@ -1161,6 +1168,7 @@ async function rideKeke(dest, mode = 'keke') {
     state.away = A.id;
     openArea(A.id);
     drop(A.id, { rnd: Math.random() * 0.5 });
+    trackAll({ type: 'area', id: A.id });
   } else {
     // Coming in from town: Mama Gate inspects everyone at the Main Gate. Buses stop at the gate.
     const into = mode === 'bus' && from ? locById('gate') : L;
@@ -1206,8 +1214,14 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v19';
+const NEWS_VERSION = 'v20';
 const WHATS_NEW = [
+  ['🎲 Hostel Games', 'Play Ayo, Whot!, Ludo and Draughts against your roommates and coursemates, for fun or a small stake.'],
+  ['🕵🏾 Campus Mysteries', 'Six cases to crack, from leaked exam questions to Mama Put\'s missing pot. Find the clues, name the culprit, climb from Rookie to Inspector.'],
+  ['🎓 Short courses', 'Evening classes at the Library: coding, design, photography, beauty and catering. Pass the quiz and related gigs pay 25% more.'],
+  ['🦟 You can fall sick', 'Poor hygiene, food or sleep can give you malaria or typhoid. Get drugs from the chemist or see the nurse before it gets worse.'],
+  ['🎄 Campus Seasons', 'Christmas on Campus is live! Do 7 steps before it ends for a big prize and a legendary album card.'],
+  ['🎉 Throw a party', 'Plan a birthday, link-up or movie night in Events, invite friends, and they show up in your hostel in the evening.'],
   ['🕰️ Real time', 'The game clock is now real Lagos time, and the days match the real calendar. Lectures happen at their real hours.'],
   ['⏳ Actions take real minutes', 'A bath takes about 2 minutes, a lecture about 12, sleep about 15. A pill shows how long is left. The clock never jumps.'],
   ['🛌 Life goes on while you are away', 'Close the game and your character keeps living: sleeps at night, eats, bathes and goes to lectures. You get a summary when you come back.'],
@@ -1228,11 +1242,11 @@ for (const [id, , , icon] of LIFE_APPS) APP_ICONS[id] = icon;
 APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
 APPS.unshift(['room', 'My Room', '#f59e0b']);
-APPS.push(['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e']);
+APPS.push(['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
 // The first page shows the apps you use most, under the clock. The rest follow on the next pages.
-const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'map', 'ladder', 'album'];
+const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'games', 'cases', 'events'];
 let avatarRotation = 0, wardrobeTab = 'clothes';
-const APPS_PER_PAGE = 16, NEW_APPS = ['unigram', 'ladder', 'album', 'chats'];
+const APPS_PER_PAGE = 16, NEW_APPS = ['games', 'cases', 'courses', 'events', 'health'];
 let phonePage = 0;
 // Phone home: keep the page you were on, light up the dots as you swipe, search apps as you type.
 function wirePhoneHome() {
@@ -1456,6 +1470,17 @@ function renderPhone() {
     h = gistApp(state, head, gistFeed(state), gistHeader(state).replace(/<h3 class="ph-section">Latest gist<\/h3>$/, ''), state.name, powerOn(state));
   } else if (phoneApp === 'chats') {
     h = chatsApp(state, head);
+  } else if (phoneApp === 'games') {
+    const people = contacts(state).filter((c) => !c.family).map((c) => c.name);
+    h = gamesHome(state, head, people.length ? people : ['Your roommate'], ico);
+  } else if (phoneApp === 'cases') {
+    h = casesApp(state, head, locForKey);
+  } else if (phoneApp === 'courses') {
+    h = coursesApp(state, head, locForKey('library'));
+  } else if (phoneApp === 'health') {
+    h = healthApp(state, head, locForKey('health'));
+  } else if (phoneApp === 'events') {
+    h = eventsApp(state, head, contacts(state).filter((c) => !c.family && !c.rep).map((c) => c.name), locById(state.residence) ? state.residence : null);
   } else if (phoneApp === 'unigram') {
     h = gramApp(state, head, state.name, powerOn(state));
   } else if (phoneApp === 'album') {
@@ -1514,7 +1539,7 @@ function postToGram() {
       const g = c.getContext('2d'), sh = img.width * (h / w); g.drawImage(img, 0, (img.height - sh) / 2, img.width, sh, 0, 0, w, h);
       const place = (panelOpen && panelLoc?.name) || AREAS.find((A) => A.id === state.away)?.name || 'UniAbuja';
       const r = addGramPost(state, c.toDataURL('image/jpeg', 0.72), place);
-      toast(r.msg, r.ok ? 'good' : 'bad'); renderHud(); save();
+      toast(r.msg, r.ok ? 'good' : 'bad'); renderHud(); save(); if (r.ok) trackAll({ type: 'gram' });
       if (r.ok) { audio.sfx.waPop?.(); setTimeout(() => openPhone('unigram'), 700); }
     };
     img.src = shot;
@@ -1527,8 +1552,47 @@ function drop(id, opts) {
   if (r.reward) logTx(`Album set complete`, r.reward);
   if (r.isNew) { notify(r.msg, 'good'); audio.sfx.coin?.(); if (phoneApp === 'home') renderPhone(); save(); }
 }
+// The building id for an action key, e.g. 'library' -> its location id. Faculty means your own faculty.
+function locForKey(key) { if (key === 'faculty') return state.faculty; if (key === 'hostel') return locById(state.residence)?.actions === 'hostel' ? state.residence : world.locations.find((L) => L.actions === 'hostel')?.id; return world.locations.find((L) => L.actions === key)?.id; }
+// Hostel games: let the computer player move with a short pause, then settle the result.
+let gameTimer = 0;
+function runGame() {
+  clearTimeout(gameTimer);
+  const done = checkOver(state);
+  if (done) { toast(done.msg, done.kind); if (done.net) logTx(`${done.game} vs ${done.opp}`, done.net); audio.sfx[done.won ? 'coin' : 'bad']?.(); renderHud(); save(); trackAll({ type: 'game', won: done.won }); renderPhone(); return; }
+  const G = gameOn();
+  if (G && !G.st.over && G.st.turn === 1) gameTimer = setTimeout(() => { if (phoneApp !== 'games' || !gameOn()) return; aiStep(state); renderPhone(); runGame(); }, G.id === 'ludo' ? 650 : 850);
+}
+// ---- Live quest card: what to do next, pinned at the top with a Go button.
+const questEl = Object.assign(document.createElement('div'), { id: 'quest-card', className: 'hidden' });
+document.body.appendChild(questEl);
+let questHideUntil = 0, questSig = '';
+function currentQuest() {
+  const K = caseState(state), C = caseById(K.active), i = nextClue(state);
+  if (C && i >= 0) return { icon: '🕵🏾', title: C.title, sub: `Clue ${i + 1}/${C.clues.length}: search ${placeName(C.clues[i][0])}`, go: locForKey(C.clues[i][0]) };
+  if (C) return { icon: '🕵🏾', title: C.title, sub: 'All clues found. Name the culprit.', app: 'cases' };
+  if (state.sick) return { icon: '🤒', title: `You have ${state.sick.kind}`, sub: 'See the nurse or order drugs', go: locForKey('health') };
+  if (partyLive(state)) return { icon: '🎉', title: 'Your guests are arriving', sub: 'Go to your room and start the party', go: state.residence };
+  const { S, st } = seasonState(state);
+  if (!st.done) return { icon: S.icon, title: S.name, sub: `Step ${st.step + 1}/${S.steps.length}: ${S.steps[st.step][0]}`, app: 'events' };
+  return null;
+}
+function paintQuest() {
+  if (!state || phoneApp || interior || mapMode || performance.now() < questHideUntil) { questEl.classList.add('hidden'); return; }
+  const q = currentQuest(); if (!q) { questEl.classList.add('hidden'); return; }
+  const sig = JSON.stringify(q); if (sig !== questSig) {
+    questSig = sig;
+    questEl.innerHTML = `<span class="qc-ico" aria-hidden="true">${q.icon}</span><span class="qc-txt"><b></b><small></small></span><button class="qc-go">Go</button><button class="qc-x" aria-label="Hide for now">✕</button>`;
+    questEl.querySelector('b').textContent = q.title; questEl.querySelector('small').textContent = q.sub;
+    questEl.querySelector('.qc-go').onclick = () => { if (q.app) openPhone(q.app); else if (q.go) { const L = locById(q.go); if (L) chooseTrip(L); else openPhone('map'); } };
+    questEl.querySelector('.qc-x').onclick = () => { questHideUntil = performance.now() + 20 * 60e3; questEl.classList.add('hidden'); };
+  }
+  questEl.classList.remove('hidden');
+}
+setInterval(paintQuest, 1500);
 function trackAll(e) {
   if (!state) return;
+  { const r = trackSeason(state, e); if (r) { notify(r.msg, r.kind); if (r.card) drop(r.card, { sure: true }); renderHud(); } }
   if (e.type === 'action' && (e.lecture || /lecture/i.test(e.label || ''))) drop('first-lecture', { sure: true });
   if (e.type === 'action' && /rag day|matric|old school|faculty week|party|jam|club/i.test(e.label || '')) drop('owambe', { sure: true });
   if (e.type === 'ride') drop('first-keke', { sure: true });
@@ -1833,6 +1897,12 @@ function drawPhoneMap(fresh = false) {
     }
   };
 }
+$('phone-screen').addEventListener('change', (e) => {
+  const sel = e.target.closest('select'); if (!sel || !state) return;
+  if (sel.matches('[data-hg-opp]')) state.gameOpp = sel.value;
+  if (sel.matches('[data-hg-stake]')) state.gameStake = Number(sel.value);
+  save();
+});
 $('phone-screen').addEventListener('click', (e) => {
   const marker = e.target.closest('g[data-geo-place]');
   if (marker && !busy) { geoPlace = marker.dataset.geoPlace; renderPhone(); return; }
@@ -1842,8 +1912,12 @@ $('phone-screen').addEventListener('click', (e) => {
   const cr = campusClick(b, state);
   if (cr && b.dataset.gear && cr.kind === 'good') setTimeout(() => trackAll({ type: 'buy', id: b.dataset.gear }), 0);
   if (cr) { renderHud(); renderPhone(); renderPanel(true); save(); if (cr.msg) toast(cr.msg, cr.kind === 'quiet' ? undefined : cr.kind); if (cr.kind === 'good' && !cr.msg?.includes('already')) audio.sfx.coin?.(); return; }
-  const sr = chatsClick(b, state, (where) => (where === 'faculty' ? state.faculty : world.locations.find((L) => L.actions === where)?.id)) || gramClick(b, state) || gistClick(b, state) || walletClick(b, state) || albumClick(b);
+  const sr = chatsClick(b, state, locForKey) || gramClick(b, state) || gistClick(b, state) || walletClick(b, state) || albumClick(b) ||
+    (phoneApp === 'cases' && casesClick(b, state)) || (phoneApp === 'courses' && coursesClick(b, state)) || (phoneApp === 'health' && healthClick(b, state)) || (phoneApp === 'events' && eventsClick(b, state)) || (phoneApp === 'games' && gameClick(b, state));
   if (sr) {
+    if (sr.start) { const r = startHostelGame(state, sr.start, state.money); if (r.msg) toast(r.msg, r.kind === 'quiet' ? undefined : r.kind); renderHud(); }
+    if (sr.event) setTimeout(() => trackAll(sr.event), 0);
+    if (phoneApp === 'games') runGame();
     if (sr.rel) { const m = addRel(state, sr.rel, 2); if (m) notify(m, 'good'); }
     if (sr.social) state.social = clamp((state.social ?? 60) + sr.social, 0, 100);
     if (sr.gramPost) return postToGram();

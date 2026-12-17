@@ -10,6 +10,7 @@ import { MAMA } from './gate.js';
 import { normaliseAppearance } from './wardrobe.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, animateEmote, resetEmote } from './character.js';
 import { npcLook } from './campus-npcs.js';
+import { genderFor, lookSeed } from './phone-social.js';
 import { defaultAct, extraPeople, standSeat, animate as animatePerson, football } from './interior-life.js';
 
 export { INTERIORS, interiorStations };
@@ -111,7 +112,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onActions, onTalk, onEvent, lines = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onActions, onTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -271,7 +272,10 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const markers = new Map();
     for (const s of floor.stations) addMarker(g, markers, s);
     // People.
-    const rows = [...(floor.people || []), ...(fi === 0 ? extraPeople(type) : [])];
+    // Party guests dance and gist in the hostel lobby or the lodge yard.
+    const GUEST_SPOTS = type === 'lodge' ? [[2.0, 2.0], [3.2, 2.8], [1.4, 3.6], [4.2, 1.6], [2.6, 4.4], [3.8, 4.0]] : [[-1.0, 3.0], [0.6, 2.4], [1.8, 3.6], [-0.4, 4.6], [1.0, 4.9], [-1.8, 2.0]];
+    const guestRows = fi === 0 && (type === 'hostel' || type === 'lodge') ? guests.slice(0, 6).map((n, k) => [GUEST_SPOTS[k][0], GUEST_SPOTS[k][1], (k * 67) % 360, 'stand', 'student', k % 2 ? 'cheer' : 'chat', npcLook(genderFor(n), lookSeed(n))]) : [];
+    const rows = [...(floor.people || []), ...(fi === 0 ? extraPeople(type) : []), ...guestRows];
     const people = rows.map(([x, z, rot, pose, role, act, kit], i) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const id = `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : genderOf(id);

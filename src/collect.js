@@ -37,6 +37,11 @@ export const SETS = [
     ['first-friend', 'New Padi', 'heart', 'common', 'Make your first friend'],
     ['fees-paid', 'Fees Paid', 'receipt', 'rare', 'Get your school fees paid'],
   ] },
+  { id: 'seasons', name: 'Campus Seasons', icon: 'xmas', reward: 30000, cards: [
+    ['season-xmas', 'Christmas on Campus', 'xmas', 'legendary', 'Finish the Christmas on Campus season'],
+    ['season-harmattan', 'Harmattan Week', 'wind', 'legendary', 'Finish the Harmattan Week season'],
+    ['season-grind', 'Exam Grind', 'pencil', 'legendary', 'Finish the Exam Grind season'],
+  ] },
   { id: 'town', name: 'Out & About', icon: 'cityscape', reward: 6000, cards: [
     ['gate', 'The Main Gate', 'flag', 'common', 'Walk through the Main Gate'],
     ['keke', 'Keke Park', 'keke', 'common', 'Visit the keke park'],

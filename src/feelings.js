@@ -28,6 +28,7 @@ export function feelings(s) {
   need(s.social > 80, '🫶', 'Well connected', 'Your people dey. You are not alone.', +4);
   need((s.money ?? 0) < 2000, '😩', 'Sapa', 'Your account is crying. Every naira counts.', -8);
   // Situations.
+  sit(!!s.sick, s.sick?.kind === 'typhoid' ? '🤒' : '🦟', s.sick?.kind === 'typhoid' ? 'Typhoid' : 'Malaria', s.sick?.stage === 'serious' ? 'It has got worse. Go to the Health Centre now.' : 'Body is weak and hot. Buy drugs or see the nurse.', s.sick?.stage === 'serious' ? -18 : -10);
   sit((s.money ?? 0) >= 100000, '💸', 'Soft life', 'Money dey. Enjoyment dey. Life is sweet.', +8);
   sit(s.debt > 0, '🤝', 'Owing your roommate', 'You still owe them. They have not forgotten.', -3);
   sit(!powerOn(s) && (h >= 18 || h < 6), '🕯️', 'NEPA took light', 'Dark room, hot night, phone on low battery.', -5);

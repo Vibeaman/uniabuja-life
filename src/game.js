@@ -2,6 +2,7 @@ import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
 import { FACULTIES, AREAS, lectureNow, nextLecture } from './campus.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
+import { sickDay, sickMult, sickCap } from './campus-life3.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
 import { SALON, restyle, hairOffence } from './gate.js';
 import { lectureStatus, testModifier, addCarryover, hasHandouts, buyHandouts, currentAssignment, printAssignment, submitAssignment, payCarryover, writeCarryover, openCarryovers, FACULTY_WEEK, isFacultyWeek, PRINT_COST, VENUE_NAMES } from './academics.js';
@@ -49,6 +50,7 @@ function newDay(s, notify) {
     if (!s.strike) notify('ASUU has called off the strike. Lectures resume today!', 'good');
   }
   economyDay(s, notify);
+  sickDay(s, notify);
   upkeepDay(s, notify, s.background);
   socialDay(s, notify);
   if (s.clout) s.clout = Math.max(0, s.clout - 0.5);
@@ -108,8 +110,8 @@ export function advance(s, mins, mode = {}, notify = () => {}) {
     const step = Math.min(rem, 15);
     rem -= step;
     const hrs = step / 60, dm = decayMult(s);
-    const eRate = mode.sleeping ? 0 : (mode.running ? 7 : 4) * dm.energy;
-    s.energy = clamp(s.energy - (eRate + (s.hunger <= 0 ? 6 : 0)) * hrs, 0, 100);
+    const sm = sickMult(s), eRate = mode.sleeping ? 0 : (mode.running ? 7 : 4) * dm.energy * sm;
+    s.energy = clamp(s.energy - (eRate + (s.hunger <= 0 ? 6 : 0)) * hrs, 0, sickCap(s));
     s.hunger = clamp(s.hunger - (mode.sleeping ? 2.5 : 5) * hrs, 0, 100);
     s.social = clamp(s.social - (s.hygiene < 20 ? 3.5 : 1.5) * dm.social * hrs, 0, 100);
     s.hygiene = clamp((s.hygiene ?? 80) - (mode.sleeping ? 1 : mode.running ? 5 : 3) * dm.hygiene * hrs, 0, 100);
