@@ -304,11 +304,14 @@ async function autoRun(plan) {
   await doAction(plan.action);
 }
 $('stop-travel').onclick = () => { pauseAuto(); stopTravel(); };
+$('dock-me').onclick = () => { if (!busy) openCharSheet(); };
 $('dock-home').onclick = () => openPhone('room');
-$('dock-buy').onclick = () => { openPhone('room'); setDock('buy'); $('room-shop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+$('dock-buy').onclick = () => { if (busy) return; openPhone('room'); setDock('buy'); $('room-shop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 $('dock-map').onclick = () => toggleMap();
-$('dock-phone').onclick = () => openPhone('home');
+$('dock-phone').onclick = () => phoneApp === 'home' ? closePhone() : openPhone('home');
 function setDock(id) {
+  $('dock-map').setAttribute('aria-pressed', String(id === 'map'));
+  $('dock-phone').setAttribute('aria-expanded', String(Boolean(phoneApp)));
   for (const key of ['home', 'buy', 'map', 'phone']) { const b = $(`dock-${key}`); b.classList.toggle('selected', key === id); if (key === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
 }
 function stopTravel() {
@@ -376,7 +379,7 @@ function exitMap() {
   freeTarget.copy(mapMode.target); mapMode = null;
   scene.fog.near = 90; scene.fog.far = 240;
   document.body.classList.remove('map-mode'); mapChips.classList.add('hidden'); youPin.visible = false;
-  setDock(panelOpen && hasInterior(panelLoc) ? 'home' : null);
+  setDock(null);
   updateCamera(true);
 }
 function panMap(dx, dy) {
@@ -833,7 +836,7 @@ function openPanel(L) {
   panelLoc = L;
   renderPanel(true);
   $('panel').classList.remove('hidden');
-  setDock(hasInterior(L) ? 'home' : 'map');
+  setDock(null);
   $('panel-close').textContent = hasInterior(L) ? 'Exit to campus' : 'Leave';
   if (hasInterior(L)) {
     // Inside a building: the 3D interior fills the whole screen.
@@ -875,7 +878,7 @@ function closeInterior() {
 function closePanel() {
   if (busy || state?.away) return;
   panelOpen = false;
-  setDock('map');
+  setDock(null);
   closeInterior(); station = null;
   $('panel').classList.add('hidden');
 }
@@ -959,7 +962,24 @@ function checkVitals() {
 
 // ---------- HUD ----------
 buildHud({ onSound: () => { audio.setMuted(!audio.isMuted()); renderSoundBtn?.(); }, isMuted: () => audio.isMuted(), onMoney: () => openPhone('wallet'), onOpen: () => openCharSheet() });
-function renderHud() { paintHud(state); }
+function renderHud() {
+  paintHud(state);
+  const unread = (state.chatUnread || 0) + unreadChats(state);
+  const count = unread > 99 ? '99+' : unread ? String(unread) : '';
+  const badge = $('dock-unread');
+  if (badge.textContent !== count) {
+    badge.textContent = count;
+    $('dock-phone').setAttribute('aria-label', count ? `Phone, ${count} unread` : 'Phone');
+  }
+  const status = $('dock-me');
+  const moodScore = Math.max(0, Math.min(100, Math.round(mood(state).score)));
+  if (status.dataset.score !== String(moodScore)) {
+    status.dataset.score = String(moodScore);
+    status.style.setProperty('--mood', moodScore + '%');
+    status.title = `My character · Mood ${moodScore}/100`;
+    status.setAttribute('aria-label', status.title + ' · View needs');
+  }
+}
 
 const mm = $('minimap'), mctx = mm.getContext('2d');
 function drawMinimap() { try { paintMinimap(mm, mctx, world, npcs, player); } catch (e) { console.warn('minimap', e); } }
@@ -1301,7 +1321,7 @@ function openPhone(app = 'home') {
   renderPhone();
   $('phone-screen').scrollTop = 0;
 }
-function closePhone() { lastMapKey = ''; phoneApp = null; $('phone').classList.add('hidden'); document.body.classList.remove('phone-open'); setDock(panelOpen && hasInterior(panelLoc) ? 'home' : 'map'); }
+function closePhone() { lastMapKey = ''; phoneApp = null; $('phone').classList.add('hidden'); document.body.classList.remove('phone-open'); setDock(null); }
 function renderPhone() {
   $('phone').classList.toggle('app-home', phoneApp === 'home');
   const scr = $('phone-screen');
