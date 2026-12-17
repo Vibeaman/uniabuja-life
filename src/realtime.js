@@ -5,6 +5,7 @@ import { advance, perform, ACTIONS, clamp } from './game.js';
 import { lectureNow } from './campus.js';
 import { logTx } from './ledger.js';
 import { recordAction } from './life.js';
+import { cure } from './campus-life3.js';
 
 const LAGOS_MS = 3600 * 1000, DAY_MS = 86400 * 1000;
 const lagosDayIndex = (ms) => Math.floor((ms + LAGOS_MS) / DAY_MS);
@@ -42,7 +43,7 @@ const LECTURE = ACTIONS.faculty.find((a) => a.lecture);
 // Catch up `mins` of real time that passed while you were away. Needs still drop, but your character
 // looks after themselves. Returns a summary of what they did.
 export function catchUp(s, mins, notify = () => {}) {
-  const out = { mins, slept: 0, ate: 0, spent: 0, bathed: 0, lectures: [] };
+  const out = { mins, slept: 0, ate: 0, spent: 0, bathed: 0, lectures: [], treated: false };
   const quiet = (m, k) => { if (/allowance|fees|NELFUND|result|strike|exam|salary|rent/i.test(m)) notify(m, k); };
   let rem = mins;
   while (rem > 0) {
@@ -56,6 +57,8 @@ export function catchUp(s, mins, notify = () => {}) {
       else if (s.money >= 600) { s.money -= 600; out.spent += 600; s.hunger = clamp(s.hunger + 45, 0, 100); out.ate++; }
     }
     if (!asleep && (s.hygiene ?? 80) < 25) { s.hygiene = 85; out.bathed++; }
+    // Sick while you were away: they went to the Health Centre if they could pay.
+    if (s.sick && !asleep && cure(s, 'nurse').kind === 'good') out.treated = true;
     s.fun = Math.max(s.fun ?? 70, 30); s.social = Math.max(s.social ?? 60, 30); s.energy = Math.max(s.energy, 8);
     // They went to class for you, if they were on campus and the lecture had not been attended.
     const lec = !s.away && !asleep && lectureNow(s);
@@ -74,6 +77,7 @@ export function awayText(r) {
   if (r.slept >= 60) parts.push(`slept ${Math.round(r.slept / 60)}h`);
   if (r.ate) parts.push(`ate ${r.ate}×${r.spent ? ` (₦${r.spent.toLocaleString('en-NG')})` : ''}`);
   if (r.bathed) parts.push('had a bath');
+  if (r.treated) parts.push('got treated at the Health Centre');
   if (r.lectures.length) parts.push(`attended ${[...new Set(r.lectures)].join(', ')}`);
   return `You were away ${h ? `${h}h ` : ''}${m}m. Your character ${parts.length ? parts.join(', ') : 'chilled'}.`;
 }

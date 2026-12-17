@@ -30,7 +30,7 @@ test('old saves keep their day count and move to today\'s weekday', () => {
 });
 
 test('while you are away your character sleeps, eats and stays alive', () => {
-  const s = newState({ name: 'Ada' }); startRealtime(s, THU); s.pantry = 0; s.money = 5000;
+  const s = newState({ name: 'Ada' }); startRealtime(s, THU); s.pantry = 0; s.money = 5000; s.immuneUntil = 99; // no random illness here
   const r = catchUp(s, 3 * 24 * 60);
   assert.ok(r.slept > 20 * 60); assert.ok(r.ate >= 3); assert.ok(s.money < 5000);
   assert.ok(s.energy > 5 && s.hunger > 0);
@@ -43,4 +43,11 @@ test('actions take a few real minutes and do not skip the clock', () => {
   s.here = 'cafeteria';
   perform(s, eat, () => {}, { clock: false, force: true });
   assert.equal(s.minutes, 600);
+});
+
+test('a character who falls sick while you are away gets treated if they can pay', () => {
+  const s = newState({ name: 'Ada' }); startRealtime(s, THU); s.money = 9000; s.minutes = 10 * 60;
+  s.sick = { kind: 'malaria', stage: 'mild', since: 0 };
+  const r = catchUp(s, 60);
+  assert.equal(s.sick, null); assert.ok(r.treated);
 });
