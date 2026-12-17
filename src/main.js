@@ -1216,8 +1216,11 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v20';
+const NEWS_VERSION = 'v21';
 const WHATS_NEW = [
+  ['🧱 Solid buildings', 'Nobody walks through buildings any more: not you, not the students around campus.'],
+  ['🎥 Inside view like real life', 'Inside buildings the camera now follows close behind you, with full walls and a clean screen. Tap "Rooms" for the room list, "Actions" for everything you can do, or "Above" for the old view.'],
+  ['📱 Cleaner phone screen', 'On phones the extra camera buttons are gone. Switch views from the ⋯ menu.'],
   ['🎲 Hostel Games', 'Play Ayo, Whot!, Ludo and Draughts against your roommates and coursemates, for fun or a small stake.'],
   ['🕵🏾 Campus Mysteries', 'Six cases to crack, from leaked exam questions to Mama Put\'s missing pot. Find the clues, name the culprit, climb from Rookie to Inspector.'],
   ['🎓 Short courses', 'Evening classes at the Library: coding, design, photography, beauty and catering. Pass the quiz and related gigs pay 25% more.'],
@@ -2071,6 +2074,11 @@ function startGame(s, pos, rot) {
   setTimeout(() => { applyRewards(checkIn(state)); ensureWants(state); renderMissionChip(); paintWants(); }, 1500);
   applyCharacterAppearance(player, state.appearance);
   player.position.set(pos[0], 0, pos[1]);
+  // Older saves may have you standing inside a building that is now solid: step out to the nearest door.
+  if (world.boxes.some((b) => pos[0] > b.minX && pos[0] < b.maxX && pos[1] > b.minZ && pos[1] < b.maxZ)) {
+    const L = world.locations.reduce((a, l) => (Math.hypot(l.doorPoint.x - pos[0], l.doorPoint.z - pos[1]) < Math.hypot(a.doorPoint.x - pos[0], a.doorPoint.z - pos[1]) ? l : a));
+    player.position.set(L.doorPoint.x, 0, L.doorPoint.z);
+  }
   player.rotation.y = rot;
   cam.yaw = rot - Math.PI;
   cam.pitch = 1.05;

@@ -1068,3 +1068,21 @@ body.phone-open #task-pill { bottom: auto; top: 64px; }
 .ev-type .ev-ico { flex: 0 0 auto !important; } .ev-type span:not(.ev-ico) { text-align: left; }
 
 #quest-card.in-stack { position: static; transform: none; max-width: none; width: 100%; box-sizing: border-box; pointer-events: auto; top: auto; left: auto; }
+
+/* Phone-sized screens use the ⋯ menu's View switch (Above / Close / Free look), so the separate camera
+   buttons are not needed, even when the browser does not report a touch screen. */
+@media (max-width: 900px) {
+  #navigation-controls, #screen-tools, .interior-hud button { display: none !important; }
+}
+
+/* ===== Interiors, LagosLife style: close camera behind you, clean screen ===== */
+.interior-side.tucked { display: none !important; }
+.interior-rooms-btn { min-height: 44px; padding: 0 16px; border-radius: 14px; border: 0; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; background: rgba(15,23,34,.9); color: #fff; box-shadow: 0 6px 18px #0004; }
+.interior-rooms-btn.active { background: #fff; color: #0f172a; }
+.interior-actions-btn { display: block !important; }
+#panel.interior-mode #panel-actions { display: none; }
+#panel.interior-mode.at-station #panel-actions, #panel.interior-mode.show-actions #panel-actions { display: block; }
+.interior-status { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); margin: 0; max-width: min(520px, calc(100% - 24px)); background: rgba(15,23,34,.78); color: #fff; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; text-align: center; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .interior-status { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 300px); font-size: 12px; } }
+/* Inside a building the place card is not needed (Exit, Rooms and Actions sit in the corner). */
+body.inside .place-card { display: none !important; }

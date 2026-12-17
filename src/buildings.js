@@ -471,6 +471,9 @@ export function buildDesign(g, L, out) {
   for (const p of r.props || []) out.circles.push({ x: L.x + p.x * c + p.z * s, z: L.z - p.x * s + p.z * c, r: p.r });
   if (L.id === 'senate') for (const x of [-7, 7]) { const z = Dp / 2 + 3.2; out.circles.push({ x: L.x + x * c + z * s, z: L.z - x * s + z * c, r: 0.2 }); }
   g.traverse((o) => { if (o.material?.userData?.glow) (out.nightMats ??= new Set()).add(o.material); });
+  // Solid footprint, so nobody (you or the students walking around) passes through the walls.
+  const foot = { minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 };
+  out.boxes.push(foot);
   return r.top;
 }
 export const DESIGNED = Object.keys(D).filter((id) => id !== 'senateFlags');

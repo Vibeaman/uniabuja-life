@@ -146,10 +146,11 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     stage.classList.add('full');
     const side = document.createElement('div'); side.className = 'interior-side';
     const corner = document.createElement('div'); corner.className = 'interior-corner';
-    side.append(note, status, floorsBar, controls);
-    stage.append(side, corner);
-    // Touch screens: the room list is tucked behind a small "Rooms" button so the building stays in view.
-    if (matchMedia('(pointer: coarse)').matches) {
+    side.append(floorsBar, controls);
+    status.classList.add('interior-status');
+    stage.append(side, corner, status);
+    // The room list is tucked behind a small "Rooms" button so the room stays in view (like LagosLife).
+    {
       side.classList.add('tucked');
       const rooms = document.createElement('button'); rooms.className = 'interior-rooms-btn'; rooms.textContent = '🗺 Rooms';
       rooms.onclick = () => { side.classList.toggle('tucked'); rooms.classList.toggle('active', !side.classList.contains('tucked')); };
@@ -164,7 +165,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe6f1');
   const camera = new THREE.OrthographicCamera(-10, 10, 6, -6, 0.1, 200);
   // Close-up "Inside" camera: follows behind your character at head height.
-  const pcam = new THREE.PerspectiveCamera(62, 1.6, 0.05, 90);
+  const pcam = new THREE.PerspectiveCamera(55, 1.6, 0.05, 90);
   let inside = false;
   const activeCam = () => (inside ? pcam : camera);
   const hemi = new THREE.HemisphereLight('#ffffff', '#6d8f5f', 1.5); scene.add(hemi);
@@ -460,7 +461,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     if (onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
   } else controls.append(exit);
   if (!onExit && fullscreen && onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
-  let camYaw = 0, camDist = 3.4, camPitch = 0.42;
+  let camYaw = 0, camDist = 4.6, camPitch = 0.62;
   function setInside(on) {
     inside = on; viewBtn.textContent = on ? '🏠 Above' : '👤 Inside'; viewBtn.classList.toggle('active', on);
     viewBtn.setAttribute('aria-label', on ? 'Switch back to the view from above' : 'Switch to the close-up camera behind you');
@@ -470,13 +471,13 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     stage.classList.toggle('closeup', on); placeCamera();
   }
   viewBtn.onclick = () => setInside(!inside);
-  zoomIn.onclick = () => { if (inside) camDist = Math.max(1.4, camDist - 0.5); else zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
-  zoomOut.onclick = () => { if (inside) camDist = Math.min(6, camDist + 0.5); else zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
+  zoomIn.onclick = () => { if (inside) camDist = Math.max(2.2, camDist - 0.5); else zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
+  zoomOut.onclick = () => { if (inside) camDist = Math.min(7, camDist + 0.5); else zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
   turn.onclick = () => { if (inside) camYaw += Math.PI / 2; else az += Math.PI / 2; placeCamera(); };
   topView.onclick = () => { top = !top; topView.classList.toggle('active', top); placeCamera(); };
   canvas.onwheel = (e) => {
     e.preventDefault();
-    if (inside) camDist = Math.max(1.4, Math.min(6, camDist * (e.deltaY < 0 ? 0.9 : 1.1)));
+    if (inside) camDist = Math.max(2.2, Math.min(7, camDist * (e.deltaY < 0 ? 0.9 : 1.1)));
     else zoom = Math.max(0.8, Math.min(2.6, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
     placeCamera();
   };
@@ -535,7 +536,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && fingers.size === 2) {
       const k = spread() / pinch.d;
-      if (inside) camDist = Math.max(1.4, Math.min(6, pinch.camDist / k)); else zoom = Math.max(0.8, Math.min(2.6, pinch.zoom * k));
+      if (inside) camDist = Math.max(2.2, Math.min(7, pinch.camDist / k)); else zoom = Math.max(0.8, Math.min(2.6, pinch.zoom * k));
       placeCamera(); return;
     }
     if (!down) { hover(e); return; }
@@ -692,7 +693,9 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     frame = requestAnimationFrame(tick);
   }
   setFloor(0); me.x = start.x; me.z = start.z;
-  resize(); frame = requestAnimationFrame(tick);
+  // Tall phone screens: a little further back and higher, so you see more of the room around you.
+  if (fullscreen && innerWidth / innerHeight < 0.8) { camDist = 5.4; camPitch = 0.78; }
+  resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
     say, emote,
