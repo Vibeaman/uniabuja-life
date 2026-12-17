@@ -72,6 +72,8 @@ export function gateCheck(s, rng = Math.random) {
   if (!st.here) return { pass: true, msg: `${st.why} You walk past her empty chair with your ${offence}.` };
   if (sweetMood(s)) return { pass: true, msg: SWEET[s.day % SWEET.length] };
   if ((s.rel?.[MAMA.name]?.pts || 0) >= MAMA_PASS_PTS) return { pass: true, msg: `Mama Gate sighs: "Ah, it is you. Pass before I change my mind. And cut that ${offence}!"` };
+  // A hijab or khimar is religious dress: Mama Gate respects it and never asks for it to come off.
+  if (a.hat === 'hijab' || a.hat === 'khimar') return { pass: true, msg: s.gender === 'female' ? 'Mama Gate smiles: "Good morning, my daughter. Go and read your books."' : 'Mama Gate nods and lets you through.' };
   if (a.hat && a.hat !== 'none') {
     if (rng() < 0.5) return { pass: true, msg: `Your ${a.hat === 'gele' ? 'gele' : a.hat} hid the ${offence}. She only frowned at you. You are in!` };
     return { pass: false, offence, msg: `"Remove that ${a.hat === 'gele' ? 'gele' : a.hat}!" She saw the ${offence}. ${SCOLD[s.day % SCOLD.length](offence).replace('Young person', who)}` };

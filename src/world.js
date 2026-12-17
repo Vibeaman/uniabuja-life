@@ -146,13 +146,38 @@ function addBuilding(scene, L, out) {
 }
 
 function addGate(scene, L, out) {
-  const pillarM = std(0x15803d);
-  const capM = std(0xf8fafc);
-  for (const sx of [-8, 8]) {
-    scene.add(mesh(new THREE.BoxGeometry(2, L.h, 2), pillarM, sx, L.h / 2, L.z));
-    scene.add(mesh(new THREE.BoxGeometry(2.4, 0.6, 2.4), capM, sx, L.h + 0.3, L.z));
-    out.boxes.push({ minX: sx - 1, maxX: sx + 1, minZ: L.z - 1, maxZ: L.z + 1 });
+  // Like the real main gate: red-brick arches over the two lanes, white trim, and a tall white spire with the crest in the middle.
+  const brick = canvasTex(256, 128, (g, w, h) => {
+    g.fillStyle = '#b4532a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e7d8c6';
+    for (let y = 0; y < h; y += 16) { g.fillRect(0, y, w, 2); for (let x = (y / 16) % 2 ? 0 : 16; x < w; x += 32) g.fillRect(x, y, 2, 16); }
+  });
+  brick.repeat.set(3, 2);
+  const brickM = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.9 }), whiteM = std(0xf8fafc), greenM = std(0x15803d);
+  for (const s of [-1, 1]) {
+    // Pillars: an outer brick pier and an inner white one next to the spire.
+    scene.add(mesh(new THREE.BoxGeometry(2, L.h, 2), brickM, s * 8, L.h / 2, L.z));
+    scene.add(mesh(new THREE.BoxGeometry(2.4, 0.5, 2.4), whiteM, s * 8, L.h + 0.25, L.z));
+    out.boxes.push({ minX: s * 8 - 1, maxX: s * 8 + 1, minZ: L.z - 1, maxZ: L.z + 1 });
+    scene.add(mesh(new THREE.BoxGeometry(1, L.h - 1.2, 1.2), whiteM, s * 2.2, (L.h - 1.2) / 2, L.z));
+    // Brick lintel over the lane with a white cap.
+    scene.add(mesh(new THREE.BoxGeometry(6.8, 1.6, 1.8), brickM, s * 5.1, L.h - 0.8, L.z));
+    scene.add(mesh(new THREE.BoxGeometry(7.2, 0.3, 2.1), whiteM, s * 5.1, L.h + 0.1, L.z));
   }
+  // The white spire in the median, with the green crest near the top.
+  scene.add(mesh(new THREE.BoxGeometry(2.6, 1.2, 2.6), whiteM, 0, 0.6, L.z));
+  scene.add(mesh(new THREE.CylinderGeometry(0.55, 1.05, 15, 4), whiteM, 0, 8.7, L.z));
+  scene.add(mesh(new THREE.ConeGeometry(0.6, 1.6, 4), whiteM, 0, 17, L.z));
+  out.boxes.push({ minX: -1.3, maxX: 1.3, minZ: L.z - 1.3, maxZ: L.z + 1.3 });
+  const crest = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#15803d'; g.beginPath(); g.arc(w / 2, h / 2, 118, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f8fafc'; g.beginPath(); g.arc(w / 2, h / 2, 82, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#15803d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 64px system-ui, sans-serif'; g.fillText('UA', w / 2, h / 2 + 4);
+  }, false);
+  const crestM = new THREE.MeshStandardMaterial({ map: crest, roughness: 0.6 });
+  for (const s of [-1, 1]) { const c = mesh(new THREE.CircleGeometry(0.95, 32), crestM, 0, 12.6, L.z + s * 0.79); c.rotation.y = s < 0 ? Math.PI : 0; scene.add(c); }
+  // Name boards on the lintels, facing the road both ways.
   const sign = canvasTex(1024, 160, (g, w, h) => {
     g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#15803d'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
@@ -161,7 +186,20 @@ function addGate(scene, L, out) {
     g.font = 'bold 30px system-ui, sans-serif'; g.fillText('YAKUBU GOWON UNIVERSITY', w / 2, 122);
   }, false);
   const signM = new THREE.MeshStandardMaterial({ map: sign, roughness: 0.6 });
-  scene.add(mesh(new THREE.BoxGeometry(18, 2.6, 1.2), [capM, capM, capM, capM, signM, signM], 0, L.h - 1, L.z));
+  for (const s of [-1, 1]) for (const f of [-1, 1]) { const b = mesh(new THREE.PlaneGeometry(6.2, 1), signM, s * 5.1, L.h - 0.8, L.z + f * 0.91); b.rotation.y = f < 0 ? Math.PI : 0; scene.add(b); }
+  // The white sign wall with the crest on the lawn beside the road, like the famous entrance photo.
+  const wallSign = canvasTex(1024, 256, (g, w, h) => {
+    g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#15803d'; g.beginPath(); g.arc(120, h / 2, 92, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f4f4f2'; g.beginPath(); g.arc(120, h / 2, 62, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#15803d'; g.font = 'bold 48px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('UA', 120, h / 2 + 2);
+    g.fillStyle = '#374151'; g.textAlign = 'left'; g.font = 'bold 84px system-ui, sans-serif'; g.fillText('UNIVERSITY OF ABUJA', 240, 108);
+    g.font = 'bold 46px system-ui, sans-serif'; g.fillText('ABUJA', 520, 190);
+  }, false);
+  const wx = 15.5, wz = L.z - 6;
+  scene.add(mesh(new THREE.BoxGeometry(9, 2.4, 0.8), [brickM, brickM, whiteM, whiteM, new THREE.MeshStandardMaterial({ map: wallSign, roughness: 0.7 }), whiteM], wx, 1.2, wz));
+  scene.add(mesh(new THREE.BoxGeometry(9.4, 0.25, 1), greenM, wx, 2.5, wz));
+  out.boxes.push({ minX: wx - 4.5, maxX: wx + 4.5, minZ: wz - 0.4, maxZ: wz + 0.4 });
 }
 
 function addField(scene, L, out) {

@@ -60,7 +60,7 @@ export function setClothes(ch, a) {
   M.trim.color.set(shade(topHex, 0.72));
   const syncD = () => { for (const [d, src] of [[M.shirtD, A.shirtM], [M.pantsD, A.pantsM]]) { d.color.copy(src.color); d.map = src.map; d.needsUpdate = true; } };
   // Sleeves: what shows skin.
-  const sleeves = full ? { agbada: 'long', senator: 'long', buba: 'long', suit: 'long', iro: 'short', gown: 'short' }[full] : top.sleeves;
+  const sleeves = full ? { agbada: 'long', senator: 'long', buba: 'long', suit: 'long', iro: 'short', gown: 'short', jalabiya: 'long', abaya: 'long' }[full] : top.sleeves;
   P.shoulders.forEach((m) => { m.material = sleeves === 'none' ? A.skinM : A.shirtM; });
   P.upperArms.forEach((m) => { m.material = sleeves === 'none' ? A.skinM : A.shirtM; });
   P.forearms.forEach((m) => { m.material = sleeves === 'long' ? A.shirtM : A.skinM; });
@@ -78,7 +78,7 @@ export function setClothes(ch, a) {
   if (bottom === 'skirt') put(P.lowerG, tube(0.19, 0.27, 0.42), skirtM, 0, 0.82, 0, 1, 1, 0.8);
   if (bottom === 'longskirt') {
     P.thighs.forEach(bare); P.shins.forEach(bare);
-    put(P.lowerG, tube(0.19, full === 'gown' ? 0.36 : 0.27, 0.95), skirtM, 0, 0.55, 0, 1, 1, 0.82);
+    put(P.lowerG, tube(0.19, full === 'gown' ? 0.36 : full === 'abaya' ? 0.33 : 0.27, 0.95), skirtM, 0, 0.55, 0, 1, 1, 0.82);
     if (full === 'iro') put(P.lowerG, box(0.4, 0.07, 0.3), A.shirtM, 0, 0.98, 0, 1, 1, 1).rotation.z = 0.15;   // tied wrapper fold
   }
   if (bottom === 'joggers' || bottom === 'sweatpants') for (const s of ['L', 'R']) {
@@ -120,6 +120,16 @@ export function setClothes(ch, a) {
     for (const s of ['L', 'R']) put(P.acc['shoulder' + s], tube(0.08, 0.22, 0.46), M.shirtD, 0, -0.24, 0);   // wide sleeves
   }
   if (full === 'gown') put(U, tube(0.2, 0.2, 0.05, false), M.gold, 0, 1.03, 0, 1, 1, 0.72);         // waist band
+  if (full === 'jalabiya') {                                                                         // ankle-length kaftan
+    put(U, tube(0.075, 0.08, 0.05, false), A.shirtM, 0, 1.65, 0.01);                              // round collar
+    put(U, box(0.035, 0.34, 0.008), M.trim, 0, 1.47, 0.16);                                        // embroidered placket
+    for (const s of ['L', 'R']) put(P.acc['elbow' + s], tube(0.065, 0.07, 0.05, false), A.shirtM, 0, -0.25, 0);
+  }
+  if (full === 'abaya') {                                                                            // flowing robe, wide sleeves
+    put(U, torus(0.08, 0.012), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
+    for (const s of ['L', 'R']) put(P.acc['elbow' + s], tube(0.06, 0.1, 0.12, false), A.shirtM, 0, -0.22, 0);
+    put(U, box(0.02, 0.5, 0.008), M.trim, 0, 1.38, 0.16);                                          // front trim
+  }
   if (full === 'iro') put(U, torus(0.078, 0.01), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
   if (full === 'suit') {
     A.shirtM.map = null; A.shirtM.color.set(topHex);

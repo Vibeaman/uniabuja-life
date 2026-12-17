@@ -1216,8 +1216,10 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v21';
+const NEWS_VERSION = 'v22';
 const WHATS_NEW = [
+  ['🧕🏾 Muslim clothing', 'New in Wardrobe and Style: hijab, khimar (long hijab), hula cap, jalabiya (long kaftan) and abaya. The hijab matches your outfit colour, and you will see them around campus too.'],
+  ['🏛️ The real UniAbuja look', 'The Main Gate now has its red-brick arches, white spire and crest, plus the famous white sign wall. The Senate Building is white with its green pyramid-roofed entrance.'],
   ['🧱 Solid buildings', 'Nobody walks through buildings any more: not you, not the students around campus.'],
   ['🎥 Inside view like real life', 'Inside buildings the camera now follows close behind you, with full walls and a clean screen. Tap "Rooms" for the room list, "Actions" for everything you can do, or "Above" for the old view.'],
   ['📱 Cleaner phone screen', 'On phones the extra camera buttons are gone. Switch views from the ⋯ menu.'],

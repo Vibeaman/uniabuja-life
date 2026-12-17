@@ -14,7 +14,7 @@ const HAIRS = ['short', 'braids', 'afro', 'locs', 'fade', 'boxbraids', 'puff', '
 // Varied clothes: everyday wear for most, native and formal wear for some.
 const TOPS = ['tee', 'polo', 'shirt', 'hoodie', 'jersey', 'blouse', 'sweatshirt', 'singlet', 'jacket', 'tee'];
 const BOTTOMS = ['jeans', 'joggers', 'trousers', 'sweatpants', 'shorts', 'skirt', 'jeans', 'longskirt'];
-const FULLS = ['none', 'none', 'none', 'senator', 'none', 'gown', 'none', 'agbada', 'none', 'iro', 'none', 'buba', 'none', 'suit'];
+const FULLS = ['none', 'none', 'none', 'senator', 'none', 'gown', 'none', 'agbada', 'none', 'iro', 'none', 'buba', 'none', 'suit', 'jalabiya', 'none', 'abaya'];
 const PAL = ['black', 'white', 'navy', 'royal', 'green', 'red', 'maroon', 'mustard', 'orange', 'pink', 'purple', 'grey', 'olive', 'sky', 'cream', 'khaki', 'denim', 'brown'];
 export const npcClothes = (i) => ({
   top: TOPS[i % TOPS.length], bottom: BOTTOMS[(i * 3) % BOTTOMS.length], full: FULLS[(i * 5) % FULLS.length],
@@ -50,8 +50,8 @@ export const LINES = [
 ];
 
 // A look for a non-player character that fits their gender, with varied clothes.
-const MALE_SWAP = { blouse: 'shirt', skirt: 'trousers', longskirt: 'trousers', gown: 'senator', iro: 'buba', heels: 'loafers', handbag: 'sling' };
-const FEMALE_SWAP = { agbada: 'gown', senator: 'iro', singlet: 'blouse' };
+const MALE_SWAP = { blouse: 'shirt', skirt: 'trousers', longskirt: 'trousers', gown: 'senator', iro: 'buba', abaya: 'jalabiya', heels: 'loafers', handbag: 'sling' };
+const FEMALE_SWAP = { agbada: 'gown', senator: 'iro', jalabiya: 'abaya', singlet: 'blouse' };
 export function npcLook(gender, i) {
   let r = (i * 2654435761 + 12345) >>> 0;
   const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);

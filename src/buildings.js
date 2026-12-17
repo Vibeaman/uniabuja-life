@@ -174,29 +174,30 @@ function railing(k, w, y, z, m) {
 const D = {};
 
 D.senate = (k, W, Dp, L) => {
-  // A three-storey courtyard block cut in two by a central court, with deep vertical sun fins.
-  const wall = '#eadcc3', trim = mat('#7a4a2e'), fins = facade('fins', wall, '#2f5d55');
-  const wing = (W - 5) / 2;
-  k.block(wing, 10.5, Dp, fins, -(W / 2 - wing / 2), 0, 0);
-  k.block(wing, 10.5, Dp, fins, W / 2 - wing / 2, 0, 0);
-  k.block(5, 10.5, Dp * 0.45, fins, 0, 0, -Dp * 0.275); // back of the courtyard
-  for (const s of [-1, 1]) parapet(k, wing, Dp, 10.5, trim, s * (W / 2 - wing / 2));
-  parapet(k, 5.2, Dp * 0.45, 10.5, trim, 0, -Dp * 0.275);
-  // The central tower with the university crest colours.
-  k.block(6, 4.5, 6, facade('punched', wall, '#1f4f46'), 0, 10.5, -Dp * 0.18);
-  k.slab(7, 7, trim, 0, 15, -Dp * 0.18, 0.5);
-  sign(k, 'SENATE', 5, 1.1, 0, 12.6, -Dp * 0.18 + 3.06, '#7a4a2e', '#f6e7c8');
-  // Portico across the courtyard mouth.
-  for (const x of [-2, 2]) k.cyl(0.35, 0.4, 10, mat('#f5efe2'), x, 0, Dp / 2 - 0.6, 14);
-  k.box(6, 0.8, 2, trim, 0, 10, Dp / 2 - 0.6);
-  entrance(k, 5, Dp * 0.55 - 1, 10.5, trim, { canopy: false, door: 3, doorH: 3.4 });
-  // Coloured uplights along the base: the Senate is lit up at night.
+  // Like the real Senate Building: white wings with long window bands and a green pyramid-roofed entrance pavilion.
+  const wall = '#f3f2ee', green = mat('#15803d', { roughness: 0.55 }), white = mat('#fbfaf7'), trim = mat('#d6d3d1');
+  const wings = facade('punched', wall, '#24414f');
+  const wing = (W - 7) / 2;
+  for (const s of [-1, 1]) { k.block(wing, 11, Dp, wings, s * (W / 2 - wing / 2), 0, 0); parapet(k, wing, Dp, 11, trim, s * (W / 2 - wing / 2)); }
+  k.block(7, 13, Dp * 0.8, facade('punched', wall, '#1d3a47'), 0, 0, -Dp * 0.1);                   // taller centre block
+  k.hip(7.6, Dp * 0.8 + 0.6, 2.4, green, 0, 13, -Dp * 0.1);                                         // green roof on top
+  for (const s of [-1, 1]) k.box(0.5, 11, 0.5, white, s * 3.75, 0, Dp / 2 - 0.1);                 // white pilasters
+  // The hexagonal entrance pavilion with columns and a green pyramid roof.
+  const pz = Dp / 2 + 2.2;
+  for (let a = 0; a < 6; a++) { const th = Math.PI / 6 + (a * Math.PI) / 3; k.cyl(0.22, 0.26, 4.2, white, Math.sin(th) * 3, 0, pz + Math.cos(th) * 3, 12); }
+  k.cyl(3.6, 3.6, 0.45, white, 0, 4.2, pz, 6);
+  k.cyl(0.25, 3.9, 2.6, green, 0, 4.65, pz, 6);
+  k.slab(5.8, 5.8, trim, 0, 0, pz, 0.12);                                                           // paved floor
+  sign(k, 'SENATE BUILDING', 4.6, 0.55, 0, 3.55, Dp / 2 + 0.08, '#f3f2ee', '#15803d');
+  entrance(k, 7, Dp * 0.5, 11, trim, { canopy: false, door: 3, doorH: 3.4 });
+  // Uplights along the base: the Senate glows at night.
   const glow = new THREE.MeshStandardMaterial({ color: '#f6b800', emissive: col('#22c55e'), emissiveIntensity: 0 });
   glow.userData.glow = 2.2;
   k.box(W - 0.4, 0.25, 0.3, glow, 0, 0, Dp / 2 + 0.25);
-  sign(k, 'UNIVERSITY OF ABUJA · SENATE & ADMINISTRATION', 12, 0.9, 0, 0.6, Dp / 2 + 3.6, '#0b5a35');
-  k.box(12.4, 0.9, 0.4, mat('#d6d3d1'), 0, 0, Dp / 2 + 3.45);
-  return { top: 15.5, props: [{ x: -4.4, z: Dp / 2 + 3.4, r: 0.4 }, { x: 4.4, z: Dp / 2 + 3.4, r: 0.4 }] };
+  // Name wall on the lawn, off to the side so the walkway stays open.
+  k.box(8.4, 0.9, 0.4, mat('#d6d3d1'), -W / 2 + 4.6, 0, Dp / 2 + 5.4);
+  sign(k, 'UNIVERSITY OF ABUJA · SENATE', 8, 0.7, -W / 2 + 4.6, 0.95, Dp / 2 + 5.62, '#0b5a35');
+  return { top: 17.5, props: [] };
 };
 D.senateFlags = (k, W, Dp) => { flagpole(k, -7, Dp / 2 + 3.2); flagpole(k, 7, Dp / 2 + 3.2, ['#0b5a35', '#f6b800']); };
 

@@ -1,7 +1,7 @@
 // Faces, hairstyles and headwear for characters. Everything is built relative to the
 // centre of the head (head sphere radius 0.17, stretched 0.95 x 1.12 x 1.0, facing +z).
 import * as THREE from 'three';
-import { featureOption } from './wardrobe.js';
+import { featureOption, colourOf } from './wardrobe.js';
 import { fabricTexture } from './fabric.js';
 
 const cache = new Map();
@@ -24,7 +24,7 @@ const mats = (p) => {
       white: m('#f8fafc', { roughness: 0.3 }), iris: m('#2b1608', { roughness: 0.25 }), pupil: m('#050505', { roughness: 0.2 }),
       lip: m('#5b2a2a'), gold: m('#d4a017', { metalness: 0.8, roughness: 0.25 }), frame: m('#111827', { roughness: 0.4 }),
       lens: m('#0f172a', { transparent: true, opacity: 0.82, roughness: 0.1 }), clear: m('#e0f2fe', { transparent: true, opacity: 0.18, roughness: 0.05 }),
-      stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), mark: m('#2a1408', { transparent: true, opacity: 0.6 }), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'),
+      stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), mark: m('#2a1408', { transparent: true, opacity: 0.6 }), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'), hijab: m('#1e293b', { roughness: 0.85, side: THREE.DoubleSide }), hulaBand: m('#c9a227', { roughness: 0.5 }),
     };
   }
   return p.faceMats;
@@ -103,8 +103,23 @@ export function setFace(ch, a) {
     hat(sphere(0.2, 20, 14), M.gele, 0, 0.1, -0.03, 1.12, 0.72, 1.05);
     for (const [r, x, y] of [[-0.45, -0.1, 0.25], [0, 0, 0.29], [0.45, 0.1, 0.25], [0, 0, 0.2]]) { const f = hat(sphere(0.15, 16, 10), M.gele, x, y, -0.06, 0.95, 0.4, 0.22); f.rotation.z = r; }
   }
+  if (a.hat === 'hijab' || a.hat === 'khimar') {
+    // Matches the outfit colour. The face stays open; the cloth wraps the head, under the chin and over the shoulders.
+    M.hijab.color.set(colourOf(a.full && a.full !== 'none' ? a.fullColor : a.topColor) || '#1e293b');
+    const open = 0.95, wrap = new THREE.SphereGeometry(0.205, 28, 18, Math.PI / 2 + open, Math.PI * 2 - open * 2, 0, 2.3);
+    hat(wrap, M.hijab, 0, 0.025, -0.012, 1.02, 1.08, 1.04);
+    const long = a.hat === 'khimar';
+    hat(new THREE.CylinderGeometry(0.165, long ? 0.42 : 0.3, long ? 0.62 : 0.3, 26, 1, true), M.hijab, 0, long ? -0.4 : -0.24, -0.01, 1, 1, 0.9);
+  }
+  if (a.hat === 'hula') {
+    // Hausa embroidered cap: tall and round, with gold bands.
+    M.hijab.color.set(colourOf(a.full && a.full !== 'none' ? a.fullColor : a.topColor) || '#f5f5f4');
+    hat(cyl(0.162, 0.168, 0.15, 20), M.hijab, 0, 0.165, -0.01);
+    for (const y of [0.11, 0.165, 0.22]) hat(cyl(0.165, 0.165, 0.012, 20), M.hulaBand, 0, y, -0.01, 1.01, 1, 1.01);
+    hat(cyl(0.162, 0.162, 0.01, 20), M.hijab, 0, 0.24, -0.01);
+  }
   const bulky = ['afro', 'puff', 'bun', 'bantu', 'twists', 'fade', 'cornrows', 'short'];
-  p.hairGroup.visible = a.hat === 'none' || !bulky.includes(a.hair) || false;
+  p.hairGroup.visible = a.hat === 'hijab' || a.hat === 'khimar' ? false : a.hat === 'none' || !bulky.includes(a.hair) || false;
 }
 
 // Hairstyles.

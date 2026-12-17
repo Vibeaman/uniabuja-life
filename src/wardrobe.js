@@ -30,7 +30,7 @@ export const FACE_FEATURES = [
   { key: 'earrings', label: 'Earrings', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'studs', name: 'Studs' }, { id: 'hoops', name: 'Hoops' }] },
   { key: 'marks', label: 'Facial marks', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'pele', name: 'Pele (three lines)' }, { id: 'abaja', name: 'Abaja' }, { id: 'gombo', name: 'Gombo' }, { id: 'beauty', name: 'Beauty spot' }] },
   { key: 'tattoo', label: 'Tattoo', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'wrist', name: 'Wrist' }, { id: 'forearm', name: 'Forearm' }, { id: 'sleeve', name: 'Full sleeve' }, { id: 'neck', name: 'Neck' }] },
-  { key: 'hat', label: 'Headwear', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'cap', name: 'Face cap' }, { id: 'beanie', name: 'Beanie' }, { id: 'kufi', name: 'Kufi' }, { id: 'gele', name: 'Gele' }] },
+  { key: 'hat', label: 'Headwear', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'cap', name: 'Face cap' }, { id: 'beanie', name: 'Beanie' }, { id: 'kufi', name: 'Kufi' }, { id: 'hula', name: 'Hula cap' }, { id: 'gele', name: 'Gele' }, { id: 'hijab', name: 'Hijab' }, { id: 'khimar', name: 'Khimar (long hijab)' }] },
 ];
 export const featureOption = (key, id) => FACE_FEATURES.find((f) => f.key === key)?.options.find((o) => o.id === id);
 export const SKIN_TONES = [
@@ -64,7 +64,7 @@ export const CLOTHES = {
   full: [
     { id: 'none', name: 'None (top + bottom)', price: 0 }, { id: 'senator', name: 'Senator kaftan', price: 5000 }, { id: 'buba', name: 'Buba & sokoto', price: 4500 },
     { id: 'agbada', name: 'Agbada', price: 8000 }, { id: 'iro', name: 'Iro & buba', price: 4500 }, { id: 'gown', name: 'Gown', price: 4000 },
-    { id: 'suit', name: 'Suit', price: 6000 },
+    { id: 'suit', name: 'Suit', price: 6000 }, { id: 'jalabiya', name: 'Jalabiya (long kaftan)', price: 4500 }, { id: 'abaya', name: 'Abaya', price: 5000 },
   ],
   pattern: [{ id: 'plain', name: 'Plain', price: 0 }, { id: 'ankara', name: 'Ankara', price: 1500 }, { id: 'adire', name: 'Adire', price: 1500 }, { id: 'asooke', name: 'Aso-oke', price: 2500 }],
   shoes: [
@@ -172,8 +172,8 @@ export const GENDERS = [{ id: 'male', name: 'Male' }, { id: 'female', name: 'Fem
 export const HOSTEL_GENDER = { 'hostel-og': 'female', 'hostel-ng': 'female', 'hostel-ob': 'male' };
 export const residenceAllowed = (id, gender) => !HOSTEL_GENDER[id] || HOSTEL_GENDER[id] === gender;
 const LOOK_POOL = {
-  male: { hair: ['short', 'short', 'fade', 'bald', 'afro', 'locs', 'cornrows', 'twists', 'freeform'], body: ['slim', 'average', 'athletic', 'athletic', 'plus'], beard: ['none', 'none', 'stubble', 'moustache', 'goatee', 'beard'], earrings: ['none', 'none', 'none', 'studs'], hat: ['none', 'none', 'none', 'none', 'cap', 'beanie', 'kufi'] },
-  female: { hair: ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob', 'cornrows', 'twists', 'afro'], body: ['slim', 'average', 'curvy', 'curvy', 'plus'], beard: ['none'], earrings: ['studs', 'hoops', 'none'], hat: ['none', 'none', 'none', 'none', 'none', 'gele', 'beanie'] },
+  male: { hair: ['short', 'short', 'fade', 'bald', 'afro', 'locs', 'cornrows', 'twists', 'freeform'], body: ['slim', 'average', 'athletic', 'athletic', 'plus'], beard: ['none', 'none', 'stubble', 'moustache', 'goatee', 'beard'], earrings: ['none', 'none', 'none', 'studs'], hat: ['none', 'none', 'none', 'none', 'cap', 'beanie', 'kufi', 'hula'] },
+  female: { hair: ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob', 'cornrows', 'twists', 'afro'], body: ['slim', 'average', 'curvy', 'curvy', 'plus'], beard: ['none'], earrings: ['studs', 'hoops', 'none'], hat: ['none', 'none', 'none', 'none', 'none', 'gele', 'beanie', 'hijab', 'hijab', 'khimar'] },
 };
 // A random starting look that fits the gender. `rnd` returns 0..1.
 export function lookFor(gender = 'male', rnd = Math.random) {
