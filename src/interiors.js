@@ -484,7 +484,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   // Keyboard walking (WASD / arrows), relative to the camera.
   const held = new Set();
   const onKey = (e) => {
-    if (e.target.closest?.('input, textarea, select')) return;
+    if (e.type === 'keydown' && e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     const k = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' }[e.code];
     if (!k) return;
     if (e.type === 'keydown') { held.add(k); me.path = []; me.after = null; e.preventDefault(); } else held.delete(k);
