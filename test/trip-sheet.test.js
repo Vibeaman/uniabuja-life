@@ -16,7 +16,7 @@ test('the travel sheet offers walk and campus keke, never okada on campus', () =
   const trip = main.slice(main.indexOf('function openTrip('), main.indexOf('function openOffCampus('));
   assert.match(trip, /name: 'Walk'/);
   assert.match(trip, /name: 'Campus keke'/);
-  assert.match(trip, /Okada', mins: 0, price: '—', ok: false/);
+  assert.doesNotMatch(trip, /okada|🏍️/i);
 });
 
 test('the old minimap is gone and the needs hide behind the slim bar', () => {

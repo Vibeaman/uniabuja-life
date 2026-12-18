@@ -140,7 +140,8 @@ function rideVariants(to, A, dest) {
   const probe = { minutes: 720, car: true }, base = { fare: A.fare, mins: A.mins, offCampus: true };
   return RIDE_MODES.filter((M) => M.id !== 'bus' || A.id === 'gwagwalada').map((M) => {
     const q = rideQuote(probe, M.id, base), verb = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive' }[M.id];
-    return { label: `${verb} ${to}`, mins: q.mins, cost: q.fare, ride: dest, mode: M.id,
+    const outsideReturn = M.id === 'okada' && dest === 'keke';
+    return { label: outsideReturn ? 'Okada to Outside Keke Park' : `${verb} ${to}`, mins: q.mins, cost: q.fare, ride: outsideReturn ? 'outside-park' : dest, mode: M.id,
       ...(M.id === 'okada' ? { hours: [6, 21] } : M.id === 'bus' ? { hours: [6, 20] } : {}),
       ...(M.id === 'car' ? { cond: (s) => !!s.car, condMsg: () => 'You need a car (Rides app)' } : {}) };
   });
@@ -246,7 +247,8 @@ export const ACTIONS = {
     { label: 'Join the Qur\'an study circle', mins: 60, hours: [16, 20], fx: { knowledge: 2, social: 10 }, msg: 'Good discussion at the study circle tonight.' },
     { label: 'Help clean the mosque (volunteer)', mins: 45, hours: [7, 18], fx: { social: 8, energy: -5, hygiene: -5 }, clout: 1, msg: 'The imam thanked you. People are noticing your good heart.' },
   ],
-  keke: AREAS.flatMap((A) => rideVariants(`to ${A.name}`, A, A.id)),
+  keke: AREAS.flatMap((A) => rideVariants(`to ${A.name}`, A, A.id)).filter(a => a.mode !== 'okada'),
+  'outside-park': AREAS.flatMap((A) => rideVariants(`to ${A.name}`, A, A.id)),
   health: [
     { label: 'See the nurse', mins: 45, cost: 500, fx: { energy: 12 }, msg: 'Checked out. Rest well.' },
     { label: 'Buy vitamins', mins: 10, cost: 300, fx: { energy: 5 }, msg: 'Small boost.' },
@@ -254,7 +256,7 @@ export const ACTIONS = {
 };
 
 const PUBLIC_TOILET = { label: 'Use the public toilet', mins: 10, fx: { bladder: 100, hygiene: -3 }, msg: 'The toilet was not the cleanest, but you managed.' };
-for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke', 'market']) ACTIONS[k]?.push(PUBLIC_TOILET);
+for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke', 'outside-park', 'market']) ACTIONS[k]?.push(PUBLIC_TOILET);
 for (const [k, list] of Object.entries(TRAINING)) ACTIONS[k].push(...list);
 const PRINT = { label: 'Print your assignment at the cybercafé', mins: 20, hours: [8, 20], cond: (s) => { const a = currentAssignment(s); return !!a && !a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Already submitted' : a.printed ? 'Already printed' : 'Deadline passed'; }, run: (s) => { const r = printAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } };
 ACTIONS.library.push(PRINT); ACTIONS.gate.push(PRINT); ACTIONS.market.push(PRINT);
@@ -266,7 +268,7 @@ const HOME_LIFE = [
   { label: 'Eat from your pot of stew', home: true, mins: 15, cond: (s) => potMeals(s) > 0, condMsg: () => 'No stew left (or it spoiled)', fx: { hunger: 45, fun: 3 }, run: (s) => { s.pot.meals -= 1; return { msg: `Warm stew and rice. ${s.pot.meals} plate${s.pot.meals === 1 ? '' : 's'} left.`, kind: 'good' }; } },
 ];
 for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE, ...ROOMMATE_ACTIONS);
-for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'senate', 'gate', 'keke', 'health', 'market']) ACTIONS[k]?.push(BENCH_NAP);
+for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'senate', 'gate', 'keke', 'outside-park', 'health', 'market']) ACTIONS[k]?.push(BENCH_NAP);
 
 const AREA_ACTIONS = [
   { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' },

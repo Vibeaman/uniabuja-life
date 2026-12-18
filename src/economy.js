@@ -196,7 +196,7 @@ export const CAR = { id: 'corolla', name: 'Tokunbo Toyota Corolla', price: 85000
 export const carName = (s) => (s.car === 'camry' ? "Daddy's Camry" : s.car ? 'Your Toyota Corolla' : null);
 export const RIDE_MODES = [
   { id: 'keke', name: 'Keke', icon: '🛺', blurb: 'The usual. Fair price, fair speed.' },
-  { id: 'okada', name: 'Okada', icon: '🏍️', blurb: 'Faster and a bit dearer. Not after 21:00.' },
+  { id: 'okada', name: 'Okada', icon: '🏍️', blurb: 'Outside Keke Park to town and back only. Runs 06:00–21:00.' },
   { id: 'bus', name: 'School bus', icon: '🚌', blurb: 'Cheapest, slowest. Only from Gwagwalada to the Main Gate, 06:00–20:00. From Iddo and Giri, take a keke or okada.' },
   { id: 'car', name: 'Drive', icon: '🚗', blurb: 'Fastest. You only pay for fuel.' },
 ];
@@ -204,6 +204,11 @@ export const RIDE_MODES = [
 // Morning rush (weekdays 06:30–08:30) slows keke, buses and cars from town; okada weaves through.
 // Fuel scarcity pushes fares up 60%. Street-Smart players haggle 15% off.
 export const isRush = (s, base) => { const h = (s.minutes || 0) / 60; return !!base.offCampus && (s.day - 1) % 7 < 5 && h >= 6.5 && h < 8.5; };
+// The gate separates campus rides from okada trips. Recheck at booking time too.
+export function okadaRoute(away, atOutsidePark, dest, areas) {
+  return away ? dest === 'outside-park' && areas.some(a => a.id === away)
+    : atOutsidePark && areas.some(a => a.id === dest);
+}
 export function rideQuote(s, mode, base) {
   // Trekking is free and slow: the sapa way back to campus.
   if (mode === 'foot') { const h = (s.minutes || 0) / 60; return h < 6 || h >= 19 ? { ok: false, reason: 'Too dark to trek. Wait for morning.' } : { ok: true, fare: 0, mins: Math.round(base.mins * 4), foot: true }; }
@@ -218,6 +223,7 @@ export function rideQuote(s, mode, base) {
 function rawQuote(s, mode, base) {
   const h = (s.minutes || 0) / 60;
   if (mode === 'okada') {
+    if (!base.offCampus) return { ok: false, reason: 'Okada only runs between the Outside Keke Park and town.' };
     if (h < 6 || h >= 21) return { ok: false, reason: 'No okada at night. Take a keke.' };
     return { ok: true, fare: Math.round(base.fare * 1.4 / 50) * 50, mins: Math.max(3, Math.round(base.mins * 0.6)) };
   }

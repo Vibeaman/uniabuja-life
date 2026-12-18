@@ -27,7 +27,7 @@ import { drawAvatarPreview, portraitURL } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
-import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, rideQuote, RIDE_MODES, carName, CAR, feesPaid, feesBlocked, campusKekeQuote, tripMins, WALK_SPEED, KEKE_SPEED } from './economy.js';
+import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, okadaRoute, rideQuote, RIDE_MODES, carName, CAR, feesPaid, feesBlocked, campusKekeQuote, tripMins, WALK_SPEED, KEKE_SPEED } from './economy.js';
 import { TRAITS, DREAMS, DREAM_GROUPS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
 import { socialActions, addRel, relList, friendsCount } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
@@ -439,15 +439,14 @@ function openTrip(L) {
   closePhone();
   const icon = PLACE_ICON[interiorType(L)] || '📍';
   const metres = routeLength(player.position, L.doorPoint);
-  const near = metres !== null && metres < 8;
-  const sub = `${L.id === state.residence ? 'Your home' : 'UniAbuja main campus'}${metres !== null ? ` · ${Math.round(metres)} m` : ''}`;
+  const near = metres !== null && metres < (L.id === 'outside-park' ? 3.2 : 8);
+  const sub = `${L.id === state.residence ? 'Your home' : L.id === 'outside-park' ? 'Outside the Main Gate' : 'UniAbuja main campus'}${metres !== null ? ` · ${Math.round(metres)} m` : ''}`;
   if (near) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, rows: [], here: { label: 'You are here · Go inside', go: () => tryInteract() } });
   if (metres === null) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, rows: [{ icon: '🚶', name: 'Walk', mins: 0, price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) }] });
   const q = campusKekeQuote(state, metres);
   showTrip({ icon, title: L.name, sub, blurb: L.blurb, rows: [
     { icon: '🚶', name: 'Walk', mins: tripMins(metres, WALK_SPEED), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) },
     { icon: '🛺', name: 'Campus keke', mins: q.mins || tripMins(metres, KEKE_SPEED), price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
-    { icon: '🏍️', name: 'Okada', mins: 0, price: '—', ok: false, note: 'Not allowed inside school', go: () => {} },
   ] });
 }
 // Off campus: Giri, Iddo, Gwagwalada (and back to campus when you are out).
@@ -460,13 +459,15 @@ function openOffCampus() {
   tripEl.querySelector('.ts-go').textContent = 'Next ›';
 }
 function openAreaTrip(d) {
-  const rows = RIDE_MODES.filter((m) => m.id !== 'car' || state.car).map((m) => {
-    const q = tripQuote(d.id, m.id);
-    return { icon: m.icon, name: m.name + (q.rush ? ' · rush hour' : '') + (q.scarce ? ' · fuel scarcity' : ''), mins: q.mins || 0, price: q.ok ? (q.fare ? fmtMoney(q.fare) : 'Free') : '—', ok: !!q.ok && state.money >= (q.fare || 0), note: q.ok ? `You need ${fmtMoney(q.fare)}` : q.reason, go: () => rideKeke(d.id, m.id) };
+  const rows = availableRides().filter((m) => m.id !== 'car' || state.car).map((m) => {
+    const outsideReturn = state.away && m.id === 'okada';
+    const dest = outsideReturn ? 'outside-park' : d.id;
+    const q = tripQuote(dest, m.id);
+    return { icon: m.icon, name: m.name + (outsideReturn ? ' to Outside Keke Park' : '') + (q.rush ? ' · rush hour' : '') + (q.scarce ? ' · fuel scarcity' : ''), mins: q.mins || 0, price: q.ok ? (q.fare ? fmtMoney(q.fare) : 'Free') : '—', ok: !!q.ok && state.money >= (q.fare || 0), note: q.ok ? `You need ${fmtMoney(q.fare)}` : q.reason, go: () => rideKeke(dest, m.id) };
   });
   const tr = ACTIONS[`area-${state.away}`]?.find((a) => a.mode === 'foot');
   if (state.away && tr) rows.push({ icon: '🚶', name: 'Trek back', mins: tr.mins, price: 'Free', ok: actionStatus(state, tr).ok, note: actionStatus(state, tr).reason, go: () => doAction(tr) });
-  showTrip({ icon: d.icon, title: d.name, sub: state.away ? 'From ' + AREAS.find((x) => x.id === state.away).name : 'From the Keke Park / Main Gate', blurb: d.blurb, rows });
+  showTrip({ icon: d.icon, title: d.name, sub: state.away ? 'From ' + AREAS.find((x) => x.id === state.away).name : atOutsidePark() ? 'From Outside Keke Park' : 'For more rides, visit Outside Keke Park', blurb: d.blurb, rows });
 }
 
 function walkTo(destination, L = null, { keke = 0 } = {}) {
@@ -704,7 +705,7 @@ function placeInfo(L, mode) {
   if (mode === 'near') buttons.push({ label: 'Enter', primary: true, onClick: () => tryInteract() });
   if (!home) buttons.push({ label: '🏠 Go home', onClick: goHome });
   buttons.push({ label: '📍 Go to…', onClick: goTo });
-  return { mode, icon: PLACE_ICON[interiorType(L)] || '📍', name: L.name, sub: home ? 'Your home' : state.away ? 'Off campus' : 'UniAbuja main campus', speaker: g.speaker, line: g.line, lines: placeLines(interiorType(L), Math.floor((state.minutes ?? 720) / 60) % 24), buttons };
+  return { mode, icon: PLACE_ICON[interiorType(L)] || '📍', name: L.name, sub: home ? 'Your home' : state.away || L.id === 'outside-park' ? 'Outside campus' : 'UniAbuja main campus', speaker: g.speaker, line: g.line, lines: placeLines(interiorType(L), Math.floor((state.minutes ?? 720) / 60) % 24), buttons };
 }
 function updatePlaceCard() {
   if (!state || phoneApp || busy || collapsing) return showPlaceCard(null);
@@ -777,7 +778,7 @@ function describe(a) {
 
 let panelSig = '', interior = null, station = null, mountToken = 0;
 // Which 3D interior a place uses: off-campus areas share the lodge compound.
-const interiorType = (L) => (L?.actions?.startsWith('area-') ? 'lodge' : L?.actions);
+const interiorType = (L) => L?.id === 'outside-park' ? 'keke' : (L?.actions?.startsWith('area-') ? 'lodge' : L?.actions);
 const hasInterior = (L) => !!PLANS[interiorType(L)];
 // The interior code is loaded the first time you walk into a building, not at start-up.
 let interiorsModule = null;
@@ -1164,11 +1165,18 @@ function showGateStop(check, into, from) {
   paint(`"${check.msg.replace(/^"|"$/g, '')}"`);
 }
 let rideMode = 'keke';
+function atOutsidePark() {
+  const door = locById('outside-park').doorPoint;
+  return !state.away && Math.hypot(player.position.x - door.x, player.position.z - door.z) < 3.2;
+}
+function availableRides() {
+  return RIDE_MODES.filter(m => m.id !== 'okada' || state.away || atOutsidePark());
+}
 // Fare and time for a trip by keke, okada, bus or your own car.
 function tripQuote(dest, mode = 'keke') {
   const A = AREAS.find((x) => x.id === dest), from = state.away && AREAS.find((x) => x.id === state.away);
   const fare = A ? A.fare : from ? from.fare : CAMPUS_FARE, mins = A ? A.mins : from ? from.mins : CAMPUS_RIDE_MINS;
-  return rideQuote(state, mode, { fare, mins, offCampus: !!(A || from), area: (A || from)?.id });
+  return rideQuote(state, mode, { fare, mins, offCampus: mode === 'okada' ? okadaRoute(state.away, atOutsidePark(), dest, AREAS) : !!(A || from), area: (A || from)?.id });
 }
 async function rideKeke(dest, mode = 'keke') {
   if (busy) return;
@@ -1442,11 +1450,13 @@ function renderPhone() {
       `<p class="ph-sub">Lectures hold at ${fac}. Arrive within 45 minutes of the start. No classes on weekends.</p>`;
   } else if (phoneApp === 'keke') {
     const from = state.away && AREAS.find((A) => A.id === state.away);
+    const modes = availableRides();
+    if (!modes.some(m => m.id === rideMode)) rideMode = 'keke';
     const dests = [...(from ? [] : AREAS.map((A) => ({ id: A.id, name: `${A.name} (off campus)`, fare: A.fare }))),
-      ...world.locations.filter((L) => L.kind !== 'gate').map((L) => ({ id: L.id, name: L.name, fare: from ? from.fare : CAMPUS_FARE }))];
-    const M = RIDE_MODES.find((x) => x.id === rideMode) || RIDE_MODES[0];
-    h = head('Rides') + `<div class="ph-tabs">${RIDE_MODES.map((x) => `<button data-ride-mode="${x.id}" class="${x.id === rideMode ? 'on' : ''}" aria-pressed="${x.id === rideMode}">${x.icon} ${x.name}</button>`).join('')}</div>` +
-      `<p class="ph-sub">${M.blurb} ${from ? `You're in ${from.name}. Where on campus should we drop you?` : 'Pick a destination.'}</p>` +
+      ...world.locations.filter((L) => rideMode === 'okada' ? okadaRoute(state.away, atOutsidePark(), L.id, AREAS) : L.kind !== 'gate').map((L) => ({ id: L.id, name: L.name, fare: from ? from.fare : CAMPUS_FARE }))];
+    const M = modes.find((x) => x.id === rideMode);
+    h = head('Rides') + `<div class="ph-tabs">${modes.map((x) => `<button data-ride-mode="${x.id}" class="${x.id === rideMode ? 'on' : ''}" aria-pressed="${x.id === rideMode}">${x.icon} ${x.name}</button>`).join('')}</div>` +
+      `<p class="ph-sub">${M.blurb} ${rideMode === 'okada' ? '' : from ? `You're in ${from.name}. Where on campus should we drop you?` : 'Pick a destination.'}</p>` +
       (rideMode === 'car' && !state.car ? `<button class="ph-row ph-btn" data-life="car" ${state.money < CAR.price ? 'disabled' : ''}><span>🚗 Buy a ${CAR.name}<small>Drive anywhere and pay only for fuel</small></span><b>${fmtMoney(CAR.price)}</b></button>` : '') +
       (rideMode === 'car' && state.car ? `<p class="ph-sub">You drive ${esc(carName(state))}.</p>` : '') +
       dests.map((d) => { const q = tripQuote(d.id, rideMode); return `<button class="ph-row ph-btn" data-ride="${d.id}" data-mode="${rideMode}" ${q.ok ? '' : 'disabled'}><span>${esc(d.name)}<small>${q.ok ? `${q.mins} min${q.fuel ? ' · fuel' : ''}` : esc(q.reason)}</small></span><b>${q.ok ? fmtMoney(q.fare) : '—'}</b></button>`; }).join('') +
@@ -1744,7 +1754,7 @@ bigSheet.onclick = (e) => {
     return openPhone({ earn: 'hustle', gear: 'room', friend: 'friends' }[d.id] || 'missions');
   }
   if (k === 'tab') { charTab = b.dataset.tab; return bigSheetOn?.paint(); }
-  if (k === 'trip') { const id = b.dataset.id; closeBigSheet(); if (mapMode && !locById(id)) exitMap(); return locById(id) ? openTrip(locById(id)) : openAreaTrip(AREAS_DEST(id)); }
+  if (k === 'trip') { const id = b.dataset.id; closeBigSheet(); if (state.away && id === 'keke') return openOffCampus(); if (mapMode && !locById(id)) exitMap(); return locById(id) ? openTrip(locById(id)) : openAreaTrip(AREAS_DEST(id)); }
 };
 bigSheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBigSheet(); });
 const AREAS_DEST = (id) => { const A = AREAS.find((x) => x.id === id); return { id, name: A?.name || 'Campus', icon: id === state.residence ? '🏠' : '🏘️', blurb: A?.blurb || '' }; };
@@ -1815,7 +1825,7 @@ function openWhereTo(query = '') {
       const m = state.away ? null : routeLength(player.position, L.doorPoint), hrs = hoursOf(L);
       const closed = hrs && !(h >= hrs[0] && h < hrs[1]);
       const k = m !== null ? campusKekeQuote(state, m) : null;
-      const sub = closed ? `🔒 Closed now · opens ${p2(hrs[0])}:00` : m === null ? 'On campus' : `${tripMins(m, WALK_SPEED)} min walk${k?.ok ? ` · keke ₦${k.fare}` : ''}`;
+      const sub = L.id === 'outside-park' ? 'Outside the Main Gate · rides to town' : closed ? `🔒 Closed now · opens ${p2(hrs[0])}:00` : m === null ? 'On campus' : `${tripMins(m, WALK_SPEED)} min walk${k?.ok ? ` · keke ₦${k.fare}` : ''}`;
       return { L, m: m ?? 999, sub, closed };
     }).sort((a, b) => a.m - b.m);
     const near = rows.filter((r) => r.m < 70), far = rows.filter((r) => r.m >= 70);
@@ -1824,7 +1834,7 @@ function openWhereTo(query = '') {
     const html = bsHead('Where to?', 'Pick a place, then walk or take a keke') +
       `<label class="ph-search wt-search"><span aria-hidden="true">🔍</span><input id="wt-q" type="search" placeholder="Search a place on campus or off campus" value="${esc(q)}" autocomplete="off" aria-label="Search places"></label>` +
       (state.away ? '' : (near.length ? `<p class="bs-sec">Near you</p><div class="ts-rows">${near.map(row).join('')}</div>` : '') + (far.length ? `<p class="bs-sec">Across campus</p><div class="ts-rows">${far.map(row).join('')}</div>` : '')) +
-      (areas.length ? `<p class="bs-sec">Off campus</p><div class="ts-rows">${(state.away ? [{ id: 'keke', name: 'Back to campus' }] : areas).map((A) => `<button class="ts-row" data-bs="trip" data-id="${A.id}"><span class="ts-ri" aria-hidden="true">${A.id === state.residence ? '🏠' : A.id === 'keke' ? '🎓' : '🏘️'}</span><span class="ts-rn"><b>${esc(A.name)}</b><small>${A.id === 'keke' ? 'Keke, okada or trek' : `Keke ${fmtMoney(A.fare)} · about ${A.mins} min`}</small></span><em>›</em></button>`).join('')}</div>` : '');
+      (areas.length ? `<p class="bs-sec">Off campus</p><div class="ts-rows">${(state.away ? [{ id: 'keke', name: 'Back to campus' }] : areas).map((A) => `<button class="ts-row" data-bs="trip" data-id="${A.id}"><span class="ts-ri" aria-hidden="true">${A.id === state.residence ? '🏠' : A.id === 'keke' ? '🎓' : '🏘️'}</span><span class="ts-rn"><b>${esc(A.name)}</b><small>${A.id === 'keke' ? 'Okada stops outside the Main Gate' : `Keke ${fmtMoney(A.fare)} · about ${A.mins} min`}</small></span><em>›</em></button>`).join('')}</div>` : '');
     const had = document.activeElement?.id === 'wt-q', pos = had ? document.activeElement.selectionStart : null;
     bigSheet.innerHTML = html;
     const inp = bigSheet.querySelector('#wt-q');

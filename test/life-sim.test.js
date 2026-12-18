@@ -111,7 +111,7 @@ test('rides: okada is faster, bus is cheaper but town only, driving needs a car'
   assert.equal(rideQuote(s, 'car', base).ok, false);
   s.minutes = 22 * 60; assert.equal(rideQuote(s, 'okada', base).ok, false);
   s.money = CAR.price; assert.ok(buyCar(s).ok); assert.ok(rideQuote(s, 'car', base).ok);
-  assert.ok(ACTIONS.keke.some((a) => a.mode === 'okada'));
+  assert.ok(!ACTIONS.keke.some((a) => a.mode === 'okada'));
 });
 
 test('careers: apply, work shifts, earn a bonus for all four tasks and get promoted with skill', () => {
