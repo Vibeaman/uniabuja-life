@@ -1,7 +1,8 @@
 // Part-time campus careers with levels and promotions, the skills they need, your two
 // personality traits and your dream. Pure game logic (no DOM or 3D), testable in Node.
 import { netWorth, ownedBiz, backgroundOf } from './economy.js';
-import { friendsCount } from './social.js';
+import { furnitureById } from './rooms.js';
+import { friendsCount, CLOSE_PTS } from './social.js';
 import { logTx } from './ledger.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -181,14 +182,64 @@ export const TRAINING = {
 };
 
 // ---------- Dreams ----------
-export const DREAMS = [
-  { id: 'firstclass', name: 'First Class', icon: '🏅', blurb: 'Reach a CGPA of 4.50 or more after at least 6 tests.' },
-  { id: 'rich', name: 'Big Money', icon: '💰', blurb: 'Build a net worth of ₦500,000 (cash, savings and businesses).' },
-  { id: 'president', name: 'SUG President', icon: '🏛️', blurb: 'Win the SUG presidential election.' },
-  { id: 'celeb', name: 'Campus Celebrity', icon: '🌟', blurb: 'Have 8 friends or closer.' },
-  { id: 'mogul', name: 'Business Mogul', icon: '🏪', blurb: 'Own 3 businesses at the same time.' },
-  { id: 'boss', name: 'Top of the Ladder', icon: '👔', blurb: 'Reach the top level of any job.' },
-];
+// Count existing achievements across semesters, including saves made before these dreams.
+const total = (s, key) => Object.values(s.sem || {}).reduce((n, sem) => n + (sem[key] || 0), 0);
+const distinct = (s, key) => new Set(Object.values(s.sem || {}).flatMap(sem => Object.keys(sem[key] || {}))).size;
+function goal(id, name, icon, blurb, target, read, unit) {
+  return { id, name, icon, blurb, progress(s) {
+    const value = read(s);
+    const text = unit === '₦' ? money(value) + ' / ' + money(target) : value + '/' + target + ' ' + unit;
+    return { pct: clamp(value / target, 0, 1), text, done: value >= target };
+  } };
+}
+function mastery(id, name, tip) {
+  const skill = skillById(id);
+  return goal(id, name, skill.icon, 'Reach level 8 in ' + skill.name + '. ' + tip, 8, s => skillLevel(s, id), skill.name + ' level');
+}
+
+export const DREAM_GROUPS = {
+  'Academics': [
+    { id: 'firstclass', name: 'First Class', icon: '🏅', blurb: 'Reach a CGPA of 4.50 or more after at least 6 tests.' },
+    goal('distinction', 'Star Student', '💯', 'Earn an A on 5 tests.', 5, s => (s.grades || []).filter(g => g.points === 5).length, 'A grades'),
+    goal('attendance', 'Front Row Regular', '🙋', 'Attend 30 lectures.', 30, s => total(s, 'lectures'), 'lectures'),
+    goal('study', 'Library Legend', '📚', 'Log 20 hours of study outside lectures.', 1200, s => total(s, 'studyMins'), 'study minutes'),
+    goal('deadlines', 'Deadline Champion', '📝', 'Submit 4 assignments.', 4, s => Object.values(s.assign || {}).filter(a => a.submitted).length, 'assignments'),
+    goal('certified', 'Beyond the Degree', '🎓', 'Earn 3 certificates in the Courses app.', 3, s => Object.values(s.courses || {}).filter(c => c.passed).length, 'certificates'),
+  ],
+  'Skills and talents': [
+    mastery('tech', 'Campus Coder', 'Practise coding in the library.'),
+    mastery('writing', 'Campus Journalist', 'Write for the campus magazine in the library.'),
+    mastery('cooking', 'Jollof Champion', 'Learn to cook at the cafeteria.'),
+    mastery('creative', 'Creative Director', 'Design flyers at the SUG Building.'),
+    mastery('fitness', 'Varsity Athlete', 'Train at the gym.'),
+    goal('versatile', 'All-Rounder', '🎯', 'Reach level 5 in 4 different skills.', 4, s => SKILLS.filter(k => skillLevel(s, k.id) >= 5).length, 'skills at level 5+'),
+  ],
+  'Money and careers': [
+    { id: 'rich', name: 'Big Money', icon: '💰', blurb: 'Build a net worth of ₦500,000 (cash, savings and businesses).' },
+    { id: 'mogul', name: 'Business Mogul', icon: '🏪', blurb: 'Own 3 businesses at the same time.' },
+    { id: 'boss', name: 'Top of the Ladder', icon: '👔', blurb: 'Reach the top level of any job.' },
+    goal('saver', 'Rainy Day Fund', '🏦', 'Build up ₦100,000 in UniBank savings.', 100000, s => s.savings || 0, '₦'),
+    goal('shifts', 'Working Student', '💼', 'Complete 12 shifts at the same job.', 12, s => s.job?.allShifts || 0, 'shifts'),
+    mastery('business', 'Market Strategist', 'Learn from the POS traders at the gate.'),
+  ],
+  'Friendship and leadership': [
+    { id: 'president', name: 'SUG President', icon: '🏛️', blurb: 'Win the SUG presidential election.' },
+    { id: 'celeb', name: 'Campus Celebrity', icon: '🌟', blurb: 'Have 8 friends or closer.' },
+    goal('office', 'Student Advocate', '🗳️', 'Win an election for any SUG office.', 1, s => Number(!!s.sug?.history?.some(e => e.won)), 'election wins'),
+    goal('circle', 'My Day Ones', '🤝', 'Have 4 close friends or best friends.', 4, s => friendsCount(s, CLOSE_PTS), 'close friends'),
+    goal('love', 'Campus Sweethearts', '💕', 'Reach 100 friendship points with your partner.', 100, s => s.partner ? s.rel?.[s.partner]?.pts || 0 : 0, 'points with partner'),
+    goal('helper', 'Campus Helper', '🫶', 'Complete 15 help requests for people on campus.', 15, s => total(s, 'jobs'), 'help requests'),
+  ],
+  'Campus life': [
+    goal('sleuth', 'Campus Detective', '🔎', 'Solve 4 mysteries in the Mysteries app.', 4, s => s.cases?.solved?.length || 0, 'cases solved'),
+    goal('games', 'Hostel Champion', '🎲', 'Win 10 hostel games.', 10, s => s.gameStats?.won || 0, 'wins'),
+    goal('collector', 'Memory Keeper', '🃏', 'Collect 15 different album cards.', 15, s => Object.keys(s.album?.cards || {}).length, 'unique cards'),
+    goal('explorer', 'Campus Explorer', '🗺️', 'Complete activities at 12 different places.', 12, s => distinct(s, 'places'), 'places'),
+    goal('influence', 'Campus Influencer', '📣', 'Reach 80 Clout.', 80, s => s.clout || 0, 'Clout'),
+    goal('decor', 'Dream Room', '🛋️', 'Buy 6 different furnishings for one room.', 6, s => Math.max(0, ...Object.values(s.rooms || {}).map(r => (r.owned || []).filter(id => furnitureById(id)?.price > 0).length)), 'furnishings'),
+  ],
+};
+export const DREAMS = Object.values(DREAM_GROUPS).flat();
 export const DREAM_REWARD = 50000;
 export const dreamById = (id) => DREAMS.find((d) => d.id === id);
 export function setDream(s, id) {
@@ -199,6 +250,9 @@ export function setDream(s, id) {
 }
 export function dreamProgress(s) {
   const id = s.dream;
+  const dream = dreamById(id);
+  if (dream && s.dreamDone) return { pct: 1, text: 'Dream achieved', done: true };
+  if (dream?.progress) return dream.progress(s);
   const g = s.grades?.length ? s.grades.reduce((a, x) => a + x.points, 0) / s.grades.length : 0;
   switch (id) {
     case 'firstclass': return { pct: Math.min(1, (s.grades?.length || 0) / 6) * Math.min(1, g / 4.5), text: `CGPA ${g ? g.toFixed(2) : '—'} · ${s.grades?.length || 0}/6 tests`, done: (s.grades?.length || 0) >= 6 && g >= 4.5 };
