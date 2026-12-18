@@ -28,7 +28,7 @@ import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, dec
 import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
 import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, rideQuote, RIDE_MODES, carName, CAR, feesPaid, feesBlocked, campusKekeQuote, tripMins, WALK_SPEED, KEKE_SPEED } from './economy.js';
-import { TRAITS, DREAMS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
+import { TRAITS, DREAMS, DREAM_GROUPS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
 import { socialActions, addRel, relList, friendsCount } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
 import { MAMA, mamaStatus, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
@@ -553,6 +553,11 @@ function fade(on, text = '') {
   $('fade').classList.toggle('on', on);
 }
 
+function rewardDream() {
+  const message = checkDream(state);
+  if (message) notify(message, 'good');
+}
+
 function save() {
   if (!state) return;
   localStorage.setItem(SAVE_KEY, JSON.stringify({ state, pos: [player.position.x, player.position.z], rot: player.rotation.y }));
@@ -740,6 +745,7 @@ function chat(n) {
     const off = hairOffence(state.appearance, state.gender), lines = ROLES.mamagate.lines;
     toast(`Mama Gate: "${off ? `Is that ${off} I am seeing? Hmm. ` : ''}${lines[Math.floor(Math.random() * lines.length)]}"`);
     const up = addRel(state, MAMA.name, 3, MAMA.title);
+    rewardDream();
     drop('mamagate');
     state.social = clamp(state.social + 3, 0, 100);
     if (up) toast(up + ' She might let you pass one day.', 'good');
@@ -754,6 +760,7 @@ function chat(n) {
   trackAll({ type: 'chat' });
   recordFriend(state, n.name);
   const up = addRel(state, n.name, 3, 'Student');
+  rewardDream();
   if (up) toast(up, 'good');
 }
 
@@ -924,6 +931,7 @@ async function doAction(a) {
     if (a.friend) { recordFriend(state, a.friend); const up = addRel(state, a.friend, 5); if (up) toast(up, 'good'); }
     if (a.restyle) applyCharacterAppearance(player, state.appearance);
     recordAction(state, a, state.money - before, panelLoc?.name);
+    rewardDream();
     if (a.storyOpt !== undefined) { applyRewards(storyAdvance(state, a.storyOpt)); renderPanel(true); }
   }
   save();
@@ -1058,7 +1066,7 @@ function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a',
       const logged = (state.tx || []).filter((x) => x.id > txBefore).reduce((a, x) => a + x.amt, 0);
       if (state.money !== before + logged) logTx(o.label, state.money - before - logged);
       if (state.money !== before) audio.sfx[state.money > before ? 'coin' : 'spend']();
-      const dream = checkDream(state); if (dream) notify(dream, 'good');
+      rewardDream();
       if (r.keep) return paint(r.msg, r.kind === 'bad' ? 'bad' : '');
       close(); if (r.msg) toast(r.msg, r.kind);
     };
@@ -1569,6 +1577,7 @@ function postToGram() {
       const g = c.getContext('2d'), sh = img.width * (h / w); g.drawImage(img, 0, (img.height - sh) / 2, img.width, sh, 0, 0, w, h);
       const place = (panelOpen && panelLoc?.name) || AREAS.find((A) => A.id === state.away)?.name || 'UniAbuja';
       const r = addGramPost(state, c.toDataURL('image/jpeg', 0.72), place);
+      rewardDream();
       toast(r.msg, r.ok ? 'good' : 'bad'); renderHud(); save(); if (r.ok) trackAll({ type: 'gram' });
       if (r.ok) { audio.sfx.waPop?.(); setTimeout(() => openPhone('unigram'), 700); }
     };
@@ -1579,6 +1588,7 @@ function postToGram() {
 function drop(id, opts) {
   if (!state) return;
   const r = dropCard(state, id, opts); if (!r) return;
+  rewardDream();
   if (r.reward) logTx(`Album set complete`, r.reward);
   if (r.isNew) { notify(r.msg, 'good'); audio.sfx.coin?.(); if (phoneApp === 'home') renderPhone(); save(); }
 }
@@ -1589,7 +1599,7 @@ let gameTimer = 0;
 function runGame() {
   clearTimeout(gameTimer);
   const done = checkOver(state);
-  if (done) { toast(done.msg, done.kind); if (done.net) logTx(`${done.game} vs ${done.opp}`, done.net); audio.sfx[done.won ? 'coin' : 'bad']?.(); renderHud(); save(); trackAll({ type: 'game', won: done.won }); renderPhone(); return; }
+  if (done) { rewardDream(); toast(done.msg, done.kind); if (done.net) logTx(`${done.game} vs ${done.opp}`, done.net); audio.sfx[done.won ? 'coin' : 'bad']?.(); renderHud(); save(); trackAll({ type: 'game', won: done.won }); renderPhone(); return; }
   const G = gameOn();
   if (G && !G.st.over && G.st.turn === 1) gameTimer = setTimeout(() => { if (phoneApp !== 'games' || !gameOn()) return; aiStep(state); renderPhone(); runGame(); }, G.id === 'ludo' ? 650 : 850);
 }
@@ -1955,6 +1965,7 @@ $('phone-screen').addEventListener('click', (e) => {
     if (phoneApp === 'games') runGame();
     if (sr.rel) { const m = addRel(state, sr.rel, 2); if (m) notify(m, 'good'); }
     if (sr.social) state.social = clamp((state.social ?? 60) + sr.social, 0, 100);
+    rewardDream();
     if (sr.gramPost) return postToGram();
     renderPhone(); save();
     if (sr.scrollTo) $('phone-screen').querySelector(sr.scrollTo)?.scrollIntoView({ behavior: 'smooth' });
@@ -1975,6 +1986,7 @@ $('phone-screen').addEventListener('click', (e) => {
     const id = b.dataset['room' + op[0].toUpperCase() + op.slice(1)];
     const res = decorateRoom(state, op, id, atOwnHome());
     if (!res.ok) return toast(res.msg, 'bad');
+    rewardDream();
     if (res.cost) logTx(`Room: ${furnitureById(id).name}`, -res.cost);
     renderHud(); renderPhone(); renderPanel(true); save();
     if (res.changed) { toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); }
@@ -2020,7 +2032,7 @@ $('phone-screen').addEventListener('click', (e) => {
     if (r.guide) { const L = world.locations.find((x) => x.actions === r.guide && (r.guide !== 'faculty' || x.id === state.faculty)) || world.locations.find((x) => x.actions === r.guide); if (L) { closePhone(); walkTo(L.doorPoint, L); } return; }
     if (r.cost) { logTx(r.label || 'Payment', -r.cost); audio.sfx.spend(); }
     if (r.gain) { logTx(r.label || 'Sale', r.gain); audio.sfx.coin(); }
-    const dream = checkDream(state); if (dream) notify(dream, 'good');
+    rewardDream();
     renderHud(); renderPhone(); renderPanel(true); save();
     if (r.msg) toast(r.msg, r.kind === 'quiet' ? undefined : r.kind);
   }
@@ -2060,6 +2072,7 @@ function bank(k) {
       notify(`Mum sent ${fmtMoney(amt)}. "Spend it wisely o!"`, 'good');
     } else notify('Dad replied: "Did you not just collect allowance? Manage."', 'warn');
   }
+  rewardDream();
   renderHud(); renderPhone(); save();
 }
 $('phone-close').onclick = closePhone;
@@ -2292,7 +2305,23 @@ $('traits').onclick = (e) => {
   paintTraits();
 };
 paintTraits();
-$('dream').innerHTML = DREAMS.map((d) => `<option value="${d.id}" title="${d.blurb}">${d.icon} ${d.name}: ${d.blurb.replace(/\.$/, '')}</option>`).join('');
+const dreamSelect = $('dream');
+for (const [label, dreams] of Object.entries(DREAM_GROUPS)) {
+  const group = document.createElement('optgroup');
+  group.label = label;
+  for (const d of dreams) group.append(new Option(d.icon + ' ' + d.name, d.id));
+  dreamSelect.append(group);
+}
+const dreamHint = document.createElement('small');
+dreamHint.id = 'dream-hint';
+dreamHint.setAttribute('aria-live', 'polite');
+dreamSelect.setAttribute('aria-describedby', dreamHint.id);
+dreamSelect.after(dreamHint);
+function describeDream() {
+  dreamHint.textContent = DREAMS.find(d => d.id === dreamSelect.value)?.blurb || '';
+}
+dreamSelect.addEventListener('change', describeDream);
+describeDream();
 
 // The ID card on the start screen fills in as you type, with a photo of your character.
 let introLook = normaliseAppearance({});

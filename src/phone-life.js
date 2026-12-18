@@ -7,7 +7,7 @@ import {
   SELL_BACK, netWorth, carName, CAR, buyCar,
 } from './economy.js';
 import {
-  SKILLS, skillLevel, skillProgress, MAX_SKILL, TRAITS, setTraits, DREAMS, setDream, dreamProgress, dreamById, DREAM_REWARD, CAREERS, careerById,
+  SKILLS, skillLevel, skillProgress, MAX_SKILL, TRAITS, setTraits, DREAM_GROUPS, setDream, dreamProgress, dreamById, DREAM_REWARD, CAREERS, careerById,
   applyJob, quitJob, jobTitle, JOB_SKILL, JOB_SHIFTS, earnMult,
 } from './career.js';
 import { cloutTier } from './festivals.js';
@@ -45,7 +45,17 @@ export function lifeApp(app, s, head) {
     h += sec('Gender') + `<div class="ph-chips">${[['male', 'Male'], ['female', 'Female']].map(([id, n]) => `<button data-life="gender:${id}" class="${s.gender === id ? 'on' : ''}" aria-pressed="${s.gender === id}">${n}</button>`).join('')}</div>` +
       (!s.gender ? '<p class="ph-sub">Choose your gender. It affects which hostels you can live in and what Mama Gate allows.</p>' : '');
     h += sec('Dream') + (D ? `<div class="ph-row"><span>${D.icon} ${D.name}<small>${D.blurb}</small>${bar(dp.pct, '#f59e0b')}<small>${esc(dp.text)}${s.dreamDone ? ` · Achieved on Day ${s.dreamDone}!` : ` · Reward ${fmtMoney(DREAM_REWARD)}`}</small></span></div>` : '<p class="ph-sub">Pick a dream to chase.</p>');
-    if (!s.dreamDone) h += `<div class="ph-chips">${DREAMS.map((d) => `<button data-life="dream:${d.id}" class="${s.dream === d.id ? 'on' : ''}" aria-pressed="${s.dream === d.id}" title="${esc(d.blurb)}">${d.icon} ${d.name}</button>`).join('')}</div>`;
+    if (!s.dreamDone) {
+      h += '<p class="ph-sub">Choose one dream. You can switch until you achieve it.</p>';
+      for (const [label, dreams] of Object.entries(DREAM_GROUPS)) {
+        h += `<details class="dream-group"><summary>${label} · ${dreams.length}</summary>`;
+        for (const d of dreams) {
+          const selected = s.dream === d.id;
+          h += `<button class="ph-row ph-btn${selected ? ' today' : ''}" data-life="dream:${d.id}" aria-pressed="${selected}"><span>${d.icon} ${esc(d.name)}<small>${esc(d.blurb)}</small></span>${selected ? '✓' : ''}</button>`;
+        }
+        h += '</details>';
+      }
+    }
     const sel = pendingTraits ?? s.traits ?? [];
     h += sec('Personality · pick two') + `<div class="ph-chips">${TRAITS.map((t) => `<button data-life="trait:${t.id}" class="${sel.includes(t.id) ? 'on' : ''}" aria-pressed="${sel.includes(t.id)}" title="${esc(t.blurb)}">${t.icon} ${t.name}</button>`).join('')}</div>` +
       `<p class="ph-sub">${sel.map((id) => TRAITS.find((t) => t.id === id)).map((t) => `${t.icon} ${t.name}: ${t.blurb}`).join('<br>') || 'Tap two traits.'}</p>`;

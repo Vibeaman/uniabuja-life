@@ -460,7 +460,11 @@ body.clean .screen-tools { top: auto; bottom: 16px; transform: none; }
 .intro-chips button.on { background: #f6b800; border-color: #f6b800; color: #0f2418; }
 .intro-dream { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 15px; }
 .intro-dream select { width: 100%; min-width: 0; text-overflow: ellipsis; font: inherit; font-size: 15px; font-weight: 600; padding: 11px 12px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, .28); background: rgba(6, 40, 24, .6); color: #fff; }
-.intro-dream option { color: #000; }
+.intro-dream option, .intro-dream optgroup { color: #102d20; background: white; }
+#dream-hint { font-size: 13px; line-height: 1.4; font-weight: 500; color: #dcfce7; }
+.dream-group summary { padding: 12px 0; cursor: pointer; font-size: 13px; font-weight: 700; }
+.dream-group { border-bottom: 1px solid #334155; }
+.dream-group .ph-row small { margin-top: 4px; color: #cbd5e1; }
 .intro-start { font: inherit; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; padding: 16px; border-radius: 14px; border: 0; background: #f6b800; color: #0f2418; cursor: pointer; box-shadow: 0 6px 0 #b88900; transition: transform .08s, box-shadow .08s; }
 .intro-start:hover { background: #ffc61a; }
 .intro-start:active { transform: translateY(4px); box-shadow: 0 2px 0 #b88900; }
