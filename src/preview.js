@@ -52,7 +52,7 @@ export function portraitURL(key, appearance, size = 112) {
     }
     applyCharacterAppearance(pChar, appearance);
     const h = pChar.userData.body?.rig.scale.y || 1;
-    pCam.position.set(0.12, 1.88 * h, 1.75); pCam.lookAt(0, 1.8 * h, 0);
+    pCam.position.set(0.14, 1.88 * h, 1.24); pCam.lookAt(0, 1.84 * h, 0);
     pRenderer.render(pScene, pCam);
     const url = pRenderer.domElement.toDataURL('image/png');
     portraits.set(key, url);
