@@ -303,12 +303,15 @@ async function autoRun(plan) {
   const L = plan.place.L;
   if (L && !(panelOpen && panelLoc?.id === L.id)) { openPanel(L); autoOpened = true; await sleep(700); }
   // Inside a building, walk to the right room first (the toilets, the kitchen, your bed).
-  if (L && hasInterior(L)) { for (let i = 0; i < 25 && !interior; i++) await sleep(100); if (interior?.walkToAction) await interior.walkToAction(plan.action.label); }
+  if (L && hasInterior(L)) {
+    for (let i = 0; i < 25 && !interior; i++) await sleep(100);
+    if (!interior || panelLoc !== L) return;
+  }
   if (!state || busy) return;
   if (!state.away) state.here = plan.place.id;
   if (!actionStatus(state, plan.action).ok) return;
   toast(`🤖 ${plan.why}: ${plan.action.label}.`);
-  await doAction(plan.action);
+  await doAction(plan.action, true);
 }
 $('stop-travel').onclick = () => { pauseAuto(); stopTravel(); };
 $('dock-me').onclick = () => { if (!busy) openCharSheet(); };
@@ -817,11 +820,8 @@ function renderPanel(force = false) {
     close.onclick = () => { station = null; $('panel').classList.remove('show-actions'); renderPanel(true); };
     head.append(title, close); box.append(head);
   }
-  if (station) {
-    const all = document.createElement('button'); all.className = 'action'; all.textContent = `At ${station.label} · Show all building actions`;
-    all.onclick = () => { station = null; renderPanel(true); }; box.append(all);
-  }
   list.forEach((a, i) => {
+    if (station && !extra.includes(a) && (extra.length || !new RegExp(station.pattern, 'i').test(a.label))) return;
     const st = statuses[i];
     const b = document.createElement('button');
     b.className = 'action' + (a.storyOpt !== undefined ? ' story' : '');
@@ -832,13 +832,17 @@ function renderPanel(force = false) {
     small.textContent = st.ok ? describe(a) : st.reason;
     b.append(strong, small);
     b.onclick = () => doAction(a);
-    if (station && !extra.includes(a) && (extra.length || !new RegExp(station.pattern, 'i').test(a.label)) && a.storyOpt === undefined) b.classList.add('hidden');
     // Actions you can never do here (another student's room) are left out. On touch screens the
     // whole list shows only what you can do right now; tapping a spot in the room still explains why not.
     if (!st.ok && (st.reason === "You don't live here" || (touchUI && !station))) b.classList.add('hidden');
     box.appendChild(b);
   });
-  if (L.id === state.residence && !extra.length) {
+  if (station && !box.querySelector('.action:not(.hidden)')) {
+    const note = document.createElement('p');
+    note.textContent = 'No actions available here right now.';
+    box.appendChild(note);
+  }
+  if (L.id === state.residence && !station) {
     const b = document.createElement('button');
     b.className = 'action room-action'; b.textContent = 'Decorate my room';
     b.onclick = () => openPhone('room'); box.appendChild(b);
@@ -872,8 +876,11 @@ function openPanel(L) {
         onExit: state.away ? null : closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
         room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => ({ minutes: state.minutes, power: powerOn(state) }),
-        onStation: (s) => { if (!panelOpen || busy) return; station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
-        onActions: () => { $('panel').classList.toggle('show-actions'); },
+        onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
+        onActions: () => {
+          if (station) { station = null; renderPanel(true); $('panel').classList.add('show-actions'); }
+          else $('panel').classList.toggle('show-actions');
+        },
         onEvent: (ev) => { if (ev.type === 'goal') drop('goal', { sure: true }); },
         onTalk: (npc) => {
           if (!panelOpen || busy) return;
@@ -904,21 +911,32 @@ function closePanel() {
   $('panel').classList.add('hidden');
 }
 
-async function doAction(a) {
-  if (a.ride) return rideKeke(a.ride, a.mode);
+async function doAction(a, automatic = false) {
   if (busy) return;
   if (taskActive()) return taskNag();
   if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
     const ev = roommateEvent(state);
     if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
-    if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }) });
+    if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
   }
+  const room = interior;
+  const target = automatic || a.gig ? null : station;
+  if (room && !a.emote && !target?.npcId && actionStatus(state, a).ok) {
+    busy = true;
+    station = null;
+    $('panel').classList.remove('at-station', 'show-actions');
+    let arrived;
+    try { arrived = await room.walkToAction(a, target); }
+    finally { busy = false; }
+    if (!arrived || interior !== room || taskActive()) return;
+  }
+  if (a.ride) return rideKeke(a.ride, a.mode);
   const before = state.money, txBefore = state.txId || 0, t0 = state.day * 1440 + state.minutes, here = state.here;
   busy = true;
   // Gestures play out in the room instead of behind the fade screen.
   const gesture = !!(a.emote && interior && actionStatus(state, a).ok);
   if (gesture) { interior.emote?.(a.emote, station?.npcId); if (a.sayLine && station?.npcId) interior.say(station.npcId, a.sayLine); await sleep(1300); }
-  else { fade(true, `${a.label}…`); await sleep(850); }
+  else if (!room) { fade(true, `${a.label}…`); await sleep(850); }
   const res = perform(state, a, notify, { clock: false });
   if (state.money !== before) {
     // Pay and payouts that were logged on their own (shift pay, 18:00 payouts) are not counted twice.
@@ -929,7 +947,7 @@ async function doAction(a) {
   if (res.kind === 'bad') audio.sfx.bad(); else audio.sfx.done();
   renderHud();
   renderPanel(true);
-  if (!gesture) { await sleep(200); fade(false); }
+  if (!room) { await sleep(200); fade(false); }
   toast(res.msg, res.kind);
   busy = false;
   void t0;
@@ -939,6 +957,11 @@ async function doAction(a) {
     if (a.party) setTimeout(() => trackAll({ type: 'party' }), 0);
     const qm = a.bath && state.minutes >= 360 && state.minutes < 540 ? 30 : 0;
     startTask(a.label.replace(/\s*\(.*\)$/, ''), taskSecs(a.mins + qm), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '' });
+    if (room && !gesture && state.task) {
+      station = null;
+      $('panel').classList.remove('at-station', 'show-actions');
+      room.performAction(a, state.task.until);
+    }
     trackAll({ type: 'action', ...a, here });
     if (a.onceId) markDone(state, a.onceId);
     if (a.chat) trackAll({ type: 'chat' });
@@ -1027,7 +1050,7 @@ function migrate(s) {
   s.faculty ??= 'science'; s.dept ??= 'Computer Science'; s.deptCode ??= 'CSC';
   if (!locById(s.residence) && !AREAS.some((A) => A.id === s.residence)) s.residence = 'hostel-ob';
   s.inbox ??= []; s.tx ??= []; s.away ??= null; s.hygiene ??= 80; s.bladder ??= 80; s.savings ??= 0; s.fun ??= 70;
-  // Saves from before gender: a girls' or boys' hostel tells us; anyone else picks in the Me app.
+  // Preserve the saved choice. Only legacy saves need a one-time choice at setup.
   if (!s.gender && HOSTEL_GENDER[s.residence]) s.gender = HOSTEL_GENDER[s.residence];
   // Saves from before school fees: an average family whose parents already paid this session.
   if (!s.background) {
@@ -2138,6 +2161,7 @@ setInterval(() => state && pingPresence(), 20000);
 function startGame(s, pos, rot) {
   state = s;
   migrate(state);
+  Object.defineProperty(state, 'gender', { value: state.gender, enumerable: true, writable: false, configurable: false });
   // Real time: new games start now; older saves move to today's weekday and catch up.
   if (!state.realtime) {
     if (state.day === 1 && state.minutes === 420 && !(state.tx || []).length) startRealtime(state);
@@ -2188,7 +2212,7 @@ function startGame(s, pos, rot) {
   }
   if (!state.fees) setTimeout(() => { economyDay(state, notify); renderHud(); save(); }, 3800);
   if (!state.traits || !state.dream) setTimeout(() => toast('New: pick your two personality traits and a dream in the Me app on your phone.', 'warn'), 5000);
-  else if (!state.gender) setTimeout(() => toast('New: choose your gender in the Me app on your phone.', 'warn'), 5000);
+
 }
 
 // ---------- Nudge pills (LagosLife style) ----------
@@ -2307,7 +2331,13 @@ if (saved?.state) {
   $('continue').textContent = `Continue as ${saved.state.name} · Day ${saved.state.day}`;
   $('continue').classList.remove('hidden');
   $('name').value = saved.state.name;
-  $('continue').onclick = () => startGame(saved.state, saved.pos, saved.rot);
+  const legacy = !saved.state.gender && !HOSTEL_GENDER[saved.state.residence];
+  if (legacy) $('continue').textContent += ' · Choose permanent gender on ID first';
+  $('continue').onclick = () => {
+    if (legacy && !saved.state.gender) saved.state.gender = introGender;
+    startGame(saved.state, saved.pos, saved.rot);
+    save();
+  };
 }
 const facSel = $('faculty'), deptSel = $('dept'), resSel = $('residence');
 facSel.innerHTML = Object.entries(FACULTIES).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('');
@@ -2388,7 +2418,7 @@ function showReveal(s, go) {
     `<li>Traits: ${s.traits.map((id) => TRAITS.find((x) => x.id === id)).map((x) => `${x.icon} ${x.name}`).join(' & ')}</li></ul><p class="hint">No rerolls. This is your life now!</p><button id="reveal-go">Start my story</button></div>`;
   document.body.append(el);
   $('reveal-go').focus();
-  $('reveal-go').onclick = () => { el.remove(); go(); };
+  $('reveal-go').onclick = () => { el.remove(); go(); save(); };
 }
 
 $('start').onclick = () => {

@@ -13,7 +13,7 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 ## Features
 
-- **Gender:** choose Male or Female on the ID card (change it later in the Me app). It decides which hostels you can live in (Old Girls and New Girls hostels for female students, Old Boys for male, International, Postgraduate and the lodges for anyone), your starting look, and what Mama Gate allows. Every hairstyle and outfit stays available to everyone.
+- **Gender:** choose Male or Female on the ID card (permanent for that student). It decides which hostels you can live in (Old Girls and New Girls hostels for female students, Old Boys for male, International, Postgraduate and the lodges for anyone), your starting look, and what Mama Gate allows. Every hairstyle and outfit stays available to everyone.
 - **Start screen:** your student ID card fills in as you type, with a 3D photo of your character (tap **🎲 New look** to shuffle it) and your matric number. Pick two traits and a dream, then start your first day.
 - **Free camera:** tap **🎥 Free camera** (or press **C**) to fly around campus without moving your character: WASD/arrows or the joystick to fly, Shift for faster, drag to turn, scroll or ＋/− to zoom. Tap **🎥 Back to me** to return.
 - **Buildings based on the real campus** (stylized): the Senate's courtyard block with sun fins, central tower, flags and coloured night lighting; the library's glass front, canopy and round stair tower; the Faculty of Law's portico and Lady Justice statue; the University Clinic's red hipped roof, ramp and ambulance; hostel blocks with open corridors, louvre windows, burglar bars, laundry and water tanks (the New Female and International hostels are newer and cleaner); a verandah classroom block for Education, brick and roof garden for Environmental Sciences, a dome and fume stacks for Science, a saw-tooth workshop for Engineering, blue glass for Management Sciences, a glass bridge for Social Sciences and a mural for Arts. Glass glows at night unless NEPA has taken light.
@@ -28,6 +28,9 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 - Phone (press P): gameplay map with automatic walking, a separate offline geographic reference map (OpenStreetMap-derived outlines), timetable, keke, wallet, messages and optional live presence. Real geographic reference points are not the same as the simplified 3D game coordinates.
 
 ## Inside buildings
+
+Tap a room, marker or piece of furniture to see the actions available there. Choose one to walk to it and begin. The Actions button still opens the full building list. Bathing and toilet use have a privacy mosaic, and the avatar stays clothed. The animation follows the task timer while the interior is open.
+
 
 - **Your own room:** furniture, wall colour and layout you choose in **Phone → My Room** appear in your real room (Room 101 upstairs in your hostel, or your room in an off-campus lodge), and update live while you're inside.
 - **Off-campus lodges:** Giri, Iddo and Gwagwalada have a "face-me-I-face-you" compound: your room, a neighbour's room, shared bathroom, kerosene kitchen, mama put, provision kiosk, public toilet, keke stand and (Gwagwalada) a market stall. Leave by keke.

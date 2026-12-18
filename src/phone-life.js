@@ -42,8 +42,7 @@ export function lifeApp(app, s, head) {
   if (app === 'me') {
     const bg = backgroundOf(s), dp = dreamProgress(s), D = dreamById(s.dream);
     let h = head('Me') + `<div class="ph-card"><b>${bg.icon} ${esc(bg.name)}</b><small>${esc(bg.blurb)}</small><small>${esc(bg.perk)}</small></div>`;
-    h += sec('Gender') + `<div class="ph-chips">${[['male', 'Male'], ['female', 'Female']].map(([id, n]) => `<button data-life="gender:${id}" class="${s.gender === id ? 'on' : ''}" aria-pressed="${s.gender === id}">${n}</button>`).join('')}</div>` +
-      (!s.gender ? '<p class="ph-sub">Choose your gender. It affects which hostels you can live in and what Mama Gate allows.</p>' : '');
+    h += row('Gender · fixed at enrolment', s.gender === 'female' ? 'Female' : s.gender === 'male' ? 'Male' : '—');
     h += sec('Dream') + (D ? `<div class="ph-row"><span>${D.icon} ${D.name}<small>${D.blurb}</small>${bar(dp.pct, '#f59e0b')}<small>${esc(dp.text)}${s.dreamDone ? ` · Achieved on Day ${s.dreamDone}!` : ` · Reward ${fmtMoney(DREAM_REWARD)}`}</small></span></div>` : '<p class="ph-sub">Pick a dream to chase.</p>');
     if (!s.dreamDone) {
       h += '<p class="ph-sub">Choose one dream. You can switch until you achieve it.</p>';
@@ -151,12 +150,6 @@ export function lifeClick(b, s) {
     case 'photo': return { photo: true, kind: 'quiet' };
     case 'sound': return { sound: true, kind: 'quiet' };
     case 'dream': return out(setDream(s, arg));
-    case 'gender': {
-      if (!['male', 'female'].includes(arg)) return null;
-      s.gender = arg;
-      const clash = { 'hostel-og': 'female', 'hostel-ng': 'female', 'hostel-ob': 'male' }[s.residence];
-      return { msg: clash && clash !== arg ? 'Gender updated. Note: your hostel is for ' + (clash === 'female' ? 'female' : 'male') + ' students.' : 'Gender updated.', kind: 'good' };
-    }
     case 'trait': {
       const cur = [...(pendingTraits ?? s.traits ?? [])];
       const i = cur.indexOf(arg);

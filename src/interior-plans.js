@@ -122,9 +122,9 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|jam session|Campaign', at: [-5.3, 3.1] },
+          { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|jam session|Campaign|Nollywood', at: [-5.3, 3.1] },
           { id: 'shop', label: 'Hostel shop', pattern: 'Buy noodles', at: [-1.9, 1.9] },
-          { id: 'cook', label: 'Kitchen', pattern: 'Cook', at: [7.5, 2.6] },
+          { id: 'cook', label: 'Kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [7.5, 2.6] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [-5.0, -3.4] },
           { id: 'shower', label: 'Showers', pattern: 'bath', at: [-0.5, -3.6] },
         ],
@@ -512,7 +512,7 @@ PLANS.lodge = {
     stations: [
       ...ownStations(-9, 0, null, { bed: 'bed', read: 'read' }, { bed: 'Your bed', bedPattern: 'Sleep at your lodge' }),
       { id: 'mamaput', label: 'Mama put', pattern: 'mama put', at: [-1.2, 3.7] },
-      { id: 'cook', label: 'Shared kitchen', pattern: 'Cook noodles at your lodge', at: [3, -3.4] },
+      { id: 'cook', label: 'Shared kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [3, -3.4] },
       { id: 'bath', label: 'Bathroom & toilet', pattern: 'Bath at your lodge|toilet at your lodge', at: [-1, -3.4] },
       { id: 'kiosk', label: 'Provision kiosk', pattern: 'foodstuff', at: [7.3, 3.9] },
       { id: 'keke', label: 'Rides back to campus', pattern: 'back to campus|to Outside Keke Park', at: [5.8, 3.6] },
