@@ -70,6 +70,10 @@ See [MULTIPLAYER.md](MULTIPLAYER.md) for how these systems are set up for a futu
 - **Phones**: pinch to zoom, a larger tap tolerance, no duplicate buttons or keyboard hints, and Day 1 coach marks pointing at the first lecture, the phone and the door.
 - **Pacing check**: `npm run sim` plays semesters with the real rules. Attending most lectures and buying handouts averages a 4.0 CGPA (3.2–4.8); every lecture plus study ≈ 4.9; half the lectures and no handouts ≈ 1.0.
 
+## Live movement
+
+Walking, campus keke trips and automatic student routines continue while you browse your phone, menus or map. Pan the map without cancelling your route. Use Stop or steer the student to interrupt a trip. Typing in search fields does not steer the student. Hostel game opponents finish their turns even if you switch apps.
+
 ## Autonomous student
 
 Your student is always looking after themselves. When a need runs low and you are not giving commands, they pick the best nearby fix (cost, distance and time), walk there, go to the right room inside and do it: toilet, food, bath, nap or night sleep (off-campus students take a keke home), fun and company. Any command of yours (moving, tapping a place, opening a building, Stop) takes priority, and they wait about 15 seconds before acting on their own again.

@@ -166,7 +166,7 @@ let mapMode = null;
 function setFreeCam(on) {
   if (on === cam.free) return;
   cam.free = on;
-  if (on) { freeTarget.copy(player.position); stopTravel(); guideTo(null); toast(isTouch ? 'Free camera: use the joystick to fly, drag to turn, + and − to zoom. Tap 🎥 again to come back.' : 'Free camera: WASD or arrows to fly, Shift for faster, drag to turn, scroll to zoom. Press C or 🎥 to come back.'); }
+  if (on) { freeTarget.copy(player.position); toast(isTouch ? 'Free camera: use the joystick to fly, drag to turn, + and − to zoom. Tap 🎥 again to come back.' : 'Free camera: WASD or arrows to fly, Shift for faster, drag to turn, scroll to zoom. Press C or 🎥 to come back.'); }
   else { cam.dist = clamp(cam.dist, ...zoomLimits()); updateCamera(); }
   const b = $('freecam-btn'); b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); b.textContent = on ? '🎥 Back to me' : '🎥 Free camera';
 }
@@ -174,12 +174,16 @@ const joy = { x: 0, y: 0, id: null };
 let drag = null;
 
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') { if (e.code === 'Enter') $('start').click(); return; }
+  // A search or chat field owns its keystrokes, never the game shortcuts.
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) {
+    if (!state && e.target.id === 'name' && e.code === 'Enter') { e.preventDefault(); $('start').click(); }
+    return;
+  }
   if (e.code === 'KeyP' && state) { togglePhone(); return; }
   if (e.code === 'KeyM' && state) { e.preventDefault(); toggleMap(); return; }
   if (e.code === 'Escape' && (tripOpen() || mapMode)) { if (tripOpen()) closeTrip(); else exitMap(); return; }
-  if (e.code === 'Escape') closePhone();
-  if (phoneApp) return;
+  if (e.code === 'Escape' && phoneApp) { closePhone(); return; }
+  if (phoneApp && !/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) return;
   keys.add(e.code);
   if (!state) return;
   if (e.code === 'KeyC' && !panelOpen && !busy && !mapMode) { setFreeCam(!cam.free); return; }
@@ -267,7 +271,7 @@ function autoPlaces() {
 function autoTick(now) {
   if (!state || now < autoNext) return;
   autoNext = now + 1200;
-  if (autoBusy || busy || collapsing || taskActive() || phoneApp || cam.free || now < autoPause || document.getElementById('npc-dialog') || document.querySelector('.gate-stop, #gate-stop')) return;
+  if (autoBusy || busy || collapsing || taskActive() || now < autoPause || document.getElementById('npc-dialog') || document.querySelector('.gate-stop, #gate-stop')) return;
   if (travelRoute.length) return; // on the way somewhere (auto or your own trip)
   if (moving) return;
   const homeArea = AREAS.some((x) => x.id === state.residence) ? state.residence : null;
@@ -292,7 +296,10 @@ async function autoDo(plan) {
 }
 async function autoRun(plan) {
   if (!state || busy) return;
-  if (plan.action.ride) { toast(`🤖 ${plan.why}. Catching a keke home to sleep.`); return doAction(plan.action); }
+  if (plan.action.ride) {
+    toast(`🤖 ${plan.why}. Catching a keke home to sleep.`);
+    return rideKeke(plan.action.ride, plan.action.mode, { automatic: true });
+  }
   const L = plan.place.L;
   if (L && !(panelOpen && panelLoc?.id === L.id)) { openPanel(L); autoOpened = true; await sleep(700); }
   // Inside a building, walk to the right room first (the toilets, the kitchen, your bed).
@@ -473,8 +480,10 @@ function openAreaTrip(d) {
 function walkTo(destination, L = null, { keke = 0 } = {}) {
   if (!state || busy) return;
   if (taskActive()) return taskNag();
-  if (mapMode) exitMap();
-  if (!autoWalking) pauseAuto();
+  if (!autoWalking) {
+    if (mapMode) exitMap();
+    pauseAuto();
+  }
   if (state.away) return toast('Take a keke back to campus first.', 'warn');
   if (panelOpen) closePanel();
   // A footprint tap always targets the entrance rather than the blocked room.
@@ -502,7 +511,8 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
     audio.sfx.spend(); renderHud(); save();
     $('travel-status').textContent = `🛺 Keke to ${L.name}`;
   }
-  closePhone(); guideTo(L);
+  if (!autoWalking) closePhone();
+  guideTo(L);
 }
 
 const jEl = $('joystick'), stick = $('stick');
@@ -617,7 +627,7 @@ function spend(mins, label, opts) { if (mins >= 15) startTask(label, taskSecs(mi
 
 function updatePlayer(dt) {
   let ix = 0, iy = 0;
-  if (!panelOpen && !busy && !phoneApp) {
+  if (!panelOpen && !busy) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iy += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) iy -= 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
@@ -627,22 +637,24 @@ function updatePlayer(dt) {
   }
   const len = Math.hypot(ix, iy);
   if (len > 1) { ix /= len; iy /= len; }
-  isRunning = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92;
+  const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92;
+  isRunning = !cam.free && fast;
   if (exhausted) isRunning = false;
   const speed = riding ? KEKE_SPEED : exhausted ? 3 : isRunning ? 8.5 : 4.5;
   // Low energy: shoulders drop and the head hangs.
   const up = player.userData.parts?.upperG; if (up) up.rotation.x += ((exhausted ? 0.32 : 0) - up.rotation.x) * 0.1;
-  if (len > 0.05) { pauseAuto(); if (travelRoute.length) { stopTravel(); guideTo(null); } }
+  if (!cam.free && len > 0.05) { pauseAuto(); if (travelRoute.length) { stopTravel(); guideTo(null); } }
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
   let mx = fx * iy - fz * ix, mz = fz * iy + fx * ix;
   if (cam.free) {
     // Fly the camera instead of walking. Speed grows with height so it feels the same zoomed out.
-    const fly = (isRunning ? 2.6 : 1.2) * Math.max(10, cam.dist) * dt;
+    const fly = (fast ? 2.6 : 1.2) * Math.max(10, cam.dist) * dt;
     freeTarget.x = clamp(freeTarget.x + mx * fly, -135, 135);
     freeTarget.z = clamp(freeTarget.z + mz * fly, -135, 135);
     mx = mz = 0; ix = iy = 0;
   }
-  if (travelRoute.length && !panelOpen && !busy && !phoneApp) {
+  // A route belongs to the student, independent of the active phone app or camera.
+  if (travelRoute.length && !panelOpen && !busy) {
     const t = travelRoute[0], dx = t.x - player.position.x, dz = t.z - player.position.z, d = Math.hypot(dx, dz);
     if (d <= 0.08) {
       player.position.x = t.x; player.position.z = t.z; travelRoute.shift();
@@ -835,6 +847,7 @@ function renderPanel(force = false) {
 
 function openPanel(L) {
   autoOpened = false;
+  if (mapMode) exitMap();
   setFreeCam(false);
   stopTravel(); guideTo(null); station = null;
   closeInterior();
@@ -1164,7 +1177,8 @@ function showGateStop(check, into, from) {
   document.body.append(el);
   paint(`"${check.msg.replace(/^"|"$/g, '')}"`);
 }
-let rideMode = 'keke';
+let rideMode = 'keke', renderedRideOrigin = null;
+const rideOrigin = () => state.away || (atOutsidePark() ? 'outside-park' : 'campus');
 function atOutsidePark() {
   const door = locById('outside-park').doorPoint;
   return !state.away && Math.hypot(player.position.x - door.x, player.position.z - door.z) < 3.2;
@@ -1178,7 +1192,7 @@ function tripQuote(dest, mode = 'keke') {
   const fare = A ? A.fare : from ? from.fare : CAMPUS_FARE, mins = A ? A.mins : from ? from.mins : CAMPUS_RIDE_MINS;
   return rideQuote(state, mode, { fare, mins, offCampus: mode === 'okada' ? okadaRoute(state.away, atOutsidePark(), dest, AREAS) : !!(A || from), area: (A || from)?.id });
 }
-async function rideKeke(dest, mode = 'keke') {
+async function rideKeke(dest, mode = 'keke', { automatic = false } = {}) {
   if (busy) return;
   const A = AREAS.find((x) => x.id === dest), L = locById(dest);
   const from = state.away && AREAS.find((x) => x.id === state.away);
@@ -1189,7 +1203,7 @@ async function rideKeke(dest, mode = 'keke') {
   const verb = schoolBus ? 'School bus' : RIDE_VERB[mode] || 'Keke';
   const name = (A || L).name;
   if (state.money < fare) return toast(`Not enough money for the ${mode === 'car' ? 'fuel' : verb.toLowerCase()} (${fmtMoney(fare)})`, 'bad');
-  closePhone();
+  if (!automatic) closePhone();
   stopTravel(); closeInterior();
   guideTo(null);
   busy = true;
@@ -1330,7 +1344,6 @@ function openPhone(app = 'home') {
   if (app !== 'home' && NEW_APPS.includes(app) && !(state.appsSeen || []).includes(app)) state.appsSeen = [...(state.appsSeen || []), app];
   phoneApp = app;
   setDock(app === 'room' ? 'home' : app === 'map' ? 'map' : 'phone');
-  keys.clear(); joy.x = joy.y = 0; stick.style.transform = '';
   $('phone').classList.remove('hidden');
   document.body.classList.add('phone-open');
   $('phone').classList.toggle('app-home', app === 'home');
@@ -1450,6 +1463,7 @@ function renderPhone() {
       `<p class="ph-sub">Lectures hold at ${fac}. Arrive within 45 minutes of the start. No classes on weekends.</p>`;
   } else if (phoneApp === 'keke') {
     const from = state.away && AREAS.find((A) => A.id === state.away);
+    renderedRideOrigin = rideOrigin();
     const modes = availableRides();
     if (!modes.some(m => m.id === rideMode)) rideMode = 'keke';
     const dests = [...(from ? [] : AREAS.map((A) => ({ id: A.id, name: `${A.name} (off campus)`, fare: A.fare }))),
@@ -1609,9 +1623,21 @@ let gameTimer = 0;
 function runGame() {
   clearTimeout(gameTimer);
   const done = checkOver(state);
-  if (done) { rewardDream(); toast(done.msg, done.kind); if (done.net) logTx(`${done.game} vs ${done.opp}`, done.net); audio.sfx[done.won ? 'coin' : 'bad']?.(); renderHud(); save(); trackAll({ type: 'game', won: done.won }); renderPhone(); return; }
+  if (done) {
+    rewardDream(); toast(done.msg, done.kind);
+    if (done.net) logTx(`${done.game} vs ${done.opp}`, done.net);
+    audio.sfx[done.won ? 'coin' : 'bad']?.();
+    renderHud(); save(); trackAll({ type: 'game', won: done.won });
+    if (phoneApp === 'games') renderPhone();
+    return;
+  }
   const G = gameOn();
-  if (G && !G.st.over && G.st.turn === 1) gameTimer = setTimeout(() => { if (phoneApp !== 'games' || !gameOn()) return; aiStep(state); renderPhone(); runGame(); }, G.id === 'ludo' ? 650 : 850);
+  if (G && !G.st.over && G.st.turn === 1) gameTimer = setTimeout(() => {
+    if (gameOn() !== G) return;
+    aiStep(state);
+    if (phoneApp === 'games') renderPhone();
+    runGame();
+  }, G.id === 'ludo' ? 650 : 850);
 }
 // ---- Live quest card: what to do next, pinned at the top with a Go button.
 const questEl = Object.assign(document.createElement('div'), { id: 'quest-card', className: 'hidden' });
@@ -2545,6 +2571,8 @@ function loop() {
     applyRewards(ensureDay(state));
     ensureWants(state);
     renderMissionChip(); paintWants();
+    // Crossing the gate with Rides open must not leave stale destinations or fares.
+    if (phoneApp === 'keke' && renderedRideOrigin !== rideOrigin()) renderPhone();
     if (phoneApp) { $('phone-time').textContent = fmtTime(state.minutes); if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(); }
   }
   saveTimer += dt;
