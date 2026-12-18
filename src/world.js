@@ -11,8 +11,10 @@ const FAC_BLURB = 'Lectures run 08:00–16:00. Every 5th day is test day: write 
 export const LOCATIONS = [
   { id: 'gate', name: 'Main Gate', actions: 'gate', x: 0, z: 95, w: 18, d: 3, h: 7, door: [0, -1], kind: 'gate', roof: 0x15803d,
     blurb: 'Main gate of the permanent site on Airport Road. It was renamed Yakubu Gowon University in 2024, but everyone still says UniAbuja. POS stands by day, suya mallams at night.' },
-  { id: 'keke', name: 'Keke Park', actions: 'keke', x: 18, z: 85, w: 10, d: 8, h: 4, door: [-1, 0], kind: 'shed', roof: 0x222222,
-    blurb: 'Grab a keke to Gwagwalada for the market, the mini campus, or a night out in town.' },
+  { id: 'keke', name: 'Campus Keke Park', actions: 'keke', x: 18, z: 85, w: 10, d: 8, h: 4, door: [-1, 0], kind: 'shed', roof: 0x222222,
+    blurb: 'Catch a keke here. For more rides to town, go through the Main Gate to the Outside Keke Park.' },
+  { id: 'outside-park', name: 'Outside Keke Park', actions: 'outside-park', x: 18, z: 102, w: 10, d: 8, h: 4, door: [-1, 0], kind: 'shed', roof: 0xd97706,
+    blurb: 'Just outside the Main Gate. Catch a keke or okada to Giri, Iddo or Gwagwalada.' },
   { id: 'health', name: 'Health Centre', actions: 'health', x: 90, z: -80, w: 14, d: 10, h: 6, door: [0, 1], color: '#f4f8fb', roof: 0xc62828,
     blurb: 'Feeling run down? The nurses will patch you up.' },
   { id: 'cafeteria', name: 'Cafeteria', actions: 'cafeteria', x: 65, z: 55, w: 18, d: 12, h: 6, door: [0, -1], color: '#fff3d6', roof: 0xe07a1f,
