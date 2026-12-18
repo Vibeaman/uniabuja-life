@@ -113,7 +113,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onActions, onTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onActions, onRooms, onTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -142,6 +142,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = 'You came in through the front door.';
   const floorsBar = document.createElement('div'); floorsBar.className = 'interior-stations interior-floors';
   const controls = document.createElement('div'); controls.className = 'interior-stations';
+  let hideRooms = () => false;
   if (fullscreen) {
     // Full-screen mode: the 3D view fills the host and the controls float over it.
     stage.classList.add('full');
@@ -154,8 +155,29 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     {
       side.classList.add('tucked');
       const rooms = document.createElement('button'); rooms.className = 'interior-rooms-btn'; rooms.textContent = '🗺 Rooms';
-      rooms.onclick = () => { side.classList.toggle('tucked'); rooms.classList.toggle('active', !side.classList.contains('tucked')); };
-      controls.addEventListener('click', (e) => { if (e.target.closest('button')) { side.classList.add('tucked'); rooms.classList.remove('active'); } });
+      const header = document.createElement('div'); header.className = 'actions-head';
+      const title = document.createElement('b'); title.textContent = 'Where to?';
+      const close = document.createElement('button'); close.className = 'actions-close';
+      close.textContent = '✕'; close.setAttribute('aria-label', 'Close rooms');
+      header.append(title, close); side.prepend(header);
+      side.id = 'room-choices';
+      rooms.setAttribute('aria-controls', side.id);
+      rooms.setAttribute('aria-expanded', 'false');
+      hideRooms = () => {
+        if (side.classList.contains('tucked')) return false;
+        side.classList.add('tucked');
+        rooms.setAttribute('aria-expanded', 'false');
+        return true;
+      };
+      close.onclick = () => { hideRooms(); rooms.focus({ preventScroll: true }); };
+      rooms.onclick = () => {
+        if (hideRooms()) return;
+        onRooms?.();
+        side.classList.remove('tucked');
+        side.scrollTop = 0;
+        rooms.setAttribute('aria-expanded', 'true');
+      };
+      controls.addEventListener('click', (e) => { if (e.target.closest('button')) hideRooms(); });
       corner.append(rooms);
     }
     host.append(stage);
@@ -467,9 +489,14 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   const exit = document.createElement('button'); exit.textContent = 'Exit to campus'; exit.onclick = exitBuilding;
   if (!onExit) { /* off campus: the keke is the way out */ } else if (fullscreen) {
     exit.className = 'interior-exit'; exit.textContent = '🚪 Exit to campus'; host._corner.append(exit);
-    if (onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
   } else controls.append(exit);
-  if (!onExit && fullscreen && onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
+  if (fullscreen && onActions) {
+    const act = document.createElement('button'); act.className = 'interior-actions-btn';
+    act.textContent = '✦ Actions'; act.onclick = onActions;
+    act.setAttribute('aria-controls', 'panel-actions');
+    act.setAttribute('aria-expanded', 'false');
+    host._corner.append(act);
+  }
   let camYaw = 0, camDist = 4.6, camPitch = 0.62;
   function setInside(on) {
     inside = on; viewBtn.textContent = on ? '🏠 Above' : '👤 Inside'; viewBtn.classList.toggle('active', on);
@@ -723,7 +750,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
-    say, emote,
+    say, emote, hideRooms,
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred) {
       const label = action.label;

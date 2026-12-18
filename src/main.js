@@ -1,4 +1,5 @@
 import './compat.js';
+import { routineKind } from './routines.js';
 import '@fontsource-variable/bricolage-grotesque';
 import * as THREE from 'three';
 import { createNavigator } from './navigation.js';
@@ -188,7 +189,7 @@ addEventListener('keydown', (e) => {
   if (!state) return;
   if (e.code === 'KeyC' && !panelOpen && !busy && !mapMode) { setFreeCam(!cam.free); return; }
   if (e.code === 'KeyE' && !cam.free) tryInteract();
-  if (e.code === 'Escape') closePanel();
+  if (e.code === 'Escape' && !dismissChoices()) closePanel();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -799,6 +800,22 @@ const hasInterior = (L) => !!PLANS[interiorType(L)];
 let interiorsModule = null;
 const loadInteriors = () => (interiorsModule ??= import('./interiors.js'));
 const SOUND = { sfx: audio.sfx, isMuted: audio.isMuted, setMuted: (m) => { audio.setMuted(m); renderSoundBtn(); } };
+const choiceIcons = { bath: '🚿', toilet: '🚽', sleep: '🌙', cook: '🍳', eat: '🍲', exercise: '⚽', dance: '🎵', phone: '📱', study: '📚', talk: '💬', interact: '✨' };
+
+function setAllActions(open) {
+  $('panel').classList.toggle('show-actions', open);
+  $('panel-interior').querySelector('.interior-actions-btn')?.setAttribute('aria-expanded', String(open));
+}
+function dismissChoices() {
+  if (!interior) return false;
+  if (interior.hideRooms()) return true;
+  if (!station && !$('panel').classList.contains('show-actions')) return false;
+  station = null;
+  setAllActions(false);
+  renderPanel(true);
+  return true;
+}
+
 function renderPanel(force = false) {
   if (!panelOpen) return;
   const L = panelLoc;
@@ -817,7 +834,7 @@ function renderPanel(force = false) {
     const head = document.createElement('div'); head.className = 'actions-head';
     const title = document.createElement('b'); title.textContent = station ? station.label : `${L.name} · all actions`;
     const close = document.createElement('button'); close.className = 'actions-close'; close.textContent = '✕'; close.setAttribute('aria-label', 'Close actions');
-    close.onclick = () => { station = null; $('panel').classList.remove('show-actions'); renderPanel(true); };
+    close.onclick = () => { dismissChoices(); $('panel-interior').querySelector('.interior-actions-btn')?.focus({ preventScroll: true }); };
     head.append(title, close); box.append(head);
   }
   list.forEach((a, i) => {
@@ -830,6 +847,12 @@ function renderPanel(force = false) {
     strong.textContent = a.label;
     const small = document.createElement('small');
     small.textContent = st.ok ? describe(a) : st.reason;
+    if (interior) {
+      const icon = document.createElement('span');
+      icon.className = 'choice-icon'; icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = a.storyOpt !== undefined ? '💭' : choiceIcons[routineKind(a)];
+      b.append(icon);
+    }
     b.append(strong, small);
     b.onclick = () => doAction(a);
     // Actions you can never do here (another student's room) are left out. On touch screens the
@@ -876,14 +899,20 @@ function openPanel(L) {
         onExit: state.away ? null : closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
         room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => ({ minutes: state.minutes, power: powerOn(state) }),
-        onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
+        onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
+        onRooms: dismissChoices,
         onActions: () => {
-          if (station) { station = null; renderPanel(true); $('panel').classList.add('show-actions'); }
-          else $('panel').classList.toggle('show-actions');
+          const open = !$('panel').classList.contains('show-actions');
+          interior.hideRooms();
+          station = null;
+          setAllActions(open);
+          renderPanel(true);
+          $('panel-actions').scrollTop = 0;
         },
         onEvent: (ev) => { if (ev.type === 'goal') drop('goal', { sure: true }); },
         onTalk: (npc) => {
           if (!panelOpen || busy) return;
+          interior.hideRooms(); setAllActions(false);
           const line = lineFor(npc.role);
           drop(npc.role);
           interior?.say(npc.id, line);
@@ -891,6 +920,7 @@ function openPanel(L) {
           renderPanel(true); $('panel-actions').scrollTop = 0;
         },
       });
+      renderPanel(true);
     }).catch(() => { $('panel-interior').innerHTML = '<p class="interior-loading">Could not load the inside of this building. Check your connection and try again.</p>'; });
   }
   promptKey = '__';
@@ -924,7 +954,7 @@ async function doAction(a, automatic = false) {
   if (room && !a.emote && !target?.npcId && actionStatus(state, a).ok) {
     busy = true;
     station = null;
-    $('panel').classList.remove('at-station', 'show-actions');
+    setAllActions(false); $('panel').classList.remove('at-station');
     let arrived;
     try { arrived = await room.walkToAction(a, target); }
     finally { busy = false; }
@@ -959,7 +989,7 @@ async function doAction(a, automatic = false) {
     startTask(a.label.replace(/\s*\(.*\)$/, ''), taskSecs(a.mins + qm), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '' });
     if (room && !gesture && state.task) {
       station = null;
-      $('panel').classList.remove('at-station', 'show-actions');
+      setAllActions(false); $('panel').classList.remove('at-station');
       room.performAction(a, state.task.until);
     }
     trackAll({ type: 'action', ...a, here });
@@ -1017,6 +1047,16 @@ function renderHud() {
     $('dock-phone').setAttribute('aria-label', count ? `Phone, ${count} unread` : 'Phone');
   }
   const status = $('dock-me');
+  const portraitKey = 'me:' + JSON.stringify(state.appearance);
+  if (status.dataset.look !== portraitKey) {
+    status.dataset.look = portraitKey;
+    const url = portraitURL(portraitKey, state.appearance);
+    if (url) {
+      const portrait = new Image();
+      portrait.alt = ''; portrait.src = url;
+      status.replaceChildren(portrait);
+    }
+  }
   const moodScore = Math.max(0, Math.min(100, Math.round(mood(state).score)));
   if (status.dataset.score !== String(moodScore)) {
     status.dataset.score = String(moodScore);
@@ -1363,6 +1403,7 @@ let lastMapKey = '', phoneApp = null, mapTab = 'campus', geoView = 'region', geo
 function togglePhone() { phoneApp ? closePhone() : openPhone(); }
 function openPhone(app = 'home') {
   if (!state || busy) return;
+  dismissChoices();
   if (mapMode) exitMap();
   if (app !== 'home' && NEW_APPS.includes(app) && !(state.appsSeen || []).includes(app)) state.appsSeen = [...(state.appsSeen || []), app];
   phoneApp = app;
