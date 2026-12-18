@@ -1,0 +1,174 @@
+import * as THREE from 'three';
+import { animateEmote, animateWalk, poseSit } from './character.js';
+
+// A room tap uses the closest station in that room, never one across a wall.
+export function roomStation(floor, { x, z }) {
+  const room = floor.rooms.find(({ rect: [a,b,c,d] }) => x >= a && x <= c && z >= b && z <= d);
+  if (!room || room.small || /corridor|passage|stairs|yard|track|pitch/i.test(room.name)) return null;
+  const [a,b,c,d] = room.rect;
+  const distance = s => Math.hypot(s.at[0] - x, s.at[1] - z);
+  return floor.stations.filter(({ at: [u,v] }) => u >= a && u <= c && v >= b && v <= d)
+    .sort((l,r) => distance(l) - distance(r))[0] || null;
+}
+
+export function routineKind(a) {
+  const l = a.label || '';
+  if (a.bath || /\b(bath|shower)\b/i.test(l)) return 'bath';
+  if (/\btoilet\b/i.test(l)) return 'toilet';
+  if (a.sleep || /\b(nap|sleep|doze)\b/i.test(l)) return 'sleep';
+  if (/\bcook|catering/i.test(l)) return 'cook';
+  if (a.fx?.hunger > 0 || /\b(eat|snack)\b/i.test(l)) return 'eat';
+  if (/gym|football|\bjog|workout/i.test(l)) return 'exercise';
+  if (/dance|jam session|party|club night/i.test(l)) return 'dance';
+  if (/phone|nollywood/i.test(l)) return 'phone';
+  if (a.read || a.test || a.lecture || /study|\bread|exam|writing|coding|lecture|assignment|write/i.test(l)) return 'study';
+  if (/gist|chat|talk|hang out|friends|visit/i.test(l)) return 'talk';
+  return 'interact';
+}
+
+export function fixtureFor(floor, station, kind) {
+  if (!station) return null;
+  const objects = floor.items.filter(i => i[4] === station.id);
+  const wanted = { bath: /^shower$/, toilet: /^(wc|booth)$/, sleep: /^(own:|hbed|bed|bunk)/, study: /^own:(plasticchair|armchair)/ };
+  const matches = objects.filter(i => wanted[kind]?.test(i[0]));
+  if (matches.includes(station.fixture)) return station.fixture;
+  const distance = i => Math.hypot(i[1] - station.at[0], i[2] - station.at[1]);
+  return matches.sort((a,b) => distance(a) - distance(b))[0] || null;
+}
+
+// All props live with the interior. A fully clothed avatar stays behind an opaque
+// camera-facing mosaic, including in the map view and exported snapshots.
+export function makeRoutine(player, box) {
+  const { rig, bagG } = player.userData.body;
+  const { armL, armR, legL, legR } = player.userData.limbs;
+  const { elbowL, elbowR, kneeL, kneeR } = player.userData.joints;
+  const head = player.userData.appearanceParts.head;
+  const joints = [armL, armR, legL, legR, elbowL, elbowR, kneeL, kneeR, head, rig];
+  const props = {};
+  for (const name of ['study','eat','cook','phone']) {
+    props[name] = new THREE.Group(); props[name].visible = false; rig.add(props[name]);
+  }
+  function part(group, size, pos, color) {
+    const mesh = box(...size, color);
+    mesh.position.set(...pos); group.add(mesh); return mesh;
+  }
+  for (const side of [-1,1]) {
+    const page = new THREE.Group(); props.study.add(page); page.rotation.z = side * 0.16;
+    part(page, [0.27,0.045,0.36], [side*0.135,0,0], '#226958');
+    part(page, [0.25,0.025,0.34], [side*0.13,0.03,0], '#fff5d8');
+    for (let i=0;i<5;i++) part(page,[0.16,0.003,0.009],[side*0.13,0.044,0.1-i*0.045],'#727984');
+  }
+  props.study.rotation.x = -0.5;
+  for (const name of ['cook','eat']) {
+    const pot = name === 'cook';
+    part(props[name], [0.42,pot ? 0.24 : 0.08,0.33], [0,0,0], pot ? '#455564' : '#f4f3ed');
+    part(props[name], [0.36,0.06,0.28], [0,pot ? 0.12 : 0.05,0], '#e59336');
+  }
+  const spoon = part(props.cook, [0.035,0.42,0.035], [0,0.29,0], '#a96b35');
+  part(props.phone,[0.17,0.3,0.03],[0,0,0],'#172133');
+  part(props.phone,[0.14,0.25,0.01],[0,0,-0.016],'#6dcff4');
+  const colors = new Uint8Array(8*10*4);
+  for (let i=0;i<80;i++) {
+    const n = ((i*73 + i*i*19) % 97);
+    colors.set([47+n,103+n,113+n,255], i*4);
+  }
+  const texture = new THREE.DataTexture(colors,8,10);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter; texture.needsUpdate = true;
+  const screen = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, depthWrite: false }));
+  screen.visible = false; screen.renderOrder = 10000;
+  screen.scale.set(2.15,2.35,1); player.add(screen);
+  let current = null, lastPixelFrame = -1;
+  function finish() {
+    if (!current) return;
+    joints.forEach((joint,i) => joint.rotation.copy(current.rotations[i]));
+    rig.position.copy(current.position); bagG.visible = current.bag;
+    player.rotation.y = current.yaw;
+    screen.visible = false;
+    for (const g of Object.values(props)) g.visible = false;
+    current = null;
+  }
+  function start(kind, until, fixture) {
+    finish();
+    current = { kind, until, fixture, started: Date.now(), yaw: player.rotation.y,
+      rotations: joints.map(j => j.rotation.clone()), position: rig.position.clone(), bag: bagG.visible };
+    if (props[kind]) props[kind].visible = true;
+    if (['bath','sleep','toilet'].includes(kind)) bagG.visible = false;
+  }
+  function update(now) {
+    if (!current || now >= current.until) { finish(); return false; }
+    const { kind, fixture: f } = current;
+    const t = Math.max(0, (now - current.started)/1000), wave = Math.sin(t*3), breath = Math.sin(t*1.7);
+    const h = rig.scale.y, scale = player.scale.y * h;
+    const origin = player.position.clone();
+    for (const j of joints.slice(0,8)) j.rotation.set(0,0,0);
+    rig.position.y = 0.009*breath;
+    if (f) {
+      player.position.x = f[1]; player.position.z = f[2]; player.rotation.y = (f[3] || 0)*Math.PI/180;
+    }
+    if (kind === 'bath' || kind === 'toilet') {
+      const sitting = kind === 'toilet';
+      if (sitting) { poseSit(player); rig.position.y = 0.46/player.scale.y - h; head.rotation.x = 0.16+0.04*breath; }
+      else {
+        armL.rotation.x = -1.9+0.55*wave; armR.rotation.x = -1.9-0.55*wave;
+        elbowL.rotation.x = elbowR.rotation.x = -1.5;
+        rig.rotation.y = 0.2*wave;
+      }
+      // Refresh at a low rate so the bath reads as running water even under cover.
+      const frame = Math.floor(t * (sitting ? 2 : 7));
+      if (lastPixelFrame !== frame) {
+        for (let i = 0; i < 80; i++) {
+          const n = ((i * 73 + (i - 8 * frame) ** 2 * 19) % 97);
+          colors.set([47 + n, 103 + n, 113 + n, 255], i * 4);
+        }
+        texture.needsUpdate = true;
+        lastPixelFrame = frame;
+      }
+      if (f?.[0] === 'wc') { player.position.x += 0.05; player.position.z -= 0.25; }
+      screen.visible = true;
+      screen.position.y = sitting ? 0.78 : 1.04;
+    } else if (kind === 'sleep' && f) {
+      // Centre the hips on the mattress, with the head towards its pillow.
+      const yaw = player.rotation.y;
+      player.position.x += Math.sin(yaw)*scale; player.position.z += Math.cos(yaw)*scale;
+      player.position.y += (f[0] === 'own:mattress' ? 0.30 : 0.64) + 0.15;
+      rig.rotation.x = -Math.PI/2;
+      armL.rotation.x = -0.35; elbowL.rotation.x = -1.8;
+      head.rotation.y = 0.24; kneeR.rotation.x = 0.28; legR.rotation.x = -0.18;
+    } else if (kind === 'sleep') {
+      poseSit(player); head.rotation.x = 0.52 + 0.04*breath;
+      rig.position.y = -0.33;
+    } else if (kind === 'study' || kind === 'phone') {
+      if (f) { poseSit(player); rig.position.y = 0.57/player.scale.y - h; player.rotation.y += Math.PI; }
+      armL.rotation.x = armR.rotation.x = -0.65;
+      elbowL.rotation.x = -1.52; elbowR.rotation.x = -1.43 + 0.12*wave;
+      head.rotation.x = 0.31; head.rotation.y = 0.12*breath;
+      props[kind].position.set(0,kind === 'study' ? 1.4 : 1.55,0.46);
+    } else if (kind === 'cook' || kind === 'eat') {
+      const bite = (1+Math.sin(t*2.7))/2;
+      props[kind].position.set(-0.08,1.24,0.48);
+      armL.rotation.x = -0.65; elbowL.rotation.x = -1.1;
+      armR.rotation.x = -0.92; armR.rotation.z = -0.38;
+      if (kind === 'cook') {
+        spoon.position.x = 0.1*wave; spoon.position.z = 0.08*Math.cos(t*3);
+        spoon.rotation.z = -0.32; elbowR.rotation.x = -0.92+0.25*wave;
+      } else { elbowR.rotation.x = -0.95-1.45*bite; armR.rotation.x -= 0.34*bite; head.rotation.x = 0.18*bite; }
+    } else if (kind === 'exercise') {
+      animateWalk(player,t*9,1); rig.position.y = 0.08*Math.abs(Math.sin(t*9));
+      elbowL.rotation.x = elbowR.rotation.x = -1.4;
+    } else if (kind === 'dance') animateEmote(player,'dance',t);
+    else {
+      armR.rotation.x = -0.7 - 0.38*wave; elbowR.rotation.x = -0.86;
+      armL.rotation.x = -0.3; elbowL.rotation.x = -0.5+0.3*breath;
+      head.rotation.x = 0.08*breath;
+      if (kind === 'talk') armR.rotation.z = 0.35+0.24*wave;
+    }
+    if (f) {
+      const blend = THREE.MathUtils.smoothstep(Math.min(t, (current.until - now) / 1000), 0, 0.65);
+      player.position.lerp(origin, 1 - blend);
+      if (kind === 'sleep') rig.rotation.x *= blend;
+    }
+    return true;
+  }
+  return { start, update, finish, active: () => !!current && Date.now() < current.until };
+}
