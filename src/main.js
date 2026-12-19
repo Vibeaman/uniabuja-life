@@ -776,8 +776,8 @@ function updateNearby() {
 }
 
 // ---------- place card ----------
-const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour' };
-const PLACE_ICON = { hostel: '🛏️', faculty: '🎓', library: '📚', cafeteria: '🍛', health: '🏥', senate: '🏛️', sug: '📣', sports: '⚽', gate: '🚧', keke: '🛺', lodge: '🏠' };
+const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour', market: 'seller', ict: 'clerk', halls: 'lecturer', press: 'clerk', snooker: 'seller', minimart: 'seller', cyber: 'clerk', privatehostel: 'porter' };
+const PLACE_ICON = { hostel: '🛏️', faculty: '🎓', library: '📚', cafeteria: '🍛', health: '🏥', senate: '🏛️', sug: '📣', sports: '⚽', gate: '🚧', keke: '🛺', lodge: '🏠', market: '🛒', mosque: '🕌', ict: '💻', halls: '🏫', press: '📖', snooker: '🎱', minimart: '🏪', cyber: '🖨️', privatehostel: '🏢' };
 const greetings = new Map();
 function greeting(L) {
   const k = `${L.id}:${state.day}`;
@@ -2089,7 +2089,8 @@ wantsEl.onclick = (e) => {
 };
 
 // ---------- Where to? (search every place) ----------
-const OPEN_HOURS = { library: [8, 22], cafeteria: [7, 21], senate: [8, 16], sug: [8, 22], sports: [6, 20], health: [0, 24] };
+const OPEN_HOURS = { library: [8, 22], cafeteria: [7, 21], senate: [8, 16], sug: [8, 22], sports: [6, 20], health: [0, 24], clinic: [0, 24],
+  ict: [8, 18], tetfund: [7, 22], press: [9, 17], cue: [10, 24], minimart: [7, 23], cyber: [8, 21] };
 const hoursOf = (L) => OPEN_HOURS[L.id] || (L.actions === 'faculty' ? [7, 19] : null);
 function starButton(L) {
   const fav = state.favourites?.includes(L.id);
