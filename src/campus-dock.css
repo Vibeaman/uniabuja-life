@@ -220,3 +220,24 @@ body.inside #panel.interior-mode #panel-actions, body.inside #panel .interior-si
   #panel .interior-corner button { padding: 0 8px; }
   body.inside.phone-open #mobile-dock { display: none; }
 }
+
+.campus-today { background: #064b43; color: white; border-radius: 18px; padding: 14px; font-size: 14px; }
+.campus-today button { display: grid; grid-template-columns: 1fr auto; gap: 5px; text-align: left; width: 100%; margin-top: 10px; padding: 12px; background: #effef8; color: #103e39; border-radius: 12px; }
+.campus-today button span { color: #076656; font-weight: 700; font-size: 12px; }
+.campus-today button small { grid-column: 1/-1; font-size: 13px; }
+.campus-today button:disabled { opacity: .78; }
+@media (prefers-reduced-motion: no-preference) {
+  #phone:not(.hidden) { animation: lift-phone .23s ease-out; }
+  @keyframes lift-phone { from { translate: 0 48px; opacity: 0; } }
+}
+#phone .timetable-note { color: #c2d2da; line-height: 1.45; margin: 12px 4px; }
+body.map-mode #daily-pills, body.map-mode #left-stack { display: none !important; }
+@media (max-width: 480px) {
+  #map-chips { width: calc(100vw - 16px); gap: 4px; justify-content: center; }
+  #map-chips button { padding: 0 7px; font-size: 12px; white-space: nowrap; }
+  #map-chips button[data-mm="close"] { flex-shrink: 0; }
+}
+@media (max-width: 385px) {
+  #map-chips button[data-mm="off"] { font-size: 0; }
+  #map-chips button[data-mm="off"]::after { content: '📍 ▾'; font-size: 12px; }
+}

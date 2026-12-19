@@ -239,7 +239,7 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'reading', label: 'Reading hall', pattern: 'Group study', at: [-3.0, -0.8] },
+          { id: 'reading', label: 'Reading hall', pattern: 'Attend|Group study', at: [-3.0, -0.8] },
           { id: 'copy', label: 'Photocopy centre', pattern: 'Photocopy', at: [7.0, 1.5] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [0.5, -3.4] },
         ],
@@ -404,7 +404,7 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'registry', label: 'Registry counter', pattern: 'registration|school fees|shift', at: [-4.9, 3.0] },
+          { id: 'registry', label: 'Registry counter', pattern: 'Attend|registration|school fees|shift', at: [-4.9, 3.0] },
           { id: 'results', label: 'Results office', pattern: 'results', at: [4.9, 3.0] },
           { id: 'archive', label: 'Records archive', pattern: 'Work-study', at: [-3, -3.0] },
         ],
@@ -455,7 +455,7 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'meeting', label: 'Meeting hall', pattern: 'meeting|rally|office hours|dinner|Movie', at: [-7.2, 0] },
+          { id: 'meeting', label: 'Meeting hall', pattern: 'Attend|meeting|rally|office hours|dinner|Movie', at: [-7.2, 0] },
           { id: 'vote', label: 'Ballot box', pattern: 'Vote', at: [-7.2, -4.8] },
           { id: 'tennis', label: 'Games room', pattern: 'tennis|Design|shift|Date', at: [4.4, 4.0] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [0, -3.6] },

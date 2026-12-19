@@ -301,6 +301,12 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     const GUEST_SPOTS = type === 'lodge' ? [[2.0, 2.0], [3.2, 2.8], [1.4, 3.6], [4.2, 1.6], [2.6, 4.4], [3.8, 4.0]] : [[-1.0, 3.0], [0.6, 2.4], [1.8, 3.6], [-0.4, 4.6], [1.0, 4.9], [-1.8, 2.0]];
     const guestRows = fi === 0 && (type === 'hostel' || type === 'lodge') ? guests.slice(0, 6).map((n, k) => [GUEST_SPOTS[k][0], GUEST_SPOTS[k][1], (k * 67) % 360, 'stand', 'student', k % 2 ? 'cheer' : 'chat', npcLook(genderFor(n), lookSeed(n))]) : [];
     const rows = [...(floor.people || []), ...(fi === 0 ? extraPeople(type) : []), ...guestRows];
+    // A change of venue uses the existing hall, reading room or Senate lobby.
+    const visitors = rows.length;
+    if (!fi && type === 'sug') rows.push([-7.5, 0, 90, 'stand', 'lecturer']);
+    if (!fi && type === 'library') rows.push([-3, 0, 270, 'stand', 'lecturer']);
+    if (!fi && type === 'senate') rows.push([1.9, 1.2, 180, 'stand', 'lecturer', 'idle'],
+      [1.8, 3, 180, 'stand'], [.6, 3, 180, 'stand'], [-.6, 3, 180, 'stand']);
     const people = rows.map(([x, z, rot, pose, role, act, kit], i) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const id = `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : genderOf(id);
@@ -315,7 +321,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
       if (r === 'mamagate') { applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance)); if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE; }
       ch.userData.npc = { id, gender, name: r === 'mamagate' ? MAMA.name : seededName(id, gender), role: r, title: ROLES[r].title, floor: fi, index: i };
       g.add(ch);
-      return { ch, x, z, rot, pose, phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
+      return { ch, x, z, rot, pose, visitor: i >= visitors, phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
     });
     mergeStatic(st, own); mergeStatic(headers, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
     freezeStatic(g);
@@ -482,7 +488,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
   if (onTalk) {
     const talk = document.createElement('button'); talk.textContent = '💬 Talk to someone';
     talk.onclick = () => {
-      const near = floors[me.floor].people.filter((p) => p.pose !== 'lie').sort((a, b) => Math.hypot(a.ch.position.x - me.x, a.ch.position.z - me.z) - Math.hypot(b.ch.position.x - me.x, b.ch.position.z - me.z))[0];
+      const near = floors[me.floor].people.filter((p) => p.ch.visible && !p.arrival && p.pose !== 'lie').sort((a, b) => Math.hypot(a.ch.position.x - me.x, a.ch.position.z - me.z) - Math.hypot(b.ch.position.x - me.x, b.ch.position.z - me.z))[0];
       if (near) talkTo(near.npc); else status.textContent = 'Nobody else is on this floor right now.';
     };
     controls.prepend(talk);
@@ -603,11 +609,13 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
   }
   function talkTo(npc) {
     if (pending || routine.active()) return;
-    const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P) return;
+    const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P || !P.ch.visible) return;
+    if (P.arrival) { status.textContent = 'Let them get to their seat first.'; return; }
     const pos = P.ch.position, dx = me.x - pos.x, dz = me.z - pos.z, d = Math.hypot(dx, dz) || 1;
     const spot = { x: pos.x + (dx / d) * 0.9, z: pos.z + (dz / d) * 0.9 };
     selected = null;
     const greet = () => {
+      if (!P.ch.visible || P.arrival) return;
       player.rotation.y = Math.atan2(pos.x - me.x, pos.z - me.z);
       if (P.pose === 'stand') P.rot = Math.atan2(me.x - pos.x, me.z - pos.z) * 180 / Math.PI;
       sound?.sfx?.talk(); status.textContent = `Talking to ${npc.name}, ${npc.title.toLowerCase()}.`; onTalk?.(npc);
@@ -645,8 +653,58 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
   const SOFT = new Set(['carpet', 'red', 'dirt', 'pitch', 'track']);
   const surfaceAt = (p) => plan.floors[me.floor].rooms.find((r) => p.x >= r.rect[0] && p.x <= r.rect[2] && p.z >= r.rect[1] && p.z <= r.rect[3])?.floor;
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  let currentLesson, quiet = false;
+  function scheduleRoom(e) {
+    const lesson = e.lesson, key = lesson?.start;
+    quiet = (e.open === false && !lesson) || (type === 'sports' && e.football === false);
+    for (const f of floors) {
+      if (f.match) f.match.ball.visible = !quiet;
+      let order = 0;
+      for (const p of f.people) {
+        const hall = f === floors[0] && (p.visitor || type === 'faculty' && p.x < 0 ||
+          ['library', 'sug'].includes(type) && p.x < 0 && p.pose === 'sit');
+        const inClass = hall && lesson;
+        p.ch.visible = !!inClass || (!quiet && !p.visitor && !(hall && type === 'faculty'));
+        if (!inClass && p.arrival) settle(p);
+        if (inClass && currentLesson !== key && lesson.until >= -15) {
+          const path = f.nav.path(start, p);
+          if (path?.length) {
+            p.arrival = { path, delay: order++ * 1.05 };
+            p.ch.position.set(start.x, .04, start.z);
+          }
+        }
+        if (p.arrival?.delay > 0) p.ch.visible = false;
+      }
+    }
+    if (key !== currentLesson && lesson) status.textContent = `🎓 ${lesson.code} · ${lesson.place}`;
+    currentLesson = key;
+  }
+  function settle(p) {
+    p.ch.position.set(p.x, p.baseY, p.z);
+    p.ch.rotation.y = p.rot * Math.PI / 180;
+    if (p.pose === 'sit') poseSit(p.ch);
+    p.arrival = null;
+  }
+  function fileIn(p, dt) {
+    const a = p.arrival;
+    a.delay -= dt;
+    if (a.delay > 0) return;
+    p.ch.visible = true;
+    const pos = p.ch.position, target = a.path[0];
+    const dx = target.x - pos.x, dz = target.z - pos.z;
+    const d = Math.hypot(dx, dz), step = Math.min(d, 1.65 * dt);
+    if (d) {
+      pos.x += dx * step / d; pos.z += dz * step / d;
+      p.ch.rotation.y = Math.atan2(dx, dz);
+      p.phase += step * 5;
+      animateWalk(p.ch, p.phase, 1);
+    }
+    if (step === d) a.path.shift();
+    if (!a.path.length) settle(p);
+  }
   function applyEnv() {
     const e = env ? env() : { minutes: 720, power: true };
+    scheduleRoom(e);
     const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
     hemi.intensity = .46 + 1.04 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
     scene.background.copy(NIGHT).lerp(DAY, day);
@@ -714,15 +772,16 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     lantern.position.set(player.position.x, 2.38, player.position.z);
     youTag.visible = !inside && !acting;
     const f = floors[me.floor];
-    if (f.match) {
+    if (f.match?.ball.visible) {
       const goal = f.match.update(dt, t);
       if (goal) { hype = 2.5; score[goal === 'red' ? 0 : 1]++; status.textContent = `GOAL! ⚽ The ${goal} team scores. Red ${score[0]} – ${score[1]} White`; sound?.sfx?.cheer?.(); onEvent?.({ type: 'goal', team: goal, score: [...score] }); }
     }
     hype = Math.max(0, hype - dt);
     if (status.textContent !== lastNote) { lastNote = status.textContent; lineAt = t; }
-    if (!me.path.length && !acting && lines.length && t - lineAt > 9) { status.textContent = lastNote = lines[lineN++ % lines.length]; lineAt = t; }
+    if (!me.path.length && !acting && !quiet && !currentLesson && lines.length && t - lineAt > 9) { status.textContent = lastNote = lines[lineN++ % lines.length]; lineAt = t; }
     for (const p of f.people) {
-      if (p.act === 'play') continue;
+      if (p.arrival) { fileIn(p, dt); continue; }
+      if (!p.ch.visible || p.act === 'play') continue;
       if (p.pose !== 'walk' && p.pose !== 'lie') { animatePerson(p, t, dt, Math.min(1, hype)); continue; }
       if (p.pose === 'walk') {
         p.phase += dt; const s = Math.sin(p.phase * 0.6) * 1.8, dir = Math.cos(p.phase * 0.6) >= 0 ? 1 : -1;

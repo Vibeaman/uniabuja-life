@@ -122,7 +122,7 @@ export function paintMap(g, W, H, X, Z, world, { labels = false, highlight = nul
     const line = () => { g.beginPath(); g.moveTo(X(player.position.x), Z(player.position.z)); for (const p of route) g.lineTo(X(p.x), Z(p.z)); g.stroke(); };
     line(); g.strokeStyle = '#fde047'; g.lineWidth = Math.max(2, sx); g.setLineDash([sx * 2.5, sx * 2]); line(); g.setLineDash([]);
   }
-  for (const n of npcs) if (n.mesh.visible) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(n.mesh.position.x), Z(n.mesh.position.z), Math.max(1.2, sx * 0.55), 0, 7); g.fill(); }
+  for (const n of npcs) if (!n.aboard && n.mesh.visible) { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(n.mesh.position.x), Z(n.mesh.position.z), Math.max(1.2, sx * 0.55), 0, 7); g.fill(); }
   if (player) {
     const px = X(player.position.x), pz = Z(player.position.z), k = Math.max(1, sx * 0.9);
     g.fillStyle = 'rgba(239,68,68,0.25)'; g.beginPath(); g.arc(px, pz, 9 * k, 0, 7); g.fill();
