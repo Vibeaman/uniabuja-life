@@ -30,6 +30,10 @@ test('walking and keke trips reach the destination with the phone open', () => {
   for (const riding of [null, { mesh: { position: {} } }]) {
     const s = scene();
     s.riding = riding;
+    s.state = { rides: 0 };
+    s.events = [];
+    s.trackAll = e => s.events.push(e.type);
+    s.recordRide = state => state.rides++;
     const tick = handler('updatePlayer', s);
     tick(0.1);
     assert.equal(s.player.position.x, riding ? 1.1 : 0.45);
@@ -37,6 +41,8 @@ test('walking and keke trips reach the destination with the phone open', () => {
     assert.equal(s.player.position.x, 9);
     assert.equal(s.travelRoute.length, 0);
     assert.equal(s.phoneApp, 'chats');
+    assert.equal(s.state.rides, riding ? 1 : 0);
+    assert.deepEqual(s.events, riding ? ['ride'] : []);
   }
 });
 

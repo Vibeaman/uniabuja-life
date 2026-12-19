@@ -241,3 +241,53 @@ body.map-mode #daily-pills, body.map-mode #left-stack { display: none !important
   #map-chips button[data-mm="off"] { font-size: 0; }
   #map-chips button[data-mm="off"]::after { content: '📍 ▾'; font-size: 12px; }
 }
+
+/* Keep a common skyline across the phone themes. */
+[data-wall="lagoon"] { --wall: linear-gradient(155deg,#071b43,#3057ac 50%,#14adba 90%); }
+[data-wall="bloom"] { --wall: linear-gradient(155deg,#311537,#852056 55%,#ff844a); }
+[data-wall="palm"] { --wall: linear-gradient(155deg,#082e32,#006652 55%,#90b65a); }
+#phone .pocket-tool, .alert-tools button, .follow-btn {
+  border: 0; border-radius: 99px; color: #fff; background: #ffffff20;
+  font: 700 12px/1.25 system-ui; padding: 8px 11px; cursor: pointer;
+}
+#phone .pocket-tool { padding: 8px; }
+#alert-count:not(:empty) { color: white; padding: 2px 5px; border-radius: 10px; background: #c22a51; }
+.wall-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 2px; }
+.wall-grid button { border: 2px solid transparent; border-radius: 19px; padding: 0; aspect-ratio: .82; display: flex; align-items: end; background: var(--wall,linear-gradient(170deg,#0f3d2e,#5b1a2a,#d48a1f)); cursor: pointer; overflow: hidden; }
+.wall-grid button[aria-pressed="true"] { border-color: #79ffce; }
+.wall-grid span { background: #031622af; color: white; font: 700 13px system-ui; padding: 12px 4px; width: 100%; }
+.alert-tools, .alert-item { display: flex; gap: 10px; align-items: center; color: #f2ffff; font-size: 13px; }
+.alert-tools { justify-content: space-between; margin: 10px 0 14px; }
+.alert-tools button:disabled { opacity: .55; }
+.alert-item { width: 100%; border: 0; background: #202933; padding: 12px; border-radius: 15px; margin-bottom: 7px; text-align: left; cursor: pointer; line-height: 1.45; }
+.alert-item i { flex: 0 0 34px; border-radius: 50%; background: #134841; color: #8bffdf; font: 800 17px/34px system-ui; text-align: center; }
+.alert-item span { overflow-wrap: anywhere; }
+.alert-item small { display: block; color: #b0c2d5; margin-top: 4px; }
+.alert-item b, .hustle-dots span { border-radius: 50%; width: 8px; height: 8px; flex: none; }
+.alert-item b { margin-left: auto; background: #69f5bd; }
+.place-pair { display: grid; grid-template-columns: 1fr 44px; gap: 6px; align-items: center; }
+.place-pair > button:first-child { min-width: 0; width: 100%; }
+.place-star { width: 42px; height: 42px; flex: none; padding: 0; background: #ffffff0c; color: #d3dfeb; border-radius: 50%; border: 1px solid #ffffff2e; font: 24px/1 system-ui; cursor: pointer; }
+.place-star[aria-pressed="true"] { background: #ffcb2226; color: #ffd348; }
+#trip-sheet header { gap: 7px; }
+#trip-sheet h2 { overflow-wrap: anywhere; }
+.hustle-dots { display: flex; gap: 3px; }
+.hustle-dots span { background: #ffffff40; }
+.hustle-dots .filled { background: #72fdc2; }
+.follow-btn { margin: 6px 0; color: #95ffdb; background: #163f37; }
+.follow-btn[aria-pressed="true"] { color: #071f22; background: #8affd5; }
+#daily-pills .follow-pill { display: flex; align-items: center; gap: 10px; text-align: left; border-radius: 18px; padding: 9px 14px; font-size: 13px; cursor: pointer; }
+.follow-pill small { display: block; color: #fbe59a; margin: 2px 0; }
+.follow-pill progress { accent-color: #5ff1bf; display: block; width: 100%; height: 6px; }
+@media (max-width: 365px) {
+  #phone .pocket-tool { font-size: 11px; padding: 8px 5px; }
+  #trip-sheet .ts-icon { display: none; }
+  .hustle-dots { display: none; }
+}
+#campus-boot { position: fixed; inset: 0; z-index: 10000; background: radial-gradient(ellipse at 50% 15%,#27665f,#062e2a 60%,#031c1b); display: grid; place-items: center; text-align: center; color: #fff7df; }
+#campus-boot section { width: min(86vw, 410px); }
+#campus-boot svg { width: 100%; max-height: 33vh; border-radius: 18px; }
+#campus-boot h1 { font-size: clamp(30px,8vw,46px); margin: 12px 0; letter-spacing: -.04em; }
+#campus-boot progress { width: 76%; accent-color: #ffcb52; height: 10px; }
+#campus-boot p { margin: 8px 0 24px; font-weight: 700; }
+#campus-boot small { color: #b6ddd2; }
