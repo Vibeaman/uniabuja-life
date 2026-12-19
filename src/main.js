@@ -12,7 +12,7 @@ import { extraActions, certBonus, trackSeason, partyLive, seasonNow, seasonState
 import { casesApp, casesClick, coursesApp, coursesClick, healthApp, healthClick, eventsApp, eventsClick } from './phone-campus3.js';
 import { gamesHome, gameClick, startGame as startHostelGame, aiStep, checkOver, gameOn } from './hostel-games.js';
 import { contacts } from './phone-social.js';
-import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs } from './realtime.js';
+import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
 import { ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
 import { dropCard, albumOf, ladderOf } from './collect.js';
@@ -785,7 +785,7 @@ function chat(n) {
 
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder', fun: 'Fun' };
 function describe(a) {
-  const parts = [`⏱ ${realDur(a.mins)}`];
+  const parts = [`⏱ ${actionDuration(a)}`];
   if (a.cost) parts.push(`−${fmtMoney(a.cost)}`);
   if (a.earn) parts.push(`+${fmtMoney(a.earn)}`);
   for (const [k, v] of Object.entries(a.fx || {})) parts.push(`${v > 0 ? '+' : '−'}${Math.abs(v)} ${FX_NAMES[k]}`);
@@ -987,8 +987,7 @@ async function doAction(a, automatic = false) {
     const bonus = (a.gig || a.earn) ? certBonus(state, a.label, state.money - before) : 0;
     if (bonus) { state.money += bonus; logTx('Certificate bonus', bonus); toast(`🎓 Your certificate earned you an extra ${fmtMoney(bonus)}.`, 'good'); }
     if (a.party) setTimeout(() => trackAll({ type: 'party' }), 0);
-    const qm = a.bath && state.minutes >= 360 && state.minutes < 540 ? 30 : 0;
-    startTask(a.label.replace(/\s*\(.*\)$/, ''), taskSecs(a.mins + qm), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '' });
+    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '' });
     if (room && !gesture && state.task) {
       station = null;
       setAllActions(false); $('panel').classList.remove('at-station');
