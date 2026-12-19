@@ -87,7 +87,7 @@ function planRoute(n) {
   const path = n.nav?.route(n.mesh.position, to.doorPoint);
   if (n.nav && !path) { n.wait = 2 + Math.random() * 3; return; }
   if (path) n.route = path.map((p) => ({ x: p.x, z: p.z }));
-  else { const o = n.off, fr = from.roadPoint, tr = to.roadPoint; n.route = [{ x: fr.x + o, z: fr.z + o }, { x: o, z: fr.z + o }, { x: o, z: tr.z + o }, { x: tr.x + o, z: tr.z + o }, { ...to.doorPoint }]; }
+  else n.route = [{ ...from.roadPoint }, { ...to.roadPoint }, { ...to.doorPoint }];
   n.idx = 0;
   n.loc = to;
 }

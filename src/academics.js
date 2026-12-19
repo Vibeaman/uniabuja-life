@@ -35,8 +35,8 @@ export const FACULTY_WEEK = {
 export const isFacultyWeek = (day) => { const d = semDay(day); return d >= 15 && d <= 17; };
 
 // ---------- Today's lecture notices: venue changes and cancelled 8 o'clock classes ----------
-const VENUES = ['library', 'sug', 'senate', 'education', 'arts', 'socsci', 'mgmt', 'law', 'science', 'engineering', 'envsci'];
-export const VENUE_NAMES = { library: 'University Library (e-library hall)', sug: 'SUG Building hall', senate: 'Senate Building lecture room', education: 'Faculty of Education', arts: 'Faculty of Arts', socsci: 'Faculty of Social Sciences', mgmt: 'Faculty of Management Sciences', law: 'Faculty of Law', science: 'Faculty of Science', engineering: 'Faculty of Engineering', envsci: 'Faculty of Environmental Sciences' };
+const VENUES = ['library', 'sug', 'senate', 'tetfund', 'education', 'arts', 'socsci', 'mgmt', 'law', 'science', 'engineering', 'envsci', 'agric', 'vet', 'healthsci'];
+export const VENUE_NAMES = { tetfund: 'TETFund Lecture Halls', agric: 'Faculty of Agriculture', vet: 'Faculty of Veterinary Medicine', healthsci: 'Faculty of Health Sciences', library: 'University Library (e-library hall)', sug: 'SUG Building hall', senate: 'Senate Building lecture room', education: 'Faculty of Education', arts: 'Faculty of Arts', socsci: 'Faculty of Social Sciences', mgmt: 'Faculty of Management Sciences', law: 'Faculty of Law', science: 'Faculty of Science', engineering: 'Faculty of Engineering', envsci: 'Faculty of Environmental Sciences' };
 export function notices(s, day = s.day) {
   const wd = weekday(day);
   if (wd > 4 || s.strike > 0) return { cancelled: [], moved: {} };

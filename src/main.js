@@ -45,7 +45,7 @@ import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
-import { ROADS_Z } from './world.js';
+import { FENCE } from './world.js';
 import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS, CATS, MILESTONES, swapHustle, checkIn, chestReady, openChest, tomorrowReward } from './missions.js';
 import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLOUT } from './wants.js';
 import { feelings, addFeeling } from './feelings.js';
@@ -78,6 +78,7 @@ sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
 const world = buildWorld(scene);
+const GATE_AT = world.locations.find((l) => l.id === 'gate');
 // Recurring campus characters standing near buildings: your HOD, the handout plug and the
 // campus photographer. Tap them (or press E) for favours and quests.
 function makeFigure(appearance, name, bg) {
@@ -132,9 +133,9 @@ const mama = (() => {
   g.add(ch);
   const label = makeLabel(MAMA.name, { size: 40, scale: 0.45, depthTest: true, bg: 'rgba(124,45,18,0.85)' }); label.position.y = 2.35; g.add(label);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  g.position.set(-7.4, 0, 91.4); g.rotation.y = Math.PI / 2; // facing the road, watching who comes in
+  g.position.set(GATE_AT.x - 7.4, 0, GATE_AT.z - 3.6); g.rotation.y = Math.PI / 2; // facing the road, watching who comes in
   scene.add(g);
-  world.circles.push({ x: -7.4, z: 91.4, r: 1 }, { x: -7.2, z: 92.3, r: 0.5 });
+  world.circles.push({ x: GATE_AT.x - 7.4, z: GATE_AT.z - 3.6, r: 1 }, { x: GATE_AT.x - 7.2, z: GATE_AT.z - 2.7, r: 0.5 });
   return { name: MAMA.name, mesh: g, ch, label, chatCooldown: 0, pause: 0, isMama: true };
 })();
 const navigator = createNavigator(world.boxes, world.circles);
@@ -149,7 +150,7 @@ const destinationRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.1, 32).rota
 destinationRing.visible = false; scene.add(destinationRing);
 
 const player = makeCharacter({ shirt: '#15803d', pants: '#1f2937', bag: '#f8fafc' });
-player.position.set(0, 0, 84);
+player.position.set(GATE_AT.x - 2, 0, GATE_AT.z - 12);
 player.rotation.y = Math.PI;
 scene.add(player);
 let playerLabel = null;
@@ -364,8 +365,8 @@ function enterMap() {
   if (panelOpen) closePanel();
   closePhone(); showPlaceCard(null);
   mapMode = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, free: cam.free, target: freeTarget.clone() };
-  cam.free = true; cam.yaw = 0; cam.pitch = 1.12; cam.dist = 165;
-  freeTarget.set(clamp(player.position.x * 0.4, -40, 40), 0, clamp(player.position.z * 0.4 + 8, -40, 40));
+  cam.free = true; cam.yaw = 0; cam.pitch = 1.12; cam.dist = 190;
+  freeTarget.set(clamp(player.position.x * 0.4, -50, 50), 0, clamp(player.position.z * 0.4 + 4, -50, 50));
   document.body.classList.add('map-mode'); mapChips.classList.remove('hidden'); youPin.visible = true;
   setDock('map');
 }
@@ -382,8 +383,8 @@ function exitMap() {
 function panMap(dx, dy) {
   // The ground moves with your finger: right = (cos yaw, −sin yaw), forward = (−sin yaw, −cos yaw).
   const k = cam.dist / Math.max(320, innerHeight) * 1.25, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
-  freeTarget.x = clamp(freeTarget.x - (c * dx + s * dy) * k, -110, 110);
-  freeTarget.z = clamp(freeTarget.z + (s * dx - c * dy) * k, -110, 110);
+  freeTarget.x = clamp(freeTarget.x - (c * dx + s * dy) * k, FENCE.minX, FENCE.maxX);
+  freeTarget.z = clamp(freeTarget.z + (s * dx - c * dy) * k, FENCE.minZ, FENCE.maxZ);
 }
 function mapTap(e) {
   tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
@@ -568,8 +569,8 @@ function resolve(p) {
     const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + r;
     if (d < min && d > 1e-4) { p.x = c.x + (dx / d) * min; p.z = c.z + (dz / d) * min; }
   }
-  p.x = clamp(p.x, -108, 108);
-  p.z = clamp(p.z, -108, 108);
+  p.x = clamp(p.x, FENCE.minX + 1.5, FENCE.maxX - 1.5);
+  p.z = clamp(p.z, FENCE.minZ + 1.5, FENCE.maxZ + 12);
 }
 
 // ---- Real-time tasks: an action keeps you busy for a few real minutes. The clock never jumps.
@@ -1216,8 +1217,11 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v24';
+const NEWS_VERSION = 'v25';
 const WHATS_NEW = [
+  ['🛰️ Real campus map', 'The whole campus was rebuilt from Google Maps satellite views. Roads now curve like Mohammed Maccido Road, from the gate down to the roundabout by the Senate, and every building sits in its real spot.'],
+  ['🏫 New places to visit', 'Faculties of Agriculture, Veterinary Medicine and Health Sciences, the ICT Centre (CBT practice), TETFund Lecture Halls, University Press, the University Medical Centre and the Clinic by the mosque.'],
+  ['🎱 New hangouts', 'Cue & Play Spot for snooker and football on the big screen, Freshfoods247 & Mini Mart, PEACE ICT Centre for browsing and computer classes, and Adem Baba private hostel.'],
   ['🛒 Adelabu Market plaza', 'Walk inside Adelabu Market: phone repairs, jewellery, perfumes, a cyber café, toilets, a buka restaurant, a provision shop and the mai shai corner for indomie and egg.'],
   ['🗺️ Campus laid out like the real UniAbuja', 'Buildings now sit where they are on the real main campus: the sports field just inside the gate, the Senate at the heart, faculties around it, and the hostels and Medical Centre at the far end.'],
   ['🕌 Central Mosque', 'The campus mosque is here: daily prayer, Jumu\'ah on Fridays and an evening Qur\'an study circle. In Gwagwalada you can attend Sunday service and midweek fellowship at the Chapel of Love on the mini campus.'],
@@ -1512,7 +1516,7 @@ function renderPhone() {
   } else if (phoneApp === 'map') {
     h = head('Map') + `<div class="ph-tabs"><button data-tab="campus" class="${mapTab === 'campus' ? 'on' : ''}">Walk here</button><button data-tab="geographic" class="${mapTab === 'geographic' ? 'on' : ''}">Geographic map</button></div>` +
       (mapTab === 'campus'
-        ? '<canvas id="ph-map" width="600" height="492" aria-label="Tap the gameplay map to walk to a spot or building entrance"></canvas><p class="ph-sub">Tap a building to walk to its entrance, or tap an open spot. Yellow = entrances / route. Red = you. Simplified game layout, not geographic coordinates.</p><div id="map-destinations"></div>'
+        ? '<canvas id="ph-map" width="600" height="492" aria-label="Tap the gameplay map to walk to a spot or building entrance"></canvas><p class="ph-sub">Tap a building to walk to its entrance, or tap an open spot. Yellow = entrances / route. Red = you. Laid out from the real campus on satellite maps, squeezed a little to fit.</p><div id="map-destinations"></div>'
         : geoMap ? geoMap.mapPanel(geoView, geoPlace, state, AREAS) : (loadGeo(), '<p class="ph-sub">Loading the geographic map…</p>'));
   }
   scr.innerHTML = h;
@@ -1847,8 +1851,8 @@ const MAP_R = 112;
 // The phone Map is a real 3D snapshot of the campus from a tilted bird's-eye camera, with
 // labels, your position and your route drawn on top. Taps are raycast through the same camera.
 const MAP_ASPECT = 0.82; // height / width of the phone map
-const mapCam = new THREE.OrthographicCamera(-113, 113, 113 * MAP_ASPECT, -113 * MAP_ASPECT, 1, 900);
-{ const p = 0.86, c = new THREE.Vector3(0, 0, -2); mapCam.position.set(c.x, Math.sin(p) * 400, c.z + Math.cos(p) * 400); mapCam.lookAt(c); mapCam.updateMatrixWorld(); }
+const mapCam = new THREE.OrthographicCamera(-133, 133, 133 * MAP_ASPECT, -133 * MAP_ASPECT, 1, 900);
+{ const p = 0.86, c = new THREE.Vector3(0, 0, -6); mapCam.position.set(c.x, Math.sin(p) * 400, c.z + Math.cos(p) * 400); mapCam.lookAt(c); mapCam.updateMatrixWorld(); }
 let mapShot = null;
 function shootMap() {
   // Render once into a square corner of the main canvas, copy it, then draw the normal frame again.

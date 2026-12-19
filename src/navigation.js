@@ -1,6 +1,6 @@
 // A bounded visibility-checked A* grid. The same outdoor colliders as manual
 // walking are expanded by the avatar radius plus a small safety margin.
-export function createNavigator(boxes = [], circles = [], { bound = 108, step = 2, radius = 0.65 } = {}) {
+export function createNavigator(boxes = [], circles = [], { bound = 128, step = 2, radius = 0.65 } = {}) {
   const bs = boxes.map(b => ({ minX: b.minX - radius, maxX: b.maxX + radius, minZ: b.minZ - radius, maxZ: b.maxZ + radius }));
   const cs = circles.map(c => ({ ...c, r: c.r + radius }));
   const free = p => Math.abs(p.x) <= bound && Math.abs(p.z) <= bound &&

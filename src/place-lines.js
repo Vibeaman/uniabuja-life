@@ -12,6 +12,13 @@ const LINES = {
   gate: ['Security is checking IDs', 'Kekes are lining up outside'],
   keke: ['Drivers are calling for passengers', 'A keke just left full'],
   market: ['Traders are calling: "Fine customer, come and buy!"', 'Fresh tomatoes just arrived', 'Somebody is haggling hard over garri', 'Data vendors are shouting MTN, Glo, Airtel!', 'Ankara sellers are folding new fabric'],
+  ict: ['A CBT exam is going on: silence!', 'Freshers queueing at the help desk', 'The Wi-Fi is actually fast today', 'Someone forgot their portal password again'],
+  halls: ['Six hundred students in one GST class', 'The microphone keeps cutting out', 'Someone is reading alone in the back rows', 'An evening tutorial is filling up'],
+  press: ['Fresh past question booklets just came out', 'The binding machine is busy', 'Final year students collecting their projects'],
+  snooker: ['Somebody just potted the black', 'The big screen is showing a live match', 'Loud arguments about offside', 'Cold drinks are going fast'],
+  minimart: ['Fresh meat pies just came out', 'The till queue is short', 'New stock of noodles arrived'],
+  cyber: ['Every computer is taken', 'The printer is jamming again', 'A computer class is going on'],
+  privatehostel: ['The generator is humming', 'Residents are gisting in the common room', 'The caretaker is showing a bedspace'],
   mosque: ['Quiet and peaceful inside', 'Students are making ablution', 'The study circle meets this evening', 'Shoes lined up neatly at the door'],
 };
 const NIGHT = { sports: ['Floodlights on: a late kickabout'], cafeteria: ['Last orders before closing'], library: ['Night readers are in for the long haul'], hostel: ['Lights out soon, the corridor is quieting down'] };

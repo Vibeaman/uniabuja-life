@@ -2,46 +2,133 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildDesign } from './buildings.js';
 
-export const ROADS_Z = [35, -10, -55];
-const CROSS_HALF = 92;
+// The campus is laid out from Google Maps satellite views of the permanent site, turned so the main
+// gate on Airport Road is at the top (+z) and you look south-west into campus. Distances are squeezed a
+// little so the long gate road and the far corners fit. Roads are polylines of [x, z] points.
+const SPOTS = {
+  'gate': { x: 20.6, z: 96, w: 18, d: 3, door: [0, -1] },
+  'keke': { x: 5.5, z: 70.7, w: 10, d: 8, door: [1, 0] },
+  'health': { x: 89.9, z: -92.7, w: 14, d: 10, door: [-1, 0] },
+  'cafeteria': { x: 2.7, z: -68.0, w: 16, d: 11, door: [0, -1] },
+  'sug': { x: 23.4, z: -13.5, w: 16, d: 11, door: [-1, 0] },
+  'education': { x: -22.5, z: -30.6, w: 16, d: 12, door: [1, 0] },
+  'envsci': { x: 116.0, z: -64.5, w: 16, d: 12, door: [-1, 0] },
+  'senate': { x: 27.8, z: 3.2, w: 20, d: 13, door: [0, 1] },
+  'library': { x: -6.6, z: 2.5, w: 18, d: 13, door: [1, 0] },
+  'science': { x: 44.3, z: -13.3, w: 16, d: 12, door: [0, 1] },
+  'engineering': { x: 41.2, z: -75.1, w: 18, d: 12, door: [0, 1] },
+  'mgmt': { x: -31.6, z: 15.5, w: 16, d: 12, door: [0, 1] },
+  'law': { x: -47.0, z: -27.3, w: 16, d: 12, door: [0, -1] },
+  'socsci': { x: -52.3, z: 20.6, w: 16, d: 12, door: [0, 1] },
+  'arts': { x: -28.2, z: -10.4, w: 16, d: 12, door: [1, 0] },
+  'agric': { x: 74.8, z: -10.3, w: 16, d: 12, door: [0, 1] },
+  'vet': { x: 64.7, z: -50.3, w: 16, d: 12, door: [0, -1] },
+  'healthsci': { x: 61.4, z: -81.0, w: 16, d: 12, door: [0, -1] },
+  'hostel-og': { x: -13.7, z: -93.0, w: 16, d: 12, door: [0, 1] },
+  'hostel-ng': { x: -74.9, z: -98.0, w: 16, d: 12, door: [1, 0] },
+  'hostel-ob': { x: -38.3, z: -98.0, w: 14, d: 12, door: [-1, 0] },
+  'hostel-int': { x: -81.7, z: -70.4, w: 14, d: 12, door: [0, 1] },
+  'hostel-pg': { x: -74.3, z: 58.1, w: 14, d: 12, door: [0, -1] },
+  'market': { x: 39.5, z: -33.8, w: 16, d: 20, door: [-1, 0] },
+  'mosque': { x: -100.5, z: -76.3, w: 14, d: 14, door: [0, 1] },
+  'sports': { x: -35.6, z: 59.9, w: 40, d: 26, door: [0, -1] },
+  'ict': { x: 11.5, z: -52.6, w: 14, d: 10, door: [0, 1] },
+  'tetfund': { x: 21.0, z: -68.0, w: 18, d: 12, door: [0, 1] },
+  'press': { x: 67.1, z: 20.9, w: 12, d: 9, door: [0, -1] },
+  'clinic': { x: -118.0, z: -31.6, w: 12, d: 9, door: [1, 0] },
+  'cue': { x: -44.5, z: -79.5, w: 10, d: 8, door: [0, 1] },
+  'minimart': { x: -102.5, z: -6.3, w: 10, d: 8, door: [0, -1] },
+  'cyber': { x: -88.2, z: 4.3, w: 10, d: 8, door: [1, 0] },
+  'adem': { x: -117.0, z: 40.9, w: 14, d: 12, door: [0, 1] },
+};
+export const ROADS = {
+  gate: [[20.6, 104], [20.6, 96.6], [17.1, 83.2], [18.1, 57.6], [18.1, 42.4], [13.5, 24.6]],
+  east: [[13.5, 24.6], [-16.5, 26.8], [-63.6, 38.8], [-98.2, 47.3], [-124, 55.2]],
+  nw: [[13.5, 24.6], [51.3, 11.5], [94.3, 0.1], [124, -8.6]],
+  west: [[104.7, -3.0], [79.5, -59.3], [73.5, -96.9]],
+  south: [[73.5, -96.9], [35.9, -91.0], [-2.6, -80.4], [-30.6, -71.2], [-55.1, -63.0], [-92.6, -52.4], [-101.1, -61.3]],
+  spine: [[13.5, 24.6], [10.2, 2.1], [5.2, -20.7], [-1.7, -45.5], [-15.6, -76.1]],
+  eastsouth: [[-63.6, 38.8], [-73.0, 10.0], [-83.9, -18.7], [-92.6, -52.4]],
+  ng: [[-55.1, -63.0], [-63.3, -89.8]],
+  clinic: [[-101.1, -61.3], [-116.6, -21.7]],
+  cross: [[5.2, -20.7], [31.0, -54.4], [77.9, -69.2]],
+};
+
+export const FENCE = { minX: -126, maxX: 126, minZ: -106, maxZ: 96 };
+export const AIRPORT_Z = 104;
+export const ROAD_HALF = 4;
+// Every road as straight segments, for drawing and for distance checks.
+export const ROAD_SEGS = Object.values(ROADS).flatMap((pts) => pts.slice(1).map((b, i) => [pts[i], b]));
+export function closestOnSeg(x, z, [a, b]) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+  const t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)) : 0;
+  return { x: a[0] + t * dx, z: a[1] + t * dz };
+}
+export function nearestRoad(x, z, segs = ROAD_SEGS) {
+  let best = null, dist = Infinity;
+  for (const s of segs) { const q = closestOnSeg(x, z, s), d = Math.hypot(q.x - x, q.z - z); if (d < dist) { dist = d; best = q; } }
+  return { ...best, dist };
+}
+export const roadDist = (x, z) => Math.min(nearestRoad(x, z).dist, Math.abs(z - AIRPORT_Z));
+const at = (id) => SPOTS[id];
 
 const HOSTEL_BLURB = 'Sleep, cook and gist with your roommates. Water and light are not guaranteed.';
 const FAC_BLURB = 'Lectures run 08:00–16:00. Every 5th day is test day: write it here between 09:00 and 15:00.';
 
 export const LOCATIONS = [
-  { id: 'gate', name: 'Main Gate', actions: 'gate', x: 0, z: 95, w: 18, d: 3, h: 7, door: [0, -1], kind: 'gate', roof: 0x15803d,
+  { id: 'gate', ...at('gate'), name: 'Main Gate', actions: 'gate', h: 7, kind: 'gate', roof: 0x15803d,
     blurb: 'Main gate of the permanent site on Airport Road. It was renamed Yakubu Gowon University in 2024, but everyone still says UniAbuja. POS stands by day, suya mallams at night.' },
-  { id: 'keke', name: 'Keke Park', actions: 'keke', x: 18, z: 85, w: 10, d: 8, h: 4, door: [-1, 0], kind: 'shed', roof: 0x222222,
+  { id: 'keke', ...at('keke'), name: 'Keke Park', actions: 'keke', h: 4, kind: 'shed', roof: 0x222222,
     blurb: 'Grab a keke to Gwagwalada for the market, the mini campus, or a night out in town.' },
-  { id: 'health', name: 'Health Centre', actions: 'health', x: 90, z: -80, w: 14, d: 10, h: 6, door: [0, 1], color: '#f4f8fb', roof: 0xc62828,
-    blurb: 'Feeling run down? The nurses will patch you up.' },
-  { id: 'cafeteria', name: 'Cafeteria', actions: 'cafeteria', x: 65, z: 55, w: 18, d: 12, h: 6, door: [0, -1], color: '#fff3d6', roof: 0xe07a1f,
+  { id: 'health', ...at('health'), name: 'University Medical Centre', actions: 'health', h: 6, color: '#f4f8fb', roof: 0xc62828,
+    blurb: 'The main campus medical centre. Feeling run down? The nurses will patch you up.' },
+  { id: 'cafeteria', ...at('cafeteria'), name: 'Cafeteria', actions: 'cafeteria', h: 6, color: '#fff3d6', roof: 0xe07a1f,
     blurb: 'Jollof, amala, rice and beans, puff-puff and plenty gist. Open 07:00–21:00.' },
-  { id: 'sug', name: 'SUG Building', actions: 'sug', x: 28, z: 55, w: 18, d: 12, h: 8, door: [0, -1], color: '#e3f0fb', roof: 0x2e7d32,
+  { id: 'sug', ...at('sug'), name: 'SUG Building', actions: 'sug', h: 8, color: '#e3f0fb', roof: 0x2e7d32,
     blurb: 'Students\' Union Government. Meetings, games and side hustles.' },
-  { id: 'education', name: 'Faculty of Education', actions: 'faculty', x: 47, z: -80, w: 20, d: 14, h: 9, door: [0, 1], color: '#fef9e7', roof: 0x00838f, blurb: FAC_BLURB },
-  { id: 'envsci', name: 'Faculty of Environmental Sciences', actions: 'faculty', x: 65, z: 15, w: 20, d: 14, h: 9, door: [0, 1], color: '#f1f8e9', roof: 0x558b2f, blurb: FAC_BLURB },
-  { id: 'senate', name: 'Senate Building', actions: 'senate', x: -28, z: 15, w: 22, d: 14, h: 14, door: [0, 1], color: '#efe4cf', roof: 0x7a5a45, kind: 'senate',
+  { id: 'education', ...at('education'), name: 'Faculty of Education', actions: 'faculty', h: 9, color: '#fef9e7', roof: 0x00838f, blurb: FAC_BLURB },
+  { id: 'envsci', ...at('envsci'), name: 'Faculty of Environmental Sciences', actions: 'faculty', h: 9, color: '#f1f8e9', roof: 0x558b2f, blurb: FAC_BLURB },
+  { id: 'senate', ...at('senate'), name: 'Senate Building', actions: 'senate', h: 14, color: '#efe4cf', roof: 0x7a5a45, kind: 'senate',
     blurb: 'University administration. Check your results, register courses or find a work-study job.' },
-  { id: 'library', name: 'University Library', actions: 'library', x: 28, z: 15, w: 22, d: 14, h: 12, door: [0, 1], color: '#e7ddd5', roof: 0x5d4037,
+  { id: 'library', ...at('library'), name: 'University Library', actions: 'library', h: 12, color: '#e7ddd5', roof: 0x5d4037,
     blurb: 'The main library on the permanent site. Quiet (mostly). Study here to prepare for tests. Open 08:00–22:00.' },
-  { id: 'science', name: 'Faculty of Science', actions: 'faculty', x: 28, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#fff3e0', roof: 0x1565c0, blurb: FAC_BLURB },
-  { id: 'engineering', name: 'Faculty of Engineering', actions: 'faculty', x: 65, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#eceff1', roof: 0x37474f, blurb: FAC_BLURB },
-  { id: 'mgmt', name: 'Faculty of Management Sciences', actions: 'faculty', x: -65, z: 15, w: 20, d: 14, h: 10, door: [0, 1], color: '#e8eaf6', roof: 0x283593, blurb: FAC_BLURB },
-  { id: 'law', name: 'Faculty of Law', actions: 'faculty', x: -65, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#fdecea', roof: 0x8e0000, blurb: FAC_BLURB },
-  { id: 'socsci', name: 'Faculty of Social Sciences', actions: 'faculty', x: -28, z: -30, w: 20, d: 14, h: 10, door: [0, 1], color: '#eef6ee', roof: 0x6a1b9a, blurb: FAC_BLURB },
-  { id: 'arts', name: 'Faculty of Arts', actions: 'faculty', x: 20, z: -80, w: 20, d: 14, h: 10, door: [0, 1], color: '#fce4ec', roof: 0xad1457, blurb: FAC_BLURB },
-  { id: 'hostel-og', name: 'Old Girls Hostel', actions: 'hostel', x: -22, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#f8e1e7', roof: 0x6d4c41, blurb: HOSTEL_BLURB },
-  { id: 'hostel-ng', name: 'New Girls Hostel', actions: 'hostel', x: -80, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#fbe9f0', roof: 0x8d6e63, blurb: HOSTEL_BLURB },
-  { id: 'hostel-ob', name: 'Old Boys Hostel', actions: 'hostel', x: -62, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#f0e0c0', roof: 0x4e342e, blurb: HOSTEL_BLURB },
-  { id: 'hostel-int', name: 'International Hostel', actions: 'hostel', x: -44, z: -80, w: 16, d: 14, h: 12, door: [0, 1], color: '#e3f2fd', roof: 0x1e3a8a, blurb: HOSTEL_BLURB },
-  { id: 'hostel-pg', name: 'Postgraduate Hostel', actions: 'hostel', x: -90, z: 58, w: 16, d: 14, h: 12, door: [0, -1], color: '#ede7f6', roof: 0x4a148c, blurb: HOSTEL_BLURB },
-  { id: 'market', name: 'Adelabu Market', actions: 'market', x: -93, z: 15, w: 20, d: 28, h: 4, door: [0, 1], kind: 'market', roof: 0x9ca3af,
-    blurb: 'The campus market by Mohammed Maccido Road. Foodstuff, provisions, toiletries, data, ankara and plenty haggling. Open 06:40–23:30.' },
-  { id: 'mosque', name: 'Central Mosque', actions: 'mosque', x: -98, z: -80, w: 14, d: 14, h: 6, door: [0, 1], kind: 'mosque', color: '#f8fafc', roof: 0x15803d,
+  { id: 'science', ...at('science'), name: 'Faculty of Science', actions: 'faculty', h: 10, color: '#fff3e0', roof: 0x1565c0, blurb: FAC_BLURB },
+  { id: 'engineering', ...at('engineering'), name: 'Faculty of Engineering', actions: 'faculty', h: 10, color: '#eceff1', roof: 0x37474f, blurb: FAC_BLURB },
+  { id: 'mgmt', ...at('mgmt'), name: 'Faculty of Management Sciences', actions: 'faculty', h: 10, color: '#e8eaf6', roof: 0x283593, blurb: FAC_BLURB },
+  { id: 'law', ...at('law'), name: 'Faculty of Law', actions: 'faculty', h: 10, color: '#fdecea', roof: 0x8e0000, blurb: FAC_BLURB },
+  { id: 'socsci', ...at('socsci'), name: 'Faculty of Social Sciences', actions: 'faculty', h: 10, color: '#eef6ee', roof: 0x6a1b9a, blurb: FAC_BLURB },
+  { id: 'arts', ...at('arts'), name: 'Faculty of Arts', actions: 'faculty', h: 10, color: '#fce4ec', roof: 0xad1457, blurb: FAC_BLURB },
+  { id: 'hostel-og', ...at('hostel-og'), name: 'Old Girls Hostel', actions: 'hostel', h: 12, color: '#f8e1e7', roof: 0x6d4c41, blurb: HOSTEL_BLURB },
+  { id: 'hostel-ng', ...at('hostel-ng'), name: 'New Girls Hostel', actions: 'hostel', h: 12, color: '#fbe9f0', roof: 0x8d6e63, blurb: HOSTEL_BLURB },
+  { id: 'hostel-ob', ...at('hostel-ob'), name: 'Old Boys Hostel', actions: 'hostel', h: 12, color: '#f0e0c0', roof: 0x4e342e, blurb: HOSTEL_BLURB },
+  { id: 'hostel-int', ...at('hostel-int'), name: 'International Hostel', actions: 'hostel', h: 12, color: '#e3f2fd', roof: 0x1e3a8a, blurb: HOSTEL_BLURB },
+  { id: 'hostel-pg', ...at('hostel-pg'), name: 'Postgraduate Hostel', actions: 'hostel', h: 12, color: '#ede7f6', roof: 0x4a148c, blurb: HOSTEL_BLURB },
+  { id: 'market', ...at('market'), name: 'Adelabu Market', actions: 'market', h: 4, kind: 'market', roof: 0x9ca3af,
+    blurb: 'The campus market plaza in the heart of campus. Foodstuff, provisions, toiletries, data, ankara and plenty haggling. Open 06:40–23:30.' },
+  { id: 'mosque', ...at('mosque'), name: 'Central Mosque', actions: 'mosque', h: 6, kind: 'mosque', color: '#f8fafc', roof: 0x15803d,
     blurb: 'The campus Central Mosque. Daily prayers, Jumu\'ah on Fridays and a Qur\'an study circle in the evenings.' },
-  { id: 'sports', name: 'Sports Complex', actions: 'sports', x: -46, z: 66, w: 40, d: 26, h: 3, door: [0, -1], kind: 'field', roof: 0x2e7d32,
+  { id: 'sports', ...at('sports'), name: 'Sports Complex', actions: 'sports', h: 3, kind: 'field', roof: 0x2e7d32,
     blurb: 'Football, jogging and inter-faculty matches.' },
+  { id: 'agric', ...at('agric'), name: 'Faculty of Agriculture', actions: 'faculty', h: 9, color: '#f1f8e0', roof: 0x689f38, blurb: FAC_BLURB },
+  { id: 'vet', ...at('vet'), name: 'Faculty of Veterinary Medicine', actions: 'faculty', h: 9, color: '#eef7f6', roof: 0x00796b, blurb: FAC_BLURB },
+  { id: 'healthsci', ...at('healthsci'), name: 'Faculty of Health Sciences', actions: 'faculty', h: 10, color: '#f3f7fb', roof: 0x0277bd, blurb: FAC_BLURB },
+  { id: 'ict', ...at('ict'), name: 'ICT Centre', actions: 'ict', h: 9, color: '#e8f1fb', roof: 0x0d47a1,
+    blurb: 'The university ICT Centre: CBT exams, the portal help desk and free campus Wi-Fi when the network behaves.' },
+  { id: 'tetfund', ...at('tetfund'), name: 'TETFund Lecture Halls', actions: 'halls', h: 9, color: '#f6f1e7', roof: 0x8d6e63,
+    blurb: 'Big lecture theatres built with TETFund money. GST lectures, tutorials, and quiet reading when no class is on.' },
+  { id: 'press', ...at('press'), name: 'University Press', actions: 'press', h: 7, color: '#fdf6ec', roof: 0x6d4c41,
+    blurb: 'Textbooks, past questions, binding and printing. They sometimes need extra hands in the print room.' },
+  { id: 'clinic', ...at('clinic'), name: 'Clinic', actions: 'health', h: 5, color: '#f4f8fb', roof: 0xc62828,
+    blurb: 'A small clinic near the Central Mosque and the hostels. Quick check-ups and drugs.' },
+  { id: 'cue', ...at('cue'), name: 'Cue & Play Spot', actions: 'snooker', h: 4, color: '#fff3e0', roof: 0x2e7d32,
+    blurb: 'Snooker tables, cold drinks and football on the big screen. Loud on match nights.' },
+  { id: 'minimart', ...at('minimart'), name: 'Freshfoods247 & Mini Mart', actions: 'minimart', h: 4, color: '#fffbea', roof: 0xf59e0b,
+    blurb: 'Snacks, groceries and toiletries near the hostels. Open late.' },
+  { id: 'cyber', ...at('cyber'), name: 'PEACE ICT Centre', actions: 'cyber', h: 4, color: '#eef2ff', roof: 0x3949ab,
+    blurb: 'A private business centre: browsing, typing, printing and computer classes.' },
+  { id: 'adem', ...at('adem'), name: 'Adem Baba Hostel', actions: 'privatehostel', h: 10, color: '#fdf2e9', roof: 0x795548,
+    blurb: 'A private hostel by the campus edge. Pricier than the school hostels, with more light and less wahala.' },
+
 ];
 
 function rng(seed) {
@@ -300,8 +387,23 @@ function addShed(scene, L, out) {
   }
 }
 
+// Builds a structure whose builder assumes its door faces `design`, then turns it to face L.door and
+// moves it to L. The builder gets a local copy of L at the origin.
+function placed(scene, L, out, build, design = [0, 1]) {
+  const q = (((Math.round((Math.atan2(L.door[0], L.door[1]) - Math.atan2(design[0], design[1])) / (Math.PI / 2))) % 4) + 4) % 4, swap = q % 2 === 1;
+  const local = { ...L, x: 0, z: 0, w: swap ? L.d : L.w, d: swap ? L.w : L.d, door: design };
+  const g = new THREE.Group(), o = { boxes: [], circles: [] };
+  const r = build(g, local, o);
+  g.position.set(L.x, 0, L.z); g.rotation.y = (q * Math.PI) / 2; scene.add(g);
+  const c = Math.round(Math.cos(g.rotation.y)), s = Math.round(Math.sin(g.rotation.y));
+  const tp = (x, z) => [L.x + x * c + z * s, L.z - x * s + z * c];
+  for (const b of o.boxes) { const [x1, z1] = tp(b.minX, b.minZ), [x2, z2] = tp(b.maxX, b.maxZ); out.boxes.push({ minX: Math.min(x1, x2), maxX: Math.max(x1, x2), minZ: Math.min(z1, z2), maxZ: Math.max(z1, z2) }); }
+  for (const p of o.circles) { const [x, z] = tp(p.x, p.z); out.circles.push({ x, z, r: p.r }); }
+  return r;
+}
+
 export function buildWorld(scene) {
-  const out = { boxes: [], circles: [], buildings: [], locations: LOCATIONS, rings: [], labels: [], lampMat: null, paths: [], roads: { z: ROADS_Z, half: CROSS_HALF } };
+  const out = { boxes: [], circles: [], buildings: [], locations: LOCATIONS, rings: [], labels: [], lampMat: null, paths: [], roads: ROADS, fence: FENCE };
   const noTree = [];
   const pad = (b, p) => ({ minX: b.minX - p, maxX: b.maxX + p, minZ: b.minZ - p, maxZ: b.maxZ + p });
 
@@ -340,13 +442,6 @@ export function buildWorld(scene) {
   });
   const earthM = new THREE.MeshStandardMaterial({ map: earth, roughness: 1 });
   const worldUV = (geo, k) => { const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * k, p.getZ(i) * k); return geo; };
-  const addVerge = (cx, cz, len, alongX, width) => {
-    const geo = new THREE.PlaneGeometry(alongX ? len : width + 3.2, alongX ? width + 3.2 : len);
-    geo.rotateX(-Math.PI / 2);
-    geo.translate(cx, 0, cz);
-    scene.add(mesh(worldUV(geo, 0.25), earthM, 0, 0.014, 0, { cast: false }));
-  };
-
   const roadCanvas = (g) => {
     g.fillStyle = '#3d4046'; g.fillRect(0, 0, 64, 128);
     const r = rng(5);
@@ -355,23 +450,33 @@ export function buildWorld(scene) {
     g.fillStyle = '#f2c14e'; g.fillRect(30, 8, 4, 52);
     g.fillStyle = '#e5e7eb'; g.fillRect(3, 0, 2, 128); g.fillRect(59, 0, 2, 128);
   };
-  const addRoad = (cx, cz, len, alongX, y, width = 8) => {
-    const geo = new THREE.PlaneGeometry(width, len);
-    geo.rotateX(-Math.PI / 2);
-    if (alongX) geo.rotateY(Math.PI / 2);
-    const t = canvasTex(64, 128, roadCanvas);
-    t.repeat.set(1, len / 8);
-    scene.add(mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }), cx, y, cz, { cast: false }));
+  // Roads: one strip per straight piece, a round patch at each bend and junction, red earth underneath.
+  const addSeg = ([ax, az], [bx, bz], y, width = ROAD_HALF * 2, mat = null) => {
+    const len = Math.hypot(bx - ax, bz - az), geo = new THREE.PlaneGeometry(width, len);
+    geo.rotateX(-Math.PI / 2); geo.rotateY(Math.atan2(bx - ax, bz - az)); geo.translate((ax + bx) / 2, 0, (az + bz) / 2);
+    let m = mat;
+    if (!m) { const tex = canvasTex(64, 128, roadCanvas); tex.repeat.set(1, len / 8); m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }); }
+    // Earth uses world-space texture coordinates, so overlapping strips at bends match exactly.
+    scene.add(mesh(mat ? worldUV(geo, 0.25) : geo, m, 0, y, 0, { cast: false }));
   };
-  addRoad(0, 1.5, 203, false, 0.02);
-  for (const rz of ROADS_Z) addRoad(0, rz, CROSS_HALF * 2, true, 0.03);
-  addRoad(0, 103, 260, true, 0.03);
-  addVerge(0, 1.5, 203, false, 8);
-  for (const rz of ROADS_Z) addVerge(0, rz, CROSS_HALF * 2, true, 8);
-  addVerge(0, 103, 260, true, 8);
+  const asphaltM = new THREE.MeshStandardMaterial({ roughness: 0.95, map: canvasTex(64, 64, (g) => {
+    g.fillStyle = '#3d4046'; g.fillRect(0, 0, 64, 64);
+    const r = rng(5); for (let i = 0; i < 250; i++) { g.fillStyle = r() > 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.07)'; g.fillRect(r() * 64, r() * 64, 1, 1); }
+  }) });
+  const joint = (x, z, r, m, y) => { const geo = new THREE.CircleGeometry(r, 28); geo.rotateX(-Math.PI / 2); geo.translate(x, 0, z); scene.add(mesh(worldUV(geo, m === earthM ? 0.25 : 0.125), m, 0, y, 0, { cast: false })); };
+  Object.values(ROADS).forEach((pts, ri) => {
+    pts.slice(1).forEach((b, i) => { addSeg(pts[i], b, 0.01, ROAD_HALF * 2 + 3.2, earthM); addSeg(pts[i], b, 0.05 + ri * 0.008); });
+    // A plain asphalt patch at every bend, junction and road end hides where the strips overlap.
+    pts.forEach(([x, z]) => { joint(x, z, ROAD_HALF + 1.6, earthM, 0.01); joint(x, z, ROAD_HALF + 0.05, asphaltM, 0.14); });
+  });
+  addSeg([-260, AIRPORT_Z], [260, AIRPORT_Z], 0.01, 11.2, earthM);
+  addSeg([-260, AIRPORT_Z], [260, AIRPORT_Z], 0.05);
   const airport = makeLabel('Airport Road', { size: 44, scale: 1.4 });
-  airport.position.set(30, 3, 103);
+  airport.position.set(SPOTS.gate.x + 30, 3, AIRPORT_Z);
   scene.add(airport);
+  const maccido = makeLabel('Mohammed Maccido Road', { size: 40, scale: 1.3 });
+  maccido.position.set(18.1, 3, 50);
+  scene.add(maccido);
 
   // Interlocking paving stones on the walkways.
   const paving = canvasTex(128, 128, (g) => {
@@ -385,34 +490,32 @@ export function buildWorld(scene) {
     }
   });
   const pathM = new THREE.MeshStandardMaterial({ map: paving, roughness: 0.95 });
-  const pathRects = [];
+  const pathSegs = []; // walkways as [a, b] segments, 3 m wide
+  const addWalk = (ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az); if (len < 0.2) return;
+    const geo = new THREE.PlaneGeometry(3, len + 1.5); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.atan2(bx - ax, bz - az)); geo.translate((ax + bx) / 2, 0, (az + bz) / 2);
+    scene.add(mesh(worldUV(geo, 0.4), pathM, 0, 0.035, 0, { cast: false }));
+    pathSegs.push([[ax, az], [bx, bz]]); out.paths.push({ a: { x: ax, z: az }, b: { x: bx, z: bz }, w: 3 });
+  };
   for (const L of LOCATIONS) {
     const [dx, dz] = L.door;
     L.doorPoint = { x: L.x + dx * (L.w / 2 + 2.5), z: L.z + dz * (L.d / 2 + 2.5) };
-    const dp = L.doorPoint;
-    if (Math.abs(dp.x) < 4.5 || dx !== 0) L.roadPoint = { x: 0, z: dp.z };
-    else L.roadPoint = { x: dp.x, z: ROADS_Z.reduce((a, b) => (Math.abs(b - dp.z) < Math.abs(a - dp.z) ? b : a)) };
+    const dp = L.doorPoint, rp = nearestRoad(dp.x, dp.z);
+    // Stop the walkway at the road's edge.
+    const k = rp.dist > ROAD_HALF ? (rp.dist - ROAD_HALF + 0.5) / rp.dist : 0;
+    L.roadPoint = { x: rp.x, z: rp.z };
     if (L.kind !== 'gate') {
-      const faceX = L.x + dx * (L.w / 2), faceZ = L.z + dz * (L.d / 2);
-      let rect;
-      if (dz) rect = { minX: dp.x - 1.5, maxX: dp.x + 1.5, minZ: Math.min(faceZ, L.roadPoint.z), maxZ: Math.max(faceZ, L.roadPoint.z) };
-      else rect = { minX: Math.min(faceX, 0), maxX: Math.max(faceX, 0), minZ: dp.z - 1.5, maxZ: dp.z + 1.5 };
-      const geo = new THREE.PlaneGeometry(rect.maxX - rect.minX, rect.maxZ - rect.minZ);
-      geo.rotateX(-Math.PI / 2);
-      geo.translate((rect.minX + rect.maxX) / 2, 0, (rect.minZ + rect.maxZ) / 2);
-      scene.add(mesh(worldUV(geo, 0.4), pathM, 0, 0.016, 0, { cast: false }));
-      noTree.push(pad(rect, 1.5));
-      pathRects.push(pad(rect, 0.8));
-      out.paths.push(rect);
+      addWalk(L.x + dx * (L.w / 2), L.z + dz * (L.d / 2), dp.x, dp.z);
+      if (k > 0) addWalk(dp.x, dp.z, dp.x + (rp.x - dp.x) * k, dp.z + (rp.z - dp.z) * k);
     }
 
     let top;
     const building = new THREE.Group(); building.userData.location = L;
-    if (L.kind === 'gate') { addGate(scene, L, out); top = L.h + 2; }
-    else if (L.kind === 'mosque') { addMosque(scene, L, out); top = L.h + 9; }
-    else if (L.kind === 'market') { addMarket(scene, L, out); top = L.h + 3; }
-    else if (L.kind === 'field') { addField(scene, L, out); top = 5; }
-    else if (L.kind === 'shed') { addShed(scene, L, out); top = L.h + 0.5; }
+    if (L.kind === 'gate') { placed(scene, L, out, addGate, [0, -1]); top = L.h + 2; }
+    else if (L.kind === 'mosque') { placed(scene, L, out, addMosque); top = L.h + 9; }
+    else if (L.kind === 'market') { placed(scene, L, out, addMarket); top = L.h + 3; }
+    else if (L.kind === 'field') { placed(scene, L, out, addField); top = 5; }
+    else if (L.kind === 'shed') { placed(scene, L, out, addShed, [-1, 0]); top = L.h + 0.5; }
     else { top = buildDesign(building, L, out) ?? addBuilding(building, L, out); scene.add(building); out.buildings.push(building); }
     noTree.push(pad({ minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 }, 4));
 
@@ -432,29 +535,30 @@ export function buildWorld(scene) {
   }
 
   const wallM = std(0xe8dcc0);
+  const F = FENCE, gx = SPOTS.gate.x;
   const walls = [
-    { minX: -110, maxX: -9, minZ: 94.5, maxZ: 95.5 }, { minX: 9, maxX: 110, minZ: 94.5, maxZ: 95.5 },
-    { minX: -110.5, maxX: -109.5, minZ: -110, maxZ: 95 }, { minX: 109.5, maxX: 110.5, minZ: -110, maxZ: 95 },
-    { minX: -110, maxX: 110, minZ: -110.5, maxZ: -109.5 },
+    { minX: F.minX, maxX: gx - 9, minZ: F.maxZ - 0.5, maxZ: F.maxZ + 0.5 }, { minX: gx + 9, maxX: F.maxX, minZ: F.maxZ - 0.5, maxZ: F.maxZ + 0.5 },
+    { minX: F.minX - 0.5, maxX: F.minX + 0.5, minZ: F.minZ, maxZ: F.maxZ }, { minX: F.maxX - 0.5, maxX: F.maxX + 0.5, minZ: F.minZ, maxZ: F.maxZ },
+    { minX: F.minX, maxX: F.maxX, minZ: F.minZ - 0.5, maxZ: F.minZ + 0.5 },
   ];
   for (const b of walls) {
     scene.add(mesh(new THREE.BoxGeometry(b.maxX - b.minX, 2.4, b.maxZ - b.minZ), wallM, (b.minX + b.maxX) / 2, 1.2, (b.minZ + b.maxZ) / 2));
     out.boxes.push(b);
   }
 
-  const flagTex = canvasTex(96, 48, (g) => {
-    g.fillStyle = '#008751'; g.fillRect(0, 0, 96, 48);
-    g.fillStyle = '#fff'; g.fillRect(32, 0, 32, 48);
-  }, false);
-  scene.add(mesh(new THREE.CylinderGeometry(0.1, 0.12, 9, 8), std(0xcbd5e1), -12, 4.5, 27));
-  const flag = mesh(new THREE.PlaneGeometry(2.6, 1.3), new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide }), -10.65, 8.2, 27);
-  scene.add(flag);
-  out.circles.push({ x: -12, z: 27, r: 0.3 });
-  noTree.push({ minX: -15, maxX: -9, minZ: 24, maxZ: 30 });
-
+  const inRect = (x, z, b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ;
+  const pathDist = (x, z) => pathSegs.reduce((m, s) => { const q = closestOnSeg(x, z, s); return Math.min(m, Math.hypot(q.x - x, q.z - z)); }, Infinity);
+  const inFence = (x, z, m) => x > F.minX + m && x < F.maxX - m && z > F.minZ + m && z < F.maxZ - m;
+  // Street lights along every road, alternating sides, kept off junctions, walkways and buildings.
   const lampPos = [];
-  for (let z = -95; z <= 90; z += 18) if (!ROADS_Z.some((rz) => Math.abs(z - rz) < 6)) lampPos.push([5.5, z], [-5.5, z]);
-  for (const rz of ROADS_Z) for (let x = -85; x <= 85; x += 18) if (Math.abs(x) > 8) lampPos.push([x, rz - 5.5]);
+  for (const [a, b] of ROAD_SEGS) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), nx = -dz / len, nz = dx / len;
+    for (let s = 7, i = 0; s < len - 5; s += 18, i++) {
+      const side = i % 2 ? 1 : -1, x = a[0] + (dx * s) / len + nx * 5.5 * side, z = a[1] + (dz * s) / len + nz * 5.5 * side;
+      if (nearestRoad(x, z).dist < 5.2 || !inFence(x, z, 1.5) || pathDist(x, z) < 2.5 || noTree.some((r) => inRect(x, z, r)) || lampPos.some(([px, pz]) => Math.hypot(px - x, pz - z) < 8)) continue;
+      lampPos.push([x, z]);
+    }
+  }
   const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 4.6, 6);
   poleGeo.translate(0, 2.3, 0);
   const bulbGeo = new THREE.SphereGeometry(0.32, 10, 8);
@@ -472,21 +576,25 @@ export function buildWorld(scene) {
   poles.castShadow = true;
   scene.add(poles, bulbs);
 
-  const inRect = (x, z, b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ;
   const treeOk = (x, z) => {
-    if (Math.abs(x) < 7 && z > -104) return false;
-    if (ROADS_Z.some((rz) => Math.abs(z - rz) < 7 && Math.abs(x) < CROSS_HALF + 4)) return false;
-    if (z > 91 || z < -106 || Math.abs(x) > 106) return false;
-    if (Math.abs(x) < 10 && z > 76) return false;
+    if (!inFence(x, z, 4) || roadDist(x, z) < 7 || pathDist(x, z) < 3) return false;
+    if (Math.abs(x - gx) < 12 && z > F.maxZ - 18) return false;
+    if (lampPos.some(([px, pz]) => Math.hypot(px - x, pz - z) < 1.5)) return false;
     return !noTree.some((b) => inRect(x, z, b));
   };
-  // Palm trees line the main avenue.
+  // Palm trees line the gate avenue (Mohammed Maccido Road).
   const palms = [];
-  for (let z = -100; z <= 88; z += 10) for (const x of [-9.5, 9.5]) if (treeOk(x, z)) palms.push([x, z]);
+  ROADS.gate.slice(1).forEach((b, i) => {
+    const a = ROADS.gate[i], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), nx = -dz / len, nz = dx / len;
+    for (let s = 4; s < len; s += 10) for (const side of [-1, 1]) {
+      const x = a[0] + (dx * s) / len + nx * 9.5 * side, z = a[1] + (dz * s) / len + nz * 9.5 * side;
+      if (inFence(x, z, 3) && nearestRoad(x, z).dist > 8 && pathDist(x, z) > 2.5 && !noTree.some((r) => inRect(x, z, r)) && !palms.some(([px, pz]) => Math.hypot(px - x, pz - z) < 6)) palms.push([x, z]);
+    }
+  });
   const trees = [];
   const r = rng(7);
-  for (let tries = 0; tries < 2000 && trees.length < 260; tries++) {
-    const x = -106 + r() * 212, z = -106 + r() * 197;
+  for (let tries = 0; tries < 3600 && trees.length < 380; tries++) {
+    const x = F.minX + 4 + r() * (F.maxX - F.minX - 8), z = F.minZ + 4 + r() * (F.maxZ - F.minZ - 8);
     if (treeOk(x, z) && !trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 4)) trees.push([x, z]);
   }
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.32, 2.4, 6);
@@ -534,8 +642,8 @@ export function buildWorld(scene) {
 
   // Bougainvillea and hedges around the buildings (kept clear of doors and walkways).
   const bushes = [];
-  const bushOk = (x, z) => !pathRects.some((b) => inRect(x, z, b)) && !LOCATIONS.some((L) => Math.hypot(x - L.doorPoint.x, z - L.doorPoint.z) < 3.2 || inRect(x, z, pad({ minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 }, 0.6)))
-    && !(Math.abs(x) < 5.5) && !ROADS_Z.some((rz) => Math.abs(z - rz) < 5.5) && Math.abs(z - 103) > 5.5;
+  const bushOk = (x, z) => pathDist(x, z) > 2.3 && !LOCATIONS.some((L) => Math.hypot(x - L.doorPoint.x, z - L.doorPoint.z) < 3.2 || inRect(x, z, pad({ minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 }, 0.6)))
+    && roadDist(x, z) > 5.5 && inFence(x, z, 1.5);
   for (const L of LOCATIONS) {
     if (L.kind === 'field' || L.kind === 'gate') continue;
     const n = Math.round((L.w + L.d) / 3.5);

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 
 export const mapColor = (L) => (L.kind === 'gate' ? '#f8fafc' : `#${new THREE.Color(L.roof).getHexString()}`);
 const shadeHex = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return `#${c.getHexString()}`; };
+// The whole campus fits in a square this wide, centred here.
+export const MAP_SPAN = 264, MAP_CENTRE = { x: 0, z: -5 };
 export const MAP_FONT = "'Bricolage Grotesque Variable', system-ui, sans-serif";
 
 const cache = new Map();
@@ -27,20 +29,18 @@ function base(W, H, X, Z, world, labels) {
     g.fillStyle = `rgb(${col.map(Math.round).join(',')})`; g.fillRect(px, py, step, step);
   }
   // Campus wall.
+  const F = world.fence, gx = world.locations.find((l) => l.id === 'gate')?.x ?? 0;
   g.fillStyle = '#efe4c8';
-  rect(-110.5, 94.5, -9, 95.5); rect(9, 94.5, 110.5, 95.5); rect(-110.5, -110.5, -109.5, 95.5); rect(109.5, -110.5, 110.5, 95.5); rect(-110.5, -110.5, 110.5, -109.5);
-  // Roads with red-earth verges.
-  const { z: RZ, half } = world.roads;
-  const roads = [[-4, -100, 4, 103], ...RZ.map((rz) => [-half, rz - 4, half, rz + 4]), [-130, 99, 130, 107]];
-  g.fillStyle = '#b8683f'; for (const [a, b, c2, d] of roads) { const v = (a === -4 && c2 === 4) ? [a - 1.6, b, c2 + 1.6, d] : [a, b - 1.6, c2, d + 1.6]; rect(...v); }
-  g.fillStyle = '#3d4046'; for (const r of roads) rect(...r);
-  if (sx > 1.2) {
-    g.strokeStyle = '#f2c14e'; g.lineWidth = Math.max(1, sx * 0.4); g.setLineDash([sx * 4, sx * 4]);
-    g.beginPath(); g.moveTo(X(0), Z(-100)); g.lineTo(X(0), Z(99)); for (const rz of RZ) { g.moveTo(X(-half), Z(rz)); g.lineTo(X(-4), Z(rz)); g.moveTo(X(4), Z(rz)); g.lineTo(X(half), Z(rz)); } g.moveTo(X(-130), Z(103)); g.lineTo(X(130), Z(103)); g.stroke();
-    g.setLineDash([]);
-  }
+  rect(F.minX - 0.5, F.maxZ - 0.5, gx - 9, F.maxZ + 0.5); rect(gx + 9, F.maxZ - 0.5, F.maxX + 0.5, F.maxZ + 0.5);
+  rect(F.minX - 0.5, F.minZ - 0.5, F.minX + 0.5, F.maxZ + 0.5); rect(F.maxX - 0.5, F.minZ - 0.5, F.maxX + 0.5, F.maxZ + 0.5); rect(F.minX - 0.5, F.minZ - 0.5, F.maxX + 0.5, F.minZ + 0.5);
+  // Roads with red-earth verges: polylines with round joints.
+  const lines = [...Object.values(world.roads), [[-200, 104], [200, 104]]];
+  const stroke = (w, col) => { g.strokeStyle = col; g.lineWidth = w * sx; g.lineCap = 'round'; g.lineJoin = 'round'; for (const pts of lines) { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke(); } };
+  stroke(11.2, '#b8683f'); stroke(8, '#3d4046');
+  if (sx > 1.2) { g.setLineDash([sx * 4, sx * 4]); g.lineWidth = Math.max(1, sx * 0.4); g.strokeStyle = '#f2c14e'; for (const pts of lines) { g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke(); } g.setLineDash([]); }
   // Walkways.
-  g.fillStyle = '#d2c1ae'; for (const p of world.paths || []) rect(p.minX, p.minZ, p.maxX, p.maxZ);
+  g.strokeStyle = '#d2c1ae'; g.lineCap = 'butt';
+  for (const p of world.paths || []) { g.lineWidth = (p.w || 3) * sx; g.beginPath(); g.moveTo(X(p.a.x), Z(p.a.z)); g.lineTo(X(p.b.x), Z(p.b.z)); g.stroke(); }
   // Trees: a shadow on the ground and a raised crown.
   const lift = (h) => h * Math.max(0.5, sx * 0.55); // how far up a height of h metres is drawn
   for (const t of world.trees || []) {
@@ -134,6 +134,6 @@ export function paintMap(g, W, H, X, Z, world, { labels = false, highlight = nul
 }
 
 export function drawMinimap(mm, mctx, world, npcs, player) {
-  const W = mm.width, S = W / 226, O = 113;
-  paintMap(mctx, W, W, (x) => (x + O) * S, (z) => (z + O) * S, world, { npcs, player });
+  const W = mm.width, S = W / MAP_SPAN, O = MAP_SPAN / 2;
+  paintMap(mctx, W, W, (x) => (x - MAP_CENTRE.x + O) * S, (z) => (z - MAP_CENTRE.z + O) * S, world, { npcs, player });
 }

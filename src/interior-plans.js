@@ -25,7 +25,7 @@ export const FOOTPRINTS = {
   // Lodge compound, sports complex, gate and keke park.
   kerosene: [1.2, 0.6], drum: [0.7, 0.7], stall: [2.4, 1.4], kiosk: [2.4, 1.4], mstall: [2.2, 1.2], booth: [1.2, 1.2],
   keke: [1.4, 2.2], tree: [0.8, 0.8], goal: [2.6, 0.9], stands: [5.0, 1.8], ball: [0.3, 0.3, false], cone: [0.3, 0.3, false],
-  barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
+  snooker: [3.0, 1.6], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
 };
 // Footprints for the player's own room furniture from rooms.js, by furniture kind.
 const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6, false], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
@@ -606,6 +606,193 @@ PLANS.keke = {
     ],
     people: [[-5.0, -3.0, 0, 'stand', 'driver'], [-1.0, -3.2, 90, 'stand', 'driver'], [-7.0, 2.4, 180, 'stand', 'driver'], [6.5, 1.75, 0, 'stand', 'seller'],
       [6.0, -3.2, 0, 'sit', 'student'], [7.2, -3.2, 0, 'sit', 'student'], [1.5, 2.5, 270, 'walk', 'student']],
+  }],
+};
+
+// ---------- ICT Centre ----------
+PLANS.ict = {
+  name: 'ICT Centre', entrance: 5,
+  floors: [{
+    name: 'Ground floor',
+    rooms: [
+      { name: 'CBT hall', rect: [-9, -6, 2, 6], floor: 'tile' },
+      { name: 'Help desk', rect: [2, 0, 9, 6], floor: 'terrazzo' },
+      { name: 'Corridor', rect: [2, -2, 9, 0], floor: 'terrazzo', small: true },
+      { name: 'Server room', rect: [2, -6, 6, -2], floor: 'blue' },
+      { name: 'Toilet', rect: [6, -6, 9, -2], floor: 'blue' },
+    ],
+    walls: [[2, -6, 2, 6, [[3, 1.6], [-1, 1.4]]], [2, 0, 9, 0, [[4, 1.4]]], [2, -2, 9, -2, [[4, 1.2], [7.5, 1.2]]], [6, -6, 6, -2]],
+    items: [
+      ...[-7.8, -5.4, -3.0, -0.6].flatMap((x) => [4.4, 1.6, -1.2, -4.0].map((z) => ['pcdesk', x, z, 0, 'cbt'])),
+      ['counter', 5.5, 1.0, 0, 'desk'], ['filing', 3.0, 0.4], ['bench', 8.4, 4.0, 270, 'wifi'], ['copier', 8.4, 1.0, 270, 'print'], ['plant', 2.5, 5.6], ['notice', 5.5, 5.92, 180],
+      ['shelf2', 3.6, -5.5, 0], ['shelf2', 2.5, -3.6, 90], ['wc', 7.5, -5.27, 0, 'toilet'],
+    ],
+    stations: [
+      { id: 'cbt', label: 'CBT hall', pattern: 'CBT', at: [-4.2, 3.0] },
+      { id: 'desk', label: 'Help desk', pattern: 'help desk', at: [5.5, 2.4] },
+      { id: 'wifi', label: 'Wi-Fi corner', pattern: 'Wi-Fi', at: [7.2, 4.0] },
+      { id: 'print', label: 'Printer', pattern: 'Print', at: [7.2, 1.2] },
+      { id: 'toilet', label: 'Toilet', pattern: 'toilet', at: [7.5, -3.4] },
+    ],
+    people: [[5.5, 0.35, 0, 'stand', 'clerk'], [-5.4, 2.2, 180, 'sit', 'student'], [-0.6, 2.2, 180, 'sit', 'student'], [-3.0, -0.6, 180, 'sit', 'student'], [-7.8, -3.4, 180, 'sit', 'student'], [8.4, 4.6, 270, 'sit', 'student'], [3.6, 3.6, 90, 'walk', 'student']],
+  }],
+};
+
+// ---------- TETFund Lecture Halls ----------
+PLANS.halls = {
+  name: 'TETFund Lecture Halls', entrance: -2,
+  floors: [{
+    name: 'Ground floor',
+    rooms: [
+      { name: 'Lecture theatre', rect: [-9, -6, 4, 6], floor: 'wood' },
+      { name: 'Tutorial room', rect: [4, 0, 9, 6], floor: 'carpet' },
+      { name: 'Corridor', rect: [4, -2, 9, 0], floor: 'terrazzo', small: true },
+      { name: 'Toilets', rect: [4, -6, 9, -2], floor: 'blue' },
+    ],
+    walls: [[4, 0, 4, 6, [[1.0, 1.4]]], [4, -6, 4, 0, [[-1, 1.4]]], [4, 0, 9, 0], [4, -2, 9, -2, [[6.5, 1.2]]]],
+    items: [
+      ['board', -2.5, -5.92, 0, 'lecture'], ['screen', 1.6, -5.92, 0], ['lectern', -2.5, -4.6, 0, 'lecture'],
+      ...[-2.0, -0.2, 1.6, 3.4].flatMap((z) => [['deskrow', -6.4, z, 180, 'read'], ['deskrow', -1.2, z, 180, 'lecture']]),
+      ['conftable', 6.5, 3.0, 0, 'tutor'], ['board', 6.5, 5.92, 180], ['plant', 8.6, 0.45],
+      ['wc', 5.5, -5.27, 0, 'toilet'], ['wc', 6.8, -5.27, 0, 'toilet'], ['basins', 8.65, -3.6, 270],
+    ],
+    stations: [
+      { id: 'lecture', label: 'Lecture theatre', pattern: 'lecture|GST', at: [2.4, 0.0] },
+      { id: 'read', label: 'Empty rows', pattern: 'Read', at: [-3.8, 0.7] },
+      { id: 'tutor', label: 'Tutorial room', pattern: 'tutorial', at: [6.5, 1.0] },
+      { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [6.2, -3.2] },
+    ],
+    people: [[-2.5, -5.2, 0, 'stand', 'lecturer'], [-6.4, -1.5, 180, 'sit', 'student'], [-1.2, -1.5, 180, 'sit', 'student'], [-0.4, 0.3, 180, 'sit', 'student'], [-7.2, 2.1, 180, 'sit', 'student'], [-1.8, 3.9, 180, 'sit', 'student'], [6.5, 4.4, 180, 'stand', 'lecturer']],
+  }],
+};
+
+// ---------- University Press ----------
+PLANS.press = {
+  name: 'University Press', entrance: -3,
+  floors: [{
+    name: 'Ground floor',
+    rooms: [
+      { name: 'Bookshop', rect: [-9, 0, 3, 6], floor: 'wood' },
+      { name: 'Bindery', rect: [3, 0, 9, 6], floor: 'tile' },
+      corridor(),
+      { name: 'Print room', rect: [-9, -6, 3, -2], floor: 'cement' },
+      { name: 'Store', rect: [3, -6, 9, -2], floor: 'cement' },
+    ],
+    walls: [[3, 0, 3, 6, [[3, 1.4]]], [-9, 0, 9, 0, [[-6, 1.6], [6, 1.4]]], [-9, -2, 9, -2, [[-3, 1.6], [6, 1.2]]], [3, -6, 3, -2]],
+    items: [
+      ['shelf', -8.6, 3.0, 90, 'books'], ['shelf2', -6.0, 5.5, 180, 'books'], ['shelf2', -0.4, 5.5, 180, 'books'], ['counter', 1.6, 1.2, 0, 'books'], ['plant', -8.5, 0.5],
+      ['odesk', 6.0, 3.8, 180, 'bind'], ['prep', 8.3, 1.4, 270], ['shelf', 6.0, 5.7, 180],
+      ['copier', -7.6, -5.4, 0, 'printroom'], ['copier', -5.8, -5.4, 0, 'printroom'], ['prep', -1.5, -5.3, 0, 'printroom'], ['filing', 2.5, -5.6],
+      ['shelf2', 5.0, -5.5, 0], ['shelf2', 7.6, -5.5, 0],
+    ],
+    stations: [
+      { id: 'books', label: 'Bookshop', pattern: 'textbook|past questions', at: [-3.8, 3.0] },
+      { id: 'bind', label: 'Bindery', pattern: 'Bind|Print', at: [6.0, 2.0] },
+      { id: 'printroom', label: 'Print room', pattern: 'print room', at: [-4.5, -3.6] },
+    ],
+    people: [[1.6, 0.45, 0, 'stand', 'clerk'], [6.0, 4.75, 180, 'sit', 'clerk'], [-7.6, -4.6, 180, 'stand', 'clerk'], [-6.0, 4.4, 180, 'stand', 'student'], [-2.6, 2.4, 0, 'walk', 'student']],
+  }],
+};
+
+// ---------- Cue & Play snooker spot ----------
+PLANS.snooker = {
+  name: 'Cue & Play Spot', entrance: 0, outdoor: false,
+  floors: [{
+    name: 'Ground floor',
+    rooms: [
+      { name: 'Snooker room', rect: [-9, -6, 3, 6], floor: 'cement' },
+      { name: 'Bar', rect: [3, 0, 9, 6], floor: 'tile' },
+      { name: 'Screen corner', rect: [3, -6, 9, 0], floor: 'red' },
+    ],
+    walls: [[3, -6, 3, 6, [[3, 1.6], [-3, 1.6]]], [3, 0, 9, 0, [[6, 1.6]]]],
+    items: [
+      ['snooker', -5.5, 3.2, 0, 'pool'], ['snooker', -5.5, -1.0, 0, 'pool'], ['snooker', -1.0, -4.2, 0, 'pool'], ['bench', -8.6, 1.1, 90], ['plant', 2.5, 5.6],
+      ['counter', 6.0, 1.2, 0, 'bar'], ['drinks', 8.4, 5.5, 180, 'bar'], ['fridge', 4.0, 5.5, 180], ['plant', 8.6, 0.5],
+      ['tv', 6.0, -5.6, 0, 'screen'], ['seats', 6.0, -3.2, 180, 'screen'], ['seats', 6.0, -1.0, 180],
+    ],
+    stations: [
+      { id: 'pool', label: 'Snooker tables', pattern: 'snooker', at: [-2.4, 1.2] },
+      { id: 'bar', label: 'Bar', pattern: 'drink', at: [6.0, 2.6] },
+      { id: 'screen', label: 'Big screen', pattern: 'football', at: [8.2, -2.2] },
+    ],
+    people: [[-5.5, 4.4, 180, 'stand', 'student'], [-3.6, 3.2, 270, 'stand', 'student'], [-5.5, 0.2, 180, 'stand', 'student'], [6.0, 0.45, 0, 'stand', 'seller'], [5.2, -3.2, 180, 'sit', 'student'], [6.8, -3.2, 180, 'sit', 'student'], [6.0, -1.0, 180, 'sit', 'student']],
+  }],
+};
+
+// ---------- Freshfoods247 & Mini Mart ----------
+PLANS.minimart = {
+  name: 'Freshfoods247 & Mini Mart', entrance: 0,
+  floors: [{
+    name: 'Ground floor',
+    rooms: [
+      { name: 'Shop floor', rect: [-9, -2, 9, 6], floor: 'tile' },
+      { name: 'Store', rect: [-9, -6, 9, -2], floor: 'cement' },
+    ],
+    walls: [[-9, -2, 9, -2, [[6, 1.4]]]],
+    items: [
+      ['shelf2', -6.5, 3.6, 0, 'groceries'], ['shelf2', -6.5, 0.8, 0, 'groceries'], ['shelf2', -3.0, 3.6, 0, 'groceries'], ['shelf2', -3.0, 0.8, 0, 'groceries'],
+      ['drinks', 8.55, 4.5, 270, 'snacks'], ['fridge', 8.55, 2.8, 270, 'snacks'], ['counter', 5.0, 0.4, 0, 'snacks'], ['plant', 2.0, 5.6],
+      ['shelf2', -6.0, -5.5, 0], ['shelf2', -2.5, -5.5, 0], ['drum', 2.0, -5.5], ['shelf', 7.5, -5.7, 0],
+    ],
+    stations: [
+      { id: 'groceries', label: 'Grocery shelves', pattern: 'groceries|toiletries', at: [-4.75, 2.2] },
+      { id: 'snacks', label: 'Snacks & drinks', pattern: 'meat pie', at: [6.6, 3.6] },
+    ],
+    people: [[5.0, -0.25, 0, 'stand', 'seller'], [-4.75, 2.6, 90, 'stand', 'student'], [6.8, 4.6, 90, 'stand', 'student']],
+  }],
+};
+
+// ---------- PEACE ICT Centre (business centre) ----------
+PLANS.cyber = {
+  name: 'PEACE ICT Centre', entrance: 6,
+  floors: [{
+    name: 'Ground floor',
+    rooms: [
+      { name: 'Browsing room', rect: [-9, -6, 3, 6], floor: 'tile' },
+      { name: 'Front desk', rect: [3, 0, 9, 6], floor: 'terrazzo' },
+      { name: 'Class room', rect: [3, -6, 9, 0], floor: 'carpet' },
+    ],
+    walls: [[3, -6, 3, 6, [[3, 1.4], [-3, 1.4]]], [3, 0, 9, 0, [[6, 1.4]]]],
+    items: [
+      ...[-7.6, -5.2, -2.8, -0.4].flatMap((x) => [4.2, 1.4, -1.4, -4.2].map((z) => ['pcdesk', x, z, 0, 'browse'])),
+      ['odesk', 5.0, 3.6, 180, 'type'], ['copier', 8.5, 1.0, 270, 'type'], ['seats', 8.6, 3.8, 270],
+      ['pcdesk', 4.8, -3.6, 0, 'class'], ['pcdesk', 7.2, -3.6, 0, 'class'], ['board', 6.0, -5.92, 0, 'class'],
+    ],
+    stations: [
+      { id: 'browse', label: 'Browsing room', pattern: 'Browse', at: [-4.0, 2.8] },
+      { id: 'type', label: 'Front desk', pattern: 'Type|Print', at: [5.0, 2.0] },
+      { id: 'class', label: 'Computer class', pattern: 'computer class', at: [6.0, -1.6] },
+    ],
+    people: [[5.0, 4.55, 180, 'sit', 'clerk'], [-5.2, 2.0, 180, 'sit', 'student'], [-2.8, -0.8, 180, 'sit', 'student'], [-7.6, -3.6, 180, 'sit', 'student'], [6.0, -5.2, 0, 'stand', 'lecturer'], [4.8, -2.4, 180, 'sit', 'student']],
+  }],
+};
+
+// ---------- Adem Baba Hostel (private hostel) ----------
+PLANS.privatehostel = {
+  name: 'Adem Baba Hostel', entrance: -4.5,
+  floors: [{
+    name: 'Ground floor',
+    rooms: [
+      { name: 'Lobby', rect: [-9, 0, 3, 6], floor: 'tile' },
+      { name: 'Common room', rect: [3, 0, 9, 6], floor: 'wood' },
+      corridor(),
+      { name: 'Room A', rect: [-9, -6, -3, -2], floor: 'tile' },
+      { name: 'Room B', rect: [-3, -6, 3, -2], floor: 'tile' },
+      { name: 'Generator corner', rect: [3, -6, 9, -2], floor: 'cement' },
+    ],
+    walls: [[3, 0, 3, 6, [[3, 1.4]]], [-9, 0, 9, 0, [[-6.5, 1.4], [6, 1.4]]], [-9, -2, 9, -2, [[-6, 1.2], [0, 1.2], [6, 1.2]]], [-3, -6, -3, -2], [3, -6, 3, -2]],
+    items: [
+      ['counter', -7.0, 3.6, 90, 'caretaker'], ['seats', -1.0, 5.5, 180], ['plant', 2.5, 5.6], ['notice', -4.5, 0.08, 0],
+      ['sofa', 6.0, 5.3, 180, 'friend'], ['coffeetable', 6.0, 3.6, 0, 'friend'], ['tv', 6.0, 0.4, 0], ['armchair', 8.3, 3.6, 270],
+      ...backBedroom(-9, -3), ...backBedroom(-3, 3),
+      ['drum', 8.4, -5.4], ['counter', 5.6, -5.4, 0, 'charge'], ['fan', 3.5, -5.5],
+    ],
+    stations: [
+      { id: 'caretaker', label: "Caretaker's desk", pattern: 'bedspace', at: [-5.6, 3.6] },
+      { id: 'friend', label: 'Common room', pattern: 'Visit', at: [6.0, 2.2] },
+      { id: 'charge', label: 'Generator corner', pattern: 'Charge', at: [5.6, -3.8] },
+    ],
+    people: [[-7.6, 3.6, 90, 'stand', 'porter'], [5.2, 5.0, 180, 'sit', 'student'], [6.8, 5.0, 180, 'sit', 'student'], [-6.0, -3.6, 0, 'stand', 'student']],
   }],
 };
 

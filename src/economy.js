@@ -42,7 +42,7 @@ export function applyBackground(s, id) {
 export const SESSION_DAYS = 56, FEE_WINDOW = 14;
 export const sessionOf = (day) => Math.floor((day - 1) / SESSION_DAYS) + 1;
 export const sessionStart = (n) => (n - 1) * SESSION_DAYS + 1;
-const LAB_FACULTIES = new Set(['science', 'engineering', 'envsci']);
+const LAB_FACULTIES = new Set(['science', 'engineering', 'envsci', 'agric', 'vet', 'healthsci']);
 export const HOSTEL_FEES = { 'hostel-og': 13000, 'hostel-ob': 13000, 'hostel-ng': 25000, 'hostel-int': 30000, 'hostel-pg': 30000 };
 export function feeBill(s) {
   const tuition = LAB_FACULTIES.has(s.faculty) ? 98500 : 86500;

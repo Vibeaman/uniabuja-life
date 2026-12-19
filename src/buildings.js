@@ -404,6 +404,30 @@ D.arts = (k, W, Dp) => {
   return { top: 11.6, props: [{ x: W / 2 - 3, z: Dp / 2 + 3, r: 1 }] };
 };
 
+// Places added from the satellite map: a plain block with a name sign over the entrance.
+function namedBlock(label, wall, trim, { h = 9, windows = 'ribbon', canopy = true, tanks = 1, signW = 0 } = {}) {
+  return (k, W, Dp) => {
+    k.block(W, h, Dp, facade(windows, wall, '#3a4a55'), 0, 0, 0);
+    parapet(k, W, Dp, h, mat(trim));
+    const sw = signW || Math.min(W - 1.5, 1 + label.length * 0.38);
+    sign(k, label, sw, h < 6 ? 0.9 : 0.85, 0, h < 6 ? h - 0.75 : Math.min(h - 1.6, 6.2), Dp / 2 + 0.08, trim, '#ffffff');
+    entrance(k, W, Dp, h, mat(trim), { canopy, doorH: Math.min(3, h - 1) });
+    for (let i = 0; i < tanks; i++) tank(k, -W / 2 + 1.6 + i * 2.2, h + 0.3, -Dp / 4, i % 2 ? '#1f2937' : TANK);
+    return { top: h + (tanks ? 2.2 : 0.6), props: [] };
+  };
+}
+D.agric = namedBlock('FACULTY OF AGRICULTURE', '#f1f8e0', '#558b2f');
+D.vet = namedBlock('FACULTY OF VETERINARY MEDICINE', '#eef7f6', '#00796b', { windows: 'punched' });
+D.healthsci = namedBlock('FACULTY OF HEALTH SCIENCES', '#f3f7fb', '#0277bd', { h: 10 });
+D.ict = namedBlock('ICT CENTRE', '#e8f1fb', '#0d47a1', { windows: 'ribbon', signW: 6 });
+D.tetfund = namedBlock('TETFUND LECTURE HALLS', '#f6f1e7', '#8d6e63', { windows: 'louvre', tanks: 2 });
+D.press = namedBlock('UNIVERSITY PRESS', '#fdf6ec', '#6d4c41', { h: 7, windows: 'punched' });
+D.clinic = namedBlock('CLINIC', '#f4f8fb', '#c62828', { h: 5, windows: 'punched', signW: 4 });
+D.cue = namedBlock('CUE & PLAY SPOT', '#fff3e0', '#2e7d32', { h: 4, windows: 'punched', tanks: 0, canopy: false, signW: 7 });
+D.minimart = namedBlock('FRESHFOODS247 MINI MART', '#fffbea', '#d97706', { h: 4, windows: 'punched', tanks: 0, canopy: false, signW: 8.5 });
+D.cyber = namedBlock('PEACE ICT CENTRE', '#eef2ff', '#3949ab', { h: 4, windows: 'punched', tanks: 0, canopy: false, signW: 7 });
+D.adem = namedBlock('ADEM BABA HOSTEL', '#fdf2e9', '#795548', { h: 10, windows: 'hostel', tanks: 3 });
+
 // Hostels ----------------------------------------------------------------
 function hostelBlock(k, W, Dp, { wall, trim, floors = 4, windows = 'hostel', wash = true, tanks = 3, acs = 0, newer = false }) {
   const h = floors * FLOOR, tm = mat(trim);

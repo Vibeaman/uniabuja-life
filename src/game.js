@@ -247,6 +247,44 @@ export const ACTIONS = {
     { label: 'Help clean the mosque (volunteer)', mins: 45, hours: [7, 18], fx: { social: 8, energy: -5, hygiene: -5 }, clout: 1, msg: 'The imam thanked you. People are noticing your good heart.' },
   ],
   keke: AREAS.flatMap((A) => rideVariants(`to ${A.name}`, A, A.id)),
+  ict: [
+    { label: 'Practise for CBT exams', mins: 60, hours: [8, 17], cost: 300, fx: { knowledge: 6, energy: -4 }, msg: 'You did a mock CBT. You now know where the "Next" button hides.' },
+    { label: 'Browse on the campus Wi-Fi', mins: 60, hours: [8, 18], fx: { knowledge: 2, fun: 8 }, msg: 'The Wi-Fi was fast today. Small miracle.' },
+    { label: 'Fix your portal login at the help desk', mins: 30, hours: [9, 15], fx: { social: 2 }, msg: 'The ICT staff reset your portal password. Write it down this time.' },
+    { label: 'Help out at the ICT help desk', mins: 180, hours: [9, 16], earn: 2500, skill: { tech: 5 }, fx: { energy: -12, knowledge: 2 }, msg: 'You helped freshers fix their portal logins. +₦2,500' },
+  ],
+  halls: [
+    FACULTY[0],
+    { label: 'Attend a GST lecture in the big hall', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 8, energy: -5 }, msg: 'Six hundred students, one microphone. You still caught the main points.' },
+    { label: 'Read in an empty hall', mins: 90, hours: [7, 22], fx: { knowledge: 7, energy: -5 }, msg: 'A whole lecture theatre to yourself. You covered a lot.' },
+    { label: 'Join an evening tutorial class', mins: 120, hours: [16, 21], cost: 1000, fx: { knowledge: 12, social: 6, energy: -8 }, msg: 'The tutor explained it better than the lecturer. Money well spent.' },
+  ],
+  press: [
+    { label: 'Buy a textbook', mins: 20, hours: [9, 17], cost: 3500, fx: { knowledge: 6 }, msg: 'A fresh textbook with that new-book smell.' },
+    { label: 'Buy a past questions booklet', mins: 15, hours: [9, 17], cost: 1500, fx: { knowledge: 5 }, msg: 'Ten years of past questions. Some of them repeat, wink wink.' },
+    { label: 'Bind your project or notes', mins: 30, hours: [9, 17], cost: 2000, fx: { fun: 3 }, msg: 'Neatly bound with a clear cover. Looks official.' },
+    { label: 'Help in the print room', mins: 180, hours: [9, 16], earn: 2500, skill: { business: 3 }, fx: { energy: -12, knowledge: 1 }, msg: 'You collated exam booklets all afternoon. +₦2,500' },
+  ],
+  snooker: [
+    { label: 'Play a frame of snooker', mins: 30, hours: [10, 24], cost: 300, fx: { fun: 15, social: 8 }, msg: 'You potted the black to win. Small celebration.' },
+    { label: 'Watch football on the big screen', mins: 120, hours: [14, 24], cost: 200, fx: { fun: 20, social: 12, energy: -4 }, msg: 'Loud, sweaty and worth it. Somebody almost cried at the penalty.' },
+    { label: 'Buy a cold drink', mins: 10, hours: [10, 24], cost: 400, fx: { fun: 4, hunger: 5 }, msg: 'Ice cold. Exactly what the heat needed.' },
+  ],
+  minimart: [
+    { label: 'Buy a meat pie & drink', mins: 10, hours: [7, 23], cost: 1200, fx: { hunger: 25, fun: 4 }, msg: 'Warm meat pie and a cold Malt. Correct.' },
+    { label: 'Buy groceries (4 meals)', mins: 20, hours: [7, 23], cost: 4000, pantry: 4, msg: 'Noodles, eggs, bread and tea. Your locker is happy.' },
+    { label: 'Buy toiletries', mins: 15, hours: [7, 23], cost: 1800, fx: { hygiene: 15 }, msg: 'Toothpaste, soap and a new bucket sponge.' },
+  ],
+  cyber: [
+    { label: 'Browse & research (1 hour)', mins: 60, hours: [8, 21], cost: 500, fx: { knowledge: 3, fun: 3 }, msg: 'Research done, and you checked the scores too.' },
+    { label: 'Type a document', mins: 45, hours: [8, 20], cost: 700, fx: { knowledge: 1 }, msg: 'The typist was fast. Only two typos.' },
+    { label: 'Take a computer class', mins: 120, hours: [9, 18], cost: 2000, skill: { tech: 4 }, fx: { knowledge: 6, energy: -6 }, msg: 'Excel formulas today. You feel like a data analyst.' },
+  ],
+  privatehostel: [
+    { label: 'Visit a friend at Adem Baba', mins: 60, hours: [8, 22], fx: { social: 14, fun: 8 }, msg: 'Your friend has light, cold water and a fan. You are considering moving.' },
+    { label: 'Ask about a bedspace', mins: 15, hours: [9, 18], fx: { social: 2 }, msg: 'The caretaker says bedspaces cost more than the school hostel, but there is light most nights.' },
+    { label: 'Charge your phone on their generator', mins: 30, hours: [18, 23], cost: 200, fx: { fun: 4 }, msg: 'Phone charged while you gisted with the caretaker.' },
+  ],
   health: [
     { label: 'See the nurse', mins: 45, cost: 500, fx: { energy: 12 }, msg: 'Checked out. Rest well.' },
     { label: 'Buy vitamins', mins: 10, cost: 300, fx: { energy: 5 }, msg: 'Small boost.' },
@@ -254,10 +292,10 @@ export const ACTIONS = {
 };
 
 const PUBLIC_TOILET = { label: 'Use the public toilet', mins: 10, fx: { bladder: 100, hygiene: -3 }, msg: 'The toilet was not the cleanest, but you managed.' };
-for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke', 'market']) ACTIONS[k]?.push(PUBLIC_TOILET);
+for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke', 'market', 'ict', 'halls', 'snooker', 'minimart']) ACTIONS[k]?.push(PUBLIC_TOILET);
 for (const [k, list] of Object.entries(TRAINING)) ACTIONS[k].push(...list);
 const PRINT = { label: 'Print your assignment at the cybercafé', mins: 20, hours: [8, 20], cond: (s) => { const a = currentAssignment(s); return !!a && !a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Already submitted' : a.printed ? 'Already printed' : 'Deadline passed'; }, run: (s) => { const r = printAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } };
-ACTIONS.library.push(PRINT); ACTIONS.gate.push(PRINT); ACTIONS.market.push(PRINT);
+ACTIONS.library.push(PRINT); ACTIONS.gate.push(PRINT); ACTIONS.market.push(PRINT); ACTIONS.ict.push(PRINT); ACTIONS.cyber.push(PRINT); ACTIONS.press.push(PRINT);
 // Gear, cooking and cheap food at home (hostel and lodge).
 const HOME_LIFE = [
   { label: 'Soak garri with groundnut & sugar', home: true, mins: 10, cost: 150, fx: { hunger: 25, fun: -2 }, msg: 'Sapa meal of champions. Cold, sweet and filling.' },

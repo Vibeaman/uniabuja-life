@@ -6,6 +6,9 @@ export const FACULTIES = {
   mgmt: { name: 'Faculty of Management Sciences', depts: [['Accounting', 'ACC'], ['Business Administration', 'BUS'], ['Banking & Finance', 'BFN'], ['Public Administration', 'PAD']] },
   arts: { name: 'Faculty of Arts', depts: [['English', 'ENG'], ['History', 'HIS'], ['Linguistics', 'LIN'], ['Theatre Arts', 'THA'], ['Religious Studies', 'REL']] },
   education: { name: 'Faculty of Education', depts: [['Science Education', 'SED'], ['Educational Management', 'EDM'], ['Guidance & Counselling', 'GCE']] },
+  agric: { name: 'Faculty of Agriculture', depts: [['Agricultural Economics', 'AEC'], ['Animal Science', 'ANS'], ['Crop Science', 'CPS'], ['Soil Science', 'SSC']] },
+  vet: { name: 'Faculty of Veterinary Medicine', depts: [['Veterinary Medicine', 'VET']] },
+  healthsci: { name: 'Faculty of Health Sciences', depts: [['Nursing Science', 'NSC'], ['Medical Laboratory Science', 'MLS'], ['Public Health', 'PHS']] },
   envsci: { name: 'Faculty of Environmental Sciences', depts: [['Architecture', 'ARC'], ['Urban & Regional Planning', 'URP'], ['Estate Management', 'ESM'], ['Quantity Surveying', 'QSV']] },
 };
 
