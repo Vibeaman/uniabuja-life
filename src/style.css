@@ -1090,3 +1090,38 @@ body.phone-open #task-pill { bottom: auto; top: 64px; }
 @media (max-width: 640px) { .interior-status { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 300px); font-size: 12px; } }
 /* Inside a building the place card is not needed (Exit, Rooms and Actions sit in the corner). */
 body.inside .place-card { display: none !important; }
+
+/* Keep rotation controls available while scrolling through the wardrobe. */
+.fitting-mirror {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 10px;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 40%, #fffcec, #c9eee5 67%, #8bccc7);
+  box-shadow: 0 5px 14px #091e2933;
+}
+.fitting-mirror #avatar-preview { height: clamp(132px, 31dvh, 246px); background: transparent; }
+.fitting-mirror button {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  border: 2px solid white;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: #fffffff0;
+  color: #104756;
+  box-shadow: 0 3px #559c99;
+  cursor: pointer;
+  font-size: 24px;
+}
+.fitting-mirror button:last-child { left: auto; right: 10px; }
+.fitting-mirror button:active { transform: translateY(2px); }
+#phone-screen:has(.fitting-mirror) { scroll-padding-top: calc(clamp(132px, 31dvh, 246px) + 8px); }
+#phone-screen:has(.fitting-mirror) .ph-chips button,
+#phone-screen .wardrobe-tabs button { min-height: 40px; }
+@media (max-height: 460px) {
+  .fitting-mirror { position: relative; }
+  #phone-screen:has(.fitting-mirror) { scroll-padding-top: 0; }
+}

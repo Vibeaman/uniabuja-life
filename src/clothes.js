@@ -1,11 +1,14 @@
 // Clothes, shoes, bags and tattoos drawn on a character. Coordinates follow character.js:
 // the body faces +z, the torso runs from y 0.98 to 1.645, hips at 1.0, knees 0.5 below the hips.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { colourOf, itemOf } from './wardrobe.js';
+import { figure } from './figure.js';
 import { fabricTexture } from './fabric.js';
 
 const cache = new Map();
 const geo = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
+const rounded = (w,h,d,r) => geo('rounded'+[w,h,d,r], () => new RoundedBoxGeometry(w,h,d,2,r));
 const box = (x, y, z) => geo(`b${x},${y},${z}`, () => new THREE.BoxGeometry(x, y, z));
 const sphere = (r) => geo(`s${r}`, () => new THREE.SphereGeometry(r, 16, 12));
 const capsule = (r, l) => geo(`c${r},${l}`, () => new THREE.CapsuleGeometry(r, l, 5, 12));
@@ -34,7 +37,8 @@ function mats(ch) {
     p.clothMats = {
       shoe: m('#1f1f1f'), sole: m('#efefef'), dark: m('#1b1b1b'), white: m('#f8fafc'), gold: m('#d4a017', { metalness: 0.7, roughness: 0.3 }),
       trim: m('#ffffff'), band: m('#333333'), tie: m('#7f1d1d'), ink: m('#ffffff', { transparent: true, alphaTest: 0.25, roughness: 0.6, depthWrite: false }),
-      strap: m('#2b2f36'),
+      strap: m('#2b2f36'), coral: m('#ee4929'), dial: m('#112c43'),
+      brass: m('#ffcb67', { metalness: .24, roughness: .28 }),
       // Two-sided copies of the top and bottom fabric for open garments (skirts, robes, wide sleeves).
       shirtD: m('#ffffff', { side: THREE.DoubleSide }), pantsD: m('#ffffff', { side: THREE.DoubleSide }),
     };
@@ -44,7 +48,7 @@ function mats(ch) {
 
 export function setClothes(ch, a) {
   const P = ch.userData.parts, A = ch.userData.appearanceParts; if (!P) return;
-  const key = ['top', 'topColor', 'bottom', 'bottomColor', 'full', 'fullColor', 'pattern', 'shoes', 'shoeColor', 'bag', 'bagColor', 'tattoo'].map((k) => a[k]).join('|');
+  const key = ['top', 'topColor', 'bottom', 'bottomColor', 'full', 'fullColor', 'pattern', 'shoes', 'shoeColor', 'bag', 'bagColor', 'tattoo', 'necklace', 'wrist', 'hat', 'body', 'hair'].map((k) => a[k]).join('|');
   if (A.clothesKey === key) return;
   A.clothesKey = key;
   const M = mats(ch);
@@ -61,7 +65,6 @@ export function setClothes(ch, a) {
   const syncD = () => { for (const [d, src] of [[M.shirtD, A.shirtM], [M.pantsD, A.pantsM]]) { d.color.copy(src.color); d.map = src.map; d.needsUpdate = true; } };
   // Sleeves: what shows skin.
   const sleeves = full ? { agbada: 'long', senator: 'long', buba: 'long', suit: 'long', iro: 'short', gown: 'short', jalabiya: 'long', abaya: 'long' }[full] : top.sleeves;
-  P.shoulders.forEach((m) => { m.material = sleeves === 'none' ? A.skinM : A.shirtM; });
   P.upperArms.forEach((m) => { m.material = sleeves === 'none' ? A.skinM : A.shirtM; });
   P.forearms.forEach((m) => { m.material = sleeves === 'long' ? A.shirtM : A.skinM; });
   // Bottoms.
@@ -75,10 +78,10 @@ export function setClothes(ch, a) {
   if (bottom === 'skirt') { P.thighs.forEach(bare); P.shins.forEach(bare); }
   syncD();
   const skirtM = full ? M.shirtD : M.pantsD;
-  if (bottom === 'skirt') put(P.lowerG, tube(0.19, 0.27, 0.42), skirtM, 0, 0.82, 0, 1, 1, 0.8);
+  if (bottom === 'skirt') put(P.lowerG, tube(0.222, 0.27, 0.42), skirtM, 0, 0.82, 0, 1, 1, 0.85);
   if (bottom === 'longskirt') {
     P.thighs.forEach(bare); P.shins.forEach(bare);
-    put(P.lowerG, tube(0.19, full === 'gown' ? 0.36 : full === 'abaya' ? 0.33 : 0.27, 0.95), skirtM, 0, 0.55, 0, 1, 1, 0.82);
+    put(P.lowerG, tube(0.222, full === 'gown' ? 0.36 : full === 'abaya' ? 0.33 : 0.27, 0.95), skirtM, 0, 0.55, 0, 1, 1, 0.82);
     if (full === 'iro') put(P.lowerG, box(0.4, 0.07, 0.3), A.shirtM, 0, 0.98, 0, 1, 1, 1).rotation.z = 0.15;   // tied wrapper fold
   }
   if (bottom === 'joggers' || bottom === 'sweatpants') for (const s of ['L', 'R']) {
@@ -86,22 +89,23 @@ export function setClothes(ch, a) {
     if (bottom === 'joggers') { M.white.color.set('#f8fafc'); for (const [pv, y, h] of [['hip', -0.25, 0.48], ['knee', -0.2, 0.4]]) put(P.acc[pv + s], box(0.012, h, 0.02), M.white, (s === 'L' ? -1 : 1) * 0.093, y, 0); }
   }
   if (bottom === 'sweatpants') { put(P.lowerG, tube(0.2, 0.2, 0.06, false), M.trim, 0, 1.08, 0, 1, 1, 0.72); for (const x of [-0.03, 0.03]) put(P.lowerG, box(0.008, 0.08, 0.008), M.white, x, 1.03, 0.15); }
-  if (bottom === 'jeans' && !full) for (const x of [-0.1, 0.1]) put(P.lowerG, box(0.07, 0.006, 0.006), M.trim, x, 1.1, 0.152, 1, 1, 1);
 
   // Upper-body details.
   const U = P.upperG;
   const collar = () => { for (const s of [-1, 1]) { const c = put(U, box(0.07, 0.02, 0.06), M.trim, s * 0.045, 1.64, 0.06); c.rotation.z = s * 0.5; c.rotation.x = -0.3; } };
   const buttons = (n, z = 0.158) => { for (let i = 0; i < n; i++) put(U, sphere(0.009), M.white, 0, 1.58 - i * 0.1, z); };
-  const cuffs = (m = M.trim) => { for (const s of ['L', 'R']) put(P.acc['elbow' + s], tube(0.06, 0.06, 0.04, false), m, 0, -0.25, 0); };
+  const cuffs = (m = M.trim) => { for (const s of ['L', 'R']) put(P.acc['elbow' + s], tube(0.045, 0.042, 0.04, false), m, 0, -0.25, 0); };
   if (!full) {
     if (top.id === 'tee' || top.id === 'jersey') put(U, torus(0.078, 0.01), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
     if (top.id === 'polo') { collar(); buttons(2); }
     if (top.id === 'shirt') { collar(); buttons(5); cuffs(); }
     if (top.id === 'jersey' && hasDom) put(U, numberPlate(), numberMat(ch), 0, 1.36, -0.163).rotation.y = Math.PI;
     if (top.id === 'blouse') for (const s of ['L', 'R']) put(P.acc['shoulder' + s], sphere(0.1), A.shirtM, 0, -0.03, 0, 1, 0.85, 1);
-    if (top.id === 'sweatshirt' || top.id === 'hoodie' || top.id === 'jacket') { put(U, tube(0.19, 0.19, 0.06, false), M.trim, 0, 1.01, 0, 1, 1, 0.72); cuffs(); }
+    if (top.id === 'sweatshirt' || top.id === 'hoodie' || top.id === 'jacket') { put(U, tube(0.223, 0.226, 0.052, false), M.trim, 0, 1.006, 0, 1, 1, 0.76); cuffs(); }
     if (top.id === 'hoodie') {
-      put(U, sphere(0.13), A.shirtM, 0, 1.66, -0.12, 1.15, 0.8, 0.8);
+      const folded = ['long','boxbraids','braids','locs','freeform','ponytail'].includes(a.hair) || ['hijab','khimar'].includes(a.hat);
+      if (!folded) put(U, sphere(0.13), A.shirtM, 0, 1.66, -0.12, 1.15, 0.8, 0.8);
+      else put(U, torus(.102,.023), M.trim, 0,1.613,-.018).rotation.x = Math.PI/2;
       put(U, box(0.22, 0.12, 0.03), M.trim, 0, 1.15, 0.155);
       for (const x of [-0.035, 0.035]) put(U, box(0.008, 0.12, 0.008), M.white, x, 1.56, 0.165);
     }
@@ -127,7 +131,10 @@ export function setClothes(ch, a) {
   }
   if (full === 'abaya') {                                                                            // flowing robe, wide sleeves
     put(U, torus(0.08, 0.012), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
-    for (const s of ['L', 'R']) put(P.acc['elbow' + s], tube(0.06, 0.1, 0.12, false), A.shirtM, 0, -0.22, 0);
+    for (const s of ['L', 'R']) {
+      const watch = s === 'L' && a.wrist && a.wrist !== 'none';
+      put(P.acc['elbow' + s], tube(.06,.1,watch ? .08 : .12,false), A.shirtM,0,watch ? -.17 : -.22,0);
+    }
     put(U, box(0.02, 0.5, 0.008), M.trim, 0, 1.38, 0.16);                                          // front trim
   }
   if (full === 'iro') put(U, torus(0.078, 0.01), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
@@ -144,7 +151,11 @@ export function setClothes(ch, a) {
   for (const s of ['L', 'R']) {
     const K = P.acc['knee' + s];
     const foot = () => put(K, box(0.1, 0.05, 0.24), A.skinM, 0, -0.48, 0.05);
-    if (a.shoes === 'sneakers') { put(K, capsule(0.07, 0.15), M.shoe, 0, -0.455, 0.05).rotation.x = Math.PI / 2; put(K, box(0.13, 0.03, 0.3), M.sole, 0, -0.49, 0.05); put(K, box(0.05, 0.008, 0.1), M.white, 0, -0.39, 0.1); }
+    if (a.shoes === 'sneakers') {
+      put(K,figure.trainer,M.shoe,0,0,0);
+      put(K,figure.sole,M.sole,0,0,0);
+      for (let i=0; i<3; i++) put(K,box(.069,.007,.01),M.trim,0,-.396-i*.009,.074+i*.023).rotation.x = .38;
+    }
     if (a.shoes === 'loafers') { put(K, capsule(0.062, 0.14), M.shoe, 0, -0.46, 0.05, 1, 0.85, 1).rotation.x = Math.PI / 2; put(K, box(0.12, 0.02, 0.28), M.sole, 0, -0.495, 0.05); }
     if (a.shoes === 'boots') { put(K, capsule(0.072, 0.15), M.shoe, 0, -0.455, 0.05).rotation.x = Math.PI / 2; put(K, tube(0.085, 0.085, 0.16, false), M.shoe, 0, -0.38, 0); put(K, box(0.13, 0.03, 0.3), M.sole, 0, -0.49, 0.05); }
     if (a.shoes === 'slides' || a.shoes === 'sandals') {
@@ -159,7 +170,10 @@ export function setClothes(ch, a) {
   const bagHex = col(a.bagColor); A.bagM.color.set(bagHex); M.strap.color.set(shade(bagHex, 0.6));
   const B = P.bagG;
   if (a.bag === 'backpack') {
-    put(B, box(0.32, 0.38, 0.13), A.bagM, 0, 1.3, -0.205); put(B, box(0.3, 0.1, 0.12), A.bagM, 0, 1.17, -0.25);
+    put(B,rounded(.32,.38,.14,.05),A.bagM,0,1.3,-.205);
+    put(B,rounded(.28,.15,.08,.03),A.bagM,0,1.21,-.278);
+    put(B,box(.218,.012,.01),M.strap,0,1.244,-.318);
+    put(B,box(.015,.04,.01),M.brass,-.088,1.229,-.326);
     for (const s of [-1, 1]) put(B, box(0.03, 0.12, 0.05), A.bagM, s * 0.12, 1.53, -0.12);
   }
   if (a.bag === 'sling') { put(B, box(0.18, 0.12, 0.06), A.bagM, 0.11, 1.08, 0.17); const st = put(B, box(0.025, 0.72, 0.01), M.strap, 0, 1.33, 0.165); st.rotation.z = 0.62; }
@@ -167,15 +181,62 @@ export function setClothes(ch, a) {
   if (a.bag === 'laptop') { put(B, box(0.06, 0.26, 0.36), A.bagM, 0.3, 1.0, 0); const st = put(B, box(0.025, 0.8, 0.01), M.strap, 0, 1.3, 0.165); st.rotation.z = -0.62; }
   if (a.bag === 'handbag') { put(P.acc.elbowR, box(0.16, 0.12, 0.07), A.bagM, 0, -0.44, 0.02); put(P.acc.elbowR, torus(0.045, 0.008, Math.PI), M.strap, 0, -0.38, 0.02); }
 
+  // A chain sits on the shirt, under a head covering. The front of an
+  // agbada falls further forward than a fitted top.
+  if (a.necklace && a.necklace !== 'none' && !['hijab','khimar'].includes(a.hat)) {
+    const beads = a.necklace === 'coral';
+    const end = beads ? 1.488 : 1.408;
+    const z = full === 'agbada' ? .19 : .179;
+    const path = new THREE.CatmullRomCurve3([
+      [-.082,1.627,-.042],[-.093,1.628,.058],[-.09,1.58,.119],
+      [-.065,end+.044,z-.011],[0,end,z],[.065,end+.044,z-.011],
+      [.09,1.58,.119],[.093,1.628,.058],[.082,1.627,-.042],
+    ].map(v => new THREE.Vector3(...v)));
+    const chain = geo('chain'+end+':'+z, () => new THREE.TubeGeometry(path,32,.006,7,false));
+    put(U,chain,M.brass,0,0,0);
+    if (beads) {
+      for (let i=0; i<=20; i++) {
+        const pos = path.getPointAt(i/20);
+        put(U,sphere(.017),i%5 ? M.coral : M.brass,pos.x,pos.y,pos.z);
+      }
+    }
+    if (a.necklace === 'coin') {
+      put(U,torus(.01,.004),M.brass,0,end-.009,z);
+      put(U,tube(.032,.032,.011,false),M.brass,0,end-.046,z).rotation.x = Math.PI/2;
+      put(U,sphere(.014),M.coral,0,end-.046,z+.007,1,1,.5);
+    }
+  }
+  // Opposite arm to the wrist tattoo. The elbow mount inherits arm width.
+  const wrist = P.acc.elbowL;
+  if (a.wrist === 'sport' || a.wrist === 'gold') {
+    const sport = a.wrist === 'sport', metal = sport ? M.dark : M.brass;
+    put(wrist,tube(.05,.048,.039,false),metal,0,-.263,0);
+    put(wrist,sport ? box(.06,.063,.018) : tube(.035,.035,.018,false),metal,-.014,-.263,.047)
+      .rotation.set(sport ? 0 : Math.PI/2,-.3,0,'YXZ');
+    put(wrist,sport ? box(.048,.05,.008) : tube(.027,.027,.008,false),M.dial,-.017,-.263,.058)
+      .rotation.set(sport ? 0 : Math.PI/2,-.3,0,'YXZ');
+    put(wrist,box(.005,.022,.004),M.white,-.019,-.254,.064);
+    put(wrist,box(.016,.005,.004),M.white,-.012,-.263,.067);
+  }
+  if (a.wrist === 'bangles' || a.wrist === 'beads') {
+    for (let i=0; i<3; i++) {
+      put(wrist,torus(.049,.008),a.wrist === 'bangles' || i===1 ? M.brass : M.coral,0,-.274+i*.021,0).rotation.x = Math.PI/2;
+    }
+    if (a.wrist === 'beads') for (let i=0; i<12; i++) {
+      const angle = i*Math.PI/6;
+      put(wrist,sphere(.012),i%3 ? M.coral : M.white,.05*Math.cos(angle),-.253,.05*Math.sin(angle));
+    }
+  }
+
   // Tattoos show only on bare skin.
   if (a.tattoo && a.tattoo !== 'none' && hasDom) {
     M.ink.map = tattoo(); M.ink.needsUpdate = true;
     for (const s of ['L', 'R']) {
       if (s === 'L' && a.tattoo !== 'sleeve') continue;
       const E = P.acc['elbow' + s];
-      if (sleeves !== 'long' && a.tattoo === 'wrist') put(E, tube(0.058, 0.058, 0.05), M.ink, 0, -0.24, 0);
-      if (sleeves !== 'long' && (a.tattoo === 'forearm' || a.tattoo === 'sleeve')) put(E, capsule(0.058, 0.18), M.ink, 0, -0.14, 0);
-      if (sleeves === 'none' && a.tattoo === 'sleeve') put(P.acc['shoulder' + s], capsule(0.071, 0.18), M.ink, 0, -0.17, 0);
+      if (sleeves !== 'long' && a.tattoo === 'wrist') put(E, tube(0.044, 0.041, 0.05), M.ink, 0, -0.24, 0);
+      if (sleeves !== 'long' && (a.tattoo === 'forearm' || a.tattoo === 'sleeve')) put(E, figure.forearm, M.ink, 0, 0, 1.012, 1, 1.012);
+      if (sleeves === 'none' && a.tattoo === 'sleeve') put(P.acc['shoulder' + s], figure.arm, M.ink, 0, 0, 1.012, 1, 1.012);
     }
     if (a.tattoo === 'neck') put(P.upperG, tube(0.071, 0.081, 0.1), M.ink, 0, 1.69, 0);
   }
