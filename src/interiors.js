@@ -1,5 +1,6 @@
 // 3D cutaway interiors. Stylized game rooms, not surveyed university interiors.
 import * as THREE from 'three';
+import { cameraWalls, positionFollowCamera } from './indoor-view.js';
 import { roomStation, makeRoutine, fixtureFor, routineKind } from './routines.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLANS, INTERIORS, W, D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor } from './interior-plans.js';
@@ -237,7 +238,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
 
   const floors = plan.floors.map((floor, fi) => {
     const g = new THREE.Group(); g.visible = fi === 0;
-    const full = {}, low = {}, st = new THREE.Group(); g.add(st);
+    const full = {}, low = {}, st = new THREE.Group(), headers = new THREE.Group(); g.add(st, headers);
     for (const k of Object.keys(sides)) { full[k] = new THREE.Group(); low[k] = new THREE.Group(); g.add(full[k], low[k]); }
     // Room floors.
     for (const room of floor.rooms) {
@@ -260,7 +261,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
       };
       if (p.outer) {
         const side = sideOf(p);
-        if (p.door) { if (!plan.outdoor) mk(OUT_H - 2.15, full[side], outerColour, 2.15); } else {
+        if (p.door) { if (!plan.outdoor) mk(OUT_H - 2.15, headers, outerColour, 2.15); } else {
           mk(OUT_H, full[side], outerColour); mk(LOW_H, low[side], outerColour);
           for (let s = 1.2; !plan.outdoor && s < len - 0.8; s += 3) {
             const pane = box(horiz ? 1.1 : WALL + 0.04, 0.8, horiz ? WALL + 0.04 : 1.1, '#9fd3ea', { transparent: true, opacity: 0.6, roughness: 0.1 });
@@ -272,7 +273,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
       } else if (p.door && p.h) {
         // gap in a low fence: nothing to draw
       } else if (p.door) {
-        mk(INNER_H - 2.05, st, innerColour, 2.05);
+        mk(INNER_H - 2.05, headers, innerColour, 2.05);
         const leaf = box(0.06, 2.0, Math.min(0.85, len - 0.15), '#6b3f1d'); const hinge = horiz ? Math.min(p.x1, p.x2) + 0.05 : Math.min(p.z1, p.z2) + 0.05;
         if (horiz) { leaf.rotation.y = 0; leaf.position.set(hinge, 1.0, cz + 0.42); } else { leaf.rotation.y = Math.PI / 2; leaf.position.set(cx + 0.42, 1.0, hinge); }
         st.add(leaf);
@@ -316,7 +317,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
       g.add(ch);
       return { ch, x, z, rot, pose, phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
     });
-    mergeStatic(st, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
+    mergeStatic(st, own); mergeStatic(headers, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
     freezeStatic(g);
     for (const p of people) p.ch.traverse((c) => { c.matrixAutoUpdate = true; });
     // A live five-a-side match on the sports complex pitch.
@@ -332,7 +333,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     });
     const ownG = new THREE.Group(); g.add(ownG);
     scene.add(g);
-    return { g, full, low, markers, people, lamps, ownG, match, nav: buildNav(plan, fi) };
+    return { g, full, low, headers, markers, people, lamps, ownG, match, nav: buildNav(plan, fi) };
   });
 
   // ---------- the player's own room (rebuilt when they redecorate) ----------
@@ -380,7 +381,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
   if (appearance) applyCharacterAppearance(player, appearance);
   player.scale.setScalar(SCALE); scene.add(player);
   const youTag = textSprite('You', { bg: 'rgba(22,101,52,.92)', h: 0.32 }); youTag.position.y = 2.25 / SCALE; youTag.scale.multiplyScalar(1 / SCALE); player.add(youTag);
-  const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); lantern.position.set(0, 1.6 / SCALE, 0.3 / SCALE); player.add(lantern);
+  const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); scene.add(lantern);
   const start = entryPoint(plan);
   const me = { x: start.x, z: start.z, floor: 0, path: [], phase: 0, after: null };
   player.position.set(me.x, 0.04, me.z); player.rotation.y = Math.PI;
@@ -503,6 +504,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     viewBtn.setAttribute('aria-label', on ? 'Switch back to the view from above' : 'Switch to the close-up camera behind you');
     topView.disabled = on; camYaw = player.rotation.y; youTag.visible = !on; exitTag.visible = !on;
     for (const F of floors) for (const m of F.markers.values()) m.userData.marker.pin.visible = !on;
+    for (const F of floors) F.headers.visible = !on;
     for (const F of floors) F.g.traverse((o) => { if (o.userData.label) o.visible = !on; });
     stage.classList.toggle('closeup', on); placeCamera();
   }
@@ -528,38 +530,17 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
       cancelApproach(); held.add(k); me.path = []; me.after = null; e.preventDefault();
     } else held.delete(k);
   };
+  const releaseKeys = () => held.clear();
+  addEventListener('blur', releaseKeys);
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
-  const headV = new THREE.Vector3(), backV = new THREE.Vector3();
+  const headV = new THREE.Vector3();
+  const wallRects = cameraWalls(plan, INNER_H, OUT_H);
+  let orbitPitch = camPitch;
   function followCamera(dt, walking) {
-    if (walking && !down) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
-    const { x, z } = player.position;
-    headV.set(x, 1.35, z);
-    // Pull the camera in front of any wall behind you (furniture is low enough to look over).
-    const rects = wallRects[me.floor];
-    const reach = (pitch, yaw = camYaw) => {
-      for (let d = 0.2; d <= camDist; d += 0.1) {
-        const hd = d * Math.cos(pitch), x = headV.x - Math.sin(yaw) * hd, z = headV.z - Math.cos(yaw) * hd, y = 1.35 + Math.sin(pitch) * d;
-        if (Math.abs(x) > W / 2 - 0.35 || Math.abs(z) > D / 2 - 0.35 || rects.some((r) => y > r.y0 && y < r.h + 0.1 && x > r.x1 - 0.15 && x < r.x2 + 0.15 && z > r.z1 - 0.15 && z < r.z2 + 0.15)) return Math.max(0.4, d - 0.25);
-      }
-      return camDist;
-    };
-    // In a tight spot (just inside a door, in a corner) swing round to where there is room.
-    let pitch = camPitch, dist = reach(pitch);
-    if (dist < 1.8 && !down) {
-      let best = camYaw, bestScore = dist;
-      for (const off of [0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI]) { const d = reach(pitch, camYaw + off); if (d - Math.abs(off) * 0.25 > bestScore) { bestScore = d - Math.abs(off) * 0.25; best = camYaw + off; } }
-      camYaw = lerpAngle(camYaw, best, Math.min(1, dt * 4)); dist = reach(pitch);
-    }
-    backV.set(-Math.sin(camYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(camYaw) * Math.cos(pitch));
-    pcam.position.copy(headV).addScaledVector(backV, dist);
-    pcam.lookAt(x, 1.15, z);
-    player.visible = dist > 0.6;
+    if (walking && !down && !pinch) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
+    headV.set(player.position.x, .94, player.position.z);
+    orbitPitch = positionFollowCamera(pcam, headV, wallRects[me.floor], camYaw, camPitch, camDist, orbitPitch, dt);
   }
-  // Walls and the tops of doorways, for keeping the close-up camera inside the room.
-  const wallRects = plan.floors.map((f, fi) => wallPieces(f, fi === 0 ? plan.entrance : null).filter((p) => !(p.door && p.h)).map((p) => ({
-    x1: Math.min(p.x1, p.x2) - WALL / 2, x2: Math.max(p.x1, p.x2) + WALL / 2, z1: Math.min(p.z1, p.z2) - WALL / 2, z2: Math.max(p.z1, p.z2) + WALL / 2,
-    y0: p.door ? (p.outer ? 2.15 : 2.05) : -1, h: p.h || (p.outer ? OUT_H : INNER_H),
-  })));
   const lerpAngle = (a, b, k) => a + ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * k;
 
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -667,15 +648,22 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
   function applyEnv() {
     const e = env ? env() : { minutes: 720, power: true };
     const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
-    hemi.intensity = 0.2 + 1.3 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
+    hemi.intensity = .46 + 1.04 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
     scene.background.copy(NIGHT).lerp(DAY, day);
     const lit = e.power ? dark : 0;
     floors.forEach((F, i) => F.lamps.forEach((L) => { L.light.intensity = i === me.floor ? lit * 3.4 : 0; L.bulb.material = lit > 0.25 ? bulbOn : bulbOff; L.bulb.visible = dark > 0.3; }));
-    lantern.intensity = !e.power && dark > 0.3 ? 2.4 * dark : 0;
+    // Use scene lighting only indoors. A second screen-space mask also covered the controls.
+    lantern.intensity = e.power ? 0 : (e.lamp ? 4.2 : 1.85) * dark;
     setScreens(e.power);
-    if (lastPower !== null && lastPower !== e.power) { status.textContent = e.power ? 'Light don come back!' : 'NEPA took light! Lights and fans are off.'; sound?.sfx?.[e.power ? 'powerOn' : 'powerOff'](); }
+    if (lastPower !== null && lastPower !== e.power) {
+      if (!routine.active() && !me.path.length) {
+        status.textContent = e.generator ? 'Generator running.' : e.power ? 'Light don come back!' : 'Lights and fans are off.';
+      }
+      sound?.sfx?.[e.power ? 'powerOn' : 'powerOff']();
+    }
     lastPower = e.power;
-    floorTag.textContent = plan.floors[me.floor].name + (e.power ? '' : ' · 🕯️ No light');
+    const source = e.generator ? 'Generator' : e.power ? '' : e.lamp && dark > .3 ? 'Lamp' : 'No light';
+    floorTag.textContent = plan.floors[me.floor].name + (source ? ' · ' + source : '');
   }
 
   // ---------- loop ----------
@@ -721,7 +709,9 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     if (acting) lineAt = t;
     else if (wasPerforming) status.textContent = 'Done. Tap a place to choose your next action.';
     wasPerforming = acting;
-    if (inside) followCamera(dt, me.path.length > 0 || held.size > 0); else player.visible = true;
+    // Keyboard steering is already camera-relative. Following a strafe would spin the view.
+    if (inside) followCamera(dt, me.path.length > 0);
+    lantern.position.set(player.position.x, 2.38, player.position.z);
     youTag.visible = !inside && !acting;
     const f = floors[me.floor];
     if (f.match) {
@@ -730,7 +720,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     }
     hype = Math.max(0, hype - dt);
     if (status.textContent !== lastNote) { lastNote = status.textContent; lineAt = t; }
-    if (lines.length && t - lineAt > 9) { status.textContent = lastNote = lines[lineN++ % lines.length]; lineAt = t; }
+    if (!me.path.length && !acting && lines.length && t - lineAt > 9) { status.textContent = lastNote = lines[lineN++ % lines.length]; lineAt = t; }
     for (const p of f.people) {
       if (p.act === 'play') continue;
       if (p.pose !== 'walk' && p.pose !== 'lie') { animatePerson(p, t, dt, Math.min(1, hype)); continue; }
@@ -791,6 +781,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     dispose() {
       cancelApproach(); routine.finish();
       disposed = true; cancelAnimationFrame(frame); ro.disconnect();
+      removeEventListener('blur', releaseKeys);
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.onwheel = null;
       scene.traverse((o) => {

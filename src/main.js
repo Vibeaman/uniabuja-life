@@ -41,7 +41,8 @@ import { CHARACTERS, characterName, characterOptions, roommateEvent } from './qu
 import { scorecard } from './graduation.js';
 import { pickPlan } from './autopilot.js';
 import { resultData, resultSlipImage, shareText } from './result-slip.js';
-import { powerBankTopUp, lightSource } from './upkeep.js';
+import { powerBankTopUp } from './upkeep.js';
+import { indoorPower } from './indoor-view.js';
 import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
@@ -899,7 +900,7 @@ function openPanel(L) {
       interior = mountInterior($('panel-interior'), type, {
         onExit: state.away ? null : closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
         room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
-        env: () => ({ minutes: state.minutes, power: powerOn(state) }),
+        env: () => indoorPower(state, powerOn(state), home),
         onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
         onRooms: dismissChoices,
         onActions: () => {
@@ -2514,7 +2515,7 @@ let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null, lastAbs = null
 // ---------- Screen and sound "juice" ----------
 // Blackout: when NEPA takes light at night the screen goes dark except for your phone torch,
 // a cone of light ahead of you (wider with a rechargeable lamp or generator at home).
-let exhausted = false, beatTimer = 0, blackoutOn = false, brokeHintDay = 0;
+let exhausted = false, beatTimer = 0, brokeHintDay = 0;
 const blackoutEl = Object.assign(document.createElement('div'), { id: 'blackout', ariaHidden: 'true' });
 const tiredEl = Object.assign(document.createElement('div'), { id: 'tired-fx', ariaHidden: 'true' });
 document.body.append(blackoutEl, tiredEl);
@@ -2529,14 +2530,11 @@ function darkNow() {
   return lamp ? 0.55 : 0.86;
 }
 function paintBlackout() {
-  const dark = darkNow();
-  blackoutOn = dark > 0;
-  // Inside a building the blackout darkens the room view only, so the buttons stay readable.
-  const stage = interior ? document.querySelector('#panel-interior .interior-stage') : null, host = stage || document.body;
-  if (blackoutEl.parentNode !== host) { host.append(blackoutEl); blackoutEl.classList.toggle('in-stage', !!stage); }
-  blackoutEl.classList.toggle('on', blackoutOn);
-  if (!blackoutOn) return;
-  const W = stage ? stage.clientWidth : innerWidth, H = stage ? stage.clientHeight : innerHeight;
+  // Interiors have their own 3D lighting. Keep the torch mask on the campus canvas.
+  const dark = interior ? 0 : darkNow();
+  blackoutEl.classList.toggle('on', dark > 0);
+  if (!dark) return;
+  const W = innerWidth, H = innerHeight;
   let x = W / 2, y = H * 0.55, fx = 0, fy = -1;
   if (!interior && !state.away) {
     projV.set(player.position.x, 1, player.position.z).project(camera);
@@ -2646,7 +2644,8 @@ function loop() {
     updatePlaceCard();
     const nowAbs = state.day * 1440 + state.minutes;
     if (lastAbs !== null && nowAbs > lastAbs) {
-      const charging = powerOn(state) && (atOwnHome() || (panelOpen && panelLoc?.id === state.residence));
+      const home = panelOpen ? panelLoc?.id === state.residence : atOwnHome();
+      const charging = home && indoorPower(state, powerOn(state), true).power;
       let bat = tickBattery(state, nowAbs - lastAbs, charging);
       if (powerBankTopUp(state)) { bat = Math.round(state.battery); toast('🔋 Your power bank topped up your phone.', 'good'); }
       if (bat <= 10 && !lowBattery) { lowBattery = true; toast('Phone battery low. Charge it at home when there is light.', 'warn'); }

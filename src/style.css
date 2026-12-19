@@ -568,7 +568,7 @@ body.clean .screen-tools { top: auto; bottom: 16px; transform: none; }
 #tired-fx.on { opacity: 1; animation: tired-pulse 1.5s ease-in-out infinite; }
 @keyframes tired-pulse { 0%, 100% { opacity: 0.55; } 18% { opacity: 1; } 32% { opacity: 0.7; } 46% { opacity: 0.95; } }
 @media (prefers-reduced-motion: reduce) { #tired-fx.on { animation: none; opacity: 0.8; } }
-#blackout.in-stage { position: absolute; z-index: 2; }
+body.inside #blackout { display: none; }
 #hud, #minimap, #prompt { z-index: 10; }
 .share-buttons { flex-wrap: wrap; }
 .share-buttons button, .share-buttons .button { min-width: 120px; }
