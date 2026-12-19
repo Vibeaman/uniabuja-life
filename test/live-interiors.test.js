@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { makeCharacter } from '../src/character.js';
 import { placeLines } from '../src/place-lines.js';
 
 const life = readFileSync(new URL('../src/interior-life.js', import.meta.url), 'utf8');
@@ -26,7 +27,10 @@ test('sports complex runs a live five-a-side with goals, joggers and fans on the
   assert.match(life, /standSeat = \(x\)/);
 });
 
-test('characters have a smaller head', () => {
-  const ch = readFileSync(new URL('../src/character.js', import.meta.url), 'utf8');
-  assert.match(ch, /head\.scale\.setScalar\(0\.92\)/);
+test('the adult figure is between six and seven head lengths tall', () => {
+  const { head, headMesh, jaw } = makeCharacter().userData.appearanceParts;
+  const crown = headMesh.geometry.parameters.radius * headMesh.scale.y;
+  const chin = jaw.geometry.parameters.radius * jaw.scale.y - jaw.position.y;
+  const ratio = (head.position.y + crown * head.scale.y) / ((crown + chin) * head.scale.y);
+  assert.ok(ratio > 6 && ratio < 7);
 });

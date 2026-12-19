@@ -3,12 +3,12 @@ import { makeCharacter, applyCharacterAppearance } from './character.js';
 
 // One reusable renderer, on demand; previews do not add another animation loop.
 let renderer, avatarScene, avatar, avatarCamera;
-export function renderPreview(container, scene, camera, { h = 190, bg = 0x0b1220 } = {}) {
+export function renderPreview(container, scene, camera, { h = 190, bg = 0x0b1220, transparent = false } = {}) {
   if (!container) return;
   renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(Math.max(80, container.clientWidth), h);
-  renderer.setClearColor(bg, 1);
+  renderer.setClearColor(bg, transparent ? 0 : 1);
   renderer.domElement.setAttribute('aria-label', '3D preview');
   container.replaceChildren(renderer.domElement);
   renderer.render(scene, camera);
@@ -19,17 +19,26 @@ export function drawAvatarPreview(container, appearance, rotation = 0, focus = '
     avatarScene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 2.5));
     const light = new THREE.DirectionalLight(0xffffff, 2);
     light.position.set(3, 4, 5); avatarScene.add(light);
+    const rim = new THREE.DirectionalLight(0xffe3bc, 2.1);
+    rim.position.set(-3, 3, -4); avatarScene.add(rim);
     avatar = makeCharacter(); avatarScene.add(avatar);
     avatarCamera = new THREE.PerspectiveCamera(38, 1, 0.1, 20);
     avatarCamera.position.set(0, 1.4, 4.7); avatarCamera.lookAt(0, 1.2, 0);
   }
   applyCharacterAppearance(avatar, appearance);
   avatar.rotation.y = rotation;
+  // Rest the weight on one foot in the fitting mirror.
+  const { armL, armR, legL, legR } = avatar.userData.limbs;
+  armL.rotation.x = .12; armR.rotation.x = .19;
+  avatar.userData.joints.elbowR.rotation.x = -.38;
+  legL.rotation.z = -.058; legL.rotation.y = -.19; legR.rotation.y = .1;
   // Body view shows the whole character; face view is a close-up of the head.
   const h = avatar.userData.body?.rig.scale.y || 1;
-  if (focus === 'face') { avatarCamera.position.set(0, 1.98 * h, 1.35); avatarCamera.lookAt(0, 1.9 * h, 0); }
+  if (focus === 'face') { avatarCamera.position.set(0, 1.89 * h, 1.07 * h); avatarCamera.lookAt(0, 1.84 * h, 0); }
   else if (focus === 'id') { avatarCamera.position.set(0, 1.86 * h, 2.05); avatarCamera.lookAt(0, 1.74 * h, 0); } // passport photo
-  else { avatarCamera.position.set(0, 1.4, 4.7); avatarCamera.lookAt(0, 1.2, 0); }
+  else if (focus === 'accessories') {
+    avatarCamera.position.set(0,1.54*h,2.07*h); avatarCamera.lookAt(0,1.48*h,0);
+  } else { avatarCamera.position.set(0, 1.2*h, 3.38*h); avatarCamera.lookAt(0, 1.05*h, 0); }
   avatarCamera.aspect = Math.max(80, container.clientWidth) / (opts.h || 190);
   avatarCamera.updateProjectionMatrix();
   renderPreview(container, avatarScene, avatarCamera, opts);
@@ -52,7 +61,7 @@ export function portraitURL(key, appearance, size = 112) {
     }
     applyCharacterAppearance(pChar, appearance);
     const h = pChar.userData.body?.rig.scale.y || 1;
-    pCam.position.set(0.12, 1.88 * h, 1.75); pCam.lookAt(0, 1.8 * h, 0);
+    pCam.position.set(0.14, 1.88 * h, 1.24); pCam.lookAt(0, 1.81 * h, 0);
     pRenderer.render(pScene, pCam);
     const url = pRenderer.domElement.toDataURL('image/png');
     portraits.set(key, url);

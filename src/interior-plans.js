@@ -122,9 +122,9 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|jam session|Campaign', at: [-5.3, 3.1] },
+          { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|jam session|Campaign|Nollywood', at: [-5.3, 3.1] },
           { id: 'shop', label: 'Hostel shop', pattern: 'Buy noodles', at: [-1.9, 1.9] },
-          { id: 'cook', label: 'Kitchen', pattern: 'Cook', at: [7.5, 2.6] },
+          { id: 'cook', label: 'Kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [7.5, 2.6] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [-5.0, -3.4] },
           { id: 'shower', label: 'Showers', pattern: 'bath', at: [-0.5, -3.6] },
         ],
@@ -239,7 +239,7 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'reading', label: 'Reading hall', pattern: 'Group study', at: [-3.0, -0.8] },
+          { id: 'reading', label: 'Reading hall', pattern: 'Attend|Group study', at: [-3.0, -0.8] },
           { id: 'copy', label: 'Photocopy centre', pattern: 'Photocopy', at: [7.0, 1.5] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [0.5, -3.4] },
         ],
@@ -404,7 +404,7 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'registry', label: 'Registry counter', pattern: 'registration|school fees|shift', at: [-4.9, 3.0] },
+          { id: 'registry', label: 'Registry counter', pattern: 'Attend|registration|school fees|shift', at: [-4.9, 3.0] },
           { id: 'results', label: 'Results office', pattern: 'results', at: [4.9, 3.0] },
           { id: 'archive', label: 'Records archive', pattern: 'Work-study', at: [-3, -3.0] },
         ],
@@ -455,7 +455,7 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'meeting', label: 'Meeting hall', pattern: 'meeting|rally|office hours|dinner|Movie', at: [-7.2, 0] },
+          { id: 'meeting', label: 'Meeting hall', pattern: 'Attend|meeting|rally|office hours|dinner|Movie', at: [-7.2, 0] },
           { id: 'vote', label: 'Ballot box', pattern: 'Vote', at: [-7.2, -4.8] },
           { id: 'tennis', label: 'Games room', pattern: 'tennis|Design|shift|Date', at: [4.4, 4.0] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [0, -3.6] },
@@ -512,10 +512,10 @@ PLANS.lodge = {
     stations: [
       ...ownStations(-9, 0, null, { bed: 'bed', read: 'read' }, { bed: 'Your bed', bedPattern: 'Sleep at your lodge' }),
       { id: 'mamaput', label: 'Mama put', pattern: 'mama put', at: [-1.2, 3.7] },
-      { id: 'cook', label: 'Shared kitchen', pattern: 'Cook noodles at your lodge', at: [3, -3.4] },
+      { id: 'cook', label: 'Shared kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [3, -3.4] },
       { id: 'bath', label: 'Bathroom & toilet', pattern: 'Bath at your lodge|toilet at your lodge', at: [-1, -3.4] },
       { id: 'kiosk', label: 'Provision kiosk', pattern: 'foodstuff', at: [7.3, 3.9] },
-      { id: 'keke', label: 'Rides back to campus', pattern: 'back to campus', at: [5.8, 3.6] },
+      { id: 'keke', label: 'Rides back to campus', pattern: 'back to campus|to Outside Keke Park', at: [5.8, 3.6] },
       { id: 'publictoilet', label: 'Public toilet', pattern: 'public toilet', at: [6.9, 0.8] },
       { id: 'hang', label: 'Bench under the tree', pattern: 'Hang out|Visit friends|FIFA|Club|Date', at: [1.0, 2.3] },
     ],
@@ -600,7 +600,7 @@ PLANS.keke = {
       ['seats', 6.6, -3.6, 0], ['seats', 6.6, -1.6, 180], ['booth', 8.3, -5.3, 0, 'toilet'], ['water', 4.5, -5.6],
     ],
     stations: [
-      { id: 'ride', label: 'Keke & okada rank', pattern: 'Keke|Okada|Drive', at: [-3, -2.6] },
+      { id: 'ride', label: 'Transport rank', pattern: 'Keke|Okada|Drive', at: [-3, -2.6] },
       { id: 'booth', label: 'School bus ticket booth', pattern: 'Bus', at: [6.5, 3.6] },
       { id: 'toilet', label: 'Public toilet', pattern: 'public toilet', at: [8.3, -3.9] },
     ],

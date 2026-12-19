@@ -39,6 +39,21 @@ export function migrateRealtime(s, ms = Date.now()) {
 // at least 15 seconds and at most 15 minutes. A 2-hour lecture takes 12 real minutes.
 export const taskSecs = (mins) => Math.round(clamp((mins || 0) * 6, 15, 900));
 
+// The game clock and offline simulation still use minutes. Only live actions
+// use these shorter timers, starting after the walk to the selected object.
+export function actionSecs(action) {
+  if (action.bath) return 13;
+  if (action.sleep) return action.mins <= 60 ? 30 : 90;
+  return action.seconds ?? taskSecs(action.mins);
+}
+
+export function actionDuration(action) {
+  const seconds = actionSecs(action);
+  if (seconds < 60) return seconds + 's';
+  const rest = seconds % 60;
+  return Math.floor(seconds / 60) + ' min' + (rest ? ' ' + rest + 's' : '');
+}
+
 const LECTURE = ACTIONS.faculty.find((a) => a.lecture);
 // Catch up `mins` of real time that passed while you were away. Needs still drop, but your character
 // looks after themselves. Returns a summary of what they did.

@@ -13,7 +13,7 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 ## Features
 
-- **Gender:** choose Male or Female on the ID card (change it later in the Me app). It decides which hostels you can live in (Old Girls and New Girls hostels for female students, Old Boys for male, International, Postgraduate and the lodges for anyone), your starting look, and what Mama Gate allows. Every hairstyle and outfit stays available to everyone.
+- **Gender:** choose Male or Female on the ID card (permanent for that student). It decides which hostels you can live in (Old Girls and New Girls hostels for female students, Old Boys for male, International, Postgraduate and the lodges for anyone), your starting look, and what Mama Gate allows. Every hairstyle and outfit stays available to everyone.
 - **Start screen:** your student ID card fills in as you type, with a 3D photo of your character (tap **🎲 New look** to shuffle it) and your matric number. Pick two traits and a dream, then start your first day.
 - **Free camera:** tap **🎥 Free camera** (or press **C**) to fly around campus without moving your character: WASD/arrows or the joystick to fly, Shift for faster, drag to turn, scroll or ＋/− to zoom. Tap **🎥 Back to me** to return.
 - **Buildings based on the real campus** (stylized): the Senate's courtyard block with sun fins, central tower, flags and coloured night lighting; the library's glass front, canopy and round stair tower; the Faculty of Law's portico and Lady Justice statue; the University Clinic's red hipped roof, ramp and ambulance; hostel blocks with open corridors, louvre windows, burglar bars, laundry and water tanks (the New Female and International hostels are newer and cleaner); a verandah classroom block for Education, brick and roof garden for Environmental Sciences, a dome and fume stacks for Science, a saw-tooth workshop for Engineering, blue glass for Management Sciences, a glass bridge for Social Sciences and a mural for Arts. Glass glows at night unless NEPA has taken light.
@@ -22,12 +22,15 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 
 - Pick your faculty, department and where you live: one of the five hostels (Old Boys, Old Girls, New Girls, International, Postgraduate) or an off-campus lodge in Giri, Iddo or Gwagwalada.
 - Each department has its own weekly timetable. Lectures only count at your faculty during your slots.
-- Rides around campus and to Giri, Iddo and Gwagwalada by keke, okada (faster, not after 21:00), school bus (cheapest; only from Gwagwalada to the Main Gate) or your own car (fuel only).
+- Walk or take a keke on campus. For okada rides, go through the Main Gate to the Outside Keke Park. Okadas run only between that park and Giri, Iddo or Gwagwalada from 06:00 to 21:00. The Campus Keke Park remains inside the gate.
 - Default aerial camera, adjustable zoom and a follow-view toggle. Tap navigation is available directly in the 3D world and gameplay map.
 - Full-screen, detailed 3D cutaway interiors for hostels, faculties, library, cafeteria, Senate, SUG and health centre, with separate rooms, doors, windows and people. Hostels have a lobby with a shop, a common room, kitchen, toilets and showers, and upstairs bedrooms with bunk beds, reading tables, wardrobes and lockers. The library has a reading hall, bookshelves, book stacks, quiet study carrels, an e-library and a photocopy centre. Faculties, the Senate, SUG and the library have a first floor reached by the stairs (use the floor buttons or tap the stairs). Tap furniture or a room to walk there through the doorways; tapping a station such as the bunk bed, kitchen or reading table shows its actions. Drag to turn the building, zoom with scroll or ＋/−, and toggle a top view. These are stylized game rooms, not surveyed university interiors.
 - Phone (press P): gameplay map with automatic walking, a separate offline geographic reference map (OpenStreetMap-derived outlines), timetable, keke, wallet, messages and optional live presence. Real geographic reference points are not the same as the simplified 3D game coordinates.
 
 ## Inside buildings
+
+Tap a room, marker or piece of furniture to see the actions available there. Choose one to walk to it and begin. The Actions button still opens the full building list. Bathing and toilet use have a privacy mosaic, and the avatar stays clothed. The animation follows the task timer while the interior is open.
+
 
 - **Your own room:** furniture, wall colour and layout you choose in **Phone → My Room** appear in your real room (Room 101 upstairs in your hostel, or your room in an off-campus lodge), and update live while you're inside.
 - **Off-campus lodges:** Giri, Iddo and Gwagwalada have a "face-me-I-face-you" compound: your room, a neighbour's room, shared bathroom, kerosene kitchen, mama put, provision kiosk, public toilet, keke stand and (Gwagwalada) a market stall. Leave by keke.
@@ -53,7 +56,7 @@ Controls: **tap/click a spot or building to walk there automatically**. Open **M
 - **NELFUND student loan:** apply in the **NELFUND** app once your course registration is done. It is interest-free, pays your school fees straight to the university and can add ₦20,000 monthly upkeep (sometimes late). The app shows your loan balance; repayment would start two years after NYSC at 10% of salary.
 - **Jobs and skills:** seven part-time campus careers (cafeteria, lab, tutoring, registry, photography, POS, sports), each with five levels. Work one 3-hour shift a day at the job's building; finish all 4 tasks for a 15% bonus. Promotions need shifts and the right skill level. Train seven skills at buildings and on the job.
 - **Businesses:** charging stand (earns more on power-cut days), POS stand, provision shop, salon, food stall and printing centre (booms before tests). Profit lands every day at 18:00; selling returns 60%.
-- **Personality and dream:** pick two traits (Bookworm, Hustler, Social Butterfly, Party Starter, Neat Freak, Fitness Freak, Night Owl, Foodie) and a dream (First Class, Big Money, SUG President, Campus Celebrity, Business Mogul, Top of the Ladder). Achieving your dream pays ₦50,000.
+- **Personality and dream:** pick two traits (Bookworm, Hustler, Social Butterfly, Party Starter, Neat Freak, Fitness Freak, Night Owl, Foodie) and one of 30 dreams across academics, skills and talents, money and careers, friendship and leadership, and campus life. Switch in Phone → Me until you achieve it. Achieving your dream pays ₦50,000.
 - **Fun and nightlife:** a new Fun need. Ludo, Nollywood on your phone, Friday/Saturday hostel jam sessions, SUG movie night, departmental dinner, FIFA at the game centre, club nights in Gwagwalada, cinema and a day out at Jabi Lake.
 - **Run for SUG office:** buy a nomination form (CGPA rules apply), campaign once a day at different places, and the result comes out the morning after election day. Winners earn a daily allowance until the next election and can hold office hours.
 - **Friends and dating:** friendships grow from Stranger to Best friend as you gist, help and text people. Gestures (wave, compliment, high five, buy a snack, dance, hug) unlock as you get closer and play out in the room. Ask a close friend out, then go on dates.
@@ -69,6 +72,10 @@ See [MULTIPLAYER.md](MULTIPLAYER.md) for how these systems are set up for a futu
 - **Statement of Result**: a 1080×1920 result slip (matric number, tests, GPA, CGPA, standing, net worth, carryovers, dream) at the end of each semester and from the Me app, with Share, Save, WhatsApp and X. Clearly marked as a game result, not an official document.
 - **Phones**: pinch to zoom, a larger tap tolerance, no duplicate buttons or keyboard hints, and Day 1 coach marks pointing at the first lecture, the phone and the door.
 - **Pacing check**: `npm run sim` plays semesters with the real rules. Attending most lectures and buying handouts averages a 4.0 CGPA (3.2–4.8); every lecture plus study ≈ 4.9; half the lectures and no handouts ≈ 1.0.
+
+## Live movement
+
+Walking, campus keke trips and automatic student routines continue while you browse your phone, menus or map. Pan the map without cancelling your route. Use Stop or steer the student to interrupt a trip. Typing in search fields does not steer the student. Hostel game opponents finish their turns even if you switch apps.
 
 ## Autonomous student
 

@@ -1,6 +1,7 @@
+import { openVenue, studentStops } from './campus-day.js';
 // Students walking between campus buildings outside.
-import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
-import { makeLabel } from './world.js';
+import { makeCharacter, animateWalk, poseSit, applyCharacterAppearance } from './character.js';
+import { makeLabel, makeKeke } from './world.js';
 import { MALE_NAMES, FEMALE_NAMES } from './talk.js';
 import { lookFor } from './wardrobe.js';
 
@@ -60,17 +61,22 @@ export function npcLook(gender, i) {
   return { ...base, ...c };
 }
 
-export function createCampusNpcs(scene, world, nav = null) {
+export function createCampusNpcs(scene, world, nav) {
+  const locations = new Map(world.locations.map(l => [l.id, l]));
   return NPC_PEOPLE.map(({ name, gender }, i) => {
-  const mesh = makeCharacter();
-  applyCharacterAppearance(mesh, npcLook(gender, i));
-  const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
-  label.position.y = 2.7;
-  mesh.add(label);
-  const loc = world.locations[i % world.locations.length];
-  mesh.position.set(loc.doorPoint.x, 0, loc.doorPoint.z);
-  scene.add(mesh);
-  return { name, gender, mesh, label, loc, route: [], idx: 0, wait: Math.random() * 3, pause: 0, inside: false, off: (Math.random() - 0.5) * 4, phase: 0, chatCooldown: 0, speed: 2 + Math.random() * 0.8, world, nav };
+    const mesh = makeCharacter(), pair = i >> 1;
+    applyCharacterAppearance(mesh, npcLook(gender, i));
+    const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
+    label.position.y = 2.7;
+    mesh.add(label);
+    const home = ['hostel-ob', 'hostel-ng', 'hostel-int', 'hostel-og', 'hostel-pg', 'hostel-ob', 'hostel-ng', 'hostel-int'][pair];
+    const loc = locations.get(pair === 7 ? 'keke' : home);
+    const p = loc.doorPoint;
+    mesh.position.set(p.x + (i % 2 ? .6 : -.6), 0, p.z);
+    if (!nav.free(mesh.position)) mesh.position.set(p.x, 0, p.z);
+    scene.add(mesh);
+    return { name, gender, mesh, label, home, pair, i, locations, nav, loc,
+      pause: 0, phase: 0, chatCooldown: 0, speed: 2.45 + pair * .07 };
   });
 }
 
@@ -79,48 +85,194 @@ export function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-function planRoute(n) {
-  const world = n.world, from = n.loc;
-  let to = from;
-  while (to === from) to = world.locations[Math.floor(Math.random() * world.locations.length)];
-  // Walk along open paths around buildings, the same way the player is routed.
-  const path = n.nav?.route(n.mesh.position, to.doorPoint);
-  if (n.nav && !path) { n.wait = 2 + Math.random() * 3; return; }
-  if (path) n.route = path.map((p) => ({ x: p.x, z: p.z }));
-  else n.route = [{ ...from.roadPoint }, { ...to.roadPoint }, { ...to.doorPoint }];
-  n.idx = 0;
-  n.loc = to;
+function plan(n, d) {
+  let stops = studentStops(n.pair, d, n.home);
+  const shelter = d.rain && !d.night;
+  if (shelter) {
+    const p = n.mesh.position;
+    const dist = l => Math.hypot(p.x - l.doorPoint.x, p.z - l.doorPoint.z);
+    const nearest = [...n.locations.values()].filter(l => ['faculty','hostel','sug','cafeteria','library','market','keke'].includes(l.actions) && openVenue(l.id, d.minute)).sort((a,b) => dist(a) - dist(b))[0];
+    stops = [nearest.id];
+  }
+  n.stops = stops;
+  n.leg = 0;
+  n.wait = shelter || n.pair === 7 ? 0 : n.pair * .55;
+  n.queue = null;
+  n.route = null;
+  n.served = false;
+  n.slot = n.i - (d.session ? 6 : 0);
+  n.shelter = shelter;
+  if (shelter && !n.mesh.visible) n.wait = Infinity;
+  if (d.night && (!n.started || !n.mesh.visible)) {
+    const p = n.locations.get(n.home).doorPoint;
+    n.mesh.position.set(p.x, 0, p.z);
+    n.loc = n.locations.get(n.home);
+    n.mesh.visible = false;
+    n.wait = Infinity;
+  }
+  n.started = true;
 }
 
-export function updateNpc(n, dt, player, camera) {
+function depart(n) {
+  const id = n.stops[n.leg], to = n.locations.get(id);
+  const target = { ...to.doorPoint };
+  const queue = !n.shelter && (id === 'cafeteria' || id === 'keke');
+  if (queue && id === 'keke') {
+    // Wait beside the cab, clear of the lamp on the park footpath.
+    target.x = 3.7;
+    target.z += n.i % 2 ? .65 : -.65;
+  } else if (queue) {
+    target.x += to.door[0] * n.slot * 1.05;
+    target.z += to.door[1] * n.slot * 1.05;
+  } else target.x += n.i % 2 ? .57 : -.57;
+  const route = n.nav.route(n.mesh.position, target) || n.nav.route(n.mesh.position, to.doorPoint);
+  if (!route) { n.wait = 4; return; }
+  n.mesh.visible = true;
+  n.route = route;
+  n.loc = to;
+  n.line = n.shelter ? 'Ah, this rain! Make we find cover.' : id === 'keke' ? 'One more passenger, we move!'
+    : id === 'cafeteria' ? 'Hope they still have dodo.' : id === 'sports' ? 'Come play five-a-side with us!'
+    : to.actions === 'faculty' ? 'Abeg, save me a seat.' : null;
+}
+
+function updateNpc(n, dt, player, camera, day) {
   if (n.chatCooldown > 0) n.chatCooldown -= dt;
+  if (n.aboard) return;
   n.label.visible = n.mesh.position.distanceTo(player.position) < 18 && n.mesh.position.distanceTo(camera.position) > 6;
   if (n.pause > 0) { n.pause -= dt; animateWalk(n.mesh, n.phase, 0); return; }
+  if (day !== n.day) {
+    n.day = day;
+    const key = day.rain ? 'rain' : studentStops(n.pair, day, n.home).join('/');
+    if (n.key !== key) { n.key = key; plan(n, day); }
+  }
   if (n.wait > 0) {
     n.wait -= dt;
     animateWalk(n.mesh, n.phase, 0);
-    if (n.wait <= 0) {
-      if (n.inside) { n.inside = false; n.mesh.visible = true; }
-      planRoute(n);
+    if (n.wait <= 0 && n.queue === 'cafeteria') {
+      n.queue = null;
+      // Walk up to the counter instead of disappearing at the back of the line.
+      n.route = n.nav.route(n.mesh.position, n.loc.doorPoint);
+      n.served = true;
+      if (!n.route) { n.mesh.visible = false; n.wait = 20; n.served = false; }
     }
     return;
   }
-  const t = n.route[n.idx];
-  if (!t) { n.wait = 1; return; }
-  const p = n.mesh.position;
+  if (!n.route) depart(n);
+  if (!n.route) return;
+  const t = n.route[0], p = n.mesh.position;
   const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
-  if (d < 0.2) {
-    n.idx++;
-    if (n.idx >= n.route.length) {
-      if (Math.random() < 0.5) { n.inside = true; n.mesh.visible = false; n.wait = 6 + Math.random() * 14; }
-      else n.wait = 1 + Math.random() * 4;
-    }
+  const speed = n.speed * (n.shelter ? 1.85 : day.session && n.pair < 3 && !n.leg ? 1.32 : 1);
+  const step = Math.min(d, speed * dt);
+  if (d) {
+    p.x += dx / d * step;
+    p.z += dz / d * step;
+    n.mesh.rotation.y = lerpAngle(n.mesh.rotation.y, Math.atan2(dx, dz), .2);
+    n.phase += step * 3.2;
+    animateWalk(n.mesh, n.phase, 1);
+  }
+  if (step < d) return;
+  n.route.shift();
+  if (n.route.length) return;
+  n.route = null;
+  if (n.served) {
+    n.mesh.visible = false;
+    n.served = false;
+    n.wait = 20;
     return;
   }
-  const step = Math.min(d, n.speed * dt);
-  p.x += (dx / d) * step;
-  p.z += (dz / d) * step;
-  n.mesh.rotation.y = lerpAngle(n.mesh.rotation.y, Math.atan2(dx, dz), 0.15);
-  n.phase += dt * n.speed * 3.2;
-  animateWalk(n.mesh, n.phase, 1);
+  n.leg = (n.leg + 1) % n.stops.length;
+  if (n.stops.length > 1 && ['cafeteria','keke'].includes(n.loc.id)) {
+    n.queue = n.loc.id;
+    n.mesh.rotation.y = n.queue === 'keke' ? -Math.PI / 2 : Math.atan2(-n.loc.door[0], -n.loc.door[1]);
+    n.wait = n.queue === 'keke' ? Infinity : 6 + n.slot * 2;
+  } else {
+    n.mesh.visible = false;
+    n.wait = n.stops.length === 1 ? Infinity : 16 + n.pair * 3;
+  }
+}
+
+// Reuse a single nearby exchange so the camera never fills with speech bubbles.
+function conversation(scene, students) {
+  const lines = [
+    ['You get the notes?', 'I go send am.'], ['Jollof or beans?', 'Jollof, abeg!'],
+    ['You dey come pitch?', 'Save a spot for me!'], ['How far?', 'We dey manage!'],
+  ].map(pair => pair.map(text => {
+    const bubble = makeLabel(text, { size: 32, scale: .38, depthTest: true, bg: '#064e48' });
+    bubble.visible = false;
+    scene.add(bubble);
+    return bubble;
+  }));
+  let time = 0, active, speech, bubble;
+  return (dt, player, day) => {
+    if (bubble) bubble.visible = false;
+    time -= dt;
+    if (time <= 0) {
+      time = 1;
+      if (day.rain || day.night) return;
+      active = students.find(n => n.i % 2 === 0 && n.pair < 7 && n.route && n.mesh.visible &&
+        n.mesh.position.distanceTo(player.position) < 12 && n.mesh.position.distanceTo(students[n.i + 1].mesh.position) < 2.8);
+      if (!active) return;
+      speech = lines[active.loc.id === 'cafeteria' ? 1 : active.loc.id === 'sports' ? 2 : active.loc.id === day.session?.venue ? 0 : 3];
+      time = 19;
+    }
+    if (time < 15 || !active || day.rain || day.night) return;
+    const turn = time < 17 ? 1 : 0, speaker = students[active.i + turn];
+    if (!speaker.mesh.visible || speaker.mesh.position.distanceTo(player.position) > 15) return;
+    bubble = speech[turn];
+    bubble.position.copy(speaker.mesh.position);
+    bubble.position.y += 3.45;
+    bubble.visible = true;
+  };
+}
+
+function seat(cab, mesh, x, z) {
+  cab.add(mesh);
+  mesh.scale.setScalar(.72);
+  mesh.rotation.y = 0;
+  mesh.position.set(x, .79 + poseSit(mesh) * .72, z);
+}
+
+// One shuttle on the central avenue. Only the two park regulars ride it.
+// Its passengers use the same navigation grid as everyone else after alighting.
+export function campusTraffic(scene, students) {
+  const cab = makeKeke();
+  const chat = conversation(scene, students);
+  seat(cab, makeCharacter({ shirt: '#065f46', bag: '#063f38' }), 0, .44);
+  scene.add(cab);
+  const route = [[2,85], [2,-10], [-2,-10], [-2,85]];
+  cab.position.set(2,0,85);
+  cab.rotation.y = Math.PI;
+  let stop = 0, wait = 10;
+  return (dt, player, camera, day) => {
+    for (const n of students) updateNpc(n, dt, player, camera, day);
+    chat(dt, player, day);
+    cab.visible = (day.minute >= 390 && day.minute < 1260) || students.some(n => n.aboard);
+    if (!cab.visible) return;
+    if (wait > 0) {
+      wait -= dt;
+      if (!stop && wait < 4) for (const n of students) {
+        if (n.queue !== 'keke' || n.pause > 0 || wait > 3 - n.i % 2) continue;
+        n.queue = null;
+        n.aboard = true;
+        n.label.visible = false;
+        seat(cab, n.mesh, n.i % 2 ? .31 : -.31, -.46);
+      }
+      return;
+    }
+    const [x,z] = route[(stop + 1) % route.length], p = cab.position;
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx,dz), step = Math.min(d, dt * 8);
+    cab.rotation.y = lerpAngle(cab.rotation.y, Math.atan2(dx,dz), .22);
+    p.x += dx / d * step; p.z += dz / d * step;
+    if (step < d) return;
+    stop = (stop + 1) % route.length;
+    wait = stop === 0 ? 10 : stop === 1 ? 4 : 0;
+    if (stop === 1) for (const n of students) if (n.aboard) {
+      scene.add(n.mesh);
+      n.mesh.scale.setScalar(1);
+      n.mesh.position.set(3.7,0,z + n.i % 2 * 1.3);
+      n.aboard = false;
+      n.mesh.visible = true;
+      n.wait = .5;
+    }
+  };
 }

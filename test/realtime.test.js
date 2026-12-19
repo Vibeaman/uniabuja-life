@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newState, DAY_NAMES, perform, ACTIONS } from '../src/game.js';
-import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, taskSecs, lagosClock, mondayOf } from '../src/realtime.js';
+import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, taskSecs, actionSecs, actionDuration, lagosClock, mondayOf } from '../src/realtime.js';
 
 // Thursday 17 Dec 2026, 21:30 in Lagos (20:30 UTC).
 const THU = Date.UTC(2026, 11, 17, 20, 30);
@@ -50,4 +50,38 @@ test('a character who falls sick while you are away gets treated if they can pay
   s.sick = { kind: 'malaria', stage: 'mild', since: 0 };
   const r = catchUp(s, 60);
   assert.equal(s.sick, null); assert.ok(r.treated);
+});
+
+test('hostel and lodge baths take exactly 13 seconds even in the morning', () => {
+  const baths = [...new Set(Object.values(ACTIONS).flat().filter(a => a.bath))];
+  assert.ok(baths.length >= 3);
+  for (const bath of baths) {
+    const s = newState('Ada');
+    s.here = s.residence;
+    s.minutes = 420;
+    const before = s.money;
+    const result = perform(s,bath,() => {},{clock:false});
+    assert.ok(!result.fail, bath.label);
+    assert.equal(actionSecs(bath),13);
+    assert.equal(actionDuration(bath),'13s');
+    assert.equal(s.minutes,420);
+    assert.equal(s.money,before-(bath.cost || 0));
+    assert.doesNotMatch(result.msg,/queue/);
+  }
+});
+
+test('short routine estimates and live timers agree without speeding up lectures or jobs', () => {
+  const actions = Object.values(ACTIONS).flat();
+  for (const [name,seconds] of [
+    ['Use the toilet',8],['Use the public toilet',8],['Use the toilet at your lodge',8],
+    ['Puff-puff & zobo',10],['Jollof rice & chicken',15],['Cook noodles',20],
+    ['Take a nap',30],['Cook a pot of stew & rice (4 meals)',40],['Sleep',90],
+  ]) {
+    const action = actions.find(a => a.label === name);
+    assert.equal(actionSecs(action),seconds);
+    assert.equal(actionDuration(action),seconds < 60 ? seconds+'s' : '1 min 30s');
+  }
+  const lecture = ACTIONS.faculty.find(a => a.lecture);
+  assert.equal(actionSecs(lecture),taskSecs(lecture.mins));
+  assert.equal(actionSecs({mins:30,earn:300,fx:{hunger:8}}),180);
 });

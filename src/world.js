@@ -8,6 +8,8 @@ import { buildDesign } from './buildings.js';
 const SPOTS = {
   'gate': { x: 20.6, z: 96, w: 18, d: 3, door: [0, -1] },
   'keke': { x: 5.5, z: 70.7, w: 10, d: 8, door: [1, 0] },
+  // Outside the fence, across Airport Road from the gate.
+  'outside-park': { x: 36, z: 114, w: 10, d: 8, door: [0, -1] },
   'health': { x: 89.9, z: -92.7, w: 14, d: 10, door: [-1, 0] },
   'cafeteria': { x: 2.7, z: -68.0, w: 16, d: 11, door: [0, -1] },
   'sug': { x: 23.4, z: -13.5, w: 16, d: 11, door: [-1, 0] },
@@ -78,8 +80,10 @@ const FAC_BLURB = 'Lectures run 08:00–16:00. Every 5th day is test day: write 
 export const LOCATIONS = [
   { id: 'gate', ...at('gate'), name: 'Main Gate', actions: 'gate', h: 7, kind: 'gate', roof: 0x15803d,
     blurb: 'Main gate of the permanent site on Airport Road. It was renamed Yakubu Gowon University in 2024, but everyone still says UniAbuja. POS stands by day, suya mallams at night.' },
-  { id: 'keke', ...at('keke'), name: 'Keke Park', actions: 'keke', h: 4, kind: 'shed', roof: 0x222222,
-    blurb: 'Grab a keke to Gwagwalada for the market, the mini campus, or a night out in town.' },
+  { id: 'keke', ...at('keke'), name: 'Campus Keke Park', actions: 'keke', h: 4, kind: 'shed', roof: 0x222222,
+    blurb: 'Catch a keke here. For more rides to town, go through the Main Gate to the Outside Keke Park.' },
+  { id: 'outside-park', ...at('outside-park'), name: 'Outside Keke Park', actions: 'outside-park', h: 4, kind: 'shed', roof: 0xd97706,
+    blurb: 'Just outside the Main Gate, across Airport Road. Catch a keke or okada to Giri, Iddo or Gwagwalada.' },
   { id: 'health', ...at('health'), name: 'University Medical Centre', actions: 'health', h: 6, color: '#f4f8fb', roof: 0xc62828,
     blurb: 'The main campus medical centre. Feeling run down? The nurses will patch you up.' },
   { id: 'cafeteria', ...at('cafeteria'), name: 'Cafeteria', actions: 'cafeteria', h: 6, color: '#fff3d6', roof: 0xe07a1f,

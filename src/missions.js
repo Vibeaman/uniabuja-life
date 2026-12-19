@@ -13,7 +13,7 @@ const isAct = (e) => e.type === 'action';
 // where: the place the Go button takes you ('home' = your residence, null = no trip).
 const POOL = [
   // Grind
-  { id: 'lecture', cat: 'grind', icon: '🎓', label: 'Attend a lecture', desc: 'Your department or GST', how: 'Go to your faculty when a class is on and choose "Attend your lecture".', where: 'faculty', goal: 1, money: 1500, rep: 30, on: (e) => isAct(e) && (e.lecture || /lecture/i.test(e.label)) },
+  { id: 'lecture', cat: 'grind', icon: '🎓', label: 'Attend a lecture', desc: 'Your department or GST', how: 'Check Timetable for the current venue, then tap the hall and choose Attend.', where: 'faculty', goal: 1, money: 1500, rep: 30, on: (e) => isAct(e) && (e.lecture || /lecture/i.test(e.label)) },
   { id: 'study', cat: 'grind', icon: '📚', label: 'Study for 2 hours', desc: 'Library, faculty or hostel', how: 'Any study action counts. The library is quietest.', where: 'library', goal: 120, unit: 'm', money: 1500, rep: 30, on: (e) => isAct(e) && !e.lecture && !/lecture/i.test(e.label) && e.fx?.knowledge > 0 && e.mins },
   { id: 'earn', cat: 'grind', icon: '💰', label: 'Make ₦3,000 hustling', desc: 'Any job, gig or side hustle', how: 'Open Hustle or Jobs on your phone, or sell at the gate.', where: null, goal: 3000, unit: '₦', money: 2000, rep: 40, on: (e) => isAct(e) && e.earn },
   { id: 'print', cat: 'grind', icon: '🖨️', label: 'Print at the cybercafé', desc: 'Assignments or handouts', how: 'The cybercafé is in the library and by the gate.', where: 'library', goal: 1, money: 1000, rep: 25, on: (e) => isAct(e) && /print/i.test(e.label) },
@@ -67,6 +67,7 @@ export function swapHustle(s, i, rnd = Math.random) {
   const options = poolOf(missionDef(m.id).cat).filter((d) => !s.ms.list.some((x) => x.id === d.id));
   if (!options.length) return { ok: false, msg: 'No other hustle to swap for.' };
   const d = options[Math.floor(rnd() * options.length)];
+  if (s.ms.follow === m.id) delete s.ms.follow;
   s.ms.list[i] = { id: d.id, prog: 0, done: false };
   s.ms.swapped = true;
   return { ok: true, msg: `New hustle: ${d.label}` };

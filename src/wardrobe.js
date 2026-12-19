@@ -26,11 +26,17 @@ export const FACE_FEATURES = [
   { key: 'nose', label: 'Nose', def: 'medium', options: [{ id: 'small', name: 'Small' }, { id: 'medium', name: 'Medium' }, { id: 'wide', name: 'Wide' }, { id: 'long', name: 'Long' }] },
   { key: 'lips', label: 'Lips', def: 'natural', options: [{ id: 'natural', name: 'Natural' }, { id: 'full', name: 'Full' }, { id: 'smile', name: 'Smile' }, { id: 'red', name: 'Red lipstick' }, { id: 'nude', name: 'Nude gloss' }] },
   { key: 'beard', label: 'Facial hair', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'moustache', name: 'Moustache' }, { id: 'goatee', name: 'Goatee' }, { id: 'beard', name: 'Full beard' }, { id: 'stubble', name: 'Stubble' }] },
-  { key: 'glasses', label: 'Glasses', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'round', name: 'Round' }, { id: 'square', name: 'Square' }, { id: 'shades', name: 'Sunglasses' }] },
-  { key: 'earrings', label: 'Earrings', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'studs', name: 'Studs' }, { id: 'hoops', name: 'Hoops' }] },
+  { key: 'glasses', label: 'Glasses', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'round', name: 'Round' }, { id: 'gold', name: 'Gold rims' }, { id: 'square', name: 'Square' }, { id: 'shades', name: 'Sunglasses' }] },
+  { key: 'earrings', label: 'Earrings', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'studs', name: 'Studs' }, { id: 'hoops', name: 'Hoops' }, { id: 'drops', name: 'Pearl drops' }, { id: 'coral', name: 'Coral drops' }] },
   { key: 'marks', label: 'Facial marks', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'pele', name: 'Pele (three lines)' }, { id: 'abaja', name: 'Abaja' }, { id: 'gombo', name: 'Gombo' }, { id: 'beauty', name: 'Beauty spot' }] },
+  { key: 'necklace', label: 'Necklace', def: 'none', options: [
+    { id: 'none', name: 'None' }, { id: 'chain', name: 'Gold chain' }, { id: 'coin', name: 'Sun pendant' }, { id: 'coral', name: 'Coral beads' },
+  ] },
+  { key: 'wrist', label: 'Wristwear', def: 'none', options: [
+    { id: 'none', name: 'None' }, { id: 'gold', name: 'Gold watch' }, { id: 'sport', name: 'Smartwatch' }, { id: 'beads', name: 'Beaded stack' }, { id: 'bangles', name: 'Bangles' },
+  ] },
   { key: 'tattoo', label: 'Tattoo', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'wrist', name: 'Wrist' }, { id: 'forearm', name: 'Forearm' }, { id: 'sleeve', name: 'Full sleeve' }, { id: 'neck', name: 'Neck' }] },
-  { key: 'hat', label: 'Headwear', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'cap', name: 'Face cap' }, { id: 'beanie', name: 'Beanie' }, { id: 'kufi', name: 'Kufi' }, { id: 'hula', name: 'Hula cap' }, { id: 'gele', name: 'Gele' }, { id: 'hijab', name: 'Hijab' }, { id: 'khimar', name: 'Khimar (long hijab)' }] },
+  { key: 'hat', label: 'Headwear', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'cap', name: 'Face cap' }, { id: 'beanie', name: 'Beanie' }, { id: 'bucket', name: 'Bucket hat' }, { id: 'kufi', name: 'Kufi' }, { id: 'hula', name: 'Hula cap' }, { id: 'gele', name: 'Gele' }, { id: 'hijab', name: 'Hijab' }, { id: 'khimar', name: 'Khimar (long hijab)' }] },
 ];
 export const featureOption = (key, id) => FACE_FEATURES.find((f) => f.key === key)?.options.find((o) => o.id === id);
 export const SKIN_TONES = [

@@ -7,7 +7,7 @@ import {
   SELL_BACK, netWorth, carName, CAR, buyCar,
 } from './economy.js';
 import {
-  SKILLS, skillLevel, skillProgress, MAX_SKILL, TRAITS, setTraits, DREAMS, setDream, dreamProgress, dreamById, DREAM_REWARD, CAREERS, careerById,
+  SKILLS, skillLevel, skillProgress, MAX_SKILL, TRAITS, setTraits, DREAM_GROUPS, setDream, dreamProgress, dreamById, DREAM_REWARD, CAREERS, careerById,
   applyJob, quitJob, jobTitle, JOB_SKILL, JOB_SHIFTS, earnMult,
 } from './career.js';
 import { cloutTier } from './festivals.js';
@@ -42,10 +42,19 @@ export function lifeApp(app, s, head) {
   if (app === 'me') {
     const bg = backgroundOf(s), dp = dreamProgress(s), D = dreamById(s.dream);
     let h = head('Me') + `<div class="ph-card"><b>${bg.icon} ${esc(bg.name)}</b><small>${esc(bg.blurb)}</small><small>${esc(bg.perk)}</small></div>`;
-    h += sec('Gender') + `<div class="ph-chips">${[['male', 'Male'], ['female', 'Female']].map(([id, n]) => `<button data-life="gender:${id}" class="${s.gender === id ? 'on' : ''}" aria-pressed="${s.gender === id}">${n}</button>`).join('')}</div>` +
-      (!s.gender ? '<p class="ph-sub">Choose your gender. It affects which hostels you can live in and what Mama Gate allows.</p>' : '');
+    h += row('Gender · fixed at enrolment', s.gender === 'female' ? 'Female' : s.gender === 'male' ? 'Male' : '—');
     h += sec('Dream') + (D ? `<div class="ph-row"><span>${D.icon} ${D.name}<small>${D.blurb}</small>${bar(dp.pct, '#f59e0b')}<small>${esc(dp.text)}${s.dreamDone ? ` · Achieved on Day ${s.dreamDone}!` : ` · Reward ${fmtMoney(DREAM_REWARD)}`}</small></span></div>` : '<p class="ph-sub">Pick a dream to chase.</p>');
-    if (!s.dreamDone) h += `<div class="ph-chips">${DREAMS.map((d) => `<button data-life="dream:${d.id}" class="${s.dream === d.id ? 'on' : ''}" aria-pressed="${s.dream === d.id}" title="${esc(d.blurb)}">${d.icon} ${d.name}</button>`).join('')}</div>`;
+    if (!s.dreamDone) {
+      h += '<p class="ph-sub">Choose one dream. You can switch until you achieve it.</p>';
+      for (const [label, dreams] of Object.entries(DREAM_GROUPS)) {
+        h += `<details class="dream-group"><summary>${label} · ${dreams.length}</summary>`;
+        for (const d of dreams) {
+          const selected = s.dream === d.id;
+          h += `<button class="ph-row ph-btn${selected ? ' today' : ''}" data-life="dream:${d.id}" aria-pressed="${selected}"><span>${d.icon} ${esc(d.name)}<small>${esc(d.blurb)}</small></span>${selected ? '✓' : ''}</button>`;
+        }
+        h += '</details>';
+      }
+    }
     const sel = pendingTraits ?? s.traits ?? [];
     h += sec('Personality · pick two') + `<div class="ph-chips">${TRAITS.map((t) => `<button data-life="trait:${t.id}" class="${sel.includes(t.id) ? 'on' : ''}" aria-pressed="${sel.includes(t.id)}" title="${esc(t.blurb)}">${t.icon} ${t.name}</button>`).join('')}</div>` +
       `<p class="ph-sub">${sel.map((id) => TRAITS.find((t) => t.id === id)).map((t) => `${t.icon} ${t.name}: ${t.blurb}`).join('<br>') || 'Tap two traits.'}</p>`;
@@ -55,7 +64,7 @@ export function lifeApp(app, s, head) {
     h += `<button class="ph-row ph-btn" data-life="sound"><span>${s._muted ? '🔇' : '🔊'} Sound<small>${s._muted ? 'Off · tap to turn on' : 'On · tap to mute'}</small></span><b>›</b></button>`;
     h += `<button class="ph-row ph-btn" data-life="slip"><span>📄 Statement of Result<small>This semester's result slip to save or share</small></span><b>›</b></button>`;
     h += `<button class="ph-row ph-btn" data-life="scorecard"><span>🎓 Final scorecard<small>${s.graduated ? 'You graduated! See your results' : 'See your projected graduation scorecard'}</small></span><b>›</b></button>`;
-    h += sec('Life') + row('Level', `${levelOf(s.day)} Level`) + row('Clout', `${Math.round(s.clout || 0)} · ${cloutTier(s.clout || 0)}`) + row('Carryovers', openCarryovers(s).length || 'None', openCarryovers(s).length ? 'neg' : 'pos') + row('Job', s.job ? esc(jobTitle(s)) : 'None') + row('Net worth', fmtMoney(netWorth(s))) + row('Ride', esc(carName(s) || 'Keke & okada')) +
+    h += sec('Life') + row('Level', `${levelOf(s.day)} Level`) + row('Clout', `${Math.round(s.clout || 0)} · ${cloutTier(s.clout || 0)}`) + row('Carryovers', openCarryovers(s).length || 'None', openCarryovers(s).length ? 'neg' : 'pos') + row('Job', s.job ? esc(jobTitle(s)) : 'None') + row('Net worth', fmtMoney(netWorth(s))) + row('Ride', esc(carName(s) || 'Keke on campus')) +
       row('Dating', esc(s.partner || 'Single')) + row('SUG office', esc(currentOffice(s)?.name || '—'));
     return h;
   }
@@ -141,12 +150,6 @@ export function lifeClick(b, s) {
     case 'photo': return { photo: true, kind: 'quiet' };
     case 'sound': return { sound: true, kind: 'quiet' };
     case 'dream': return out(setDream(s, arg));
-    case 'gender': {
-      if (!['male', 'female'].includes(arg)) return null;
-      s.gender = arg;
-      const clash = { 'hostel-og': 'female', 'hostel-ng': 'female', 'hostel-ob': 'male' }[s.residence];
-      return { msg: clash && clash !== arg ? 'Gender updated. Note: your hostel is for ' + (clash === 'female' ? 'female' : 'male') + ' students.' : 'Gender updated.', kind: 'good' };
-    }
     case 'trait': {
       const cur = [...(pendingTraits ?? s.traits ?? [])];
       const i = cur.indexOf(arg);

@@ -1,5 +1,7 @@
 // 3D cutaway interiors. Stylized game rooms, not surveyed university interiors.
 import * as THREE from 'three';
+import { cameraWalls, positionFollowCamera } from './indoor-view.js';
+import { roomStation, makeRoutine, fixtureFor, routineKind } from './routines.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLANS, INTERIORS, W, D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor } from './interior-plans.js';
 import { buildItem, mat, setScreens } from './interior-furniture.js';
@@ -112,7 +114,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onActions, onTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onActions, onRooms, onTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -141,6 +143,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = 'You came in through the front door.';
   const floorsBar = document.createElement('div'); floorsBar.className = 'interior-stations interior-floors';
   const controls = document.createElement('div'); controls.className = 'interior-stations';
+  let hideRooms = () => false;
   if (fullscreen) {
     // Full-screen mode: the 3D view fills the host and the controls float over it.
     stage.classList.add('full');
@@ -153,8 +156,29 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     {
       side.classList.add('tucked');
       const rooms = document.createElement('button'); rooms.className = 'interior-rooms-btn'; rooms.textContent = '🗺 Rooms';
-      rooms.onclick = () => { side.classList.toggle('tucked'); rooms.classList.toggle('active', !side.classList.contains('tucked')); };
-      controls.addEventListener('click', (e) => { if (e.target.closest('button')) { side.classList.add('tucked'); rooms.classList.remove('active'); } });
+      const header = document.createElement('div'); header.className = 'actions-head';
+      const title = document.createElement('b'); title.textContent = 'Where to?';
+      const close = document.createElement('button'); close.className = 'actions-close';
+      close.textContent = '✕'; close.setAttribute('aria-label', 'Close rooms');
+      header.append(title, close); side.prepend(header);
+      side.id = 'room-choices';
+      rooms.setAttribute('aria-controls', side.id);
+      rooms.setAttribute('aria-expanded', 'false');
+      hideRooms = () => {
+        if (side.classList.contains('tucked')) return false;
+        side.classList.add('tucked');
+        rooms.setAttribute('aria-expanded', 'false');
+        return true;
+      };
+      close.onclick = () => { hideRooms(); rooms.focus({ preventScroll: true }); };
+      rooms.onclick = () => {
+        if (hideRooms()) return;
+        onRooms?.();
+        side.classList.remove('tucked');
+        side.scrollTop = 0;
+        rooms.setAttribute('aria-expanded', 'true');
+      };
+      controls.addEventListener('click', (e) => { if (e.target.closest('button')) hideRooms(); });
       corner.append(rooms);
     }
     host.append(stage);
@@ -214,7 +238,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
 
   const floors = plan.floors.map((floor, fi) => {
     const g = new THREE.Group(); g.visible = fi === 0;
-    const full = {}, low = {}, st = new THREE.Group(); g.add(st);
+    const full = {}, low = {}, st = new THREE.Group(), headers = new THREE.Group(); g.add(st, headers);
     for (const k of Object.keys(sides)) { full[k] = new THREE.Group(); low[k] = new THREE.Group(); g.add(full[k], low[k]); }
     // Room floors.
     for (const room of floor.rooms) {
@@ -223,7 +247,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       if (room.floor !== 'pitch') t.repeat.set(room.floor === 'checker' ? w / 1.2 : w / 2, room.floor === 'checker' ? d / 1.2 : d / 2);
       const m = new THREE.MeshStandardMaterial({ map: t, roughness: room.floor === 'checker' || room.floor === 'blue' ? 0.45 : 0.85 }); own.mats.push(m);
       const slab = box(w, 0.08, d, m); slab.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); slab.castShadow = false; slab.userData.floorSlab = true; st.add(slab);
-      if (!room.small) { const label = textSprite(room.name, { h: 0.38 }); label.position.set((x1 + x2) / 2, INNER_H + 0.55, (z1 + z2) / 2 + (d > 6 ? 0 : -0.2)); label.userData.label = true; g.add(label); }
+      if (!room.small) { const label = textSprite(room.name, { h: 0.38 }); label.position.set((x1 + x2) / 2, INNER_H + 0.55, (z1 + z2) / 2 + (d > 6 ? 0 : -0.2)); label.userData.label = true; label.userData.station = roomStation(floor, label.position)?.id; g.add(label); }
     }
     // Walls, door lintels and open door leaves.
     for (const p of wallPieces(floor, fi === 0 ? plan.entrance : null)) {
@@ -237,7 +261,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       };
       if (p.outer) {
         const side = sideOf(p);
-        if (p.door) { if (!plan.outdoor) mk(OUT_H - 2.15, full[side], outerColour, 2.15); } else {
+        if (p.door) { if (!plan.outdoor) mk(OUT_H - 2.15, headers, outerColour, 2.15); } else {
           mk(OUT_H, full[side], outerColour); mk(LOW_H, low[side], outerColour);
           for (let s = 1.2; !plan.outdoor && s < len - 0.8; s += 3) {
             const pane = box(horiz ? 1.1 : WALL + 0.04, 0.8, horiz ? WALL + 0.04 : 1.1, '#9fd3ea', { transparent: true, opacity: 0.6, roughness: 0.1 });
@@ -249,7 +273,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       } else if (p.door && p.h) {
         // gap in a low fence: nothing to draw
       } else if (p.door) {
-        mk(INNER_H - 2.05, st, innerColour, 2.05);
+        mk(INNER_H - 2.05, headers, innerColour, 2.05);
         const leaf = box(0.06, 2.0, Math.min(0.85, len - 0.15), '#6b3f1d'); const hinge = horiz ? Math.min(p.x1, p.x2) + 0.05 : Math.min(p.z1, p.z2) + 0.05;
         if (horiz) { leaf.rotation.y = 0; leaf.position.set(hinge, 1.0, cz + 0.42); } else { leaf.rotation.y = Math.PI / 2; leaf.position.set(cx + 0.42, 1.0, hinge); }
         st.add(leaf);
@@ -265,7 +289,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
         // Invisible tap target: the furniture itself is merged into static batches below.
         const f = footprint(it), hgt = kind.startsWith('stairs') ? 1.4 : kind === 'rug' || kind === 'cone' || kind === 'ball' ? 0.3 : 1.1;
         const hit = new THREE.Mesh(boxGeo1, PROXY); hit.scale.set(f.x2 - f.x1, hgt, f.z2 - f.z1); hit.position.set(x, hgt / 2, z);
-        if (sid === 'stairs') hit.userData.stairs = true; else hit.userData.station = sid;
+        if (sid === 'stairs') hit.userData.stairs = true; else { hit.userData.station = sid; hit.userData.fixture = it; }
         g.add(hit);
       }
     });
@@ -277,6 +301,12 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const GUEST_SPOTS = type === 'lodge' ? [[2.0, 2.0], [3.2, 2.8], [1.4, 3.6], [4.2, 1.6], [2.6, 4.4], [3.8, 4.0]] : [[-1.0, 3.0], [0.6, 2.4], [1.8, 3.6], [-0.4, 4.6], [1.0, 4.9], [-1.8, 2.0]];
     const guestRows = fi === 0 && (type === 'hostel' || type === 'lodge') ? guests.slice(0, 6).map((n, k) => [GUEST_SPOTS[k][0], GUEST_SPOTS[k][1], (k * 67) % 360, 'stand', 'student', k % 2 ? 'cheer' : 'chat', npcLook(genderFor(n), lookSeed(n))]) : [];
     const rows = [...(floor.people || []), ...(fi === 0 ? extraPeople(type) : []), ...guestRows];
+    // A change of venue uses the existing hall, reading room or Senate lobby.
+    const visitors = rows.length;
+    if (!fi && type === 'sug') rows.push([-7.5, 0, 90, 'stand', 'lecturer']);
+    if (!fi && type === 'library') rows.push([-3, 0, 270, 'stand', 'lecturer']);
+    if (!fi && type === 'senate') rows.push([1.9, 1.2, 180, 'stand', 'lecturer', 'idle'],
+      [1.8, 3, 180, 'stand'], [.6, 3, 180, 'stand'], [-.6, 3, 180, 'stand']);
     const people = rows.map(([x, z, rot, pose, role, act, kit], i) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const id = `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : genderOf(id);
@@ -291,9 +321,9 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
       if (r === 'mamagate') { applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance)); if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE; }
       ch.userData.npc = { id, gender, name: r === 'mamagate' ? MAMA.name : seededName(id, gender), role: r, title: ROLES[r].title, floor: fi, index: i };
       g.add(ch);
-      return { ch, x, z, rot, pose, phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
+      return { ch, x, z, rot, pose, visitor: i >= visitors, phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
     });
-    mergeStatic(st, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
+    mergeStatic(st, own); mergeStatic(headers, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
     freezeStatic(g);
     for (const p of people) p.ch.traverse((c) => { c.matrixAutoUpdate = true; });
     // A live five-a-side match on the sports complex pitch.
@@ -309,7 +339,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     });
     const ownG = new THREE.Group(); g.add(ownG);
     scene.add(g);
-    return { g, full, low, markers, people, lamps, ownG, match, nav: buildNav(plan, fi) };
+    return { g, full, low, headers, markers, people, lamps, ownG, match, nav: buildNav(plan, fi) };
   });
 
   // ---------- the player's own room (rebuilt when they redecorate) ----------
@@ -357,7 +387,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   if (appearance) applyCharacterAppearance(player, appearance);
   player.scale.setScalar(SCALE); scene.add(player);
   const youTag = textSprite('You', { bg: 'rgba(22,101,52,.92)', h: 0.32 }); youTag.position.y = 2.25 / SCALE; youTag.scale.multiplyScalar(1 / SCALE); player.add(youTag);
-  const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); lantern.position.set(0, 1.6 / SCALE, 0.3 / SCALE); player.add(lantern);
+  const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); scene.add(lantern);
   const start = entryPoint(plan);
   const me = { x: start.x, z: start.z, floor: 0, path: [], phase: 0, after: null };
   player.position.set(me.x, 0.04, me.z); player.rotation.y = Math.PI;
@@ -391,8 +421,14 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
 
   // ---------- movement ----------
   const stationsOf = (pl) => pl.floors.flatMap((f, floor) => f.stations.map((x) => ({ ...x, floor, floorName: f.name, approach: { x: x.at[0], z: x.at[1] } })));
-  const stationById = new Map(stationsOf(plan).map((x) => [x.id, x]));
-  let selected = null;
+  // Facilities such as toilets can share an ID across different floors.
+  let stations = stationsOf(plan);
+  const stationAt = (id, floor = me.floor) => stations.find(s => s.id === id && s.floor === floor);
+  let selected = null, pending = null;
+  const routine = makeRoutine(player, box);
+  function cancelApproach() {
+    if (pending) { pending(false); pending = null; }
+  }
   function setFloor(fi) {
     me.floor = fi;
     floors.forEach((f, i) => { f.g.visible = i === fi; });
@@ -400,31 +436,33 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     floorTag.textContent = plan.floors[fi].name; mat3.visible = fi === 0 && !!onExit; envT = 0;
     for (const b of floorsBar.children) b.classList.toggle('active', +b.dataset.floor === fi);
   }
-  function walkTo(target, floor, after, label) {
+  function walkTo(target, floor, after, label, continuing = false) {
+    if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
+    if (!continuing) cancelApproach();
     me.after = null;
     if (floor !== me.floor) {
       const p = floors[me.floor].nav.path(me, landing());
-      if (!p) { status.textContent = 'You cannot reach the stairs from here.'; return; }
+      if (!p) { status.textContent = 'You cannot reach the stairs from here.'; return cancelApproach(); }
       me.path = p; status.textContent = `Heading for the stairs to the ${plan.floors[floor].name.toLowerCase()}…`;
-      me.after = () => { setFloor(floor); status.textContent = `${plan.floors[floor].name}.`; walkTo(target, floor, after, label); };
+      me.after = () => { setFloor(floor); status.textContent = `${plan.floors[floor].name}.`; walkTo(target, floor, after, label, true); };
+      if (!p.length) { const next = me.after; me.after = null; next(); }
       return;
     }
     if (!target) { after?.(); return; }
     const p = floors[me.floor].nav.path(me, target);
-    if (!p) { status.textContent = 'Something is in the way. Try another spot.'; return; }
+    if (!p) { status.textContent = 'Something is in the way. Try another spot.'; return cancelApproach(); }
     me.path = p; me.after = after || null;
+    if (!p.length) { me.after = null; after?.(); return; }
     if (label) status.textContent = label;
   }
-  let arriveHook = null;
-  function goStation(s) {
+  function goStation(s, fixture) {
+    if (pending || routine.active()) { status.textContent = 'Finish your current action first.'; return; }
+    s = { ...stationAt(s.id, s.floor), fixture };
+    me.path = []; me.after = null; held.clear();
     selected = s;
     for (const f of floors) for (const [id, m] of f.markers) m.userData.marker.ringMat.color.set(id === s.id ? '#facc15' : '#22c55e');
-    walkTo(s.approach, s.floor, () => {
-      status.textContent = `${s.label} · choose an action below.`;
-      player.rotation.y = faceToward(s);
-      onStation?.(s);
-      const f = arriveHook; arriveHook = null; f?.();
-    }, `Walking to ${s.label}…`);
+    status.textContent = `${s.label} · choose an action`;
+    onStation?.(s);
   }
   function faceToward(s) {
     const f = plan.floors[s.floor], it = f.items.find((i) => i[4] === s.id && i[0] !== 'rug');
@@ -433,7 +471,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     return Math.atan2(cx - s.at[0], cz - s.at[1]);
   }
   function exitBuilding() {
-    if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = [...stationById.values()].find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
+    if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = stations.find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
     if (me.floor !== 0) { walkTo(null, 0, () => exitBuilding()); status.textContent = 'Heading downstairs to the exit…'; return; }
     walkTo(entryPoint(plan), 0, () => onExit?.(), 'Walking to the front door…');
   }
@@ -443,14 +481,14 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const b = document.createElement('button'); b.textContent = `${fi ? '⬆' : '⬇'} ${f.name}`; b.dataset.floor = fi;
     b.onclick = () => { selected = null; walkTo(null, fi, null); }; floorsBar.append(b);
   });
-  for (const s of stationById.values()) {
+  for (const s of stations) {
     const b = document.createElement('button'); b.textContent = plan.floors.length > 1 && s.floor ? `${s.label} · ${plan.floors[s.floor].name.replace(' floor', '')}` : s.label;
     b.onclick = () => goStation(s); controls.append(b);
   }
   if (onTalk) {
     const talk = document.createElement('button'); talk.textContent = '💬 Talk to someone';
     talk.onclick = () => {
-      const near = floors[me.floor].people.filter((p) => p.pose !== 'lie').sort((a, b) => Math.hypot(a.ch.position.x - me.x, a.ch.position.z - me.z) - Math.hypot(b.ch.position.x - me.x, b.ch.position.z - me.z))[0];
+      const near = floors[me.floor].people.filter((p) => p.ch.visible && !p.arrival && p.pose !== 'lie').sort((a, b) => Math.hypot(a.ch.position.x - me.x, a.ch.position.z - me.z) - Math.hypot(b.ch.position.x - me.x, b.ch.position.z - me.z))[0];
       if (near) talkTo(near.npc); else status.textContent = 'Nobody else is on this floor right now.';
     };
     controls.prepend(talk);
@@ -458,15 +496,21 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   const exit = document.createElement('button'); exit.textContent = 'Exit to campus'; exit.onclick = exitBuilding;
   if (!onExit) { /* off campus: the keke is the way out */ } else if (fullscreen) {
     exit.className = 'interior-exit'; exit.textContent = '🚪 Exit to campus'; host._corner.append(exit);
-    if (onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
   } else controls.append(exit);
-  if (!onExit && fullscreen && onActions) { const act = document.createElement('button'); act.className = 'interior-actions-btn'; act.textContent = '☰ Actions'; act.onclick = onActions; host._corner.append(act); }
+  if (fullscreen && onActions) {
+    const act = document.createElement('button'); act.className = 'interior-actions-btn';
+    act.textContent = '✦ Actions'; act.onclick = onActions;
+    act.setAttribute('aria-controls', 'panel-actions');
+    act.setAttribute('aria-expanded', 'false');
+    host._corner.append(act);
+  }
   let camYaw = 0, camDist = 4.6, camPitch = 0.62;
   function setInside(on) {
     inside = on; viewBtn.textContent = on ? '🏠 Above' : '👤 Inside'; viewBtn.classList.toggle('active', on);
     viewBtn.setAttribute('aria-label', on ? 'Switch back to the view from above' : 'Switch to the close-up camera behind you');
     topView.disabled = on; camYaw = player.rotation.y; youTag.visible = !on; exitTag.visible = !on;
     for (const F of floors) for (const m of F.markers.values()) m.userData.marker.pin.visible = !on;
+    for (const F of floors) F.headers.visible = !on;
     for (const F of floors) F.g.traverse((o) => { if (o.userData.label) o.visible = !on; });
     stage.classList.toggle('closeup', on); placeCamera();
   }
@@ -484,42 +528,25 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   // Keyboard walking (WASD / arrows), relative to the camera.
   const held = new Set();
   const onKey = (e) => {
-    if (e.target.closest?.('input, textarea, select')) return;
+    if (e.type === 'keydown' && e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     const k = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' }[e.code];
     if (!k) return;
-    if (e.type === 'keydown') { held.add(k); me.path = []; me.after = null; e.preventDefault(); } else held.delete(k);
+    if (e.type === 'keydown') {
+      if (routine.active()) return;
+      cancelApproach(); held.add(k); me.path = []; me.after = null; e.preventDefault();
+    } else held.delete(k);
   };
+  const releaseKeys = () => held.clear();
+  addEventListener('blur', releaseKeys);
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
-  const headV = new THREE.Vector3(), backV = new THREE.Vector3();
+  const headV = new THREE.Vector3();
+  const wallRects = cameraWalls(plan, INNER_H, OUT_H);
+  let orbitPitch = camPitch;
   function followCamera(dt, walking) {
-    if (walking && !down) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
-    headV.set(me.x, 1.35, me.z);
-    // Pull the camera in front of any wall behind you (furniture is low enough to look over).
-    const rects = wallRects[me.floor];
-    const reach = (pitch, yaw = camYaw) => {
-      for (let d = 0.2; d <= camDist; d += 0.1) {
-        const hd = d * Math.cos(pitch), x = me.x - Math.sin(yaw) * hd, z = me.z - Math.cos(yaw) * hd, y = 1.35 + Math.sin(pitch) * d;
-        if (Math.abs(x) > W / 2 - 0.35 || Math.abs(z) > D / 2 - 0.35 || rects.some((r) => y > r.y0 && y < r.h + 0.1 && x > r.x1 - 0.15 && x < r.x2 + 0.15 && z > r.z1 - 0.15 && z < r.z2 + 0.15)) return Math.max(0.4, d - 0.25);
-      }
-      return camDist;
-    };
-    // In a tight spot (just inside a door, in a corner) swing round to where there is room.
-    let pitch = camPitch, dist = reach(pitch);
-    if (dist < 1.8 && !down) {
-      let best = camYaw, bestScore = dist;
-      for (const off of [0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI]) { const d = reach(pitch, camYaw + off); if (d - Math.abs(off) * 0.25 > bestScore) { bestScore = d - Math.abs(off) * 0.25; best = camYaw + off; } }
-      camYaw = lerpAngle(camYaw, best, Math.min(1, dt * 4)); dist = reach(pitch);
-    }
-    backV.set(-Math.sin(camYaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(camYaw) * Math.cos(pitch));
-    pcam.position.copy(headV).addScaledVector(backV, dist);
-    pcam.lookAt(me.x, 1.15, me.z);
-    player.visible = dist > 0.6;
+    if (walking && !down && !pinch) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
+    headV.set(player.position.x, .94, player.position.z);
+    orbitPitch = positionFollowCamera(pcam, headV, wallRects[me.floor], camYaw, camPitch, camDist, orbitPitch, dt);
   }
-  // Walls and the tops of doorways, for keeping the close-up camera inside the room.
-  const wallRects = plan.floors.map((f, fi) => wallPieces(f, fi === 0 ? plan.entrance : null).filter((p) => !(p.door && p.h)).map((p) => ({
-    x1: Math.min(p.x1, p.x2) - WALL / 2, x2: Math.max(p.x1, p.x2) + WALL / 2, z1: Math.min(p.z1, p.z2) - WALL / 2, z2: Math.max(p.z1, p.z2) + WALL / 2,
-    y0: p.door ? (p.outer ? 2.15 : 2.05) : -1, h: p.h || (p.outer ? OUT_H : INNER_H),
-  })));
   const lerpAngle = (a, b, k) => a + ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * k;
 
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -552,7 +579,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, activeCam());
     const objs = [floors[me.floor].g, me.floor === 0 ? mat3 : null, ground, pave].filter(Boolean);
-    return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.parent?.userData.station) && visibleChain(h.object));
+    return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.userData.station && !h.object.parent?.userData.station) && visibleChain(h.object));
   }
   const visibleChain = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   const tagOf = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.npc || p.userData.station || p.userData.stairs || p.userData.exit || p.userData.floorSlab) return p.userData; } return {}; };
@@ -562,11 +589,12 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   }
   function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
+    if (pending || routine.active()) return;
     const hits = cast(e); if (!hits.length) return;
     const h = firstUseful(hits), t = tagOf(h.object);
     if (t.exit) return exitBuilding();
     if (t.npc) return talkTo(t.npc);
-    if (t.station && stationById.has(t.station)) return goStation(stationById.get(t.station));
+    if (t.station && stationAt(t.station)) return goStation(stationAt(t.station), t.fixture);
     if (t.stairs) {
       const to = me.floor === 0 ? 1 : 0; selected = null;
       walkTo(landing(), me.floor, () => { setFloor(to); status.textContent = `You took the stairs to the ${plan.floors[to].name.toLowerCase()}.`; }, 'Walking to the stairs…');
@@ -575,14 +603,19 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const p = { x: h.point.x, z: h.point.z };
     if (me.floor === 0 && Math.abs(p.x - plan.entrance) < 1.2 && p.z > D / 2 - 0.2) return exitBuilding();
     if (Math.abs(p.x) > W / 2 || Math.abs(p.z) > D / 2) { status.textContent = 'Use the front door or “Exit to campus” to leave.'; return; }
+    const spot = roomStation(plan.floors[me.floor], p);
+    if (spot) return goStation(spot);
     selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`);
   }
   function talkTo(npc) {
-    const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P) return;
+    if (pending || routine.active()) return;
+    const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P || !P.ch.visible) return;
+    if (P.arrival) { status.textContent = 'Let them get to their seat first.'; return; }
     const pos = P.ch.position, dx = me.x - pos.x, dz = me.z - pos.z, d = Math.hypot(dx, dz) || 1;
     const spot = { x: pos.x + (dx / d) * 0.9, z: pos.z + (dz / d) * 0.9 };
     selected = null;
     const greet = () => {
+      if (!P.ch.visible || P.arrival) return;
       player.rotation.y = Math.atan2(pos.x - me.x, pos.z - me.z);
       if (P.pose === 'stand') P.rot = Math.atan2(me.x - pos.x, me.z - pos.z) * 180 / Math.PI;
       sound?.sfx?.talk(); status.textContent = `Talking to ${npc.name}, ${npc.title.toLowerCase()}.`; onTalk?.(npc);
@@ -620,21 +653,79 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   const SOFT = new Set(['carpet', 'red', 'dirt', 'pitch', 'track']);
   const surfaceAt = (p) => plan.floors[me.floor].rooms.find((r) => p.x >= r.rect[0] && p.x <= r.rect[2] && p.z >= r.rect[1] && p.z <= r.rect[3])?.floor;
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  let currentLesson, quiet = false;
+  function scheduleRoom(e) {
+    const lesson = e.lesson, key = lesson?.start;
+    quiet = (e.open === false && !lesson) || (type === 'sports' && e.football === false);
+    for (const f of floors) {
+      if (f.match) f.match.ball.visible = !quiet;
+      let order = 0;
+      for (const p of f.people) {
+        const hall = f === floors[0] && (p.visitor || type === 'faculty' && p.x < 0 ||
+          ['library', 'sug'].includes(type) && p.x < 0 && p.pose === 'sit');
+        const inClass = hall && lesson;
+        p.ch.visible = !!inClass || (!quiet && !p.visitor && !(hall && type === 'faculty'));
+        if (!inClass && p.arrival) settle(p);
+        if (inClass && currentLesson !== key && lesson.until >= -15) {
+          const path = f.nav.path(start, p);
+          if (path?.length) {
+            p.arrival = { path, delay: order++ * 1.05 };
+            p.ch.position.set(start.x, .04, start.z);
+          }
+        }
+        if (p.arrival?.delay > 0) p.ch.visible = false;
+      }
+    }
+    if (key !== currentLesson && lesson) status.textContent = `🎓 ${lesson.code} · ${lesson.place}`;
+    currentLesson = key;
+  }
+  function settle(p) {
+    p.ch.position.set(p.x, p.baseY, p.z);
+    p.ch.rotation.y = p.rot * Math.PI / 180;
+    if (p.pose === 'sit') poseSit(p.ch);
+    p.arrival = null;
+  }
+  function fileIn(p, dt) {
+    const a = p.arrival;
+    a.delay -= dt;
+    if (a.delay > 0) return;
+    p.ch.visible = true;
+    const pos = p.ch.position, target = a.path[0];
+    const dx = target.x - pos.x, dz = target.z - pos.z;
+    const d = Math.hypot(dx, dz), step = Math.min(d, 1.65 * dt);
+    if (d) {
+      pos.x += dx * step / d; pos.z += dz * step / d;
+      p.ch.rotation.y = Math.atan2(dx, dz);
+      p.phase += step * 5;
+      animateWalk(p.ch, p.phase, 1);
+    }
+    if (step === d) a.path.shift();
+    if (!a.path.length) settle(p);
+  }
   function applyEnv() {
     const e = env ? env() : { minutes: 720, power: true };
+    scheduleRoom(e);
     const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
-    hemi.intensity = 0.2 + 1.3 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
+    hemi.intensity = .46 + 1.04 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
     scene.background.copy(NIGHT).lerp(DAY, day);
     const lit = e.power ? dark : 0;
     floors.forEach((F, i) => F.lamps.forEach((L) => { L.light.intensity = i === me.floor ? lit * 3.4 : 0; L.bulb.material = lit > 0.25 ? bulbOn : bulbOff; L.bulb.visible = dark > 0.3; }));
-    lantern.intensity = !e.power && dark > 0.3 ? 2.4 * dark : 0;
+    // Use scene lighting only indoors. A second screen-space mask also covered the controls.
+    lantern.intensity = e.power ? 0 : (e.lamp ? 4.2 : 1.85) * dark;
     setScreens(e.power);
-    if (lastPower !== null && lastPower !== e.power) { status.textContent = e.power ? 'Light don come back!' : 'NEPA took light! Lights and fans are off.'; sound?.sfx?.[e.power ? 'powerOn' : 'powerOff'](); }
+    if (lastPower !== null && lastPower !== e.power) {
+      if (!routine.active() && !me.path.length) {
+        status.textContent = e.generator ? 'Generator running.' : e.power ? 'Light don come back!' : 'Lights and fans are off.';
+      }
+      sound?.sfx?.[e.power ? 'powerOn' : 'powerOff']();
+    }
     lastPower = e.power;
-    floorTag.textContent = plan.floors[me.floor].name + (e.power ? '' : ' · 🕯️ No light');
+    const source = e.generator ? 'Generator' : e.power ? '' : e.lamp && dark > .3 ? 'Lamp' : 'No light';
+    floorTag.textContent = plan.floors[me.floor].name + (source ? ' · ' + source : '');
   }
 
   // ---------- loop ----------
+  let wasPerforming = false;
   let frame, last = performance.now(), disposed = false, t = 0;
   let hype = 0; const score = [0, 0];
   // When nothing else is being said, the note line tells you what is going on in here.
@@ -644,7 +735,9 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     const dt = Math.min((now - last) / 1000, 0.12); last = now; t += dt;
     envT -= dt; if (envT <= 0) { envT = 0.5; applyEnv(); }
     for (let i = bubbles.length - 1; i >= 0; i--) if (t > bubbles[i].until) { const { b } = bubbles[i]; b.parent?.remove(b); b.material.map.dispose(); b.material.dispose(); bubbles.splice(i, 1); }
-    if (me.path.length) {
+    const wasActing = routine.active();
+    if (wasActing) held.clear();
+    else if (me.path.length) {
       stepT -= dt; if (stepT <= 0) { stepT = 0.34; sound?.sfx?.step(SOFT.has(surfaceAt(me)) ? 'soft' : 'hard'); }
       const nx = me.path[0], dx = nx.x - me.x, dz = nx.z - me.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * 2.6);
       if (d < 0.03) { me.path.shift(); if (!me.path.length) { const a = me.after; me.after = null; a?.(); } }
@@ -670,17 +763,25 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
     } else animateWalk(player, me.phase, 0);
     if (gesture && (me.path.length || held.size)) endGesture();
     player.position.set(me.x, 0.04, me.z);
-    if (inside) followCamera(dt, me.path.length > 0 || held.size > 0); else player.visible = true;
+    const acting = routine.update(Date.now());
+    if (acting) lineAt = t;
+    else if (wasPerforming) status.textContent = 'Done. Tap a place to choose your next action.';
+    wasPerforming = acting;
+    // Keyboard steering is already camera-relative. Following a strafe would spin the view.
+    if (inside) followCamera(dt, me.path.length > 0);
+    lantern.position.set(player.position.x, 2.38, player.position.z);
+    youTag.visible = !inside && !acting;
     const f = floors[me.floor];
-    if (f.match) {
+    if (f.match?.ball.visible) {
       const goal = f.match.update(dt, t);
       if (goal) { hype = 2.5; score[goal === 'red' ? 0 : 1]++; status.textContent = `GOAL! ⚽ The ${goal} team scores. Red ${score[0]} – ${score[1]} White`; sound?.sfx?.cheer?.(); onEvent?.({ type: 'goal', team: goal, score: [...score] }); }
     }
     hype = Math.max(0, hype - dt);
     if (status.textContent !== lastNote) { lastNote = status.textContent; lineAt = t; }
-    if (lines.length && t - lineAt > 9) { status.textContent = lastNote = lines[lineN++ % lines.length]; lineAt = t; }
+    if (!me.path.length && !acting && !quiet && !currentLesson && lines.length && t - lineAt > 9) { status.textContent = lastNote = lines[lineN++ % lines.length]; lineAt = t; }
     for (const p of f.people) {
-      if (p.act === 'play') continue;
+      if (p.arrival) { fileIn(p, dt); continue; }
+      if (!p.ch.visible || p.act === 'play') continue;
       if (p.pose !== 'walk' && p.pose !== 'lie') { animatePerson(p, t, dt, Math.min(1, hype)); continue; }
       if (p.pose === 'walk') {
         p.phase += dt; const s = Math.sin(p.phase * 0.6) * 1.8, dir = Math.cos(p.phase * 0.6) >= 0 ? 1 : -1;
@@ -698,22 +799,48 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onTalk
   resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
-    say, emote,
-    // Auto mode: walk to the spot for an action (the toilets for "Use the toilet") and resolve on arrival.
-    walkToAction(label) {
-      const s = [...stationById.values()].find((x) => x.pattern && new RegExp(x.pattern, 'i').test(label));
-      if (!s) return Promise.resolve(false);
-      return new Promise((res) => { const t = setTimeout(() => { arriveHook = null; res(true); }, 9000); arriveHook = () => { clearTimeout(t); res(true); }; goStation(s); });
+    say, emote, hideRooms,
+    // The selected object wins over other rooms offering the same action.
+    walkToAction(action, preferred) {
+      const label = action.label;
+      const target = stationAt(preferred?.id, preferred?.floor) || stations.find(x => x.pattern && new RegExp(x.pattern, 'i').test(label));
+      if (!target) { selected = null; return Promise.resolve(true); }
+      if (disposed || routine.active()) return Promise.resolve(false);
+      held.clear(); cancelApproach();
+      selected = { ...target, fixture: preferred?.fixture };
+      const item = fixtureFor(plan.floors[target.floor], selected, routineKind(action));
+      let approach = target.approach;
+      if (item && ['wc','shower'].includes(item[0])) {
+        const front = { x: item[1], z: item[2] + 1.15 };
+        if (floors[target.floor].nav.walkable(front)) approach = front;
+      }
+      return new Promise(resolve => {
+        pending = resolve;
+        walkTo(approach, target.floor, () => {
+          player.rotation.y = faceToward(target);
+          pending = null; resolve(true);
+        }, `Walking to ${target.label}…`, true);
+      });
+    },
+    performAction(action, until) {
+      if (disposed) return;
+      held.clear(); me.path = []; me.after = null; endGesture();
+      const kind = routineKind(action);
+      const fixture = fixtureFor(plan.floors[me.floor], selected, kind);
+      routine.start(kind, until, fixture);
+      status.textContent = action.label;
     },
     // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
     snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {
       room = next; plan = planFor(type, { room, area });
       floors.forEach((F, fi) => { if (plan.floors[fi].rooms.some((r) => r.own)) { F.nav = buildNav(plan, fi); buildOwn(fi); } });
-      for (const x of stationsOf(plan)) stationById.set(x.id, x);
+      stations = stationsOf(plan);
     },
     dispose() {
+      cancelApproach(); routine.finish();
       disposed = true; cancelAnimationFrame(frame); ro.disconnect();
+      removeEventListener('blur', releaseKeys);
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.onwheel = null;
       scene.traverse((o) => {
