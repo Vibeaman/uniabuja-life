@@ -96,3 +96,27 @@ export function awayText(r) {
   if (r.lectures.length) parts.push(`attended ${[...new Set(r.lectures)].join(', ')}`);
   return `You were away ${h ? `${h}h ` : ''}${m}m. Your character ${parts.length ? parts.join(', ') : 'chilled'}.`;
 }
+
+// ---------- Stopping an action early ----------
+// An action's effects land when it starts. Stopping early takes back the share not yet done:
+// gains and tiredness both shrink. Money you paid is not refunded; pay for work you did not finish is.
+export const TASK_STATS = ['energy', 'hunger', 'hygiene', 'bladder', 'fun', 'social', 'knowledge'];
+export function taskDelta(before, after) {
+  const d = {};
+  for (const k of [...TASK_STATS, 'money']) { const v = (after[k] || 0) - (before[k] || 0); if (v) d[k] = v; }
+  return d;
+}
+export function stopTaskEarly(s, now = Date.now()) {
+  const T = s.task;
+  if (!T || now >= T.until) return null;
+  const total = T.until - (T.start ?? now), left = clamp((T.until - now) / (total || 1), 0, 1);
+  const d = T.delta || {};
+  for (const k of TASK_STATS) if (d[k]) s[k] = clamp(s[k] - Math.round(d[k] * left), 0, 100);
+  const money = d.money > 0 ? -Math.round(d.money * left) : 0;
+  s.money += money;
+  // A lecture you walk out of before halfway does not count as attended.
+  const missed = T.attendedBefore !== undefined && left > 0.5;
+  if (missed) s.attended = T.attendedBefore;
+  s.task = null;
+  return { label: T.label, kept: Math.round((1 - left) * 100), money, missed };
+}

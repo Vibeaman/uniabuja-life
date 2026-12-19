@@ -176,6 +176,12 @@ export function changeAppearance(s, category, id) {
 // every hairstyle, outfit and feature stays available to everyone in the wardrobe.
 export const GENDERS = [{ id: 'male', name: 'Male' }, { id: 'female', name: 'Female' }];
 export const HOSTEL_GENDER = { 'hostel-og': 'female', 'hostel-ng': 'female', 'hostel-ob': 'male' };
+// Older saves had no gender on the ID card: guess it from a look that is clearly a girl's.
+const GIRL_HAIR = ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob'];
+export function looksFemale(a = {}) {
+  if (!a || (a.beard && a.beard !== 'none')) return false;
+  return GIRL_HAIR.includes(a.hair) || ['gele', 'hijab', 'khimar'].includes(a.hat) || ['abaya', 'iro', 'gown'].includes(a.full) || ['skirt', 'longskirt'].includes(a.bottom) || a.body === 'curvy';
+}
 export const residenceAllowed = (id, gender) => !HOSTEL_GENDER[id] || HOSTEL_GENDER[id] === gender;
 const LOOK_POOL = {
   male: { hair: ['short', 'short', 'fade', 'bald', 'afro', 'locs', 'cornrows', 'twists', 'freeform'], body: ['slim', 'average', 'athletic', 'athletic', 'plus'], beard: ['none', 'none', 'stubble', 'moustache', 'goatee', 'beard'], earrings: ['none', 'none', 'none', 'studs'], hat: ['none', 'none', 'none', 'none', 'cap', 'beanie', 'kufi', 'hula'] },

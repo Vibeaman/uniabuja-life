@@ -114,7 +114,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onActions, onRooms, onTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -129,8 +129,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
   canvas.setAttribute('aria-label', `${plan.name} interior, ${plan.floors.length} floor${plan.floors.length > 1 ? 's' : ''}`);
   const hud = document.createElement('div'); hud.className = 'interior-hud';
   const floorTag = document.createElement('span'); floorTag.className = 'interior-floor';
-  const zoomIn = document.createElement('button'); zoomIn.textContent = '＋'; zoomIn.setAttribute('aria-label', 'Zoom in');
-  const zoomOut = document.createElement('button'); zoomOut.textContent = '−'; zoomOut.setAttribute('aria-label', 'Zoom out');
+  const zoomIn = document.createElement('button'); zoomIn.className = 'iz'; zoomIn.textContent = '＋'; zoomIn.setAttribute('aria-label', 'Zoom in');
+  const zoomOut = document.createElement('button'); zoomOut.className = 'iz'; zoomOut.textContent = '−'; zoomOut.setAttribute('aria-label', 'Zoom out');
   const turn = document.createElement('button'); turn.textContent = '⟳'; turn.setAttribute('aria-label', 'Turn the building');
   const topView = document.createElement('button'); topView.textContent = 'Top'; topView.setAttribute('aria-label', 'Toggle top-down view');
   const viewBtn = document.createElement('button'); viewBtn.className = 'interior-view'; viewBtn.textContent = '👤 Inside'; viewBtn.setAttribute('aria-label', 'Switch to the close-up camera behind you');
@@ -471,6 +471,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     return Math.atan2(cx - s.at[0], cz - s.at[1]);
   }
   function exitBuilding() {
+    // Leaving in the middle of an action (sleep, bath, class) stops it first, with partial reward.
+    if (routine.active()) { if (!onStopAction?.()) { status.textContent = 'Finish your current action first.'; return; } routine.finish(); }
     if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = stations.find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
     if (me.floor !== 0) { walkTo(null, 0, () => exitBuilding()); status.textContent = 'Heading downstairs to the exit…'; return; }
     walkTo(entryPoint(plan), 0, () => onExit?.(), 'Walking to the front door…');
@@ -504,6 +506,8 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     act.setAttribute('aria-expanded', 'false');
     host._corner.append(act);
   }
+  // How far you can zoom out behind your student; walls still push the camera in.
+  const MAX_DIST = 11;
   let camYaw = 0, camDist = 4.6, camPitch = 0.62;
   function setInside(on) {
     inside = on; viewBtn.textContent = on ? '🏠 Above' : '👤 Inside'; viewBtn.classList.toggle('active', on);
@@ -515,13 +519,13 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     stage.classList.toggle('closeup', on); placeCamera();
   }
   viewBtn.onclick = () => setInside(!inside);
-  zoomIn.onclick = () => { if (inside) camDist = Math.max(2.2, camDist - 0.5); else zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
-  zoomOut.onclick = () => { if (inside) camDist = Math.min(7, camDist + 0.5); else zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
+  zoomIn.onclick = () => { if (inside) camDist = Math.max(2.2, camDist - 0.7); else zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
+  zoomOut.onclick = () => { if (inside) camDist = Math.min(MAX_DIST, camDist + 0.7); else zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
   turn.onclick = () => { if (inside) camYaw += Math.PI / 2; else az += Math.PI / 2; placeCamera(); };
   topView.onclick = () => { top = !top; topView.classList.toggle('active', top); placeCamera(); };
   canvas.onwheel = (e) => {
     e.preventDefault();
-    if (inside) camDist = Math.max(2.2, Math.min(7, camDist * (e.deltaY < 0 ? 0.9 : 1.1)));
+    if (inside) camDist = Math.max(2.2, Math.min(MAX_DIST, camDist * (e.deltaY < 0 ? 0.9 : 1.1)));
     else zoom = Math.max(0.8, Math.min(2.6, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
     placeCamera();
   };
@@ -563,7 +567,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && fingers.size === 2) {
       const k = spread() / pinch.d;
-      if (inside) camDist = Math.max(2.2, Math.min(7, pinch.camDist / k)); else zoom = Math.max(0.8, Math.min(2.6, pinch.zoom * k));
+      if (inside) camDist = Math.max(2.2, Math.min(MAX_DIST, pinch.camDist / k)); else zoom = Math.max(0.8, Math.min(2.6, pinch.zoom * k));
       placeCamera(); return;
     }
     if (!down) { hover(e); return; }
@@ -822,6 +826,7 @@ export function mountInterior(host, type, { onStation, onExit, onActions, onRoom
         }, `Walking to ${target.label}…`, true);
       });
     },
+    stopAction() { routine.finish(); status.textContent = 'Stopped.'; },
     performAction(action, until) {
       if (disposed) return;
       held.clear(); me.path = []; me.after = null; endGesture();

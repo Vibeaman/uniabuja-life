@@ -15,7 +15,7 @@ import { extraActions, certBonus, trackSeason, partyLive, seasonNow, seasonState
 import { casesApp, casesClick, coursesApp, coursesClick, healthApp, healthClick, eventsApp, eventsClick } from './phone-campus3.js';
 import { gamesHome, gameClick, startGame as startHostelGame, aiStep, checkOver, gameOn } from './hostel-games.js';
 import { contacts } from './phone-social.js';
-import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration } from './realtime.js';
+import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
 import { ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
 import { dropCard, albumOf, ladderOf } from './collect.js';
@@ -26,7 +26,7 @@ import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './mi
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, lookFor } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, lookFor, looksFemale } from './wardrobe.js';
 import { drawAvatarPreview, portraitURL } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
@@ -283,7 +283,7 @@ for (const [id, delta] of [['zoom-in', -6], ['zoom-out', 6]]) $(id).onclick = ()
 // Like a Sims character: when a need runs low, your student walks to the best place and fixes it.
 // It is always on. Moving yourself, tapping somewhere or opening a building takes over for a short while.
 let autoPlan = null, autoPause = 0, autoNext = 0, autoWalking = false, autoOpened = false, autoBusy = false;
-function pauseAuto() { if (state) { autoPause = performance.now() + 15000; if (autoPlan) { autoPlan = null; } } }
+function pauseAuto(ms = 15000) { if (state) { autoPause = Math.max(autoPause, performance.now() + ms); if (autoPlan) { autoPlan = null; } } }
 function autoPlaces() {
   if (state.away) return [{ id: state.away, key: 'area-' + state.away, dist: 0 }];
   return world.locations.filter((L) => ACTIONS[L.actions]).map((L) => ({ id: L.id, key: L.actions, L, dist: Math.hypot(player.position.x - L.doorPoint.x, player.position.z - L.doorPoint.z) }));
@@ -668,11 +668,24 @@ let taskNagAt = 0;
 const taskActive = () => !!(state?.task && state.task.until > Date.now());
 const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
 const realDur = (mins) => { const s = taskSecs(mins); return s >= 60 ? `${Math.round(s / 60)} min` : `${s}s`; };
-function startTask(label, secs, { sleep = false, icon = '⏳', done = '' } = {}) {
+function startTask(label, secs, { sleep = false, icon = '⏳', done = '', delta = null, attendedBefore } = {}) {
   if (secs < 5) return;
   const until = Math.max(state.task?.until || 0, Date.now()) + secs * 1000;
-  state.task = { label, icon, until, sleep, done };
+  state.task = { label, icon, until, start: until - secs * 1000, sleep, done, ...(delta ? { delta } : {}), ...(attendedBefore !== undefined ? { attendedBefore } : {}) };
   paintTask(); save();
+}
+// Stop the current action early: keep the share of the benefit for the time spent.
+function cancelTask() {
+  if (!taskActive()) return false;
+  const r = stopTaskEarly(state);
+  if (!r) return false;
+  // You chose to stop: the auto-pilot leaves you alone for a few minutes instead of restarting it.
+  pauseAuto(180000);
+  if (r.money) logTx(`${r.label} (stopped early)`, r.money);
+  interior?.stopAction?.();
+  paintTask(); renderHud(); renderPanel(true); save();
+  toast(`Stopped ${r.label}. You kept ${r.kept}% of the benefit${r.money ? `, and ${fmtMoney(-r.money)} of the pay` : ''}${r.missed ? '. You left too early for it to count as attended.' : '.'}`, 'warn');
+  return true;
 }
 function paintTask() {
   if (!state?.task) { taskEl.classList.add('hidden'); return; }
@@ -683,13 +696,18 @@ function paintTask() {
   }
   const left = state.task.until - Date.now();
   const txt = `${state.task.icon} ${state.task.label} · ${fmtLeft(left)} left`;
-  if (taskEl.textContent !== txt) taskEl.textContent = txt;
+  if (!taskEl.firstChild) {
+    taskEl.innerHTML = '<span class="tp-txt"></span><button class="tp-stop" type="button">Stop</button>';
+    taskEl.querySelector('.tp-stop').onclick = (e) => { e.stopPropagation(); cancelTask(); };
+  }
+  const span = taskEl.querySelector('.tp-txt');
+  if (span.textContent !== txt) { span.textContent = txt; taskEl.querySelector('.tp-stop').setAttribute('aria-label', `Stop ${state.task.label} early`); }
   taskEl.classList.remove('hidden');
 }
 function taskNag() {
   if (performance.now() < taskNagAt) return;
   taskNagAt = performance.now() + 3500;
-  toast(`You are busy: ${state.task.label} (${fmtLeft(state.task.until - Date.now())} left).`, 'warn');
+  toast(`You are busy: ${state.task.label} (${fmtLeft(state.task.until - Date.now())} left). Tap Stop to end it early.`, 'warn');
 }
 // Things that used to skip the clock now just keep you busy for a short real time.
 function spend(mins, label, opts) { if (mins >= 15) startTask(label, taskSecs(mins), opts); }
@@ -964,7 +982,7 @@ function openPanel(L) {
     loadInteriors().then(({ mountInterior }) => {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
       interior = mountInterior($('panel-interior'), type, {
-        onExit: state.away ? null : closePanel, appearance: state.appearance, wallColor: L.color, fullscreen: true,
+        onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, wallColor: L.color, fullscreen: true,
         room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
@@ -1039,6 +1057,7 @@ async function doAction(a, automatic = false) {
   const gesture = !!(a.emote && interior && actionStatus(state, a).ok);
   if (gesture) { interior.emote?.(a.emote, station?.npcId); if (a.sayLine && station?.npcId) interior.say(station.npcId, a.sayLine); await sleep(1300); }
   else if (!room) { fade(true, `${a.label}…`); await sleep(850); }
+  const snap = Object.fromEntries([...TASK_STATS, 'money'].map((k) => [k, state[k]])), attendedBefore = state.attended;
   const res = perform(state, a, notify, { clock: false });
   if (state.money !== before) {
     // Pay and payouts that were logged on their own (shift pay, 18:00 payouts) are not counted twice.
@@ -1057,7 +1076,7 @@ async function doAction(a, automatic = false) {
     const bonus = (a.gig || a.earn) ? certBonus(state, a.label, state.money - before) : 0;
     if (bonus) { state.money += bonus; logTx('Certificate bonus', bonus); toast(`🎓 Your certificate earned you an extra ${fmtMoney(bonus)}.`, 'good'); }
     if (a.party) setTimeout(() => trackAll({ type: 'party' }), 0);
-    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '' });
+    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '', delta: taskDelta(snap, state), attendedBefore: a.lecture ? attendedBefore ?? null : undefined });
     if (room && !gesture && state.task) {
       station = null;
       setAllActions(false); $('panel').classList.remove('at-station');
@@ -1167,6 +1186,15 @@ function migrate(s) {
   s.inbox ??= []; s.tx ??= []; s.away ??= null; s.hygiene ??= 80; s.bladder ??= 80; s.savings ??= 0; s.fun ??= 70;
   // Preserve the saved choice. Only legacy saves need a one-time choice at setup.
   if (!s.gender && HOSTEL_GENDER[s.residence]) s.gender = HOSTEL_GENDER[s.residence];
+  // Saves from before gender was picked on the ID card took it from the hostel, so a girl who chose Old
+  // Boys became "male". Trust a look that is clearly a girl's, once.
+  if (!s.genderChecked) { if (s.gender === 'male' && looksFemale(s.appearance)) s.gender = 'female'; s.genderChecked = true; }
+  // Nobody lives in a hostel for the other gender: move them to the matching hostel.
+  if (s.gender && HOSTEL_GENDER[s.residence] && !residenceAllowed(s.residence, s.gender)) {
+    const to = s.gender === 'female' ? 'hostel-og' : 'hostel-ob', from = locById(s.residence)?.name || 'your hostel';
+    s.residence = to;
+    recordAlert(s, `Day ${s.day}`, `🛏️ Hostel corrected: you were listed in ${from}, but it is for ${s.gender === 'female' ? 'boys' : 'girls'}. Your bed space is now in ${locById(to)?.name}.`, 'info');
+  }
   // Saves from before school fees: an average family whose parents already paid this session.
   if (!s.background) {
     s.background = 'regular';
@@ -2673,7 +2701,7 @@ function showReveal(s, go) {
 $('start').onclick = () => {
   const f = facSel.value, code = deptSel.value, res = resSel.value;
   const s = newState(($('name').value.trim() || 'Fresher').slice(0, 16), { faculty: f, dept: FACULTIES[f].depts.find((d) => d[1] === code)[0], deptCode: code, residence: res });
-  s.gender = introGender;
+  s.gender = introGender; s.genderChecked = true;
   applyBackground(s, rollBackground());
   const picks = [...introTraits];
   while (picks.length < 2) { const x = TRAITS[Math.floor(Math.random() * TRAITS.length)].id; if (!picks.includes(x)) picks.push(x); }

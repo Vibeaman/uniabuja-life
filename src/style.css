@@ -623,6 +623,8 @@ body.touch #panel.interior-mode.at-station #panel-actions, body.touch #panel.int
 body.touch .interior-actions-btn { display: block; }
 /* Touch: inside buildings, pinch/drag replace the camera buttons, and the room list is behind "Rooms". */
 body.touch .interior-hud button { display: none; }
+/* Phones still get zoom and the Above/Inside switch: pinch alone was easy to miss. */
+body.touch .interior-hud button.iz, body.touch .interior-hud button.interior-view { display: block; }
 body.touch .interior-side .interior-note:first-child { display: none; }
 body.touch .interior-side.tucked { display: none; }
 body.touch .interior-side { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 80px); max-height: 50dvh; }
@@ -1001,8 +1003,10 @@ body.touch.phone-open #left-stack, body.touch.phone-open #daily-pills { display:
 #phone .ph-lock .ph-wrap small { display: none; }
 
 /* Real-time task pill: what you are busy doing and how long is left */
-#task-pill { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 30; background: rgba(15,23,42,.92); color: #fff; border: 1px solid #ffffff22; border-radius: 999px; padding: 9px 16px; font-weight: 700; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+#task-pill { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 30; background: rgba(15,23,42,.92); color: #fff; border: 1px solid #ffffff22; border-radius: 999px; padding: 9px 16px; font-weight: 700; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: auto; display: flex; align-items: center; gap: 10px; }
 #task-pill.hidden { display: none; }
+#task-pill .tp-stop { border: 0; border-radius: 999px; background: #fde68a; color: #111; font: inherit; font-size: 13px; font-weight: 800; padding: 5px 12px; cursor: pointer; }
+#task-pill .tp-stop:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 body.phone-open #task-pill { bottom: auto; top: 64px; }
 
 /* ===== Live quest card ===== */
@@ -1073,10 +1077,11 @@ body.phone-open #task-pill { bottom: auto; top: 64px; }
 
 #quest-card.in-stack { position: static; transform: none; max-width: none; width: 100%; box-sizing: border-box; pointer-events: auto; top: auto; left: auto; }
 
-/* Phone-sized screens use the ⋯ menu's View switch (Above / Close / Free look), so the separate camera
-   buttons are not needed, even when the browser does not report a touch screen. */
+/* Phone-sized screens use the ⋯ menu's View switch (Above / Close / Free look) outdoors, so the separate
+   camera buttons are not needed there. Inside buildings there is no ⋯ menu, so the zoom and view
+   buttons stay. */
 @media (max-width: 900px) {
-  #navigation-controls, #screen-tools, .interior-hud button { display: none !important; }
+  #navigation-controls, #screen-tools { display: none !important; }
 }
 
 /* ===== Interiors, LagosLife style: close camera behind you, clean screen ===== */
