@@ -794,8 +794,8 @@ function updateNearby() {
 }
 
 // ---------- place card ----------
-const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour', market: 'seller', ict: 'clerk', halls: 'lecturer', press: 'clerk', snooker: 'seller', minimart: 'seller', cyber: 'clerk', privatehostel: 'porter' };
-const PLACE_ICON = { hostel: '🛏️', faculty: '🎓', library: '📚', cafeteria: '🍛', health: '🏥', senate: '🏛️', sug: '📣', sports: '⚽', gate: '🚧', keke: '🛺', lodge: '🏠', market: '🛒', mosque: '🕌', ict: '💻', halls: '🏫', press: '📖', snooker: '🎱', minimart: '🏪', cyber: '🖨️', privatehostel: '🏢' };
+const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour', market: 'seller', ict: 'clerk', halls: 'lecturer', press: 'clerk', snooker: 'seller', minimart: 'seller', cyber: 'clerk', privatehostel: 'porter', square: 'student' };
+const PLACE_ICON = { hostel: '🛏️', faculty: '🎓', library: '📚', cafeteria: '🍛', health: '🏥', senate: '🏛️', sug: '📣', sports: '⚽', gate: '🚧', keke: '🛺', lodge: '🏠', market: '🛒', mosque: '🕌', ict: '💻', halls: '🏫', press: '📖', snooker: '🎱', minimart: '🏪', cyber: '🖨️', privatehostel: '🏢', square: '🏟️' };
 const greetings = new Map();
 function greeting(L) {
   const k = `${L.id}:${state.day}`;
@@ -1432,8 +1432,11 @@ function updateGuide() {
   if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
-const NEWS_VERSION = 'v25';
+const NEWS_VERSION = 'v26';
 const WHATS_NEW = [
+  ['🏟️ Convocation Square', 'The artificial-turf ground in front of the University Press. Matriculation now happens here, the graduating set convocates here at the end of each session, and there are Saturday night shows.'],
+  ['⏹️ Stop an action', 'Tap Stop on the timer to end sleep, a bath, a class or a shift early. You keep the share you earned for the time spent. Leaving a building stops it too.'],
+  ['🔍 Zoom inside buildings on phones', 'The ＋ / − and Above buttons are back inside buildings, and you can zoom out further.'],
   ['🛰️ Real campus map', 'The whole campus was rebuilt from Google Maps satellite views. Roads now curve like Mohammed Maccido Road, from the gate down to the roundabout by the Senate, and every building sits in its real spot.'],
   ['🏫 New places to visit', 'Faculties of Agriculture, Veterinary Medicine and Health Sciences, the ICT Centre (CBT practice), TETFund Lecture Halls, University Press, the University Medical Centre and the Clinic by the mosque.'],
   ['🎱 New hangouts', 'Cue & Play Spot for snooker and football on the big screen, Freshfoods247 & Mini Mart, PEACE ICT Centre for browsing and computer classes, and Adem Baba private hostel.'],

@@ -20,9 +20,12 @@ export function cloutRank(s) {
 // ---------- Festivals ----------
 // Each festival has an action at a building, a clout boost and a wardrobe item it unlocks.
 export const FESTIVALS = [
-  { id: 'matric', name: 'Matriculation', when: (day) => day <= SESSION && sessionDay(day) >= 3 && sessionDay(day) <= 4, at: 'senate', hours: [9, 15],
+  { id: 'matric', name: 'Matriculation', when: (day) => day <= SESSION && sessionDay(day) >= 3 && sessionDay(day) <= 4, at: 'square', hours: [9, 15],
     label: 'Take the matriculation oath at the convocation ground', mins: 180, fx: { social: 15, fun: 20, energy: -8 }, clout: 8, unlock: 'full:suit',
     msg: 'Gown, cap and the oath. You are now officially a UniAbuja student! A free suit was added to your wardrobe for the photos.' },
+  { id: 'convocation', name: 'Convocation', when: (day) => sessionDay(day) >= SESSION - 1, at: 'square', hours: [9, 16],
+    label: 'Cheer the graduating set at Convocation Square', mins: 150, fx: { social: 18, fun: 22, energy: -6 }, clout: 4,
+    msg: 'Gowns, proud parents, talking drums and a whole sea of selfies. One day it will be you on that turf.' },
   { id: 'rag', name: 'Rag Day', when: (day) => semDay(day) === 8, at: 'sug', hours: [10, 16],
     label: 'March in the Rag Day parade', mins: 180, fx: { fun: 40, social: 15, energy: -12, hygiene: -15 }, clout: 10, unlock: 'top:jersey',
     msg: 'Face paint, rags, a talking drum and the whole campus watching. Legendary. A rag jersey was added to your wardrobe.' },

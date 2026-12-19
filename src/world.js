@@ -37,6 +37,8 @@ const SPOTS = {
   'ict': { x: 11.5, z: -52.6, w: 14, d: 10, door: [0, 1] },
   'tetfund': { x: 21.0, z: -68.0, w: 16, d: 12, door: [0, 1] },
   'press': { x: 67.1, z: 20.9, w: 12, d: 9, door: [0, -1] },
+  // The artificial-turf Convocation Square in front of the University Press.
+  'convocation': { x: 42, z: 42, w: 36, d: 24, door: [0, -1] },
   'clinic': { x: -114.0, z: -28.0, w: 12, d: 9, door: [0, -1] },
   'cue': { x: -44.5, z: -79.5, w: 10, d: 8, door: [0, 1] },
   'minimart': { x: -102.5, z: -6.3, w: 10, d: 8, door: [0, -1] },
@@ -116,6 +118,8 @@ export const LOCATIONS = [
   { id: 'agric', ...at('agric'), name: 'Faculty of Agriculture', actions: 'faculty', h: 9, color: '#f1f8e0', roof: 0x689f38, blurb: FAC_BLURB },
   { id: 'vet', ...at('vet'), name: 'Faculty of Veterinary Medicine', actions: 'faculty', h: 9, color: '#eef7f6', roof: 0x00796b, blurb: FAC_BLURB },
   { id: 'healthsci', ...at('healthsci'), name: 'Faculty of Health Sciences', actions: 'faculty', h: 10, color: '#f3f7fb', roof: 0x0277bd, blurb: FAC_BLURB },
+  { id: 'convocation', ...at('convocation'), name: 'Convocation Square', actions: 'square', h: 6, kind: 'square', roof: 0x22c55e,
+    blurb: 'The artificial-turf ground with a covered grandstand where matriculation, convocation, shows and big parties happen.' },
   { id: 'ict', ...at('ict'), name: 'ICT Centre', actions: 'ict', h: 9, color: '#e8f1fb', roof: 0x0d47a1,
     blurb: 'The university ICT Centre: CBT exams, the portal help desk and free campus Wi-Fi when the network behaves.' },
   { id: 'tetfund', ...at('tetfund'), name: 'TETFund Lecture Halls', actions: 'halls', h: 9, color: '#f6f1e7', roof: 0x8d6e63,
@@ -391,6 +395,53 @@ function addShed(scene, L, out) {
   }
 }
 
+function addSquare(scene, L, out) {
+  // Convocation Square: a bright artificial-turf ground, a covered grandstand with the VIP dais at the back,
+  // open stands on both sides and a name arch at the entrance. Built with the entrance facing +z.
+  const { x, z, w, d } = L, white = std(0xf8fafc), green = std(0x15803d), back = z - d / 2, front = z + d / 2;
+  const turf = canvasTex(512, 340, (g, W, H) => {
+    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#34c759' : '#2fb350'; g.fillRect((i * W) / 12, 0, W / 12 + 1, H); }
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 4; g.strokeRect(18, 18, W - 36, H - 36);
+    g.beginPath(); g.arc(W / 2, H / 2, 46, 0, Math.PI * 2); g.stroke();
+  }, false);
+  const geo = new THREE.PlaneGeometry(w - 2, d - 6); geo.rotateX(-Math.PI / 2);
+  scene.add(mesh(geo, new THREE.MeshStandardMaterial({ map: turf, roughness: 0.8 }), x, 0.04, z + 1.5, { cast: false }));
+  // Covered grandstand along the back, three tiers, green roof on white posts.
+  const gw = w * 0.72, gz = back + 2;
+  for (let i = 0; i < 3; i++) scene.add(mesh(new THREE.BoxGeometry(gw, 0.8 + i * 0.8, 1.2), std(i % 2 ? 0x16a34a : 0xe5e7eb), x, (0.8 + i * 0.8) / 2, gz + 1.2 - i * 1.2));
+  for (let k = 0; k <= 4; k++) scene.add(mesh(new THREE.BoxGeometry(0.3, 5.6, 0.3), white, x - gw / 2 + (k * gw) / 4, 2.8, gz - 1.4));
+  const roof = mesh(new THREE.BoxGeometry(gw + 1, 0.3, 4.6), green, x, 5.7, gz + 0.3); roof.rotation.x = -0.08; scene.add(roof);
+  out.boxes.push({ minX: x - gw / 2, maxX: x + gw / 2, minZ: gz - 1.6, maxZ: gz + 1.8 });
+  // VIP dais with a lectern and flags in front of the grandstand.
+  scene.add(mesh(new THREE.BoxGeometry(7, 0.6, 2.6), std(0xb91c1c), x, 0.3, gz + 3.3));
+  scene.add(mesh(new THREE.BoxGeometry(0.9, 1.2, 0.6), std(0x7c4a1e), x, 1.2, gz + 3.6));
+  out.boxes.push({ minX: x - 3.5, maxX: x + 3.5, minZ: gz + 2, maxZ: gz + 4.6 });
+  const flag = (fx, cols) => {
+    scene.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.5, 6), std(0xcbd5e1), fx, 2.85, gz + 3.9));
+    const t = canvasTex(96, 48, (g) => { cols.forEach((c, i) => { g.fillStyle = c; g.fillRect((i * 96) / cols.length, 0, 96 / cols.length + 1, 48); }); }, false);
+    const f = mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide }), fx + 0.72, 4.6, gz + 3.9); scene.add(f);
+    out.circles.push({ x: fx, z: gz + 3.9, r: 0.2 });
+  };
+  flag(x - 4.6, ['#008751', '#ffffff', '#008751']); flag(x + 4.6, ['#0b5a35', '#f6b800']);
+  // Open stands down both sides.
+  for (const s of [-1, 1]) {
+    const sx = x + s * (w / 2 - 1.2);
+    for (let i = 0; i < 2; i++) scene.add(mesh(new THREE.BoxGeometry(1.1, 0.7 + i * 0.7, d * 0.55), std(i ? 0x15803d : 0xe5e7eb), sx + s * i * 1.0, (0.7 + i * 0.7) / 2, z - 1));
+    out.boxes.push({ minX: Math.min(sx - 0.55, sx + s * 1.55), maxX: Math.max(sx - 0.55, sx + s * 1.55), minZ: z - 1 - d * 0.275, maxZ: z - 1 + d * 0.275 });
+  }
+  // Floodlights in the corners.
+  for (const [cx, cz] of [[x - w / 2 + 0.6, front - 0.6], [x + w / 2 - 0.6, front - 0.6], [x - w / 2 + 0.6, back + 0.6], [x + w / 2 - 0.6, back + 0.6]]) {
+    scene.add(mesh(new THREE.CylinderGeometry(0.12, 0.16, 9, 6), std(0x9ca3af), cx, 4.5, cz));
+    scene.add(mesh(new THREE.BoxGeometry(1.4, 0.8, 0.3), std(0xfef9c3, { emissive: 0xfef3c7, emissiveIntensity: 0.3 }), cx, 9.2, cz));
+    out.circles.push({ x: cx, z: cz, r: 0.25 });
+  }
+  // Name arch over the entrance.
+  const sign = canvasTex(512, 96, (g, W, H) => { g.fillStyle = '#15803d'; g.fillRect(0, 0, W, H); g.fillStyle = '#fef3c7'; g.font = 'bold 50px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CONVOCATION SQUARE', W / 2, H / 2 + 2); }, false);
+  const signM = new THREE.MeshStandardMaterial({ map: sign, roughness: 0.6 });
+  for (const s of [-1, 1]) { scene.add(mesh(new THREE.BoxGeometry(0.6, 5, 0.6), white, x + s * 3.4, 2.5, front)); out.circles.push({ x: x + s * 3.4, z: front, r: 0.4 }); }
+  scene.add(mesh(new THREE.BoxGeometry(7.6, 1.2, 0.4), [white, white, white, white, signM, signM], x, 5.4, front));
+}
+
 // Builds a structure whose builder assumes its door faces `design`, then turns it to face L.door and
 // moves it to L. The builder gets a local copy of L at the origin.
 function placed(scene, L, out, build, design = [0, 1]) {
@@ -519,6 +570,7 @@ export function buildWorld(scene) {
     else if (L.kind === 'mosque') { placed(scene, L, out, addMosque); top = L.h + 9; }
     else if (L.kind === 'market') { placed(scene, L, out, addMarket); top = L.h + 3; }
     else if (L.kind === 'field') { placed(scene, L, out, addField); top = 5; }
+    else if (L.kind === 'square') { placed(scene, L, out, addSquare); top = 8; }
     else if (L.kind === 'shed') { placed(scene, L, out, addShed, [-1, 0]); top = L.h + 0.5; }
     else { top = buildDesign(building, L, out) ?? addBuilding(building, L, out); scene.add(building); out.buildings.push(building); }
     noTree.push(pad({ minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 }, 4));
@@ -649,7 +701,7 @@ export function buildWorld(scene) {
   const bushOk = (x, z) => pathDist(x, z) > 2.3 && !LOCATIONS.some((L) => Math.hypot(x - L.doorPoint.x, z - L.doorPoint.z) < 3.2 || inRect(x, z, pad({ minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 }, 0.6)))
     && roadDist(x, z) > 5.5 && inFence(x, z, 1.5);
   for (const L of LOCATIONS) {
-    if (L.kind === 'field' || L.kind === 'gate') continue;
+    if (L.kind === 'field' || L.kind === 'square' || L.kind === 'gate') continue;
     const n = Math.round((L.w + L.d) / 3.5);
     for (let k = 0; k < n * 3 && bushes.length < 400; k++) {
       const side = Math.floor(r() * 4), u = r() - 0.5, off = 1.2 + r() * 0.5;

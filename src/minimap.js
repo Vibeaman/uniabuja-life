@@ -55,7 +55,7 @@ function base(W, H, X, Z, world, labels) {
   const order = [...world.locations].sort((a, b) => a.z - b.z);
   for (const L of order) {
     const x0 = X(L.x - L.w / 2), x1 = X(L.x + L.w / 2), zt = Z(L.z - L.d / 2), zb = Z(L.z + L.d / 2);
-    if (L.kind === 'field') {
+    if (L.kind === 'field' || L.kind === 'square') {
       for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#3f8f3a' : '#4fa647'; g.fillRect(x0 + (i * (x1 - x0)) / 8, zt, (x1 - x0) / 8 + 0.5, zb - zt); }
       g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1; g.strokeRect(x0 + 1.5, zt + 1.5, x1 - x0 - 3, zb - zt - 3);
       const st = lift(3); g.fillStyle = '#15803d'; g.fillRect(x0, zt - st, x1 - x0, st); g.fillStyle = '#e5e7eb'; g.fillRect(x0, zt - st * 0.5, x1 - x0, st * 0.18);

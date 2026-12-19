@@ -250,6 +250,12 @@ export const ACTIONS = {
   ],
   keke: AREAS.flatMap((A) => rideVariants(`to ${A.name}`, A, A.id)).filter(a => a.mode !== 'okada'),
   'outside-park': AREAS.flatMap((A) => rideVariants(`to ${A.name}`, A, A.id)),
+  square: [
+    { label: 'Take photos on the green turf', mins: 20, hours: [7, 19], fx: { fun: 8, social: 6 }, msg: 'Golden-hour pictures on the turf. Your UniGram is about to eat.' },
+    { label: 'Sit in the stands and gist', mins: 45, hours: [7, 22], fx: { social: 12, fun: 6 }, msg: 'The grandstand is the best gist spot on campus.' },
+    { label: 'Watch the Saturday night show', mins: 150, hours: [19, 24], cost: 1500, cond: (s) => (s.day - 1) % 7 === 5, condMsg: () => 'Shows hold on Saturday nights',
+      fx: { fun: 35, social: 14, energy: -10 }, clout: 2, msg: 'Live band, comedians and a DJ under the floodlights. The square was packed. +2 Clout' },
+  ],
   ict: [
     { label: 'Practise for CBT exams', mins: 60, hours: [8, 17], cost: 300, fx: { knowledge: 6, energy: -4 }, msg: 'You did a mock CBT. You now know where the "Next" button hides.' },
     { label: 'Browse on the campus Wi-Fi', mins: 60, hours: [8, 18], fx: { knowledge: 2, fun: 8 }, msg: 'The Wi-Fi was fast today. Small miracle.' },

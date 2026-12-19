@@ -796,6 +796,31 @@ PLANS.privatehostel = {
   }],
 };
 
+// ---------- Convocation Square ----------
+PLANS.square = {
+  name: 'Convocation Square', entrance: 0, outdoor: true,
+  floors: [{
+    name: 'Ground',
+    rooms: [
+      { name: 'Turf', rect: [-9, -1, 9, 6], floor: 'pitch' },
+      { name: 'Grandstand', rect: [-9, -6, 9, -1], floor: 'cement' },
+    ],
+    walls: [],
+    items: [
+      ['stands', -6.0, -4.9, 0, 'stands'], ['stands', 0, -4.9, 0, 'stands'], ['stands', 6.0, -4.9, 0, 'stands'],
+      ['podium', 0, -2.2, 0, 'event'], ['flag', -1.6, -2.2], ['flag', 1.6, -2.2],
+      ...[-6.5, -3.5, 3.5, 6.5].flatMap((x) => [['seats', x, 0.6, 180, 'event'], ['seats', x, 2.0, 180, 'event']]),
+      ['banner', 0, 5.9, 180, 'turf'], ['cone', -8.2, 5.2], ['cone', 8.2, 5.2],
+    ],
+    stations: [
+      { id: 'event', label: 'Ceremony seats', pattern: 'oath|Convocation|show|matriculation', at: [0, 0.6] },
+      { id: 'stands', label: 'Grandstand', pattern: 'stands|gist', at: [-3.0, -3.2] },
+      { id: 'turf', label: 'Turf', pattern: 'photos|turf', at: [-4.5, 4.4] },
+    ],
+    people: [[0, -2.9, 0, 'stand', 'lecturer'], [-6.0, -4.9, 0, 'sit', 'student'], [6.0, -4.9, 0, 'sit', 'student'], [-3.5, 2.6, 180, 'sit', 'student'], [3.5, 0.0, 180, 'sit', 'student'], [5.5, 4.4, 200, 'walk', 'student']],
+  }],
+};
+
 // Every building type with an interior. Kept for main.js and older callers.
 export const INTERIORS = Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, p]));
 
