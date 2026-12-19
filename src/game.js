@@ -165,8 +165,8 @@ export const ACTIONS = {
     { label: 'Take a nap', home: true, mins: 60, sleep: true, fx: { energy: 14 } },
     { label: 'Take a bath', home: true, bath: true, mins: 20, cond: (s) => s.noWaterDay !== s.day, condMsg: () => 'No water today. Buy water to bath.', fx: { hygiene: 70 }, msg: 'Fresh! Bucket bath done.' },
     { label: 'Bath with bought water', home: true, bath: true, mins: 20, cost: 300, fx: { hygiene: 70 }, msg: 'You bought two jerrycans of water and had a proper bath.' },
-    { label: 'Use the toilet', home: true, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
-    { label: 'Cook noodles', home: true, mins: 30, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
+    { label: 'Use the toilet', home: true, seconds: 8, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
+    { label: 'Cook noodles', home: true, seconds: 20, mins: 30, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
     { label: 'Buy noodles at hostel shop', mins: 10, cost: 600, pantry: 1, msg: 'You bought a pack of noodles.' },
     { label: 'Gist with roommates', mins: 60, fx: { social: 15, fun: 8 }, msg: 'Your roommates had gist for days.' },
     { label: 'Play Ludo with roommates', mins: 45, fx: { fun: 20, social: 5 }, msg: 'You won two games and somebody accused you of cheating.' },
@@ -175,10 +175,10 @@ export const ACTIONS = {
     { label: 'Read at your reading table', home: true, read: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'Quiet hours at your reading table. A whole chapter done.' },
   ],
   cafeteria: [
-    { label: 'Jollof rice & chicken', mins: 30, hours: [7, 21], cost: 1500, fx: { hunger: 50, social: 3 }, msg: 'That jollof hit different.' },
-    { label: 'Rice & beans with dodo', mins: 30, hours: [7, 21], cost: 1000, fx: { hunger: 45 }, msg: 'Rice, beans and plantain. Correct combo.' },
-    { label: 'Amala & ewedu', mins: 30, hours: [7, 21], cost: 900, fx: { hunger: 40 }, msg: 'Filling and sweet.' },
-    { label: 'Puff-puff & zobo', mins: 15, hours: [7, 21], cost: 400, fx: { hunger: 15, social: 3, fun: 3 }, msg: 'Quick snack, small gist.' },
+    { label: 'Jollof rice & chicken', seconds: 15, mins: 30, hours: [7, 21], cost: 1500, fx: { hunger: 50, social: 3 }, msg: 'That jollof hit different.' },
+    { label: 'Rice & beans with dodo', seconds: 15, mins: 30, hours: [7, 21], cost: 1000, fx: { hunger: 45 }, msg: 'Rice, beans and plantain. Correct combo.' },
+    { label: 'Amala & ewedu', seconds: 15, mins: 30, hours: [7, 21], cost: 900, fx: { hunger: 40 }, msg: 'Filling and sweet.' },
+    { label: 'Puff-puff & zobo', seconds: 10, mins: 15, hours: [7, 21], cost: 400, fx: { hunger: 15, social: 3, fun: 3 }, msg: 'Quick snack, small gist.' },
     { label: 'Hang out with friends', mins: 60, hours: [7, 21], cost: 300, fx: { social: 15, fun: 10 }, msg: 'Good vibes at the cafeteria.' },
   ],
   library: [
@@ -208,7 +208,7 @@ export const ACTIONS = {
   ],
   gate: [
     { label: 'Run POS business', mins: 180, hours: [8, 20], earn: 3500, skill: { business: 6 }, fx: { energy: -12, social: 5 }, msg: 'Withdrawals all day. +₦3,500' },
-    { label: 'Buy suya from the mallam', mins: 15, hours: [17, 23], cost: 700, fx: { hunger: 25, fun: 3 }, msg: 'Spicy and perfect.' },
+    { label: 'Buy suya from the mallam', seconds: 10, mins: 15, hours: [17, 23], cost: 700, fx: { hunger: 25, fun: 3 }, msg: 'Spicy and perfect.' },
     { label: 'Day out at Jabi Lake (bus to the city)', mins: 300, hours: [8, 15], cost: 4000, fx: { fun: 60, social: 10, energy: -15, hunger: 10 }, msg: 'Boat ride, grilled fish and pictures by the lake. Abuja is sweet.' },
     { label: 'Cinema at a city mall', mins: 240, hours: [10, 19], cost: 5000, fx: { fun: 50, energy: -8 }, msg: 'Big screen, cold drink, and a Nollywood blockbuster.' },
   ],
@@ -219,12 +219,12 @@ export const ACTIONS = {
     { label: 'Provision shop: toiletries — soap, toothpaste & sponge', mins: 15, hours: [7, 23], cost: 1500, haggle: true, fx: { hygiene: 15 }, msg: 'Fresh soap and a new sponge. You smell like money.' },
     { label: 'Provision shop: help arrange goods', mins: 120, hours: [7, 18], earn: 1500, skill: { business: 4 }, fx: { energy: -10, social: 8 }, msg: 'Mama Ngozi paid you and said you have good hands. +₦1,500' },
     // Mai shai (the aboki indomie spot)
-    { label: 'Mai shai: indomie & egg', mins: 20, hours: [6, 24], cost: 800, haggle: true, fx: { hunger: 38, fun: 4 }, msg: 'The aboki fried your indomie with two eggs and plenty pepper. Na him sabi.' },
-    { label: 'Mai shai: tea & bread', mins: 15, hours: [6, 11], cost: 500, fx: { hunger: 22, energy: 4 }, msg: 'Hot Lipton with milk and Agege bread. Perfect morning.' },
+    { label: 'Mai shai: indomie & egg', seconds: 15, mins: 20, hours: [6, 24], cost: 800, haggle: true, fx: { hunger: 38, fun: 4 }, msg: 'The aboki fried your indomie with two eggs and plenty pepper. Na him sabi.' },
+    { label: 'Mai shai: tea & bread', seconds: 10, mins: 15, hours: [6, 11], cost: 500, fx: { hunger: 22, energy: 4 }, msg: 'Hot Lipton with milk and Agege bread. Perfect morning.' },
     // Restaurant (buka)
-    { label: 'Buka: rice, stew & beef', mins: 30, hours: [8, 22], cost: 1300, haggle: true, fx: { hunger: 48, fun: 5 }, msg: 'Mama Put gave you a correct portion. You are satisfied.' },
-    { label: 'Buka: amala, ewedu & gbegiri', mins: 30, hours: [9, 21], cost: 1500, fx: { hunger: 52, fun: 6 }, msg: 'Soft amala and hot gbegiri. You may need a nap now.' },
-    { label: 'Buka: catfish pepper soup', mins: 30, hours: [17, 23], cost: 2500, fx: { hunger: 40, fun: 12, social: 4 }, msg: 'The pepper soup cleared your sinuses and your sorrows.' },
+    { label: 'Buka: rice, stew & beef', seconds: 15, mins: 30, hours: [8, 22], cost: 1300, haggle: true, fx: { hunger: 48, fun: 5 }, msg: 'Mama Put gave you a correct portion. You are satisfied.' },
+    { label: 'Buka: amala, ewedu & gbegiri', seconds: 15, mins: 30, hours: [9, 21], cost: 1500, fx: { hunger: 52, fun: 6 }, msg: 'Soft amala and hot gbegiri. You may need a nap now.' },
+    { label: 'Buka: catfish pepper soup', seconds: 15, mins: 30, hours: [17, 23], cost: 2500, fx: { hunger: 40, fun: 12, social: 4 }, msg: 'The pepper soup cleared your sinuses and your sorrows.' },
     // Phone repair
     { label: 'Phone repair: charge your phone', mins: 30, hours: [8, 21], cost: 200, fx: { fun: 4, social: 4 }, msg: 'Phone at 100%. You can go back online.' },
     { label: 'Phone repair: fix your cracked screen', mins: 60, hours: [8, 19], cost: 6000, haggle: true, fx: { fun: 10 }, msg: 'New screen, no more cracks. The repair guy even added a screen guard.' },
@@ -236,7 +236,7 @@ export const ACTIONS = {
     { label: 'Jewellery shop: buy a chain or bracelet', mins: 20, hours: [9, 20], cost: 3500, haggle: true, clout: 2, fx: { fun: 8 }, msg: 'Shining like a star. +2 Clout' },
     { label: 'Perfume shop: buy perfume oil', mins: 15, hours: [9, 21], cost: 2500, haggle: true, clout: 1, fx: { hygiene: 10, social: 6 }, msg: 'Oud oil that people will ask you about. +1 Clout' },
     // Courtyard
-    { label: 'Roasted corn & ube from the roadside', mins: 15, hours: [16, 23], cost: 400, haggle: true, fx: { hunger: 20, fun: 4 }, msg: 'Hot corn and soft ube. Harmattan snack of champions.' },
+    { label: 'Roasted corn & ube from the roadside', seconds: 10, mins: 15, hours: [16, 23], cost: 400, haggle: true, fx: { hunger: 20, fun: 4 }, msg: 'Hot corn and soft ube. Harmattan snack of champions.' },
     { label: 'Buy airtime & data', mins: 10, hours: [7, 23], cost: 1000, fx: { fun: 6, social: 6 }, msg: 'Data loaded. Back online.' },
     { label: 'Buy ankara fabric', mins: 20, hours: [8, 20], cost: 2500, haggle: true, cond: (s) => !(s.ownedItems || []).includes('pattern:ankara'), condMsg: () => 'You already have ankara fabric',
       run: (s) => { (s.ownedItems ??= []).push('pattern:ankara'); return { msg: 'Six yards of bright ankara. It is in your wardrobe now: pick it under Pattern.', kind: 'good' }; } },
@@ -255,33 +255,33 @@ export const ACTIONS = {
   ],
 };
 
-const PUBLIC_TOILET = { label: 'Use the public toilet', mins: 10, fx: { bladder: 100, hygiene: -3 }, msg: 'The toilet was not the cleanest, but you managed.' };
+const PUBLIC_TOILET = { label: 'Use the public toilet', seconds: 8, mins: 10, fx: { bladder: 100, hygiene: -3 }, msg: 'The toilet was not the cleanest, but you managed.' };
 for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke', 'outside-park', 'market']) ACTIONS[k]?.push(PUBLIC_TOILET);
 for (const [k, list] of Object.entries(TRAINING)) ACTIONS[k].push(...list);
 const PRINT = { label: 'Print your assignment at the cybercafé', mins: 20, hours: [8, 20], cond: (s) => { const a = currentAssignment(s); return !!a && !a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Already submitted' : a.printed ? 'Already printed' : 'Deadline passed'; }, run: (s) => { const r = printAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } };
 ACTIONS.library.push(PRINT); ACTIONS.gate.push(PRINT); ACTIONS.market.push(PRINT);
 // Gear, cooking and cheap food at home (hostel and lodge).
 const HOME_LIFE = [
-  { label: 'Soak garri with groundnut & sugar', home: true, mins: 10, cost: 150, fx: { hunger: 25, fun: -2 }, msg: 'Sapa meal of champions. Cold, sweet and filling.' },
-  { label: 'Cook indomie & egg in your room', home: true, mins: 20, pantry: -1, cond: (s) => !!cooker(s, powerOn(s)), condMsg: (s) => (!hasGear(s, 'hotplate') && !hasGear(s, 'gas') ? 'Buy a hotplate or gas (My Room → Gear)' : hasGear(s, 'gas') ? 'Your gas is finished. Refill it.' : 'No light for your hotplate'), fx: { hunger: 35, fun: 3 }, run: (s) => ({ msg: 'Indomie, egg and pepper. Better than any bukka.' + useCooker(s, cooker(s, powerOn(s))), kind: 'good' }) },
-  { label: 'Cook a pot of stew & rice (4 meals)', home: true, mins: 90, cost: 3500, haggle: true, cond: (s) => !!cooker(s, powerOn(s)) && !potMeals(s), condMsg: (s) => (potMeals(s) ? 'You still have stew in the pot' : 'You need a working hotplate or gas'), fx: { hunger: 40, fun: 6, energy: -5 }, run: (s) => { const how = cooker(s, powerOn(s)); s.pot = { meals: 3, day: s.day }; return { msg: `Big pot of stew done. You ate and kept 3 plates${hasGear(s, 'fridge') ? ' in your fridge' : '. Without a fridge it spoils by tomorrow'}.` + useCooker(s, how), kind: 'good' }; } },
-  { label: 'Eat from your pot of stew', home: true, mins: 15, cond: (s) => potMeals(s) > 0, condMsg: () => 'No stew left (or it spoiled)', fx: { hunger: 45, fun: 3 }, run: (s) => { s.pot.meals -= 1; return { msg: `Warm stew and rice. ${s.pot.meals} plate${s.pot.meals === 1 ? '' : 's'} left.`, kind: 'good' }; } },
+  { label: 'Soak garri with groundnut & sugar', home: true, seconds: 10, mins: 10, cost: 150, fx: { hunger: 25, fun: -2 }, msg: 'Sapa meal of champions. Cold, sweet and filling.' },
+  { label: 'Cook indomie & egg in your room', home: true, seconds: 20, mins: 20, pantry: -1, cond: (s) => !!cooker(s, powerOn(s)), condMsg: (s) => (!hasGear(s, 'hotplate') && !hasGear(s, 'gas') ? 'Buy a hotplate or gas (My Room → Gear)' : hasGear(s, 'gas') ? 'Your gas is finished. Refill it.' : 'No light for your hotplate'), fx: { hunger: 35, fun: 3 }, run: (s) => ({ msg: 'Indomie, egg and pepper. Better than any bukka.' + useCooker(s, cooker(s, powerOn(s))), kind: 'good' }) },
+  { label: 'Cook a pot of stew & rice (4 meals)', home: true, seconds: 40, mins: 90, cost: 3500, haggle: true, cond: (s) => !!cooker(s, powerOn(s)) && !potMeals(s), condMsg: (s) => (potMeals(s) ? 'You still have stew in the pot' : 'You need a working hotplate or gas'), fx: { hunger: 40, fun: 6, energy: -5 }, run: (s) => { const how = cooker(s, powerOn(s)); s.pot = { meals: 3, day: s.day }; return { msg: `Big pot of stew done. You ate and kept 3 plates${hasGear(s, 'fridge') ? ' in your fridge' : '. Without a fridge it spoils by tomorrow'}.` + useCooker(s, how), kind: 'good' }; } },
+  { label: 'Eat from your pot of stew', home: true, seconds: 15, mins: 15, cond: (s) => potMeals(s) > 0, condMsg: () => 'No stew left (or it spoiled)', fx: { hunger: 45, fun: 3 }, run: (s) => { s.pot.meals -= 1; return { msg: `Warm stew and rice. ${s.pot.meals} plate${s.pot.meals === 1 ? '' : 's'} left.`, kind: 'good' }; } },
 ];
 for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE, ...ROOMMATE_ACTIONS);
 for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'senate', 'gate', 'keke', 'outside-park', 'health', 'market']) ACTIONS[k]?.push(BENCH_NAP);
 
 const AREA_ACTIONS = [
   { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' },
-  { label: 'Use the toilet at your lodge', home: true, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
-  { label: 'Use a public toilet', mins: 10, cost: 50, fx: { bladder: 100, hygiene: -3 }, msg: 'Paid ₦50 at the public convenience.' },
+  { label: 'Use the toilet at your lodge', home: true, seconds: 8, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
+  { label: 'Use a public toilet', seconds: 8, mins: 10, cost: 50, fx: { bladder: 100, hygiene: -3 }, msg: 'Paid ₦50 at the public convenience.' },
   { label: 'Sleep at your lodge', mins: 480, sleep: true, nepa: true, home: true, fx: { energy: 75 } },
-  { label: 'Cook noodles at your lodge', mins: 30, home: true, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
+  { label: 'Cook noodles at your lodge', seconds: 20, mins: 30, home: true, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
   { label: 'Read at your reading table', home: true, read: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
-  { label: 'Eat at a mama put', mins: 30, hours: [7, 22], cost: 700, fx: { hunger: 40, social: 3 }, msg: 'Cheap and filling.' },
+  { label: 'Eat at a mama put', seconds: 15, mins: 30, hours: [7, 22], cost: 700, fx: { hunger: 40, social: 3 }, msg: 'Cheap and filling.' },
   { label: 'Buy foodstuff (3 packs of noodles)', mins: 30, hours: [7, 20], cost: 1800, haggle: true, pantry: 3, msg: 'Foodstuff secured.' },
   { label: 'Hang out with friends', mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5, fun: 15 }, msg: 'Good vibes off campus.' },
   { label: 'Play FIFA at the game centre', mins: 60, hours: [10, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'You scored a last-minute winner. The whole game centre shouted.' },
-  { label: 'Bread & egg from the kiosk', mins: 15, hours: [6, 22], cost: 500, haggle: true, fx: { hunger: 30 }, msg: 'Agege bread and fried egg. Sapa approved.' },
+  { label: 'Bread & egg from the kiosk', seconds: 10, mins: 15, hours: [6, 22], cost: 500, haggle: true, fx: { hunger: 30 }, msg: 'Agege bread and fried egg. Sapa approved.' },
   { label: 'Pay your lodge rent', mins: 15, cond: (s) => offCampus(s) && s.rent && !s.rent.paid, condMsg: () => 'Your rent is paid', run: (s) => { const r = payRent(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   { label: 'Pay your NEPA bill', mins: 15, cond: (s) => offCampus(s) && s.nepaBill && !s.nepaBill.paid, condMsg: () => 'Your NEPA bill is paid', run: (s) => { const r = payNepa(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   { label: 'Buy fuel & run your generator (3h)', home: true, mins: 15, cond: (s) => offCampus(s) && !homePower(s, powerOn(s)), condMsg: () => 'You have light already', run: (s) => { const r = runGenerator(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
@@ -291,7 +291,7 @@ const AREA_ACTIONS = [
 const GWAGS = [
   { label: 'Visit friends at the mini campus', mins: 90, hours: [8, 18], fx: { social: 15, energy: -4, fun: 10 }, msg: 'You linked up with your guys at the mini campus.' },
   { label: 'Market run (4 packs of noodles)', mins: 90, hours: [6, 20], cost: 2400, haggle: true, pantry: 4, msg: 'Market run done.' },
-  { label: 'Shawarma & Chapman at a Gwags spot', mins: 40, hours: [12, 24], cost: 3000, fx: { hunger: 40, fun: 15, social: 5 }, msg: 'Double sausage shawarma and a cold Chapman. Allowance well spent.' },
+  { label: 'Shawarma & Chapman at a Gwags spot', seconds: 15, mins: 40, hours: [12, 24], cost: 3000, fx: { hunger: 40, fun: 15, social: 5 }, msg: 'Double sausage shawarma and a cold Chapman. Allowance well spent.' },
   { label: 'Sunday service at the Chapel of Love (mini campus)', mins: 120, hours: [8, 13], cond: (s) => (s.day - 1) % 7 === 6, condMsg: () => 'Service is on Sundays, 8am to 1pm', fx: { social: 15, fun: 8 }, msg: 'Praise and worship was on fire at the Chapel of Love. You met coursemates after service.' },
   { label: 'Midweek fellowship at the Chapel of Love', mins: 90, hours: [17, 20], cond: (s) => (s.day - 1) % 7 === 2, condMsg: () => 'Fellowship is on Wednesdays, 5pm to 8pm', fx: { social: 12, knowledge: 1 }, msg: 'Bible study and small chops at fellowship.' },
   { label: 'Club night at a Gwags lounge', mins: 240, hours: [22, 24], cost: 3000, fx: { fun: 55, social: 20, energy: -25, hygiene: -10 }, msg: 'The DJ played your song three times. Your legs are finished.' },
@@ -368,8 +368,8 @@ export function perform(s, a, notify, opts = {}) {
   const h = s.minutes / 60;
   const night = h >= 20 || h < 5;
   const lec = a.lecture ? lectureNow(s) : null;
-  const queue = a.bath && h >= 6 && h < 9 ? 30 : 0;
-  // In real time the clock is not skipped: the action plays out over real minutes instead.
+  const queue = opts.clock !== false && a.bath && h >= 6 && h < 9 ? 30 : 0;
+  // In real time the clock is not skipped: the action runs on its own timer.
   if (opts.clock !== false) advance(s, a.mins + queue, { sleeping: !!a.sleep }, notify);
   const fx = { ...(a.fx || {}) };
   const m = mood(s);
@@ -404,7 +404,7 @@ export function perform(s, a, notify, opts = {}) {
   }
   if (a.rel) { const up = addRel(s, a.rel.name, a.rel.pts, a.rel.title); markRel(s, a); if (up) msg += ' ' + up; }
   if (a.run) { const r = a.run(s, { mood: m, rng: Math.random }) || {}; if (r.msg) msg = r.msg; if (r.kind) kind = r.kind; }
-  if (queue) msg += opts.clock === false ? ' There was a morning queue for the bathroom.' : ' The morning bathroom queue cost you 30 extra minutes.';
+  if (queue) msg += ' The morning bathroom queue cost you 30 extra minutes.';
   if (lec) { s.attended = s.day + '-' + lec.start; msg = `You attended ${lec.code}. Solid notes taken.`; }
   if (a.test) {
     const tm = testModifier(s);
