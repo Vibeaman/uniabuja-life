@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { normaliseAppearance, SKIN_TONES, featureOption } from './wardrobe.js';
 import { setFace, setHair } from './face.js';
+import { figure, torsos } from './figure.js';
 import { setClothes } from './clothes.js';
 
 export { setHair, setFace };
@@ -9,24 +10,15 @@ export { setHair, setFace };
 // Arms bend at the elbow and legs at the knee, so walking and sitting look natural.
 const geoCache = new Map();
 const cached = (key, make) => { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); };
-const capsule = (r, len) => cached(`c${r},${len}`, () => new THREE.CapsuleGeometry(r, len, 6, 12));
 const sphere = (r) => cached(`s${r}`, () => new THREE.SphereGeometry(r, 18, 14));
-const box = (w, h, d) => cached(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
 const cyl = (rt, rb, h) => cached(`y${rt},${rb},${h}`, () => new THREE.CylinderGeometry(rt, rb, h, 12));
-// Torso: a smooth lathe from the hips up to the shoulders, flattened front to back.
-const torsoGeo = cached('torso', () => new THREE.LatheGeometry([
-  [0.001, 0], [0.17, 0.0], [0.185, 0.07], [0.165, 0.2], [0.175, 0.32], [0.215, 0.44], [0.235, 0.52], [0.225, 0.58], [0.17, 0.63], [0.07, 0.66], [0.001, 0.665],
-].map(([x, y]) => new THREE.Vector2(x, y)), 20));
-const torsoCurvyGeo = cached('torsoCurvy', () => new THREE.LatheGeometry([
-  [0.001, 0], [0.2, 0.0], [0.215, 0.07], [0.15, 0.22], [0.16, 0.32], [0.215, 0.43], [0.235, 0.5], [0.215, 0.57], [0.165, 0.63], [0.07, 0.66], [0.001, 0.665],
-].map(([x, y]) => new THREE.Vector2(x, y)), 20));
 // Body types: widths of torso/hips and thickness of arms and legs; heights scale the whole body.
 const BODIES = {
   slim: { torso: [0.86, 0.86], hips: 0.86, leg: 0.82, arm: 0.84, shoulder: 0.212, hip: 0.094 },
   average: { torso: [1, 1], hips: 1, leg: 1, arm: 1, shoulder: 0.235, hip: 0.105 },
   athletic: { torso: [1.2, 1.06], hips: 1.0, leg: 1.12, arm: 1.32, shoulder: 0.27, hip: 0.108 },
-  curvy: { torso: [1.0, 1.08], hips: 1.32, leg: 1.2, arm: 1.02, shoulder: 0.228, hip: 0.128, curvy: true },
-  plus: { torso: [1.3, 1.38], hips: 1.32, leg: 1.34, arm: 1.28, shoulder: 0.275, hip: 0.132 },
+  curvy: { torso: [1.0, 1.08], hips: 1.32, leg: 1.2, arm: 1.02, shoulder: 0.24, hip: 0.128 },
+  plus: { torso: [1.3, 1.38], hips: 1.32, leg: 1.34, arm: 1.28, shoulder: 0.302, hip: 0.14 },
 };
 const HEIGHT = { short: 0.92, average: 1, tall: 1.08 };
 
@@ -40,12 +32,12 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   };
 
   // Body.
-  const hips = add(rig, sphere(0.2), pantsM, 0, 1.02, 0, 1.0, 0.55, 0.72);
-  const torso = add(rig, torsoGeo, shirtM, 0, 0.98, 0, 1, 1, 0.68);
-  const neck = add(rig, cyl(0.068, 0.078, 0.14), skinM, 0, 1.68, 0);      // neck
+  const hips = add(rig, sphere(0.2), pantsM, 0, 1.004, 0, 1.0, 0.55, 0.72);
+  const torso = add(rig, torsos.average, shirtM, 0, 0.98, 0, 1, 1, 0.68);
+  const neck = add(rig, cyl(0.061, 0.076, 0.145), skinM, 0, 1.67, 0);      // neck
   const upperG = new THREE.Group(), lowerG = new THREE.Group(); rig.add(upperG, lowerG); // clothes on the torso / below the waist
   // Head and face.
-  const head = new THREE.Group(); head.position.set(0, 1.85, 0); head.scale.setScalar(0.92); rig.add(head); // about 1:5.5 head-to-body, less chibi
+  const head = new THREE.Group(); head.position.set(0, 1.81, 0.01); head.scale.setScalar(0.79); rig.add(head);
   const headMesh = add(head, sphere(0.17), skinM, 0, 0, 0, 0.95, 1.12, 1.0);
   const jaw = add(head, sphere(0.12), skinM, 0, -0.1, 0.012, 0.92, 0.66, 0.85);  // jaw and chin
   for (const s of [-1, 1]) add(head, sphere(0.04), skinM, s * 0.162, -0.01, -0.005, 0.6, 1, 0.9);   // ears
@@ -54,27 +46,28 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   const bagG = new THREE.Group(); rig.add(bagG);
 
   // Limbs on pivots: arms at the shoulders, legs at the hips, with elbow and knee joints.
-  const armParts = [], legParts = [], parts = { shoulders: [], upperArms: [], forearms: [], hands: [], thighs: [], shins: [], acc: {} };
+  const armParts = [], legParts = [], parts = { upperArms: [], forearms: [], hands: [], thighs: [], shins: [], acc: {} };
   const pivot = (parent, x, y, z = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
   const accOn = (pv, name) => { const a = new THREE.Group(); pv.add(a); parts.acc[name] = a; };
   const arm = (s) => {
     const sh = pivot(rig, s * 0.235, 1.53); sh.rotation.z = s * 0.07;
     const side = s < 0 ? 'L' : 'R';
-    parts.shoulders.push(add(sh, sphere(0.072), shirtM, 0, 0, 0));
-    parts.upperArms.push(add(sh, capsule(0.068, 0.2), shirtM, 0, -0.17, 0));
+    parts.upperArms.push(add(sh, figure.arm, shirtM, 0, 0, 0));
     const el = pivot(sh, 0, -0.33); el.rotation.x = -0.18;
-    parts.forearms.push(add(el, capsule(0.055, 0.2), skinM, 0, -0.14, 0));
-    parts.hands.push(add(el, sphere(0.06), skinM, 0, -0.32, 0.01, 0.85, 1.15, 0.7));
-    armParts.push(parts.shoulders.at(-1), parts.upperArms.at(-1), parts.forearms.at(-1));
+    parts.forearms.push(add(el, figure.forearm, skinM, 0, 0, 0));
+    parts.hands.push(add(el, figure.palm, skinM, 0, -0.285, 0));
+    const thumb = add(el, sphere(0.019), skinM, -s * 0.019, -0.322, 0.043, 0.82, 1.85, 0.82);
+    thumb.rotation.x = -0.52;
+    armParts.push(parts.upperArms.at(-1), parts.forearms.at(-1));
     accOn(sh, 'shoulder' + side); accOn(el, 'elbow' + side);
     return [sh, el];
   };
   const leg = (s) => {
     const hip = pivot(rig, s * 0.105, 1.0);
     const side = s < 0 ? 'L' : 'R';
-    parts.thighs.push(add(hip, capsule(0.095, 0.3), pantsM, 0, -0.25, 0));
+    parts.thighs.push(add(hip, figure.thigh, pantsM, 0, 0, 0));
     const kn = pivot(hip, 0, -0.5);
-    parts.shins.push(add(kn, capsule(0.08, 0.32), pantsM, 0, -0.24, 0));
+    parts.shins.push(add(kn, figure.calf, pantsM, 0, 0, 0));
     legParts.push(parts.thighs.at(-1), parts.shins.at(-1));
     accOn(hip, 'hip' + side); accOn(kn, 'knee' + side);
     return [hip, kn];
@@ -101,13 +94,21 @@ export function setBody(ch, bodyId = 'average', heightId = 'average') {
   const B = BODIES[bodyId] || BODIES.average, { armL, armR, legL, legR } = ch.userData.limbs;
   b.id = bodyId; b.height = heightId;
   b.rig.scale.setScalar(HEIGHT[heightId] || 1);
-  b.torso.geometry = B.curvy ? torsoCurvyGeo : torsoGeo;
-  b.torso.scale.set(B.torso[0], 1, 0.68 * B.torso[1]);
-  b.hips.scale.set(B.hips, 0.55, 0.72 * Math.max(1, B.torso[1] * 0.95));
+  b.torso.geometry = torsos[bodyId] || torsos.average;
+  b.torso.scale.set(B.torso[0], 1, B.torso[1]);
+  b.hips.scale.set(B.hips, 0.52, 0.67 * Math.max(1, B.torso[1] * 0.95));
   b.bagG.position.z = -(B.torso[1] - 1) * 0.15;
   b.upperG.scale.set(B.torso[0], 1, B.torso[1]); b.lowerG.scale.set(B.hips, 1, Math.max(1, B.torso[1] * 0.95));
   for (const m of b.armParts) m.scale.set(B.arm, m.scale.y, B.arm);
   for (const m of b.legParts) m.scale.set(B.leg, m.scale.y, B.leg);
+  b.restAngle = B.hips > 1 ? 0.145 : 0.08;
+  armL.rotation.z = -b.restAngle; armR.rotation.z = b.restAngle;
+  for (const side of ['L','R']) {
+    const foot = ch.userData.parts.acc['knee' + side];
+    const size = Math.max(.96, 1 + (B.leg - 1) * .52);
+    foot.scale.set(size,1,size);
+    for (const name of ['elbow','shoulder']) ch.userData.parts.acc[name + side].scale.set(B.arm,1,B.arm);
+  }
   armL.position.x = -B.shoulder; armR.position.x = B.shoulder; legL.position.x = -B.hip; legR.position.x = B.hip;
 }
 
@@ -119,8 +120,8 @@ export function applyCharacterAppearance(ch, input) {
   if (ch.userData.body && (ch.userData.body.id !== a.body || ch.userData.body.height !== a.height)) setBody(ch, a.body, a.height);
   p.hairM.color.set(featureOption('hairColor', a.hairColor)?.color || '#141414');
   setHair(ch, a.hair);
-  setFace(ch, a);
   setClothes(ch, a);
+  setFace(ch, a);
 }
 
 // Swing arms and legs; knees and elbows bend with the stride.
@@ -162,7 +163,7 @@ export function animateEmote(ch, kind, t) {
 }
 export function resetEmote(ch) {
   const { armL, armR } = ch.userData.limbs, rig = ch.userData.body?.rig;
-  armL.rotation.z = armR.rotation.z = 0;
+  armR.rotation.z = ch.userData.body.restAngle; armL.rotation.z = -armR.rotation.z;
   if (rig) rig.position.y = 0;
 }
 
