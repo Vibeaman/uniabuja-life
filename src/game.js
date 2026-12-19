@@ -1,3 +1,4 @@
+import { openVenue } from './campus-day.js';
 import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
 import { FACULTIES, AREAS, lectureNow, nextLecture } from './campus.js';
@@ -256,6 +257,7 @@ export const ACTIONS = {
 };
 
 const PUBLIC_TOILET = { label: 'Use the public toilet', seconds: 8, mins: 10, fx: { bladder: 100, hygiene: -3 }, msg: 'The toilet was not the cleanest, but you managed.' };
+for (const a of ACTIONS.market) a.marketStall = true;
 for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'keke', 'outside-park', 'market']) ACTIONS[k]?.push(PUBLIC_TOILET);
 for (const [k, list] of Object.entries(TRAINING)) ACTIONS[k].push(...list);
 const PRINT = { label: 'Print your assignment at the cybercafé', mins: 20, hours: [8, 20], cond: (s) => { const a = currentAssignment(s); return !!a && !a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Already submitted' : a.printed ? 'Already printed' : 'Deadline passed'; }, run: (s) => { const r = printAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } };
@@ -342,6 +344,7 @@ export function powerOn(s) {
 }
 
 export function actionStatus(s, a) {
+  if (a.marketStall && !openVenue('market', s.minutes)) return { ok: false, reason: 'Market open 06:40–23:30' };
   const h = s.minutes / 60;
   if (a.hours && (h < a.hours[0] || h >= a.hours[1])) return { ok: false, reason: `Open ${pad2(a.hours[0])}:00–${pad2(a.hours[1])}:00` };
   if (a.cost && s.money < a.cost) return { ok: false, reason: `Not enough money (${fmtMoney(a.cost)})` };

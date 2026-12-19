@@ -19,11 +19,12 @@ function makeDome(scene) {
   scene.add(m);
   return m;
 }
-export function updateLighting({ scene, hemi, sun, world }, h, focus, power = true) {
+export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, power = true) {
   for (let i = 0; i < SKY.length - 1; i++) {
     const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1];
     if (h >= h0 && h <= h1) { skyCol.copy(c0).lerp(c1, (h - h0) / (h1 - h0)); break; }
   }
+  if (rain) skyCol.lerp(overcast, .76);
   // A sky dome: deeper colour overhead, hazy horizon that the fog melts into.
   dome ??= makeDome(scene);
   horizon.copy(skyCol).lerp(HAZE, day0(h) * 0.45);
@@ -45,10 +46,43 @@ export function updateLighting({ scene, hemi, sun, world }, h, focus, power = tr
     sun.color.set(0x8fa8ff);
     sunDir.set(0.3, 1, 0.5).normalize();
   }
+  if (rain) sun.intensity *= .36;
   sun.position.copy(focus).addScaledVector(sunDir, 110);
   sun.target.position.copy(focus);
   // Street lamps light up at night, unless NEPA has taken light.
   world.lampMat.emissiveIntensity = day < 0.3 && power ? 3 : 0;
   // Lit windows and the Senate's coloured uplights.
   for (const m of world.nightMats || []) m.emissiveIntensity = day < 0.35 && power ? m.userData.glow : 0;
+}
+
+const overcast = new THREE.Color('#748797');
+export function createRain(scene) {
+  const points = new Float32Array(420 * 6);
+  const geometry = new THREE.BufferGeometry();
+  const attr = new THREE.BufferAttribute(points, 3);
+  geometry.setAttribute('position', attr);
+  const drops = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+    color: 0xe3f4ff, transparent: true, opacity: .52, depthWrite: false,
+  }));
+  drops.visible = false;
+  drops.frustumCulled = false;
+  scene.add(drops);
+  return (dt, focus, raining) => {
+    drops.visible = raining;
+    if (!raining) return;
+    drops.position.set(focus.x, 0, focus.z);
+    for (let i = 0; i < points.length; i += 6) {
+      if (points[i+1] <= 0) {
+        points[i] = Math.random() * 30 - 15;
+        points[i+1] = 10 + Math.random() * 9;
+        points[i+2] = Math.random() * 30 - 15;
+      }
+      points[i] += dt * 2;
+      points[i+1] -= dt * 16;
+      points[i+3] = points[i] - .07;
+      points[i+4] = points[i+1] + .55;
+      points[i+5] = points[i+2];
+    }
+    attr.needsUpdate = true;
+  };
 }
