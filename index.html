@@ -9,6 +9,29 @@
     <link rel="stylesheet" href="/src/campus-dock.css" />
   </head>
   <body>
+    <div id="campus-boot" role="status">
+      <section>
+        <svg viewBox="0 0 360 160" aria-hidden="true">
+          <circle cx="251" cy="71" r="43" fill="#ffd76d"/>
+          <path fill="#488678" d="M0 95Q42 49 79 86Q154 33 187 91Q225 73 249 96Q317 57 360 88V160H0Z"/>
+          <path fill="#176052" d="M0 111Q42 70 93 114T211 109T360 102V160H0Z"/>
+          <path fill="#ffe8b9" d="M57 88h246v45H57z"/>
+          <path fill="#ae5037" d="M42 89l15-15h246l16 15z"/>
+          <path stroke="#185046" stroke-width="13" stroke-dasharray="9 5" d="M65 101h235M65 121h235"/>
+          <path fill="#fff1cd" d="M130 51h100v83H130z"/>
+          <path fill="#184439" d="M139 61h82v9h-82zm0 16h82v9h-82zm0 16h82v9h-82zm24 19h34v23h-34z"/>
+          <path fill="#dc7344" d="M120 52l60-21 60 21z"/>
+          <path fill="#0c463b" d="M0 129h360v31H0z"/>
+          <path fill="#dca973" d="M163 129h34l35 31H128z"/>
+          <g fill="#0b3b34"><circle cx="47" cy="102" r="26"/><circle cx="306" cy="110" r="18"/><circle cx="326" cy="96" r="24"/></g>
+          <path stroke="#0b3b34" stroke-width="6" d="M47 102v36M326 96v40"/>
+        </svg>
+        <h1>UniAbuja Life</h1>
+        <progress id="boot-progress" value="1" max="4" aria-label="Loading campus"></progress>
+        <p id="boot-stage">Getting campus ready…</p>
+        <small>Tap ☆ beside a place on the map to save it for later.</small>
+      </section>
+    </div>
     <div id="app"></div>
     <div id="hud" class="glass hidden">
       <div id="topbar"><span id="clock"></span><span id="money"></span></div>
@@ -88,6 +111,11 @@
         </div>
       </form>
     </div>
-    <script type="module" src="/src/main.js"></script>
+    <script type="module">
+      import('/src/main.js').catch(error => {
+        console.error(error);
+        document.getElementById('boot-stage').textContent = 'Campus could not start. Refresh to try again and check that WebGL is enabled.';
+      });
+    </script>
   </body>
 </html>
