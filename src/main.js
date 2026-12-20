@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createNavigator } from './navigation.js';
 import { PLANS } from './interior-plans.js';
 import * as audio from './audio.js';
-import { talkActions, lineFor, markDone, seededName } from './talk.js';
+import { talkActions, lineFor, markDone, seededName, MALE_NAMES, FEMALE_NAMES } from './talk.js';
 import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
 import { placeLines } from './place-lines.js';
 import { extraActions, certBonus, trackSeason, partyLive, seasonNow, seasonState, caseState, caseById, nextClue, placeName } from './campus-life3.js';
@@ -2620,8 +2620,9 @@ const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
 if (saved?.state) {
   $('continue').textContent = `Continue as ${saved.state.name} · Day ${saved.state.day}`;
   $('continue').classList.remove('hidden');
-  $('name').value = saved.state.name;
   const legacy = !saved.state.gender && !HOSTEL_GENDER[saved.state.residence];
+  // An old save without a gender uses this card to pick one, so show its name. New students get a fresh name.
+  if (legacy) { $('name').value = saved.state.name; $('name').dataset.typed = '1'; }
   if (legacy) $('continue').textContent += ' · Choose permanent gender on ID first';
   $('continue').onclick = () => {
     if (legacy && !saved.state.gender) saved.state.gender = introGender;
@@ -2647,7 +2648,7 @@ $('gender').onclick = (e) => {
   const b = e.target.closest('button[data-gender]'); if (!b || b.dataset.gender === introGender) return;
   introGender = b.dataset.gender;
   for (const x of $('gender').querySelectorAll('button')) x.setAttribute('aria-checked', String(x.dataset.gender === introGender));
-  fillResidences(); shuffleLook();
+  fillResidences(); shuffleLook(); rollName();
 };
 // Personality traits (pick two) and a dream on the start screen.
 const introTraits = [];
@@ -2688,12 +2689,20 @@ function shuffleLook() {
 }
 function drawIdPhoto() { if (!$('intro').classList.contains('hidden')) drawAvatarPreview($('id-photo'), introLook, 0.35, 'id', { h: 156, bg: 0xcfe3ea }); }
 function updateIdCard() { $('id-matric').textContent = matricNo({ name: $('name').value.trim() || 'Fresher', deptCode: deptSel.value }); }
-$('id-shuffle').onclick = shuffleLook;
-$('name').addEventListener('input', updateIdCard);
+// A random Nigerian first name to match the gender, until you type your own.
+function rollName() {
+  if ($('name').dataset.typed) return;
+  const list = introGender === 'female' ? FEMALE_NAMES : MALE_NAMES;
+  let n; do n = list[Math.floor(Math.random() * list.length)]; while (n === $('name').value);
+  $('name').value = n; updateIdCard();
+}
+$('id-shuffle').onclick = () => { shuffleLook(); rollName(); };
+$('name').addEventListener('input', () => { if ($('name').value.trim()) $('name').dataset.typed = '1'; else delete $('name').dataset.typed; updateIdCard(); });
 deptSel.addEventListener('change', updateIdCard);
 facSel.addEventListener('change', updateIdCard);
 updateIdCard();
 shuffleLook();
+rollName();
 addEventListener('resize', drawIdPhoto);
 
 // The birth lottery: shown once, no reroll.

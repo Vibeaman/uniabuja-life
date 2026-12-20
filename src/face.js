@@ -151,8 +151,16 @@ export function setFace(ch, a) {
     hat(cap(.32,.205), M.hijab, 0,.013,-.012,1.02,1.12,1.04);
     hat(wrap, M.hijab, 0, 0.025, -0.012, 1.02, 1.08, 1.04);
     hat(sphere(.17), M.hijab, 0,-.135,-.022,1.02,.45,1);
+    // The drape follows the neck, rolls over the shoulders and falls straight: no stiff cone.
+    // A hijab stops at the top of the chest; a khimar falls further, like a short cape.
     const long = a.hat === 'khimar';
-    hat(cyl(.176,long ? .46 : .36,long ? .62 : .31,28,true), M.hijab, 0, long ? -.445 : -.29, -0.01, 1, 1, 0.9);
+    const drape = geo(long ? 'khimar' : 'hijabDrape', () => {
+      const pts = [[.17, 0], [.19, -.06], [.235, -.12], [.29, -.165], [.33, -.2], [.345, -.25]].concat(long ? [[.35, -.42], [.34, -.56]] : [[.335, -.31]]);
+      const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32);
+      g.scale(1, 1, .82); // flatter front to back, like a body
+      return g;
+    });
+    hat(drape, M.hijab, 0, -.16, -0.012, 1, 1, 1);
   }
   if (a.hat === 'hula') {
     // Hausa embroidered cap: tall and round, with gold bands.
