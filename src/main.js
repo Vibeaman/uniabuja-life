@@ -50,7 +50,7 @@ import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
-import { FENCE } from './world.js';
+import { FENCE, roadRoute, keepRight } from './world.js';
 import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS, CATS, MILESTONES, swapHustle, checkIn, chestReady, openChest, tomorrowReward } from './missions.js';
 import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLOUT } from './wants.js';
 import { feelings, addFeeling } from './feelings.js';
@@ -571,7 +571,14 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
       if (navigator.free(p) && departureNavigator.clear(departure, p)) { departure = p; prefix = [p]; break outer; }
     }
   }
-  const planned = navigator.route(departure, destination), route = planned && [...prefix, ...planned];
+  let planned = navigator.route(departure, destination);
+  // A campus keke drives on the roads: walk to the nearest road, ride, then walk the last bit to the door.
+  if (keke && L && planned) {
+    const road = roadRoute(departure, destination), drive = road && keepRight(road);
+    const toRoad = drive && navigator.route(departure, drive[0]), toDoor = drive && navigator.route(drive[drive.length - 1], destination);
+    if (drive && toRoad && toDoor) planned = [...toRoad, { ...drive[0], pickup: true }, ...drive.slice(1), { ...drive[drive.length - 1], dropoff: true }, ...toDoor];
+  }
+  const route = planned && [...prefix, ...planned];
   if (!route) return toast('That spot is blocked or outside campus. Tap an open path or a building entrance.', 'warn');
   stopTravel(); travelRoute = route; travelLoc = L;
   keys.clear(); joy.x = joy.y = 0; stick.style.transform = '';
@@ -580,7 +587,8 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
   $('travel-status').textContent = L ? `Walking to ${L.name}` : 'Walking to tapped spot'; $('travel').classList.remove('hidden');
   if (keke && L) {
     state.money -= keke; logTx(`Campus keke to ${L.name}`, -keke, 'transport');
-    riding = { mesh: makeKeke() }; player.add(riding.mesh);
+    // The keke appears when you reach the road (or at once if no road route was found).
+    riding = { mesh: makeKeke(), onboard: !route.some((p) => p.pickup) }; if (riding.onboard) player.add(riding.mesh);
     audio.sfx.spend(); renderHud(); save();
     $('travel-status').textContent = `🛺 Keke to ${L.name}`;
   }
@@ -727,7 +735,7 @@ function updatePlayer(dt) {
   const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92;
   isRunning = !cam.free && fast;
   if (exhausted) isRunning = false;
-  const speed = riding ? KEKE_SPEED : exhausted ? 3 : isRunning ? 8.5 : 4.5;
+  const speed = riding?.onboard ? KEKE_SPEED : exhausted ? 3 : isRunning ? 8.5 : 4.5;
   // Tilt the head, keeping garment details and necklaces on the torso.
   const head = player.userData.appearanceParts?.head;
   if (head) head.rotation.x += ((exhausted ? .25 : 0) - head.rotation.x) * .1;
@@ -746,6 +754,8 @@ function updatePlayer(dt) {
     const t = travelRoute[0], dx = t.x - player.position.x, dz = t.z - player.position.z, d = Math.hypot(dx, dz);
     if (d <= 0.08) {
       player.position.x = t.x; player.position.z = t.z; travelRoute.shift();
+      if (riding && t.pickup) { riding.onboard = true; player.add(riding.mesh); }
+      if (riding && t.dropoff) { riding.onboard = false; player.remove(riding.mesh); }
       if (!travelRoute.length) {
         const L = travelLoc;
         if (riding) { trackAll({ type: 'ride' }); recordRide(state); }
@@ -765,7 +775,7 @@ function updatePlayer(dt) {
     resolve(p);
     player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(mx, mz), 0.2);
     const prevStep = Math.floor(walkPhase / Math.PI);
-    if (riding) { animateWalk(player, walkPhase, 0); riding.mesh.position.y = Math.sin(performance.now() / 60) * 0.02; }
+    if (riding?.onboard) { animateWalk(player, walkPhase, 0); riding.mesh.position.y = Math.sin(performance.now() / 60) * 0.02; }
     else {
       walkPhase += dt * speed * 2.2;
       if (Math.floor(walkPhase / Math.PI) !== prevStep) audio.sfx.step('soft');

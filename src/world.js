@@ -73,6 +73,58 @@ export function nearestRoad(x, z, segs = ROAD_SEGS) {
   for (const s of segs) { const q = closestOnSeg(x, z, s), d = Math.hypot(q.x - x, q.z - z); if (d < dist) { dist = d; best = q; } }
   return { ...best, dist };
 }
+// ---------- Driving on the roads (campus keke) ----------
+// The road network as a graph: bends and junctions are nodes. A road that ends partway along another
+// road joins it there.
+const ROAD_GRAPH = (() => {
+  let segs = ROAD_SEGS.map(([a, b]) => [a, b]);
+  for (const e of Object.values(ROADS).flatMap((p) => [p[0], p[p.length - 1]])) {
+    const next = [];
+    for (const [a, b] of segs) {
+      const q = closestOnSeg(e[0], e[1], [a, b]);
+      const inside = Math.hypot(q.x - a[0], q.z - a[1]) > 0.8 && Math.hypot(q.x - b[0], q.z - b[1]) > 0.8;
+      if (inside && Math.hypot(q.x - e[0], q.z - e[1]) < 1) next.push([a, [q.x, q.z]], [[q.x, q.z], b]); else next.push([a, b]);
+    }
+    segs = next;
+  }
+  const nodes = [];
+  const idOf = ([x, z]) => { let i = nodes.findIndex(([nx, nz]) => Math.hypot(nx - x, nz - z) < 1); if (i < 0) { nodes.push([x, z]); i = nodes.length - 1; } return i; };
+  return { nodes, edges: segs.map((s) => ({ a: idOf(s[0]), b: idOf(s[1]), s })) };
+})();
+// Points along the roads from the road nearest `from` to the road nearest `to`.
+export function roadRoute(from, to) {
+  const { nodes, edges } = ROAD_GRAPH;
+  const snap = (p) => edges.reduce((best, e) => { const q = closestOnSeg(p.x, p.z, e.s), d = Math.hypot(q.x - p.x, q.z - p.z); return !best || d < best.d ? { q, d, e } : best; }, null);
+  const A = snap(from), B = snap(to), S = nodes.length, T = S + 1;
+  const pos = (i) => (i === S ? [A.q.x, A.q.z] : i === T ? [B.q.x, B.q.z] : nodes[i]);
+  const adj = Array.from({ length: S + 2 }, () => []);
+  const link = (i, j) => { const [x1, z1] = pos(i), [x2, z2] = pos(j), w = Math.hypot(x2 - x1, z2 - z1); adj[i].push([j, w]); adj[j].push([i, w]); };
+  for (const e of edges) link(e.a, e.b);
+  link(S, A.e.a); link(S, A.e.b); link(T, B.e.a); link(T, B.e.b);
+  if (A.e === B.e) link(S, T);
+  const dist = new Array(S + 2).fill(Infinity), prev = new Array(S + 2).fill(-1), done = new Array(S + 2).fill(false);
+  dist[S] = 0;
+  for (;;) {
+    let u = -1; for (let i = 0; i < dist.length; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0 || dist[u] === Infinity || u === T) break;
+    done[u] = true;
+    for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
+  }
+  if (dist[T] === Infinity) return null;
+  const out = []; for (let i = T; i >= 0; i = prev[i]) { const [x, z] = pos(i); out.unshift({ x, z }); if (i === S) break; }
+  return out.filter((p, i) => !i || Math.hypot(p.x - out[i - 1].x, p.z - out[i - 1].z) > 0.05);
+}
+// Shift a road route into the right-hand lane (Nigeria drives on the right).
+export function keepRight(pts, lane = 1.8) {
+  if (pts.length < 2) return pts;
+  const dir = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
+  return pts.map((p, i) => {
+    const [ax, az] = dir(pts[Math.max(0, i - 1)], pts[Math.max(1, i)]), [bx, bz] = dir(pts[Math.min(i, pts.length - 2)], pts[Math.min(i + 1, pts.length - 1)]);
+    let rx = -(az + bz), rz = ax + bx; const l = Math.hypot(rx, rz) || 1; rx /= l; rz /= l;
+    const cos = Math.max(0.5, rx * -az + rz * ax); // keep the lane width at bends
+    return { ...p, x: p.x + (rx * lane) / cos, z: p.z + (rz * lane) / cos };
+  });
+}
 export const roadDist = (x, z) => Math.min(nearestRoad(x, z).dist, Math.abs(z - AIRPORT_Z));
 const at = (id) => SPOTS[id];
 

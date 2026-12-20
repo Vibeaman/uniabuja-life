@@ -27,7 +27,7 @@ function scene() {
 }
 
 test('walking and keke trips reach the destination with the phone open', () => {
-  for (const riding of [null, { mesh: { position: {} } }]) {
+  for (const riding of [null, { mesh: { position: {} }, onboard: true }]) {
     const s = scene();
     s.riding = riding;
     s.state = { rides: 0 };
