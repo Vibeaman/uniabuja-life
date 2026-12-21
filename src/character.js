@@ -16,8 +16,8 @@ const cyl = (rt, rb, h) => cached(`y${rt},${rb},${h}`, () => new THREE.CylinderG
 const BODIES = {
   slim: { torso: [0.86, 0.86], hips: 0.86, leg: 0.82, arm: 0.84, shoulder: 0.212, hip: 0.094 },
   average: { torso: [1, 1], hips: 1, leg: 1, arm: 1, shoulder: 0.235, hip: 0.105 },
-  athletic: { torso: [1.2, 1.06], hips: 1.0, leg: 1.12, arm: 1.32, shoulder: 0.27, hip: 0.108 },
-  curvy: { torso: [1.0, 1.08], hips: 1.32, leg: 1.2, arm: 1.02, shoulder: 0.24, hip: 0.128 },
+  athletic: { torso: [1.2, 1.06], hips: 1.0, leg: 1.09, arm: 1.19, shoulder: 0.27, hip: 0.108 },
+  curvy: { torso: [1.0, 1.08], hips: 1.23, leg: 1.14, arm: 1.02, shoulder: 0.228, hip: 0.118 },
   plus: { torso: [1.3, 1.38], hips: 1.32, leg: 1.34, arm: 1.28, shoulder: 0.302, hip: 0.14 },
 };
 const HEIGHT = { short: 0.92, average: 1, tall: 1.08 };
@@ -37,7 +37,7 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   const neck = add(rig, cyl(0.061, 0.076, 0.145), skinM, 0, 1.67, 0);      // neck
   const upperG = new THREE.Group(), lowerG = new THREE.Group(); rig.add(upperG, lowerG); // clothes on the torso / below the waist
   // Head and face.
-  const head = new THREE.Group(); head.position.set(0, 1.81, 0.01); head.scale.setScalar(0.79); rig.add(head);
+  const head = new THREE.Group(); head.position.set(0, 1.81, 0.01); head.scale.setScalar(0.765); rig.add(head);
   const headMesh = add(head, sphere(0.17), skinM, 0, 0, 0, 0.95, 1.12, 1.0);
   const jaw = add(head, sphere(0.12), skinM, 0, -0.1, 0.012, 0.92, 0.66, 0.85);  // jaw and chin
   for (const s of [-1, 1]) add(head, sphere(0.04), skinM, s * 0.162, -0.01, -0.005, 0.6, 1, 0.9);   // ears
@@ -93,7 +93,9 @@ export function setBody(ch, bodyId = 'average', heightId = 'average') {
   const b = ch.userData.body; if (!b) return;
   const B = BODIES[bodyId] || BODIES.average, { armL, armR, legL, legR } = ch.userData.limbs;
   b.id = bodyId; b.height = heightId;
-  b.rig.scale.setScalar(HEIGHT[heightId] || 1);
+  // Keep joint heights and the outfit layers together, including the backpack.
+  const h = HEIGHT[heightId] || 1;
+  b.rig.scale.set(h * .92, h, h * .92);
   b.torso.geometry = torsos[bodyId] || torsos.average;
   b.torso.scale.set(B.torso[0], 1, B.torso[1]);
   b.hips.scale.set(B.hips, 0.52, 0.67 * Math.max(1, B.torso[1] * 0.95));
@@ -101,7 +103,7 @@ export function setBody(ch, bodyId = 'average', heightId = 'average') {
   b.upperG.scale.set(B.torso[0], 1, B.torso[1]); b.lowerG.scale.set(B.hips, 1, Math.max(1, B.torso[1] * 0.95));
   for (const m of b.armParts) m.scale.set(B.arm, m.scale.y, B.arm);
   for (const m of b.legParts) m.scale.set(B.leg, m.scale.y, B.leg);
-  b.restAngle = B.hips > 1 ? 0.145 : 0.08;
+  b.restAngle = B.hips > 1 ? 0.12 : 0.065;
   armL.rotation.z = -b.restAngle; armR.rotation.z = b.restAngle;
   for (const side of ['L','R']) {
     const foot = ch.userData.parts.acc['knee' + side];

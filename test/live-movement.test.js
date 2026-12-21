@@ -379,3 +379,23 @@ test('follow view clears foreground roofs and canopy while preserving the ground
     assert.ok(!cut(point(6, 12), planes));
   }
 });
+
+test('faculty notices describe the actual room and study group between lectures', () => {
+  const people = ['stand', 'sit', 'sit', 'sit'].map(pose => ({ x: -2, pose, ch: {} }));
+  let room = 'Lobby';
+  const context = { floors: [{ people }], type: 'faculty', currentLesson: undefined,
+    status: {}, quiet: false, me: { floor: 0 }, roomAt: () => room };
+  const schedule = indoorHandler('scheduleRoom', context);
+  const note = indoorHandler('roomNote', context);
+  schedule({ minutes: 504 });
+  assert.equal(people.filter(p => p.ch.visible).length, 2);
+  assert.equal(people[0].ch.visible, false);
+  assert.match(note(), /lobby/i);
+  room = 'Lecture hall';
+  assert.match(note(), /studying/);
+  schedule({ minutes: 540, lesson: { start: 9, until: -20, code: 'GST', place: 'Arts' } });
+  assert.ok(people.every(p => p.ch.visible));
+  schedule({ minutes: 1140 });
+  assert.ok(people.every(p => !p.ch.visible));
+  assert.match(note(), /No lecture/);
+});
