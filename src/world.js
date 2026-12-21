@@ -502,6 +502,7 @@ function placed(scene, L, out, build, design = [0, 1]) {
   const g = new THREE.Group(), o = { boxes: [], circles: [] };
   const r = build(g, local, o);
   g.position.set(L.x, 0, L.z); g.rotation.y = (q * Math.PI) / 2; scene.add(g);
+  out.foreground.push(g);
   const c = Math.round(Math.cos(g.rotation.y)), s = Math.round(Math.sin(g.rotation.y));
   const tp = (x, z) => [L.x + x * c + z * s, L.z - x * s + z * c];
   for (const b of o.boxes) { const [x1, z1] = tp(b.minX, b.minZ), [x2, z2] = tp(b.maxX, b.maxZ); out.boxes.push({ minX: Math.min(x1, x2), maxX: Math.max(x1, x2), minZ: Math.min(z1, z2), maxZ: Math.max(z1, z2) }); }
@@ -510,7 +511,7 @@ function placed(scene, L, out, build, design = [0, 1]) {
 }
 
 export function buildWorld(scene) {
-  const out = { boxes: [], circles: [], buildings: [], locations: LOCATIONS, rings: [], labels: [], lampMat: null, paths: [], roads: ROADS, fence: FENCE };
+  const out = { foreground: [], boxes: [], circles: [], buildings: [], locations: LOCATIONS, rings: [], labels: [], lampMat: null, paths: [], roads: ROADS, fence: FENCE };
   const noTree = [];
   const pad = (b, p) => ({ minX: b.minX - p, maxX: b.maxX + p, minZ: b.minZ - p, maxZ: b.maxZ + p });
 
@@ -747,6 +748,7 @@ export function buildWorld(scene) {
   });
   pT.castShadow = pF.castShadow = true;
   scene.add(pT, pF);
+  out.foreground.push(...out.buildings, trunks, crowns, pT, pF);
 
   // Bougainvillea and hedges around the buildings (kept clear of doors and walkways).
   const bushes = [];

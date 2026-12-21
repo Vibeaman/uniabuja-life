@@ -136,6 +136,7 @@ test('camera follows equally over the same time at 30 and 60 fps', () => {
   function follow(fps) {
     let x = 0;
     const tick = handler('updateCamera', {
+      updateSightPlanes: noop, sightPlanes: [], state: {},
       cam: { free: false, pitch: 0, yaw: 0, dist: 25 }, player: { position: {} },
       camTarget: { copy() { this.x = 10; this.y = this.z = 0; return this; } },
       camDesired: { set(v) { this.x = v; } },
@@ -318,5 +319,63 @@ test('unavailable school bus does not suggest an on-campus okada', () => {
     const quote = rideQuote(newState('Ada'), 'bus', { area, offCampus: true, fare: 300, mins: 15 });
     assert.equal(quote.ok, false);
     assert.doesNotMatch(quote.reason, /okada/i);
+  }
+});
+
+test('a 134 m route matches the 30 second estimate even on slow frames', () => {
+  const budget = handler('routeSeconds', {});
+  for (const fps of [3, 5, 10, 30, 60]) {
+    const s = scene(), tick = handler('updatePlayer', s);
+    s.travelRoute = [{ x: 34, z: 0 }, { x: 34, z: 100 }];
+    const dt = 1 / fps;
+    for (let i = 0; i < 29 * fps; i++) tick(Math.min(dt, .1), budget(dt, false));
+    assert.ok(Math.abs(s.player.position.z - 96.5) < 1e-6);
+    for (let i = 0; i < fps; i++) tick(Math.min(dt, .1), budget(dt, false));
+    assert.equal(s.travelRoute.length, 0);
+    assert.equal(s.player.position.z, 100);
+  }
+  assert.equal(budget(.4, true), .1);
+  assert.equal(budget(20, false), .1);
+  assert.equal(budget(.7, false), .5);
+  const s = scene();
+  s.keys.add('KeyW');
+  handler('updatePlayer', s)(.1, .5);
+  assert.equal(s.player.position.z, -.45);
+});
+
+test('follow view clears foreground roofs and canopy while preserving the ground, sides and background', () => {
+  class Vec {
+    set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
+    copy(v) { return this.set(v.x, v.y, v.z); }
+    negate() { return this.set(-this.x, -this.y, -this.z); }
+    subVectors(a, b) { return this.set(a.x-b.x, a.y-b.y, a.z-b.z); }
+    crossVectors(a, b) { return this.set(a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x); }
+    normalize() {
+      const len = Math.hypot(this.x, this.y, this.z);
+      return this.set(this.x/len, this.y/len, this.z/len);
+    }
+    dot(v) { return this.x*v.x + this.y*v.y + this.z*v.z; }
+  }
+  const update = handler('updateSightPlanes', {}), cut = handler('inCutaway', {});
+  const planes = Array.from({ length: 6 }, () => ({
+    normal: new Vec().set(0, -1, 0), constant: .35,
+    distanceToPoint(p) { return this.normal.dot(p) + this.constant; }
+  }));
+  const target = { x: 1.9, y: 1.7, z: 3.5 };
+  for (const angle of [0, Math.PI/2, Math.PI, -Math.PI/2]) {
+    const point = (d, y, side = 0) => ({
+      x: target.x + d*Math.sin(angle) + side*Math.cos(angle), y,
+      z: target.z + d*Math.cos(angle) - side*Math.sin(angle)
+    });
+    const eye = point(12, 23);
+    update(planes, eye, target, true);
+    assert.ok(cut(point(6, 12), planes));
+    assert.ok(cut(point(0, 4), planes));
+    assert.ok(!cut(point(6, 12, 3), planes));
+    assert.ok(!cut(point(-3, 2), planes));
+    update(planes, point(10, 2.5), target, true);
+    assert.ok(!cut(point(2, .05), planes));
+    update(planes, eye, target, false);
+    assert.ok(!cut(point(6, 12), planes));
   }
 });
