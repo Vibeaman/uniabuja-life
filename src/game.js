@@ -219,7 +219,9 @@ export const ACTIONS = {
   sports: [
     { label: 'Play football', mins: 90, hours: [6, 20], fx: { energy: -18, hunger: -10, social: 18, hygiene: -25, fun: 15 }, msg: 'You scored a banger!' },
     { label: 'Jog round the track', mins: 45, hours: [6, 20], fx: { energy: -8, social: 2, fun: 3 }, msg: 'You feel fit.' },
-    { label: 'Watch a match', mins: 60, hours: [16, 20], fx: { social: 12, fun: 20 }, msg: 'Faculty of Law vs Engineering. What a game!' },
+    { label: 'Watch a match', mins: 60,
+      cond: s => campusDay(s).football,
+      condMsg: s => campusDay(s).rain ? 'Match on hold during rain' : 'Five-a-side runs 16:00–18:30 in dry weather', fx: { social: 12, fun: 20 }, msg: 'Faculty of Law vs Engineering. What a game!' },
   ],
   gate: [
     { label: 'Run POS business', mins: 180, hours: [8, 20], earn: 3500, skill: { business: 6 }, fx: { energy: -12, social: 5 }, msg: 'Withdrawals all day. +₦3,500' },
