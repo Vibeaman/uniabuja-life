@@ -1220,3 +1220,26 @@ body.inside .place-card { display: none !important; }
   #online.off { display: none; }
   body:not(.touch) #more-btn, body.touch #more-btn { right: max(10px, env(safe-area-inset-right)); }
 }
+
+/* Phone messaging */
+#phone-screen .chat-tabs button { min-height: 40px; }
+.message-form, .room-bar { display: flex; gap: 7px; margin: 10px 0; }
+.message-form input {
+  flex: 1; min-width: 0; padding: 10px; background: #1e293b; color: white;
+  border: 1px solid #64748b; border-radius: 14px; font: inherit; font-size: 16px;
+}
+.message-form input::placeholder { color: #cbd5e1; }
+#phone-screen .message-form button, #phone-screen .player-chat button {
+  background: #86efac; color: #052e16; font: inherit; font-weight: 700;
+  min-height: 42px; padding: 8px 12px; border: 0; border-radius: 13px; cursor: pointer;
+}
+#phone-screen .player-chat [data-leave] { background: #334155; color: white; }
+#phone-screen .player-chat button:disabled { opacity: .6; }
+#npc-compose { position: sticky; bottom: 0; background: #111827; padding-block: 4px; }
+.player-chat { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.player-chat p, .player-chat [data-online] { color: #cbd5e1; }
+.player-chat [data-notice] { margin: 6px 0; font-size: 13px; }
+.player-log { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; height: clamp(90px, 100dvh - 365px, 258px); margin-top: 10px; }
+.player-log .bub small { opacity: .9; margin: 0 0 4px; }
+#phone-screen .player-log .bub button { display: block; color: #cbd5e1; font-size: 11px; padding: 0 4px; min-height: 28px; background: transparent; }
+.bub { overflow-wrap: anywhere; }
