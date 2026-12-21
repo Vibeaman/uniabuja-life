@@ -91,3 +91,40 @@ test('large balances keep exact wallet values while compacting phone labels', ()
   assert.equal(narrow.fullMoney, '₦4,504,161,363');
   assert.equal(hudLabels(s, mood, 1024).money, narrow.fullMoney);
 });
+
+test('only a unique visible time advantage earns a quickest badge', () => {
+  const src = main.slice(main.indexOf('function displayedSeconds('), main.indexOf('function showTrip('));
+  const { quickestTrip, secsTxt } = runInNewContext(src + '\n({ quickestTrip, secsTxt })');
+  const walk = { seconds: 48 / 4.5 }, ride = { seconds: 9.2 };
+  assert.equal(secsTxt(walk.seconds), '10 seconds');
+  assert.equal(secsTxt(ride.seconds), '10 seconds');
+  assert.equal(quickestTrip([walk, ride]), null);
+  assert.equal(quickestTrip([walk]), null);
+  assert.equal(quickestTrip([{ seconds: 59 }, { mins: 1 }]), null);
+  assert.equal(quickestTrip([walk, { seconds: 18 }]), walk);
+  assert.equal(quickestTrip([{ mins: 2 }, ride]), ride);
+});
+
+test('destination search refreshes when the library opens and preserves the search and scroll', () => {
+  const src = main.slice(main.indexOf('function openWhereTo('), main.indexOf('// ---------- ⋯ quick menu'));
+  const state = { day: 8, minutes: 479, money: 100 };
+  const search = { value: 'Library' }, results = { contains: () => false };
+  const bigSheet = { scrollTop: 82, querySelector: id => id === '#wt-q' ? search : results };
+  let refresh;
+  const open = runInNewContext(src + '\nopenWhereTo', {
+    state, bigSheet, player: { position: { x: 0, z: 0 } }, exhausted: false, document: {},
+    world: { locations: [{ id: 'library', name: 'University Library' }, { id: 'ict', name: 'ICT' }] },
+    routeLength: () => 1, campusNow: () => ({}), openVenue: () => state.minutes >= 480,
+    hoursOf: () => [8, 22], p2: x => String(x).padStart(2, '0'), campusKekeQuote: () => ({}),
+    activity: () => '', AREAS: [], PLACE_ICON: {}, interiorType: () => '', starButton: () => '',
+    esc: x => x, openBigSheet: (_, paint) => { refresh = paint; paint(); }
+  });
+  open();
+  assert.match(results.innerHTML, /opens 08:00/);
+  state.minutes++;
+  refresh(true);
+  assert.match(results.innerHTML, /You are here/);
+  assert.doesNotMatch(results.innerHTML, /Closed now|ICT/);
+  assert.equal(search.value, 'Library');
+  assert.equal(bigSheet.scrollTop, 82);
+});
