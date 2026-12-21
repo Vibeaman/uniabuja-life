@@ -65,3 +65,29 @@ test('needs follow the running game without replacing tab controls or resetting 
   assert.equal(sheet.innerHTML, original);
   assert.equal(sheet.scrollTop, 93);
 });
+
+import { hudLabels } from '../src/hud.js';
+
+test('narrow screens keep the time and an ordinary wallet balance intact', () => {
+  const s = { minutes: 449, day: 8, money: 15050 };
+  const mood = { emoji: '😟', label: 'Stressed' };
+  for (const width of [320, 360, 390, 412]) {
+    const labels = hudLabels(s, mood, width);
+    assert.equal(labels.clock, 'Mon 07:29');
+    assert.equal(labels.money, '₦15,050');
+    assert.ok(labels.fullClock.includes('Day 8'));
+    assert.equal(labels.mood, width < 350 ? '😟' : '😟 Stressed');
+  }
+  assert.match(hudLabels(s, mood, 740).clock, /Day 8/);
+});
+
+test('large balances keep exact wallet values while compacting phone labels', () => {
+  const s = { minutes: 1439, day: 105, money: 4504161363 };
+  const mood = { emoji: '🥴', label: 'Uncomfortable' };
+  const narrow = hudLabels(s, mood, 360);
+  assert.equal(narrow.clock, 'Sun 23:59');
+  assert.equal(narrow.mood, mood.emoji);
+  assert.ok(narrow.money.length < 8);
+  assert.equal(narrow.fullMoney, '₦4,504,161,363');
+  assert.equal(hudLabels(s, mood, 1024).money, narrow.fullMoney);
+});
