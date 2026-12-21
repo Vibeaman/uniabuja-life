@@ -465,11 +465,11 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     status.textContent = `${s.label} · choose an action`;
     onStation?.(s);
   }
-  function faceToward(s) {
-    const f = plan.floors[s.floor], it = f.items.find((i) => i[4] === s.id && i[0] !== 'rug');
+  function faceToward(s, fixture) {
+    const f = plan.floors[s.floor], it = fixture || f.items.find((i) => i[4] === s.id && i[0] !== 'rug');
     if (!it) return player.rotation.y;
-    const r = footprint(it), cx = Math.max(r.x1, Math.min(s.at[0], r.x2)), cz = Math.max(r.z1, Math.min(s.at[1], r.z2));
-    return Math.atan2(cx - s.at[0], cz - s.at[1]);
+    const r = footprint(it), cx = Math.max(r.x1, Math.min(me.x, r.x2)), cz = Math.max(r.z1, Math.min(me.z, r.z2));
+    return Math.atan2(cx - me.x, cz - me.z);
   }
   function exitBuilding() {
     // Leaving in the middle of an action (sleep, bath, class) stops it first, with partial reward.
@@ -623,16 +623,24 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (pending || routine.active()) return;
     const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P || !P.ch.visible) return;
     if (P.arrival) { status.textContent = 'Let them get to their seat first.'; return; }
-    const pos = P.ch.position, dx = me.x - pos.x, dz = me.z - pos.z, d = Math.hypot(dx, dz) || 1;
-    const spot = { x: pos.x + (dx / d) * 0.9, z: pos.z + (dz / d) * 0.9 };
+    const pos = P.ch.position, nav = floors[me.floor].nav;
+    const route = nav.conversationPath(me, pos);
+    if (!route) { status.textContent = `Can't get close enough to ${npc.name}. Try someone else.`; return; }
     selected = null;
     const greet = () => {
-      if (!P.ch.visible || P.arrival) return;
+      if (!P.ch.visible || P.arrival || !nav.canTalk(me, pos)) {
+        status.textContent = `${npc.name} moved away. Tap them again to catch up.`;
+        return;
+      }
       player.rotation.y = Math.atan2(pos.x - me.x, pos.z - me.z);
       if (P.pose === 'stand') P.rot = Math.atan2(me.x - pos.x, me.z - pos.z) * 180 / Math.PI;
       sound?.sfx?.talk(); status.textContent = `Talking to ${npc.name}, ${npc.title.toLowerCase()}.`; onTalk?.(npc);
     };
-    if (d < 1.4) { me.path = []; me.after = null; held.clear(); greet(); } else walkTo(spot, me.floor, greet, `Walking over to ${npc.name}…`);
+    held.clear();
+    me.path = route;
+    me.after = route.length ? greet : null;
+    if (route.length) status.textContent = `Walking over to ${npc.name}…`;
+    else greet();
   }
   const bubbles = [];
   function say(id, text) {
@@ -851,7 +859,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       return new Promise(resolve => {
         pending = resolve;
         walkTo(approach, target.floor, () => {
-          player.rotation.y = faceToward(target);
+          player.rotation.y = faceToward(target, item);
           pending = null; resolve(true);
         }, `Walking to ${target.label}…`, true);
       });

@@ -267,7 +267,7 @@ export const PLANS = {
           { id: 'elib', label: 'E-library', pattern: 'Study|coding|article|shift|Campaign', at: [6, 1.4] },
           { id: 'carrels', label: 'Quiet carrels', pattern: 'Study alone', at: [-3, -3.4] },
         ],
-        people: [[-4.5, 2.6, 270, 'stand'], [5.2, 4.85, 0, 'sit'], [7.8, 2.35, 0, 'sit'], [-6.2, -4.75, 180, 'sit'], [0.2, -4.75, 180, 'sit'], [-2.0, -4.75, 180, 'sit']],
+        people: [[-4.5, 2.6, 270, 'stand'], [5.2, 2.35, 0, 'sit'], [7.8, 2.35, 0, 'sit'], [-6.2, -4.75, 180, 'sit'], [0.2, -4.75, 180, 'sit'], [-2.0, -4.75, 180, 'sit']],
       },
     ],
   },
@@ -314,7 +314,7 @@ export const PLANS = {
           { id: 'corn', label: 'Courtyard vendors', pattern: 'corn|airtime', at: [0, 0.4] },
         ],
         people: [[-7.2, -3.8, 0, 'stand', 'seller'], [-3.6, -3.8, 0, 'stand', 'seller'], [0, -3.8, 0, 'stand', 'seller'], [2.6, -4.1, 180, 'sit'], [4.5, -4.1, 180, 'sit'],
-          [-7.4, 2.0, 180, 'stand', 'cook'], [-7.6, 5.55, 180, 'sit'], [-5.6, 4.25, 0, 'sit'], [7.2, 2.0, 180, 'stand', 'seller'], [-2.4, 2.25, 0, 'stand', 'cook'],
+          [-6.0, 2.65, 0, 'stand', 'cook'], [-7.6, 5.55, 180, 'sit'], [-5.6, 4.25, 0, 'sit'], [5.75, 2.65, 0, 'stand', 'seller'], [-2.4, 2.25, 0, 'stand', 'cook'],
           [2.0, 3.0, 180, 'sit'], [2.8, 3.0, 180, 'sit'], [2.8, 1.3, 180, 'stand', 'seller'], [-3.0, -0.6, 90, 'walk'], [5.0, 0.2, 270, 'walk'], [-6.8, 0.6, 90, 'walk']],
       },
     ],
@@ -345,7 +345,7 @@ export const PLANS = {
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [6, -3.4] },
         ],
         people: [[-6.5, -2.1, 0, 'stand', 'cook'], [-2.3, -2.1, 0, 'stand', 'cook'], [-4.4, -3.0, 0, 'stand', 'cook'], [-1.2, -4.6, 180, 'stand', 'cook'],
-          [-7.2, 0.75, 0, 'sit'], [-7.2, 2.05, 180, 'sit'], [2.0, 4.95, 180, 'sit'], [4.6, 0.75, 0, 'sit'], [4.6, 2.05, 180, 'sit'], [-2.0, 3.65, 0, 'sit'], [3.6, -2.05, 0, 'stand', 'seller']],
+          [-7.2, 0.75, 0, 'sit'], [-7.2, 2.05, 180, 'sit'], [2.0, 4.95, 180, 'sit'], [4.6, 0.75, 0, 'sit'], [4.6, 2.05, 180, 'sit'], [-2.0, 3.65, 0, 'sit'], [5.15, -1.35, 0, 'stand', 'seller']],
       },
     ],
   },
@@ -519,7 +519,7 @@ PLANS.lodge = {
       { id: 'publictoilet', label: 'Public toilet', pattern: 'public toilet', at: [6.9, 0.8] },
       { id: 'hang', label: 'Bench under the tree', pattern: 'Hang out|Visit friends|FIFA|Club|Date', at: [1.0, 2.3] },
     ],
-    people: [[0.45, 5.2, 270, 'stand', 'seller'], [7.3, 6.3, 180, 'stand', 'seller'], [5.75, 4.75, 270, 'stand', 'driver'], [-6.5, -3.2, 0, 'stand', 'neighbour'],
+    people: [[0.45, 5.2, 270, 'stand', 'seller'], [8.45, 3.85, 270, 'stand', 'seller'], [5.75, 4.75, 270, 'stand', 'driver'], [-6.5, -3.2, 0, 'stand', 'neighbour'],
       [2.2, -4.95, 180, 'stand', 'cook'], [1.6, 3.4, 0, 'stand', 'student'], [0.6, 1.5, 180, 'sit', 'student']],
     // Gwagwalada has the big market next door.
     gwagwalada: { items: [['mstall', 6.8, 2.2, 0, 'market']], stations: [{ id: 'market', label: 'Market stall', pattern: 'Market run', at: [6.8, 3.4] }], people: [[6.8, 1.35, 0, 'stand', 'seller']] },
@@ -662,7 +662,7 @@ PLANS.halls = {
       { id: 'tutor', label: 'Tutorial room', pattern: 'tutorial', at: [6.5, 1.0] },
       { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [6.2, -3.2] },
     ],
-    people: [[-2.5, -5.2, 0, 'stand', 'lecturer'], [-6.4, -1.5, 180, 'sit', 'student'], [-1.2, -1.5, 180, 'sit', 'student'], [-0.4, 0.3, 180, 'sit', 'student'], [-7.2, 2.1, 180, 'sit', 'student'], [-1.8, 3.9, 180, 'sit', 'student'], [6.5, 4.4, 180, 'stand', 'lecturer']],
+    people: [[-2.5, -5.2, 0, 'stand', 'lecturer'], [-6.4, -1.5, 180, 'sit', 'student'], [-1.2, -1.5, 180, 'sit', 'student'], [-0.4, 0.3, 180, 'sit', 'student'], [-7.2, 2.1, 180, 'sit', 'student'], [-1.8, 3.9, 180, 'sit', 'student'], [7.6, 1.4, 270, 'stand', 'lecturer']],
   }],
 };
 
@@ -858,6 +858,25 @@ export function buildNav(plan, floorIndex) {
   const blocked = new Uint8Array(cols * rows);
   const rects = [];
   for (const p of wallPieces(floor, floorIndex === 0 ? plan.entrance : null)) if (!p.door) rects.push({ x1: Math.min(p.x1, p.x2) - WALL / 2, x2: Math.max(p.x1, p.x2) + WALL / 2, z1: Math.min(p.z1, p.z2) - WALL / 2, z2: Math.max(p.z1, p.z2) + WALL / 2 });
+  // A desk can separate two speakers, but a room wall cannot.
+  const walls = rects.slice();
+  function canTalk(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    if (Math.hypot(dx, dz) > 2.4) return false;
+    return !walls.some(r => {
+      let start = 0, end = 1;
+      for (const [origin, delta, lo, hi] of [[a.x, dx, r.x1, r.x2], [a.z, dz, r.z1, r.z2]]) {
+        if (!delta) {
+          if (origin < lo || origin > hi) return false;
+          continue;
+        }
+        const t = (lo - origin) / delta, u = (hi - origin) / delta;
+        start = Math.max(start, Math.min(t, u));
+        end = Math.min(end, Math.max(t, u));
+      }
+      return start <= end;
+    });
+  }
   for (const it of floor.items) { const f = footprint(it); if (f.blocks) rects.push(f); }
   const cx = (i) => -W / 2 + CELL / 2 + i * CELL, cz = (j) => -D / 2 + CELL / 2 + j * CELL;
   const hit = (x, z) => rects.some((r) => x > r.x1 - RADIUS && x < r.x2 + RADIUS && z > r.z1 - RADIUS && z < r.z2 + RADIUS);
@@ -905,7 +924,23 @@ export function buildNav(plan, floorIndex) {
     }
     return out;
   }
-  return { walkable, path, clear, cols, rows, blocked };
+  function conversationPath(from, person) {
+    if (Math.hypot(from.x - person.x, from.z - person.z) < 1.4 && canTalk(from, person)) return [];
+    const bearing = Math.atan2(from.z - person.z, from.x - person.x);
+    // Try the near side first, then either side of a seat or counter.
+    const angles = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4);
+    angles.sort((a, b) => Math.cos(b - bearing) - Math.cos(a - bearing));
+    for (const radius of [0.9, 1.3, 1.75, 2.25]) {
+      for (const angle of [bearing, ...angles]) {
+        const spot = { x: person.x + radius * Math.cos(angle), z: person.z + radius * Math.sin(angle) };
+        if (!walkable(spot) || !canTalk(spot, person)) continue;
+        const route = path(from, spot);
+        if (route && canTalk(route.at(-1) || from, person)) return route;
+      }
+    }
+    return null;
+  }
+  return { walkable, path, clear, cols, rows, blocked, canTalk, conversationPath };
 }
 
 // The plan as one player sees it: their own room's furniture and layout, and the
