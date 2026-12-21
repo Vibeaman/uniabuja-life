@@ -348,6 +348,7 @@ function setDock(id) {
   for (const key of ['home', 'buy', 'map', 'phone']) { const b = $(`dock-${key}`); b.classList.toggle('selected', key === id); if (key === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
 }
 function stopTravel() {
+  guideTo(null);
   if (riding) { player.remove(riding.mesh); riding = null; }
   travelRoute = []; travelLoc = null; routeLine.visible = destinationRing.visible = false; $('travel').classList.add('hidden');
 }
@@ -770,11 +771,11 @@ function updatePlayer(dt) {
   const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92;
   isRunning = !cam.free && fast;
   if (exhausted) isRunning = false;
-  const speed = riding?.onboard ? KEKE_SPEED : exhausted ? 3 : isRunning ? 8.5 : 4.5;
+  const footSpeed = exhausted ? 3 : isRunning ? 8.5 : 4.5;
   // Tilt the head, keeping garment details and necklaces on the torso.
   const head = player.userData.appearanceParts?.head;
   if (head) head.rotation.x += ((exhausted ? .25 : 0) - head.rotation.x) * .1;
-  if (!cam.free && len > 0.05) { pauseAuto(); if (travelRoute.length) { stopTravel(); guideTo(null); } }
+  if (!cam.free && len > 0.05) { pauseAuto(); if (travelRoute.length) { stopTravel(); } }
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
   let mx = fx * iy - fz * ix, mz = fz * iy + fx * ix;
   if (cam.free) {
@@ -784,38 +785,69 @@ function updatePlayer(dt) {
     freeTarget.z = clamp(freeTarget.z + mz * fly, -135, 135);
     mx = mz = 0; ix = iy = 0;
   }
-  // A route belongs to the student, independent of the active phone app or camera.
-  if (travelRoute.length && !panelOpen && !busy) {
-    const t = travelRoute[0], dx = t.x - player.position.x, dz = t.z - player.position.z, d = Math.hypot(dx, dz);
-    if (d <= 0.08) {
-      player.position.x = t.x; player.position.z = t.z; travelRoute.shift();
-      if (riding && t.pickup) { riding.onboard = true; player.add(riding.mesh); $('travel-status').textContent = `🛺 Riding to ${travelLoc.name}`; }
-      if (riding && t.dropoff) { riding.onboard = false; player.remove(riding.mesh); $('travel-status').textContent = `Walking to ${travelLoc.name}`; }
-      if (!travelRoute.length) {
-        const L = travelLoc;
-        if (riding) { trackAll({ type: 'ride' }); recordRide(state); }
-        stopTravel(); guideTo(null);
-        if (autoPlan && L && autoPlan.place.L === L) { const p = autoPlan; autoBusy = true; setTimeout(() => autoDo(p), 250); }
-        else toast(L ? `Arrived at ${L.name}. Tap Enter to see inside.` : 'Arrived at your spot.', 'good');
-        save();
-      }
-    } else { const amount = Math.min(1, d / (speed * dt || 1)); mx = dx / d * amount; mz = dz / d * amount; }
+  const pos = player.position;
+  let walked = 0;
+  moving = false;
+  // Use actual movement after collisions for turning, footsteps and stamina.
+  function move(x, z, seconds) {
+    const oldX = pos.x, oldZ = pos.z;
+    pos.x = x; pos.z = z;
+    resolve(pos);
+    const dx = pos.x - oldX, dz = pos.z - oldZ;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 1e-8) return;
+    moving = true;
+    if (!riding?.onboard) walked += distance;
+    player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(dx, dz), 1 - 0.8 ** (60 * seconds));
   }
-  const mag = Math.hypot(mx, mz);
-  moving = mag > 0.01;
-  if (moving) {
-    const p = player.position;
-    p.x += mx * speed * dt;
-    p.z += mz * speed * dt;
-    resolve(p);
-    player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(mx, mz), 1 - 0.8 ** (60 * dt));
-    const prevStep = Math.floor(walkPhase / Math.PI);
-    if (riding?.onboard) { animateWalk(player, walkPhase, 0); riding.mesh.position.y = Math.sin(performance.now() / 60) * 0.02; }
-    else {
-      walkPhase += dt * speed * 2.2;
-      if (Math.floor(walkPhase / Math.PI) !== prevStep) audio.sfx.step('soft');
-      animateWalk(player, walkPhase, Math.min(1, mag));
+
+  // Keep the student's route active while browsing. Carry time across bends and
+  // switch speed at the exact pickup and drop-off points, even within one frame.
+  if (travelRoute.length && !panelOpen && !busy) {
+    let remaining = dt;
+    while (travelRoute.length && remaining > 0) {
+      const target = travelRoute[0], dx = target.x - pos.x, dz = target.z - pos.z;
+      const distance = Math.hypot(dx, dz);
+      const speed = riding?.onboard ? KEKE_SPEED : footSpeed;
+      const step = speed * remaining;
+      if (distance > step + 1e-8) {
+        move(pos.x + dx / distance * step, pos.z + dz / distance * step, remaining);
+        break;
+      }
+      const elapsed = distance / speed;
+      move(target.x, target.z, elapsed);
+      if (Math.hypot(pos.x - target.x, pos.z - target.z) > 1e-6) break;
+      remaining -= elapsed;
+      travelRoute.shift();
+      if (riding && target.pickup) {
+        riding.onboard = true; player.add(riding.mesh);
+        $('travel-status').textContent = `🛺 Riding to ${travelLoc.name}`;
+      }
+      if (riding && target.dropoff) {
+        riding.onboard = false; player.remove(riding.mesh);
+        $('travel-status').textContent = `Walking to ${travelLoc.name}`;
+      }
     }
+    if (!travelRoute.length) {
+      const L = travelLoc;
+      if (riding) { trackAll({ type: 'ride' }); recordRide(state); }
+      stopTravel();
+      if (autoPlan && L && autoPlan.place.L === L) { const p = autoPlan; autoBusy = true; setTimeout(() => autoDo(p), 250); }
+      else toast(L ? `Arrived at ${L.name}. Tap Enter to see inside.` : 'Arrived at your spot.', 'good');
+      save();
+    }
+  } else if (Math.hypot(mx, mz) > 0.01) {
+    move(pos.x + mx * footSpeed * dt, pos.z + mz * footSpeed * dt, dt);
+  }
+  isRunning = isRunning && walked > 0;
+  if (riding?.onboard) {
+    animateWalk(player, walkPhase, 0);
+    riding.mesh.position.y = Math.sin(performance.now() / 60) * 0.02;
+  } else if (walked > 0) {
+    const prevStep = Math.floor(walkPhase / Math.PI);
+    walkPhase += walked * 2.2;
+    if (Math.floor(walkPhase / Math.PI) !== prevStep) audio.sfx.step('soft');
+    animateWalk(player, walkPhase, Math.min(1, walked / (footSpeed * dt || 1)));
   } else animateWalk(player, walkPhase, 0);
 }
 
@@ -867,7 +899,7 @@ function goHome() {
   if (panelOpen) closePanel();
   if (panelOpen) return;
   const dest = home || locById('keke');
-  guideTo(dest); walkTo(dest.doorPoint, dest);
+  walkTo(dest.doorPoint, dest);
   if (!home) toast(`Walk to the Keke Park and take a keke home to ${A?.name || 'your lodge'}.`);
 }
 function goTo() {
@@ -1007,7 +1039,7 @@ function openPanel(L) {
   autoOpened = false;
   if (mapMode) exitMap();
   setFreeCam(false);
-  stopTravel(); guideTo(null); station = null;
+  stopTravel(); station = null;
   closeInterior();
   state.here = L.id;
   $('panel-close').classList.toggle('hidden', !!state.away);
@@ -1140,7 +1172,7 @@ async function doAction(a, automatic = false) {
 }
 
 async function collapse() {
-  stopTravel(); guideTo(null); closeInterior();
+  stopTravel(); closeInterior();
   collapsing = busy = true;
   panelOpen = false;
   $('panel').classList.add('hidden');
@@ -1416,7 +1448,6 @@ async function rideKeke(dest, mode = 'keke', { automatic = false } = {}) {
   if (state.money < fare) return toast(`Not enough money for the ${mode === 'car' ? 'fuel' : verb.toLowerCase()} (${fmtMoney(fare)})`, 'bad');
   if (!automatic) closePhone();
   stopTravel(); closeInterior();
-  guideTo(null);
   busy = true;
   fade(true, `${verb} to ${name}… ${fmtMoney(fare)}${mode === 'car' ? ' fuel' : ''}`);
   await sleep(1100);
@@ -2600,7 +2631,7 @@ function firstLecture() {
 }
 const COACH = [
   { target: '#hud', text: () => { const l = firstLecture(), F = campusNow().next?.place || FACULTIES[state.faculty].name; return l ? `🎯 Your first goal: get to the ${F} for ${l}. The lecturer locks the door 30 minutes after it starts!` : `🎯 Your first goal: find your way to the ${F}. Your lectures hold there.`; },
-    button: '🚶 Show me the way', act: () => { const L = locById(state.faculty); guideTo(L); walkTo(L.doorPoint, L); } },
+    button: '🚶 Show me the way', act: () => { const L = locById(state.faculty); walkTo(L.doorPoint, L); } },
   { target: '#dock-phone, #phone-btn', text: () => '📱 Your phone buzzes all day: the class WhatsApp group, OPay credit alerts, missions and your timetable. Tap it any time.', button: 'Got it', wait: 'faculty' },
   { target: '#prompt, #place-card .primary, #place-card button', text: () => 'You made it! Tap here to go inside, then choose "Attend your lecture".', wait: 'lecture' },
   { target: null, text: () => '🎉 First lecture done! Your first test is on Day 5. Attend lectures, buy handouts, and keep your needs up. When you stop giving orders, your student looks after themselves (toilet, food, sleep).', button: "Let's go" },
