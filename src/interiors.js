@@ -439,6 +439,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function walkTo(target, floor, after, label, continuing = false) {
     if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
     if (!continuing) cancelApproach();
+    me.path = [];
     me.after = null;
     if (floor !== me.floor) {
       const p = floors[me.floor].nav.path(me, landing());
@@ -624,7 +625,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       if (P.pose === 'stand') P.rot = Math.atan2(me.x - pos.x, me.z - pos.z) * 180 / Math.PI;
       sound?.sfx?.talk(); status.textContent = `Talking to ${npc.name}, ${npc.title.toLowerCase()}.`; onTalk?.(npc);
     };
-    if (d < 1.4) greet(); else walkTo(spot, me.floor, greet, `Walking over to ${npc.name}…`);
+    if (d < 1.4) { me.path = []; me.after = null; held.clear(); greet(); } else walkTo(spot, me.floor, greet, `Walking over to ${npc.name}…`);
   }
   const bubbles = [];
   function say(id, text) {
@@ -734,6 +735,27 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   let hype = 0; const score = [0, 0];
   // When nothing else is being said, the note line tells you what is going on in here.
   let lineAt = 0, lineN = 0, lastNote = status.textContent;
+  function advancePath(actor, budget, model) {
+    let distance = 0;
+    while (actor.path.length && budget > 0) {
+      const next = actor.path[0], dx = next.x - actor.x, dz = next.z - actor.z;
+      const d = Math.hypot(dx, dz), step = Math.min(d, budget);
+      if (d > 0) model.rotation.y = Math.atan2(dx, dz);
+      if (step === d) { actor.x = next.x; actor.z = next.z; actor.path.shift(); }
+      else { actor.x += dx * step / d; actor.z += dz * step / d; }
+      budget -= step;
+      distance += step;
+    }
+    return distance;
+  }
+  function walkFeedback(distance) {
+    if (!distance) return animateWalk(player, me.phase, 0);
+    const elapsed = distance / 2.6;
+    me.phase += elapsed * 11;
+    animateWalk(player, me.phase, 1);
+    stepT -= elapsed;
+    if (stepT <= 0) { stepT = 0.34; sound?.sfx?.step(SOFT.has(surfaceAt(me)) ? 'soft' : 'hard'); }
+  }
   function tick(now) {
     if (disposed) return;
     const dt = Math.min((now - last) / 1000, 0.12); last = now; t += dt;
@@ -742,25 +764,26 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const wasActing = routine.active();
     if (wasActing) held.clear();
     else if (me.path.length) {
-      stepT -= dt; if (stepT <= 0) { stepT = 0.34; sound?.sfx?.step(SOFT.has(surfaceAt(me)) ? 'soft' : 'hard'); }
-      const nx = me.path[0], dx = nx.x - me.x, dz = nx.z - me.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * 2.6);
-      if (d < 0.03) { me.path.shift(); if (!me.path.length) { const a = me.after; me.after = null; a?.(); } }
-      else { me.x += (dx / d) * step; me.z += (dz / d) * step; player.rotation.y = Math.atan2(dx, dz); }
-      me.phase += dt * 11; animateWalk(player, me.phase, 1);
+      // Spend the full frame's movement across corners, then run the arrival once.
+      const distance = advancePath(me, dt * 2.6, player);
+      walkFeedback(distance);
+      if (!me.path.length) { const a = me.after; me.after = null; a?.(); }
     } else if (held.size) {
       // Keyboard walking relative to the camera, sliding along walls and furniture.
       const yaw = inside ? camYaw : Math.atan2(-Math.sin(az), -Math.cos(az));
       const fwd = (held.has('f') ? 1 : 0) - (held.has('b') ? 1 : 0), side = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0);
       let mx = Math.sin(yaw) * fwd - Math.cos(yaw) * side, mz = Math.cos(yaw) * fwd + Math.sin(yaw) * side;
       const len = Math.hypot(mx, mz);
+      const x = me.x, z = me.z;
       if (len > 0) {
         mx /= len; mz /= len; const step = dt * 2.6, nav = floors[me.floor].nav;
-        if (nav.walkable({ x: me.x + mx * step, z: me.z + mz * step })) { me.x += mx * step; me.z += mz * step; }
-        else if (nav.walkable({ x: me.x + mx * step, z: me.z })) me.x += mx * step;
-        else if (nav.walkable({ x: me.x, z: me.z + mz * step })) me.z += mz * step;
-        player.rotation.y = Math.atan2(mx, mz); me.phase += dt * 11; animateWalk(player, me.phase, 1);
-        stepT -= dt; if (stepT <= 0) { stepT = 0.34; sound?.sfx?.step(SOFT.has(surfaceAt(me)) ? 'soft' : 'hard'); }
+        if (nav.walkable({ x: x + mx * step, z: z + mz * step })) { me.x += mx * step; me.z += mz * step; }
+        else if (mx && nav.walkable({ x: x + mx * step, z })) me.x += mx * step;
+        else if (mz && nav.walkable({ x, z: z + mz * step })) me.z += mz * step;
       }
+      const distance = Math.hypot(me.x - x, me.z - z);
+      if (distance > 0) player.rotation.y = Math.atan2(me.x - x, me.z - z);
+      walkFeedback(distance);
     } else if (gesture) {
       if (t > gesture.until) endGesture();
       else { animateEmote(player, gesture.kind, t - gesture.start); if (gesture.P) animateEmote(gesture.P.ch, gesture.kind === 'treat' ? 'wave' : gesture.kind, t - gesture.start); }

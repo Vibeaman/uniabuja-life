@@ -4,7 +4,7 @@ import { campusDay, openVenue, studentStops } from '../src/campus-day.js';
 import { lectureStatus } from '../src/academics.js';
 import { ACTIONS, actionStatus, newState } from '../src/game.js';
 import { PLANS, buildNav, entryPoint } from '../src/interior-plans.js';
-import { LOCATIONS } from '../src/world.js';
+import { LOCATIONS, nearestRoad, ROAD_HALF } from '../src/world.js';
 
 const at = (day, minutes, changes) => ({ ...newState('Ada'), day, minutes, ...changes });
 
@@ -102,7 +102,13 @@ test('park passengers board, alight and resume walking, then take shelter and go
   const aboard = students.filter(n => n.aboard);
   assert.equal(aboard.length, 2);
   assert.ok(aboard.every(n => n.mesh.parent !== scene));
-  advance(420, 13);
+  const shuttle = aboard[0].mesh.parent;
+  const day = campusDay(at(1, 420));
+  for (let i = 0; i < 130; i++) {
+    tick(.1, player, camera, day);
+    const { x, z } = shuttle.position;
+    assert.ok(nearestRoad(x, z).dist < ROAD_HALF, 'shuttle left the campus road');
+  }
   assert.ok(aboard.every(n => !n.aboard && n.mesh.parent === scene && n.route));
   advance(857, 40);
   assert.ok(students.every(n => !n.mesh.visible));
