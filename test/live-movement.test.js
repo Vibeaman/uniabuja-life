@@ -235,3 +235,53 @@ test('pickup and drop-off can share one frame without using the wrong speed', ()
   assert.equal(s.travelRoute.length, 1);
   assert.ok(Math.abs(s.walkPhase - .225 * 2.2) < 1e-8);
 });
+
+import { PLANS, buildNav, entryPoint, landing, footprint } from '../src/interior-plans.js';
+
+test('indoor conversations go around walls and can pass through open doors', () => {
+  const nav = buildNav({ entrance: 0, floors: [{ items: [], walls: [[0, -6, 0, 6, [[2, 1.5]]]] }] }, 0);
+  const from = { x: -.6, z: 0 }, person = { x: .6, z: 0 };
+  assert.equal(nav.canTalk(from, person), false);
+  assert.equal(nav.canTalk({ x: -.6, z: 2 }, { x: .6, z: 2 }), true);
+  const route = nav.conversationPath(from, person);
+  assert.ok(route.some(p => p.z > 1));
+  assert.ok(route.at(-1).x > 0);
+});
+
+test('every awake floor-plan character has a clear conversation route from the entrance or stairs', () => {
+  for (const [name, plan] of Object.entries(PLANS)) plan.floors.forEach((floor, i) => {
+    const nav = buildNav(plan, i);
+    for (const [x, z, , pose] of floor.people || []) {
+      if (pose === 'lie') continue;
+      const label = [name, i, x, z].join(' ');
+      let prev = i ? landing() : entryPoint(plan);
+      const route = nav.conversationPath(prev, { x, z });
+      assert.ok(route, label);
+      for (const point of route) {
+        assert.ok(nav.clear(prev, point), label);
+        prev = point;
+      }
+      assert.ok(nav.canTalk(prev, { x, z }), label);
+    }
+  });
+});
+
+test('a character who walked away cannot open a remote conversation', () => {
+  const me = { floor: 0, x: 0, z: 0 }, npc = { name: 'Sani', title: 'Student' };
+  const nav = buildNav({ entrance: 0, floors: [{ walls: [], items: [] }] }, 0);
+  const ch = { visible: true, position: { x: 4, z: 0 } }, status = {};
+  const talk = indoorHandler('talkTo', { me, floors: [{ nav, people: [{ ch, npc }] }],
+    pending: null, routine: { active: () => false }, selected: null, held: new Set(), status,
+    player: { rotation: {} }, sound: null, onTalk: () => assert.fail('remote greeting') });
+  talk(npc);
+  Object.assign(me, me.path.at(-1));
+  ch.position.x = -4;
+  me.after();
+  assert.match(status.textContent, /moved away/);
+});
+
+test('face the chosen fixture from the actual stopping point', () => {
+  const items = [['wc', -2, -5, 0, 'bath'], ['wc', 2, -5, 0, 'bath']];
+  const face = indoorHandler('faceToward', { plan: { floors: [{ items }] }, footprint, me: { x: 2, z: -3 } });
+  assert.equal(face({ floor: 0, id: 'bath', at: [0, -3] }, items[1]), Math.PI);
+});
