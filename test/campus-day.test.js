@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { campusDay, openVenue, studentStops } from '../src/campus-day.js';
 import { lectureStatus } from '../src/academics.js';
-import { ACTIONS, actionStatus, newState } from '../src/game.js';
+import { ACTIONS, actionStatus, newState, dynamicActions } from '../src/game.js';
 import { PLANS, buildNav, entryPoint } from '../src/interior-plans.js';
 import { LOCATIONS, nearestRoad, ROAD_HALF } from '../src/world.js';
 
@@ -116,4 +116,46 @@ test('park passengers board, alight and resume walking, then take shelter and go
   assert.ok(students.some(n => n.mesh.visible && n.loc.id === 'sports'));
   advance(1380, 120);
   assert.ok(students.every(n => !n.mesh.visible && n.loc.id === n.home));
+});
+
+test('early arrivals see the same room and start time as the map before admission opens', () => {
+  const attend = ACTIONS.faculty.find(a => a.lecture);
+  let cases = 0;
+  for (let day = 1; day <= 84; day++) {
+    const s = at(day, 0);
+    const first = campusDay(s).next;
+    if (!first?.moved || !LOCATIONS.some(l => l.id === first.venue && l.actions === 'faculty')) continue;
+    s.minutes = first.start * 60 - 16;
+    s.here = first.venue;
+    const early = actionStatus(s, attend);
+    assert.equal(early.ok, false);
+    assert.ok(early.reason.includes(first.code) && early.reason.includes('here'), early.reason);
+    assert.ok(early.reason.includes(String(first.start).padStart(2, '0') + ':00'));
+    assert.ok(actionStatus({ ...s, here: s.faculty }, attend).reason.includes(first.place));
+    s.minutes++;
+    assert.equal(actionStatus(s, attend).ok, true);
+    assert.equal(actionStatus({ ...s, here: s.faculty }, attend).ok, false);
+    cases++;
+  }
+  assert.ok(cases > 0);
+});
+
+test('moved lessons offer one attendance action at the venue before and during class', () => {
+  const seen = new Set();
+  for (let day = 1; day <= 365; day++) {
+    const s = at(day, 0);
+    const next = campusDay(s).next;
+    if (!next?.moved) continue;
+    const key = LOCATIONS.find(l => l.id === next.venue).actions;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    s.here = next.venue;
+    for (const offset of [-20, -15, 0, 30]) {
+      s.minutes = next.start * 60 + offset;
+      const actions = [...ACTIONS[key], ...dynamicActions(s, key)].filter(a => a.lecture);
+      assert.equal(actions.length, 1, key);
+      assert.equal(actionStatus(s, actions[0]).ok, offset >= -15);
+    }
+  }
+  for (const key of ['faculty', 'halls', 'library', 'sug', 'senate']) assert.ok(seen.has(key), key);
 });
