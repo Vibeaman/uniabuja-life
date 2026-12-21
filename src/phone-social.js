@@ -71,13 +71,13 @@ export function chatsApp(s, head) {
       log.map((m) => `<div class="bub ${m.me ? 'me' : 'them'}">${esc(m.text)}${m.go ? `<button class="chat-go" data-guide="${m.go}">Go there ›</button>` : ''}</div>`).join('') + '</div>';
     const done = D.replied[c.name] === s.day;
     h += `<div class="chat-replies">${[['gist', '😂 Gist me'], ['where', '📍 Where you dey?'], ['thanks', '🙏 Thank you']].map(([k, t]) => `<button data-chat-reply="${k}" ${done ? 'disabled' : ''}>${t}</button>`).join('')}</div>` +
-      (done ? '<p class="ph-sub">You have replied today. More messages tomorrow.</p>' : '');
-    return h;
+      (done ? '<p class="ph-sub">More quick replies tomorrow. You can still type.</p>' : '');
+    return h + '<form id="npc-compose" class="message-form"><input aria-label="Message game character" placeholder="Write a message…" maxlength="280" autocomplete="off" enterkeyhint="send" required><button>Send</button></form><p class="ph-sub">Game character · Replies are simulated.</p>';
   }
   const all = contacts(s);
   const list = all.filter((c) => chatFilter === 'unread' ? todaysMessage(s, c) && D.read[c.name] !== s.day : chatFilter === 'online' ? presenceOf(c.name, s).online : true);
   const unread = unreadChats(s);
-  let h = head('Chats') + `<div class="ph-tabs chat-tabs"><button class="on">Chats${unread ? ` <em class="ph-count">${unread}</em>` : ''}</button><button data-app="whatsapp">Groups</button></div>` +
+  let h = head('Chats') + `<div class="ph-tabs chat-tabs"><button class="on">Chats${unread ? ` <em class="ph-count">${unread}</em>` : ''}</button><button data-app="whatsapp">Groups</button><button data-app="players">Players</button></div>` +
     `<div class="ph-chips chat-filter">${[['all', 'All'], ['unread', `Unread${unread ? ' ' + unread : ''}`], ['online', '● Online']].map(([k, t]) => `<button data-chat-filter="${k}" class="${chatFilter === k ? 'on' : ''}" aria-pressed="${chatFilter === k}">${t}</button>`).join('')}</div>`;
   h += list.length ? list.map((c) => {
     const pr = presenceOf(c.name, s), msg = todaysMessage(s, c), un = msg && D.read[c.name] !== s.day;
@@ -85,7 +85,7 @@ export function chatsApp(s, head) {
       `<span class="chat-mid"><b>${esc(c.name)}</b><span>${esc(msg || (D.log[c.name]?.slice(-1)[0]?.text) || c.stage)}</span><small>📍 ${c.family ? 'Home' : esc(pr.online ? 'Online now' : pr.label)}</small></span>` +
       `<span class="chat-end"><small>${msg ? `${p2(8 + (hash(c.name) % 10))}:${p2(hash(c.name + 'm') % 60)}` : ''}</small>${un ? '<em class="ph-count">1</em>' : ''}</span></button>`;
   }).join('') : `<p class="ph-sub">${chatFilter === 'all' ? 'No chats yet. Talk to people around campus and they will start messaging you.' : 'Nobody here right now.'}</p>`;
-  return h + '<p class="ph-sub">Talk to people around campus to add them. Friends message you through the day.</p>';
+  return h + '<p class="ph-sub">These are game characters. Open Players to message real friends.</p>';
 }
 // Returns { msg?, rel?: name, social? } or null.
 export function chatsClick(b, s, locFor) {
@@ -107,6 +107,21 @@ export function chatsClick(b, s, locFor) {
     return { rel: c.family || c.rep ? null : c.name, social: 3, kind: 'quiet' };
   }
   return null;
+}
+export function writeCharacterMessage(s, value) {
+  const text = value.trim();
+  if (!chatOpen || !text || text.length > 280) return false;
+  const c = contacts(s).find(contact => contact.name === chatOpen);
+  if (!c) return false;
+  const D = dm(s), log = D.log[c.name] ?? [];
+  log.push({ day: s.day, me: true, text });
+  const reply = /where|dey where/i.test(text)
+    ? (c.family ? 'At home. How is school?' : presenceOf(c.name, s).label)
+    : /thank/i.test(text) ? 'You’re welcome 😊'
+    : c.family ? 'Good to hear from you. Have you eaten?' : pick(REPLIES.gist, text + c.name);
+  log.push({ day: s.day, text: reply });
+  D.log[c.name] = log.slice(-12);
+  return true;
 }
 export const resetChat = () => { chatOpen = null; };
 
