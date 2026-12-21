@@ -1228,13 +1228,16 @@ function renderHud() {
       status.replaceChildren(portrait);
     }
   }
-  const moodScore = Math.max(0, Math.min(100, Math.round(mood(state).score)));
-  if (status.dataset.score !== String(moodScore)) {
+  const currentMood = mood(state);
+  const moodScore = currentMood.score;
+  const title = `My character · Mood ${moodScore}/100 · ${lowestNeed(state)}`;
+  if (status.title !== title) {
     status.dataset.score = String(moodScore);
     status.style.setProperty('--mood', moodScore + '%');
-    status.title = `My character · Mood ${moodScore}/100`;
+    status.title = title;
     status.setAttribute('aria-label', status.title + ' · View needs');
   }
+  if (bigSheetOn?.kind === 'char' && (charTab === 'needs' || charTab === 'feel')) bigSheetOn.paint(true);
 }
 
 const mm = $('minimap'), mctx = mm.getContext('2d');
@@ -2133,7 +2136,12 @@ bigSheet.onclick = (e) => {
   if (k === 'chest') { applyRewards([openChest(state)]); renderMissionChip(); return bigSheetOn?.paint(); }
   if (k === 'swap') { const r = swapHustle(state, i); toast(r.msg, r.ok ? 'good' : 'warn'); save(); renderMissionChip(); return bigSheetOn?.paint(); }
   if (k === 'go') return goHustle(state.ms.list[i]);
-  if (k === 'tab') { charTab = b.dataset.tab; return bigSheetOn?.paint(); }
+  if (k === 'tab') {
+    charTab = b.dataset.tab;
+    bigSheetOn?.paint();
+    bigSheet.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+    return;
+  }
   if (k === 'trip') { const id = b.dataset.id; closeBigSheet(); if (state.away && id === 'keke') return openOffCampus(); if (mapMode && !locById(id)) exitMap(); return locById(id) ? openTrip(locById(id)) : openAreaTrip(AREAS_DEST(id)); }
 };
 bigSheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeBigSheet(); } });
@@ -2141,12 +2149,24 @@ const AREAS_DEST = (id) => { const A = AREAS.find((x) => x.id === id); return { 
 
 // ---------- Character sheet (tap the top bar) ----------
 let charTab = 'needs';
+function needValue(s, key) {
+  return Math.max(0, Math.min(100, s[key] ?? (key === 'fun' ? 70 : 0)));
+}
+function lowestNeed(s) {
+  const [key, label] = NEED_ROWS.filter(([k]) => k !== 'knowledge')
+    .reduce((a, b) => needValue(s, b[0]) < needValue(s, a[0]) ? b : a);
+  return `Lowest need · ${label} ${Math.round(needValue(s, key))}%`;
+}
 function openCharSheet() {
-  const paint = () => {
+  charTab = 'needs';
+  let lastBody, lastSummary;
+  const paint = (refresh = false) => {
     const m = mood(state), tabs = [['needs', 'Needs'], ['feel', 'Feelings'], ['goals', 'Goals'], ['skills', 'Skills'], ['people', 'People'], ['career', 'Career']];
     let body = '';
     if (charTab === 'needs') {
-      body = NEED_ROWS.map(([k, label, col, icon]) => { const v = Math.round(state[k] ?? 0); return `<div class="cs-need"><span aria-hidden="true">${icon}</span><b>${label}</b><span class="cs-val">${v}</span><div class="bs-bar"><i style="width:${v}%;background:${col}"></i></div></div>`; }).join('') +
+      const reason = feelings(state).reduce((best, f) => !best || Math.abs(f.score) > Math.abs(best.score) ? f : best, null);
+      body = `<div class="cs-summary"><strong>${lowestNeed(state)}</strong>${reason ? `<small>${esc(reason.icon)} ${esc(reason.name)} · ${esc(reason.line)}</small>` : ''}</div>` +
+        NEED_ROWS.map(([k, label, col, icon]) => { const v = Math.round(needValue(state, k)); return `<div class="cs-need"><span aria-hidden="true">${icon}</span><b>${label}</b><span class="cs-val">${v}%</span><div class="bs-bar"><i style="width:${v}%;background:${col}"></i></div></div>`; }).join('') +
         `<p class="bs-note">CGPA ${gpa(state) === null ? '—' : gpa(state).toFixed(2)} · Noodles ${state.pantry || 0} · ${powerOn(state) ? '💡 Light dey' : '🕯️ No light'}</p>`;
     } else if (charTab === 'feel') {
       const list = feelings(state);
@@ -2166,8 +2186,17 @@ function openCharSheet() {
       body = [['🎓', 'Studies', `${state.dept} · ${FACULTIES[state.faculty].name}`], ['🏅', 'Level', `Level ${L.idx} · ${L.name} (${L.tier})`], ['👔', 'Job', state.job ? jobTitle(state) : 'None yet (Jobs app)'], ['🏪', 'Businesses', `${Object.keys(state.biz || {}).length || 'None yet'}`], ['🌟', 'Clout', `${Math.round(state.clout || 0)}`], ['💰', 'Money', fmtMoney(state.money)]]
         .map(([i, k, v]) => `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${i}</span><div class="bs-main"><b>${k}</b><small>${esc(v)}</small></div></div>`).join('');
     }
-    bigSheet.innerHTML = bsHead(esc(state.name), `${m.emoji} ${m.label} · ${state.away ? 'Off campus' : 'UniAbuja'}`) +
-      `<div class="cs-tabs" role="tablist">${tabs.map(([id, n]) => `<button role="tab" data-bs="tab" data-tab="${id}" aria-selected="${charTab === id}" class="${charTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`;
+    const summary = `${m.emoji} ${m.label} · ${m.score}/100 · ${state.away ? 'Off campus' : 'UniAbuja'}`;
+    if (refresh) {
+      // Preserve the selected tab, keyboard focus and scroll position during live updates.
+      if (lastSummary !== summary) bigSheet.querySelector('.bs-head p').textContent = lastSummary = summary;
+      if (lastBody !== body) bigSheet.querySelector('.cs-content').innerHTML = lastBody = body;
+      return;
+    }
+    lastBody = body; lastSummary = summary;
+    bigSheet.innerHTML = bsHead(esc(state.name), summary) +
+      `<div class="cs-tabs" role="tablist">${tabs.map(([id, n]) => `<button role="tab" data-bs="tab" data-tab="${id}" aria-selected="${charTab === id}" class="${charTab === id ? 'on' : ''}">${n}</button>`).join('')}</div><div class="cs-content">${body}</div>`;
+    bigSheet.scrollTop = 0;
   };
   openBigSheet('char', paint);
 }
