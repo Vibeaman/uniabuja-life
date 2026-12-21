@@ -677,28 +677,33 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   let currentLesson, quiet = false;
   function scheduleRoom(e) {
     const lesson = e.lesson, key = lesson?.start;
+    // Keep a small study group between lectures without inventing a class.
+    const study = type === 'faculty' && !lesson && e.minutes >= 420 && e.minutes < 1140;
     const practiceOnly = type === 'sports' && !e.football && e.practice;
     quiet = (e.open === false && !lesson) || (type === 'sports' && !e.football && !practiceOnly);
     for (const f of floors) {
       if (f.match) f.match.ball.visible = !quiet && !practiceOnly;
-      let order = 0;
+      let order = 0, readers = 0;
       for (const p of f.people) {
         const hall = f === floors[0] && (p.visitor || type === 'faculty' && p.x < 0 ||
           ['library', 'sug'].includes(type) && p.x < 0 && p.pose === 'sit');
         const inClass = hall && lesson;
         const training = p.act === 'coach' || p.act === 'jog';
-        p.ch.visible = !!inClass || (!quiet && (!practiceOnly || training) && !p.visitor && !(hall && type === 'faculty'));
+        const reading = study && hall && !p.visitor && p.pose === 'sit' && ++readers <= 2;
+        p.ch.visible = !!inClass || (!quiet && (!practiceOnly || training) && !p.visitor && (!hall || type !== 'faculty' || reading));
         if (!inClass && p.arrival) settle(p);
-        if (inClass && currentLesson !== key && lesson.until >= -15) {
+        if (inClass && currentLesson !== key && lesson.until >= -15 && !p.reading) {
           const path = f.nav.path(start, p);
           if (path?.length) {
             p.arrival = { path, delay: order++ * 1.05 };
             p.ch.position.set(start.x, .04, start.z);
           }
         }
+        p.reading = !!reading;
         if (p.arrival?.delay > 0) p.ch.visible = false;
       }
     }
+    if (currentLesson != null && !lesson) status.textContent = 'Class has ended.';
     if (key !== currentLesson && lesson) status.textContent = `🎓 ${lesson.code} · ${lesson.place}`;
     currentLesson = key;
   }
@@ -774,6 +779,19 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     stepT -= elapsed;
     if (stepT <= 0) { stepT = 0.34; sound?.sfx?.step(SOFT.has(surfaceAt(me)) ? 'soft' : 'hard'); }
   }
+  function roomNote() {
+    if (type === 'faculty') {
+      const room = roomAt(me);
+      if (room === 'Lecture hall') {
+        const reading = floors[me.floor].people.some(p => p.reading && p.ch.visible);
+        return reading ? 'Students are studying between lectures.' : 'No lecture here right now.';
+      }
+      if (room === 'Lobby') return 'Faculty lobby · Tap Rooms to find your way.';
+      return room || 'Faculty corridor';
+    }
+    if (type === 'sports' && !floors[me.floor].match?.ball.visible) return 'Track practice · Five-a-side runs 16:00–18:30 in dry weather.';
+    return lines[lineN++ % lines.length];
+  }
   function tick(now) {
     if (disposed) return;
     const dt = Math.min((now - last) / 1000, 0.12); last = now; t += dt;
@@ -823,7 +841,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     }
     hype = Math.max(0, hype - dt);
     if (status.textContent !== lastNote) { lastNote = status.textContent; lineAt = t; }
-    if (!me.path.length && !acting && !quiet && !currentLesson && lines.length && t - lineAt > 9) { status.textContent = lastNote = lines[lineN++ % lines.length]; lineAt = t; }
+    if (!me.path.length && !acting && !quiet && !currentLesson && lines.length && t - lineAt > 9) { status.textContent = lastNote = roomNote(); lineAt = t; }
     for (const p of f.people) {
       if (p.arrival) { fileIn(p, dt); continue; }
       if (!p.ch.visible || p.act === 'play') continue;
