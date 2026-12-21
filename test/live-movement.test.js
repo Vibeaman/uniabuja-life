@@ -179,3 +179,59 @@ test('a student blocked by furniture stays idle and silent', () => {
   assert.deepEqual(frames, [0, 1]);
   assert.deepEqual(sounds, ['hard']);
 });
+
+test('outdoor travel uses the rest of a frame after turns and arrives once', () => {
+  for (const fps of [10, 30, 60]) {
+    const s = scene();
+    let arrivals = 0;
+    s.toast = () => arrivals++;
+    s.travelRoute = [{ x: 0, z: 0 }, { x: .1, z: 0 }, { x: .1, z: .2 }, { x: 1, z: .2 }];
+    const tick = handler('updatePlayer', s);
+    for (let i = 0; i < fps / 10; i++) tick(1 / fps);
+    assert.ok(Math.abs(s.player.position.x - .25) < 1e-8);
+    assert.equal(s.player.position.z, .2);
+    for (let i = 0; i < fps; i++) tick(1 / fps);
+    assert.equal(arrivals, 1);
+    assert.equal(s.travelRoute.length, 0);
+  }
+});
+
+test('manual movement into a solid wall is silent and does not count as running', () => {
+  const s = scene();
+  s.travelRoute = [];
+  s.keys.add('KeyW'); s.keys.add('ShiftLeft');
+  s.resolve = p => { p.z = 0; };
+  s.audio.sfx.step = () => assert.fail('footstep while blocked');
+  const tick = handler('updatePlayer', s);
+  for (let i = 0; i < 10; i++) tick(.1);
+  assert.equal(s.moving, false);
+  assert.equal(s.walkPhase, 0);
+});
+
+test('stopping a trip clears the route, destination and direction arrow', () => {
+  const s = scene();
+  s.routeLine = { visible: true };
+  s.destinationRing = { visible: true };
+  s.guide = { name: 'Science' };
+  s.guideTo = value => { s.guide = value; };
+  s.$ = () => ({ classList: { add: noop } });
+  handler('stopTravel', s)();
+  assert.equal(s.guide, null);
+  assert.equal(s.destinationRing.visible, false);
+  assert.equal(s.travelRoute.length, 0);
+});
+
+test('pickup and drop-off can share one frame without using the wrong speed', () => {
+  const s = scene(), calls = [];
+  s.$ = () => ({});
+  s.travelLoc = { name: 'Library' };
+  s.riding = { mesh: { position: {} }, onboard: false };
+  s.player.add = () => calls.push('pickup');
+  s.player.remove = () => calls.push('dropoff');
+  s.travelRoute = [{ x: .09, z: 0, pickup: true }, { x: .64, z: 0, dropoff: true }, { x: 2, z: 0 }];
+  handler('updatePlayer', s)(.1);
+  assert.deepEqual(calls, ['pickup', 'dropoff']);
+  assert.ok(Math.abs(s.player.position.x - .775) < 1e-8);
+  assert.equal(s.travelRoute.length, 1);
+  assert.ok(Math.abs(s.walkPhase - .225 * 2.2) < 1e-8);
+});
