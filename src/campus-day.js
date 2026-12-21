@@ -16,14 +16,15 @@ export function campusDay(s) {
   // Short, repeatable showers. Reopening a save cannot change the weather.
   const shower = 720 + ((s.day * 137 + Math.floor(s.day / 5) * 47) % 340);
   const rain = s.day % 5 < 2 && minute >= shower && minute < shower + 32;
-  const football = !rain && minute >= 960 && minute < 1110;
+  const practice = !rain && minute >= 360 && minute < 1200;
+  const football = practice && minute >= 960 && minute < 1110;
   const night = minute < 360 || minute >= 1320;
   const prayer = weekday === 4 && minute >= 750 && minute < 840;
   const meal = minute >= 420 && minute < 480 || minute >= 720 && minute < 840 || minute >= 1080 && minute < 1260;
   const headline = rain ? '🌧️ Students taking shelter' : night ? '🌙 Hostels settling down'
     : prayer ? 'Friday prayers at the mosque' : football ? '⚽ Five-a-side at Sports Complex'
     : session ? '🎓 ' + session.code + ' · ' + session.place : meal ? '🍲 Cafeteria rush' : 'Campus life';
-  return { minute, lessons, next, session, rain, night, football, prayer, meal, headline };
+  return { minute, lessons, next, session, rain, night, practice, football, prayer, meal, headline };
 }
 
 export function openVenue(id, m) {

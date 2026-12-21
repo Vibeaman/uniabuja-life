@@ -197,7 +197,7 @@ export const carName = (s) => (s.car === 'camry' ? "Daddy's Camry" : s.car ? 'Yo
 export const RIDE_MODES = [
   { id: 'keke', name: 'Keke', icon: '🛺', blurb: 'The usual. Fair price, fair speed.' },
   { id: 'okada', name: 'Okada', icon: '🏍️', blurb: 'Outside Keke Park to town and back only. Runs 06:00–21:00.' },
-  { id: 'bus', name: 'School bus', icon: '🚌', blurb: 'Cheapest, slowest. Only from Gwagwalada to the Main Gate, 06:00–20:00. From Iddo and Giri, take a keke or okada.' },
+  { id: 'bus', name: 'School bus', icon: '🚌', blurb: 'Cheapest, slowest. Only from Gwagwalada to the Main Gate, 06:00–20:00. From Iddo and Giri, take a keke.' },
   { id: 'car', name: 'Drive', icon: '🚗', blurb: 'Fastest. You only pay for fuel.' },
 ];
 // base: { fare, mins, offCampus } for the keke trip.
@@ -229,7 +229,7 @@ function rawQuote(s, mode, base) {
   }
   if (mode === 'bus') {
     if (!base.offCampus) return { ok: false, reason: 'The school bus only runs between Gwagwalada and the Main Gate.' };
-    if (base.area && base.area !== 'gwagwalada') return { ok: false, reason: 'No school bus here. Take a keke or okada.' };
+    if (base.area && base.area !== 'gwagwalada') return { ok: false, reason: 'No school bus here. Take a keke.' };
     if (h < 6 || h >= 20) return { ok: false, reason: 'The school bus runs 06:00–20:00.' };
     return { ok: true, fare: Math.max(100, Math.round(base.fare * 0.5 / 50) * 50), mins: Math.round(base.mins * 1.7) };
   }
