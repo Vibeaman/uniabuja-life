@@ -137,7 +137,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   hud.append(floorTag, viewBtn, zoomIn, zoomOut, turn, topView);
   if (sound) {
     const mute = document.createElement('button'), show = () => { mute.textContent = sound.isMuted() ? '🔇' : '🔊'; mute.setAttribute('aria-label', sound.isMuted() ? 'Turn sound on' : 'Turn sound off'); };
-    mute.onclick = () => { sound.setMuted(!sound.isMuted()); show(); }; show(); hud.append(mute);
+    mute.className = 'interior-mute'; mute.onclick = () => { sound.setMuted(!sound.isMuted()); show(); }; show(); hud.append(mute);
   }
   stage.append(canvas, hud);
   const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = 'You came in through the front door.';
@@ -475,6 +475,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     // Leaving in the middle of an action (sleep, bath, class) stops it first, with partial reward.
     if (routine.active()) { if (!onStopAction?.()) { status.textContent = 'Finish your current action first.'; return; } routine.finish(); }
     if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = stations.find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
+    hideRooms();
     if (me.floor !== 0) { walkTo(null, 0, () => exitBuilding()); status.textContent = 'Heading downstairs to the exit…'; return; }
     walkTo(entryPoint(plan), 0, () => onExit?.(), 'Walking to the front door…');
   }
@@ -482,7 +483,13 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   // ---------- controls ----------
   if (plan.floors.length > 1) plan.floors.forEach((f, fi) => {
     const b = document.createElement('button'); b.textContent = `${fi ? '⬆' : '⬇'} ${f.name}`; b.dataset.floor = fi;
-    b.onclick = () => { selected = null; walkTo(null, fi, null); }; floorsBar.append(b);
+    b.onclick = () => {
+      hideRooms();
+      if (fi === me.floor) return;
+      selected = null;
+      walkTo(null, fi, null);
+    };
+    floorsBar.append(b);
   });
   for (const s of stations) {
     const b = document.createElement('button'); b.textContent = plan.floors.length > 1 && s.floor ? `${s.label} · ${plan.floors[s.floor].name.replace(' floor', '')}` : s.label;
