@@ -17,7 +17,8 @@ import { gamesHome, gameClick, startGame as startHostelGame, aiStep, checkOver, 
 import { contacts } from './phone-social.js';
 import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
-import { ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
+import { mountPlayerChat, playerChatView } from './player-chat.js';
+import { writeCharacterMessage, ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
 import { dropCard, albumOf, ladderOf } from './collect.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
 import { buildWorld, makeLabel, makeKeke } from './world.js';
@@ -1678,7 +1679,10 @@ function openPhone(app = 'home') {
   renderPhone();
   $('phone-screen').scrollTop = 0;
 }
+let disconnectChat;
 function closePhone() {
+  disconnectChat?.();
+  disconnectChat = null;
   const phone = $('phone');
   if (phoneApp && phone.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     phone.inert = true;
@@ -1708,6 +1712,8 @@ function drawFitting() {
 
 let lastAlert, lastChats, renderedAlerts = [];
 function renderPhone() {
+  disconnectChat?.();
+  disconnectChat = null;
   $('phone').dataset.wall = wallpaper(state);
   $('phone').classList.toggle('app-home', phoneApp === 'home');
   const scr = $('phone-screen');
@@ -1918,6 +1924,8 @@ function renderPhone() {
       '<button class="ph-row ph-btn" data-bank="ask"><span>Ask home for money<small>Once every 3 days. No promises.</small></span><b>›</b></button>';
   } else if (phoneApp === 'gist') {
     h = gistApp(state, head, gistFeed(state), gistHeader(state).replace(/<h3 class="ph-section">Latest gist<\/h3>$/, ''), state.name, powerOn(state));
+  } else if (phoneApp === 'players') {
+    h = playerChatView();
   } else if (phoneApp === 'chats') {
     h = chatsApp(state, head);
   } else if (phoneApp === 'games') {
@@ -1945,7 +1953,7 @@ function renderPhone() {
       `<div class="ph-bal">${g === null ? '—' : g.toFixed(2)}<small>CGPA / 5.00 · ${g === null ? 'No results yet' : degreeClass(g)}</small></div>` +
       (state.grades.length ? state.grades.map((r) => `<div class="ph-row"><span>Test · Day ${r.day}</span><b>${r.score}% · ${r.grade}</b></div>`).join('') : '<p class="ph-sub">No results yet. Tests hold every 5th day at your faculty.</p>') + feesHtml(state);
   } else if (phoneApp === 'online') {
-    h = head('Online') + `<div class="ph-bal">${online ?? '—'}<small>${online ? 'players online now' : 'Single-player mode · live presence unavailable'}</small></div><p class="ph-sub">The static Vercel game works without a presence server. World characters and game messages are simulated, not live player chats. A separately hosted presence server is optional.</p>`;
+    h = head('Online') + `<button class="ph-row ph-btn" data-app="players">Player chat · Start or join a room ›</button><p class="ph-sub">Invite friends to chat. The campus world is still single-player.</p><div class="ph-bal">${online ?? '—'}<small>${online ? 'players online now' : 'Campus presence offline'}</small></div>`;
   } else if (LIFE_APPS.some(([id]) => id === phoneApp)) {
     state._muted = audio.isMuted();
     h = lifeApp(phoneApp, state, head);
@@ -1961,6 +1969,18 @@ function renderPhone() {
     h = h.replace('<p class="ph-sub">', '<p class="ph-sub">' + note + ' ');
   }
   scr.innerHTML = h;
+  if (phoneApp === 'players') disconnectChat = mountPlayerChat(scr);
+  const compose = scr.querySelector('#npc-compose');
+  if (compose) {
+    compose.onsubmit = e => {
+      e.preventDefault();
+      if (!writeCharacterMessage(state, compose.querySelector('input').value)) return;
+      save();
+      renderPhone();
+      scr.querySelector('#npc-compose input')?.focus();
+    };
+    scr.scrollTop = scr.scrollHeight;
+  }
   if (phoneApp === 'home') wirePhoneHome();
   fillPortraits(scr);
   if (phoneApp === 'wallet' && $('doc-photo')) drawAvatarPreview($('doc-photo'), state.appearance, 0, 'id', { h: 92, bg: 0xdbeafe });
@@ -2476,6 +2496,7 @@ $('phone-screen').addEventListener('change', (e) => {
   save();
 });
 $('phone-screen').addEventListener('click', (e) => {
+  if (e.target.closest('.player-chat, #npc-compose')) return;
   const marker = e.target.closest('g[data-geo-place]');
   if (marker && !busy) { geoPlace = marker.dataset.geoPlace; renderPhone(); return; }
   const b = e.target.closest('button');

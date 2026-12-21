@@ -1,6 +1,18 @@
 # Notes for the online multiplayer version
 
-UniAbuja Life is single-player today: everything runs in the browser and saves to `localStorage`. These notes record how the student-life systems are built so they can move to a server later.
+The campus simulation runs in each browser and saves to `localStorage`. Player chat has its own server endpoint. It never accepts game saves, grade changes or payments.
+
+## Invite-only player chat
+
+Open **Phone → Chats → Players** or **Online → Player chat**. Start a room and copy its code to a trusted friend. The other player joins with that code. Check for two active guests and send a message in each direction. For a local test, run `npm run dev` and open two tabs on the same development server. The development store resets on restart.
+
+The Vercel function in `api/chat.js` requires a shared Redis REST database supporting pipelines. Connect an Upstash Redis integration or set server-only `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for the deployment. The equivalent `KV_REST_API_URL` and `KV_REST_API_TOKEN` pair also works. Use a separate database for preview, keep tokens out of client variables and redeploy. Without storage the API returns 503. The browser never displays a local echo as a delivered message.
+
+- Rooms last 24 hours from creation. Anyone with the code can read the latest 50 messages, including history before they joined. Access is by invitation, with no public directory. Leaving or muting does not revoke an invite.
+- Each tab generates a temporary guest secret. The server assigns a different display tag per room. These are guest labels without verified identity. Reloading the page loses the current room and guest secret. Rejoin using the code.
+- While the chat is open, the client checks for messages every 4.5 seconds. Presence expires after 20 seconds without a request. Leaving the room clears local drafts. Mute hides that person for the current visit.
+- The service handles plaintext messages up to 280 characters. Use HTTPS and keep personal information out of messages. The server rate-limits requests and expires room data. Before opening public channels, add account-based blocking, reporting, moderation and an abuse response process.
+- Run `node --test test/player-chat.test.js` to exercise the HTTP handler, isolation and local character replies.
 
 ## What is already multiplayer-friendly
 
@@ -19,7 +31,7 @@ UniAbuja Life is single-player today: everything runs in the browser and saves t
 | Gestures | Animate you and an NPC | Broadcast to players in the same room so both see it |
 | SUG elections | You against a computer score | Real candidates and real votes; keep the same office list, fees and CGPA rules |
 | Businesses | Your own payout | Could compete for customers in the same hostel |
-| Chat | None | Needs moderation and reporting; no chat with strangers without filters |
+| Chat | Temporary invite rooms and local character replies | Verified accounts and moderated channels |
 
 ## Suggested order
 
