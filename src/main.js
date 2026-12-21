@@ -2602,7 +2602,7 @@ function startGame(s, pos, rot) {
   if (state.away) openArea(state.away);
   toast(`Welcome to UniAbuja, ${state.name}!`, 'good');
   if (!state.coachDone && state.day <= 2) setTimeout(() => coachStep(state.coach || 0), 900);
-  else {
+  else if (state.day <= 2) {
     setTimeout(() => toast('Tap a spot to walk there automatically. Open Map for any destination. At a yellow entrance, tap Enter to explore inside.'), 1200);
     setTimeout(() => toast('Your first test is on Day 5. Study at the library and attend lectures!'), 2600);
   }
