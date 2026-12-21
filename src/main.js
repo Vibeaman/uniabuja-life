@@ -1018,9 +1018,9 @@ function renderPanel(force = false) {
     }
     b.append(strong, small);
     b.onclick = () => doAction(a);
-    // Actions you can never do here (another student's room) are left out. On touch screens the
-    // whole list shows only what you can do right now; tapping a spot in the room still explains why not.
-    if (!st.ok && (st.reason === "You don't live here" || (touchUI && !station))) b.classList.add('hidden');
+    // Actions you can never do here (another student's room) are left out. On touch screens,
+    // keep lecture directions visible for early arrivals alongside available activities.
+    if (!st.ok && (st.reason === "You don't live here" || (touchUI && !station && !a.lecture))) b.classList.add('hidden');
     box.appendChild(b);
   });
   if (station && !box.querySelector('.action:not(.hidden)')) {

@@ -291,3 +291,67 @@ body.map-mode #daily-pills, body.map-mode #left-stack { display: none !important
 #campus-boot progress { width: 76%; accent-color: #ffcb52; height: 10px; }
 #campus-boot p { margin: 8px 0 24px; font-weight: 700; }
 #campus-boot small { color: #b6ddd2; }
+
+/* The outdoor menu is behind the building and cannot receive taps. */
+body.inside #more-btn { display: none; }
+body.inside .interior-stage.full .interior-hud {
+  top: calc(env(safe-area-inset-top) + 64px);
+  right: max(10px, env(safe-area-inset-right));
+}
+body.inside .interior-stage.full .interior-floor { position: static; }
+body.inside .interior-stage.full .interior-hud button:disabled { display: none; }
+body.inside .interior-status {
+  top: auto;
+  bottom: calc(var(--choice-edge) + 12px);
+  font-size: 12px;
+  max-width: calc(100vw - 28px);
+}
+body.inside:has(#task-pill:not(.hidden), #panel.at-station, #panel.show-actions, .interior-side:not(.tucked)) .interior-status {
+  visibility: hidden;
+}
+@media (min-width: 641px) {
+  /* The main bar already provides audio on these screens. */
+  body.inside .interior-hud .interior-mute { display: none; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  body.inside #left-stack { width: calc(100vw - 114px); max-height: calc(50dvh - 108px); }
+  body.inside #daily-pills { flex-wrap: wrap; }
+  body.inside .interior-stage.full .interior-hud button { min-width: 42px; min-height: 42px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  /* Two compact rows below the clock keep camera controls away from the wallet. */
+  body.inside .interior-stage.full .interior-hud {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    gap: 4px;
+    align-items: stretch;
+  }
+  body.inside .interior-stage.full .interior-floor { grid-column: 1 / -1; text-align: center; }
+  body.inside .interior-stage.full .interior-hud button {
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 2px;
+    font-size: 14px;
+  }
+  body.inside .interior-stage.full .interior-view { grid-column: span 2; }
+  body.inside .interior-stage.full .interior-hud .interior-mute { display: none; }
+  body.inside #hud-sound { display: block; }
+  body.inside #left-stack {
+    max-height: calc(100dvh - var(--choice-edge) - env(safe-area-inset-top) - 84px);
+    width: min(320px, calc(50vw - 48px));
+  }
+  body.inside .interior-status { bottom: calc(var(--choice-edge) + 4px); max-width: 44vw; }
+  body.inside:has(#panel.at-station, #panel.show-actions, .interior-side:not(.tucked)) .interior-hud {
+    visibility: hidden;
+  }
+}
+@media (orientation: landscape) and (max-height: 380px) and (max-width: 639px) {
+  body.inside .interior-status { left: 10px; transform: none; max-width: 39vw; }
+  body.inside #left-stack { max-height: calc(100dvh - var(--choice-edge) - 116px); }
+}
+@media (min-width: 641px) and (max-width: 960px) and (min-height: 541px) {
+  body.inside #left-stack { width: calc(100vw - 422px); }
+}
+@media (min-width: 641px) and (max-width: 1119px) {
+  body.inside .interior-stage.full .interior-floor { font-size: 11px; }
+}
