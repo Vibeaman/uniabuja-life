@@ -1073,7 +1073,7 @@ function openPanel(L) {
         room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
-          return { ...indoorPower(state, powerOn(state), home), football: day.football, rain: day.rain,
+          return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
             open: openVenue(L.id, day.minute), lesson: day.session?.venue === L.id ? day.session : null };
         },
         onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
@@ -1087,6 +1087,7 @@ function openPanel(L) {
           $('panel-actions').scrollTop = 0;
         },
         onEvent: (ev) => { if (ev.type === 'goal') drop('goal', { sure: true }); },
+        talkingTo: id => station?.npcId === id,
         onTalk: (npc) => {
           if (!panelOpen || busy) return;
           interior.hideRooms(); setAllActions(false);
