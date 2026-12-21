@@ -31,6 +31,7 @@ export function toggleFollow(s, id) {
 export function activity(id, day) {
   if (day.session?.venue === id) return '🎓 ' + day.session.code;
   if (id === 'sports' && day.football) return '⚽ Five-a-side';
+  if (id === 'sports' && day.practice) return '🏃 Track practice';
   if (id === 'mosque' && day.prayer) return 'Friday prayers';
   if (id === 'cafeteria' && day.meal) return '🍲 Meal rush';
   if (id === 'keke' && day.minute >= 390 && day.minute < 1260) return '🛺 Keke service';
