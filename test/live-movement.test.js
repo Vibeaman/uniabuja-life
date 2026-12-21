@@ -89,3 +89,61 @@ test('a hostel opponent finishes its turn without redrawing a different app', ()
   s.next();
   assert.equal(game.st.turn, 0);
 });
+
+import { createNavigator } from '../src/navigation.js';
+
+test('paths respect the same rectangular limits as manual movement', () => {
+  const bounds = { minX: -124.5, maxX: 124.5, minZ: -104.5, maxZ: 118 };
+  const nav = createNavigator([], [], { bounds });
+  const start = { x: 0, z: 0 };
+  for (const p of [{ x: 125, z: 0 }, { x: -125, z: 0 }, { x: 0, z: -105 }, { x: 0, z: 119 }])
+    assert.equal(nav.route(start, p), null);
+  assert.ok(nav.route(start, { x: 36, z: 107.5 }), 'outside park remains accessible');
+});
+
+test('campus ride includes both walks, changes status and credits one ride', () => {
+  const s = scene(), status = {}, mesh = { position: {} };
+  Object.assign(s, {
+    roadRoute: () => [{ x: 4.5, z: 0 }, { x: 15.5, z: 0 }],
+    keepRight: points => points, navigator: { route: (_, to) => [{ ...to }] },
+    departureNavigator: { clear: () => true }, WALK_SPEED: 4.5,
+    $: () => status, travelLoc: { name: 'Library' }, state: { rides: 0 },
+    recordRide: state => state.rides++, trackAll: noop, riding: { mesh, onboard: false },
+  });
+  const plan = handler('planCampusRide', s);
+  const to = { x: 20, z: 0 };
+  const ride = plan(s.player.position, to);
+  assert.equal(ride.seconds, 3);
+  s.exhausted = true;
+  assert.equal(plan(s.player.position, to).seconds, 4);
+  s.exhausted = false;
+  s.travelRoute = ride.points;
+  s.player.add = s.player.remove = obj => assert.equal(obj, mesh);
+  const tick = handler('updatePlayer', s);
+  const phases = new Set();
+  for (let i = 0; i < 40; i++) { tick(.1); phases.add(status.textContent); }
+  assert.ok(phases.has('🛺 Riding to Library'));
+  assert.ok(phases.has('Walking to Library'));
+  assert.equal(s.player.position.x, 20);
+  assert.equal(s.state.rides, 1);
+  s.departureNavigator.clear = () => false;
+  assert.equal(plan(s.player.position, to), null);
+  s.roadRoute = () => null;
+  assert.equal(plan(s.player.position, to), null);
+});
+
+test('camera follows equally over the same time at 30 and 60 fps', () => {
+  function follow(fps) {
+    let x = 0;
+    const tick = handler('updateCamera', {
+      cam: { free: false, pitch: 0, yaw: 0, dist: 25 }, player: { position: {} },
+      camTarget: { copy() { this.x = 10; this.y = this.z = 0; return this; } },
+      camDesired: { set(v) { this.x = v; } },
+      camera: { position: { lerp(target, alpha) { x += (target.x - x) * alpha; } }, lookAt: noop },
+    });
+    for (let i = 0; i < fps / 10; i++) tick(false, 1 / fps);
+    return x;
+  }
+  assert.ok(Math.abs(follow(30) - follow(60)) < 1e-8);
+  assert.ok(follow(30) > 5 && follow(30) < 10);
+});

@@ -1,9 +1,10 @@
 // A bounded visibility-checked A* grid. The same outdoor colliders as manual
 // walking are expanded by the avatar radius plus a small safety margin.
-export function createNavigator(boxes = [], circles = [], { bound = 128, step = 2, radius = 0.65 } = {}) {
+export function createNavigator(boxes = [], circles = [], { bound = 128, step = 2, radius = 0.65, bounds = null } = {}) {
   const bs = boxes.map(b => ({ minX: b.minX - radius, maxX: b.maxX + radius, minZ: b.minZ - radius, maxZ: b.maxZ + radius }));
   const cs = circles.map(c => ({ ...c, r: c.r + radius }));
   const free = p => Math.abs(p.x) <= bound && Math.abs(p.z) <= bound &&
+    (!bounds || (p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ)) &&
     !bs.some(b => p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ) &&
     !cs.some(c => Math.hypot(p.x - c.x, p.z - c.z) <= c.r);
   function clear(a, b) {
@@ -28,6 +29,9 @@ export function createNavigator(boxes = [], circles = [], { bound = 128, step = 
   const point = i => ({ x: -bound + (i % size) * step, z: -bound + Math.floor(i / size) * step });
   const walkable = new Uint8Array(size * size);
   for (let i = 0; i < walkable.length; i++) walkable[i] = +free(point(i));
+  // Grid geometry is fixed for this navigator. Reuse edge checks across NPCs and trips.
+  // Each neighbour has one byte: 0 unknown, 1 blocked, 2 open.
+  const edges = new Uint8Array(walkable.length * 9);
   function anchor(p) {
     let best = -1, dist = Infinity;
     const gx = Math.round((p.x + bound) / step), gz = Math.round((p.z + bound) / step);
@@ -63,7 +67,11 @@ export function createNavigator(boxes = [], circles = [], { bound = 128, step = 
       for (let oz = -1; oz <= 1; oz++) for (let ox = -1; ox <= 1; ox++) {
         if ((!ox && !oz) || x + ox < 0 || z + oz < 0 || x + ox >= size || z + oz >= size) continue;
         const j = i + oz * size + ox, b = point(j);
-        if (!walkable[j] || closed[j] || !clear(a, b)) continue;
+        if (!walkable[j] || closed[j]) continue;
+        const direction = 3 * oz + ox;
+        const edge = i * 9 + 4 + direction;
+        if (!edges[edge]) edges[edge] = edges[j * 9 + 4 - direction] = clear(a, b) ? 2 : 1;
+        if (edges[edge] === 1) continue;
         const next = cost[i] + Math.hypot(ox, oz) * step;
         if (next < cost[j]) { cost[j] = next; prev[j] = i; push(j, next + Math.hypot(b.x - to.x, b.z - to.z)); }
       }
