@@ -1,7 +1,7 @@
-import { openVenue } from './campus-day.js';
+import { campusDay, openVenue } from './campus-day.js';
 import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
-import { FACULTIES, AREAS, lectureNow, nextLecture } from './campus.js';
+import { FACULTIES, AREAS, lectureNow } from './campus.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
 import { sickDay, sickMult, sickCap } from './campus-life3.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
@@ -148,8 +148,22 @@ function rideVariants(to, A, dest) {
   });
 }
 
+function lectureHint(s) {
+  const admission = lectureStatus(s, s.here);
+  if (!admission.none) return admission.reason;
+  const { next } = campusDay(s);
+  if (!next) return 'No more lectures today. Check your timetable for the next class.';
+  const where = next.venue === s.here ? 'here' : 'at ' + next.place;
+  return `${next.code} starts ${where} at ${fmtTime(next.start * 60)}. Entry opens at ${fmtTime(next.start * 60 - 15)}.`;
+}
+
+const attendLecture = {
+  label: 'Attend your lecture', mins: 120, lecture: true,
+  cond: (s) => lectureStatus(s, s.here).ok, condMsg: lectureHint,
+  fx: { knowledge: 12, energy: -6, social: 4 },
+};
 const FACULTY = [
-  { label: 'Attend your lecture', mins: 120, lecture: true, cond: (s) => lectureStatus(s, s.here).ok, condMsg: (s) => { const r = lectureStatus(s, s.here); return r.none ? (s.here === s.faculty ? 'Next lecture: ' + nextLecture(s) : 'Your lectures hold at ' + FACULTIES[s.faculty].name) : r.reason; }, fx: { knowledge: 12, energy: -6, social: 4 } },
+  attendLecture,
   { label: 'Write test', mins: 90, hours: [9, 15], test: true,
     cond: (s) => isExamDay(s) && !s.examDone && s.here === s.faculty, condMsg: (s) => (s.strike > 0 ? 'ASUU strike: no tests' : isExamDay(s) && s.here !== s.faculty ? 'Write it at ' + FACULTIES[s.faculty].name : isExamDay(s) ? 'Already written today' : 'Only on test days (every 5th day)') },
   { label: 'Attend GST lecture (Use of English)', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 6, energy: -4 }, msg: 'The GST hall was packed. You stood at the back but still took notes.' },
@@ -480,9 +494,12 @@ export function dynamicActions(s, key) {
   if (key === 'sug') out.push(officeHoursAction(s));
   if (DATE_SPOTS[key]) out.push(dateAction(s, ...DATE_SPOTS[key]));
   // Lectures moved to a building that is not a faculty today.
-  if (!['faculty'].includes(key)) {
+  if (!ACTIONS[key]?.some(a => a.lecture) && VENUE_NAMES[s.here]) {
     const ls = lectureStatus(s, s.here);
-    if (ls.venue === s.here && ls.lec) out.push({ label: `Attend ${ls.lec.code} (moved here today)`, mins: 120, lecture: true, cond: (st) => lectureStatus(st, st.here).ok, condMsg: (st) => lectureStatus(st, st.here).reason, fx: { knowledge: 12, energy: -6, social: 4 } });
+    const lesson = ls.none ? campusDay(s).session : ls.venue === s.here ? ls.lec : null;
+    if (lesson && (!ls.none || lesson.venue === s.here && lesson.until > 0)) {
+      out.push({ ...attendLecture, label: `Attend ${lesson.code} (moved here today)` });
+    }
   }
   if (key === 'faculty' && isFacultyWeek(s.day) && s.here === s.faculty) {
     const W = FACULTY_WEEK[s.faculty];
