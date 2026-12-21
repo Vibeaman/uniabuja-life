@@ -88,6 +88,40 @@ sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
 const world = buildWorld(scene);
+// Clip only the overlap of the four sides and the foreground half-space.
+// This also clears overhanging entrances where raising the camera cannot help.
+const sightPlanes = Array.from({ length: 6 }, () => new THREE.Plane());
+sightPlanes[5].normal.set(0, -1, 0);
+sightPlanes[5].constant = 0.35; // Leave turf, paving and steps intact.
+renderer.localClippingEnabled = true;
+for (const group of world.foreground) group.traverse(obj => {
+  if (!obj.isMesh) return;
+  for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+    mat.clippingPlanes = sightPlanes;
+    mat.clipIntersection = true;
+  }
+});
+function updateSightPlanes(planes, eye, target, enabled) {
+  const back = planes[4];
+  if (!enabled) {
+    back.normal.set(0, 1, 0);
+    back.constant = 100000;
+    return;
+  }
+  const toward = back.normal.subVectors(target, eye).normalize();
+  back.constant = -toward.dot(target) + 0.12;
+  const right = planes[0].normal.set(-toward.z, 0, toward.x).normalize();
+  const up = planes[2].normal.crossVectors(right, toward);
+  planes[1].normal.copy(right).negate();
+  planes[3].normal.copy(up).negate();
+  for (let i = 0; i < 4; i++) {
+    const plane = planes[i];
+    plane.constant = -plane.normal.dot(target) - (i < 2 ? 1.5 : 2.1);
+  }
+}
+function inCutaway(point, planes) {
+  return planes.every(plane => plane.distanceToPoint(point) < 0);
+}
 const GATE_AT = world.locations.find((l) => l.id === 'gate');
 // Recurring campus characters standing near buildings: your HOD, the handout plug and the
 // campus photographer. Tap them (or press E) for favours and quests.
@@ -254,7 +288,7 @@ const endDrag = (e) => {
   if (tap && state && !panelOpen && !phoneApp && !busy && !state.away && !cam.free) {
     tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
     raycaster.setFromCamera(tapPoint, camera);
-    const hit = raycaster.intersectObjects(world.buildings, true)[0];
+    const hit = raycaster.intersectObjects(world.buildings, true).find(h => !inCutaway(h.point, sightPlanes));
     if (hit) { let obj = hit.object; while (obj && !obj.userData.location) obj = obj.parent; if (obj) { walkTo(obj.userData.location.doorPoint, obj.userData.location); return; } }
     if (raycaster.ray.intersectPlane(groundPlane, groundHit)) walkTo({ x: groundHit.x, z: groundHit.z });
   }
@@ -766,7 +800,7 @@ function taskNag() {
 // Things that used to skip the clock now just keep you busy for a short real time.
 function spend(mins, label, opts) { if (mins >= 15) startTask(label, taskSecs(mins), opts); }
 
-function updatePlayer(dt) {
+function updatePlayer(dt, routeDt = dt) {
   let ix = 0, iy = 0;
   if (!panelOpen && !busy) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iy += 1;
@@ -814,7 +848,7 @@ function updatePlayer(dt) {
   // Keep the student's route active while browsing. Carry time across bends and
   // switch speed at the exact pickup and drop-off points, even within one frame.
   if (travelRoute.length && !panelOpen && !busy) {
-    let remaining = dt;
+    let remaining = routeDt;
     while (travelRoute.length && remaining > 0) {
       const target = travelRoute[0], dx = target.x - pos.x, dz = target.z - pos.z;
       const distance = Math.hypot(dx, dz);
@@ -1265,6 +1299,7 @@ function updateCamera(snap = false, dt = 1 / 60) {
   camDesired.set(camTarget.x + Math.sin(cam.yaw) * cp * cam.dist, camTarget.y + Math.sin(cam.pitch) * cam.dist, camTarget.z + Math.cos(cam.yaw) * cp * cam.dist);
   if (snap) camera.position.copy(camDesired); else camera.position.lerp(camDesired, 1 - 0.8 ** (60 * dt));
   camera.lookAt(camTarget);
+  updateSightPlanes(sightPlanes, camera.position, camTarget, !!state && !cam.free);
 }
 
 // ---------- start ----------
@@ -2356,7 +2391,10 @@ function shootMap() {
   Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, far: 500 }); sun.shadow.camera.updateProjectionMatrix();
   sun.position.set(60, 160, 80); sun.target.position.set(0, 0, -6); sun.target.updateMatrixWorld();
   renderer.setScissorTest(true); renderer.setViewport(0, 0, css, cssH); renderer.setScissor(0, 0, css, cssH);
+  const previousCut = sightPlanes[4].constant;
+  sightPlanes[4].constant = 100000;
   renderer.render(scene, mapCam);
+  sightPlanes[4].constant = previousCut;
   const c = document.createElement('canvas'); c.width = px; c.height = pxH;
   c.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - pxH, px, pxH, 0, 0, px, pxH);
   renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
@@ -2875,6 +2913,13 @@ addEventListener('resize', () => {
 });
 
 const timer = new THREE.Timer();
+let resumed = false;
+document.addEventListener('visibilitychange', () => { resumed = true; });
+function routeSeconds(elapsed, interrupted) {
+  // Only planned routes can spend a long frame on already validated segments.
+  // Never fast-forward a trip on return from another tab or a suspended phone.
+  return Math.min(elapsed, interrupted || elapsed > 1 ? 0.1 : 0.5);
+}
 let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null, lastAbs = null, lowBattery = false;
 
 // ---------- Screen and sound "juice" ----------
@@ -2947,7 +2992,9 @@ function awayCatchUp(gap) {
 function loop() {
   requestAnimationFrame(loop);
   timer.update();
-  const dt = Math.min(timer.getDelta(), 0.1);
+  const elapsed = timer.getDelta(), dt = Math.min(elapsed, 0.1);
+  const routeDt = routeSeconds(elapsed, resumed || document.hidden);
+  resumed = false;
   if (state && state.realtime && !collapsing) {
     // The game clock is real Lagos time. A long gap means the tab was closed or hidden.
     const gap = realAbs(state) - gameAbs(state);
@@ -2956,7 +3003,7 @@ function loop() {
     if (state.task && (frameN++ % 15 === 0)) paintTask();
   }
   if (state && !busy) {
-    updatePlayer(dt);
+    updatePlayer(dt, routeDt);
     updateNearby();
     updateGuide();
     checkVitals();
