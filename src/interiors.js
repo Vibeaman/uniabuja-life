@@ -114,7 +114,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -638,6 +638,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     };
     held.clear();
     me.path = route;
+    greet.person = P;
     me.after = route.length ? greet : null;
     if (route.length) status.textContent = `Walking over to ${npc.name}…`;
     else greet();
@@ -676,15 +677,17 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   let currentLesson, quiet = false;
   function scheduleRoom(e) {
     const lesson = e.lesson, key = lesson?.start;
-    quiet = (e.open === false && !lesson) || (type === 'sports' && e.football === false);
+    const practiceOnly = type === 'sports' && !e.football && e.practice;
+    quiet = (e.open === false && !lesson) || (type === 'sports' && !e.football && !practiceOnly);
     for (const f of floors) {
-      if (f.match) f.match.ball.visible = !quiet;
+      if (f.match) f.match.ball.visible = !quiet && !practiceOnly;
       let order = 0;
       for (const p of f.people) {
         const hall = f === floors[0] && (p.visitor || type === 'faculty' && p.x < 0 ||
           ['library', 'sug'].includes(type) && p.x < 0 && p.pose === 'sit');
         const inClass = hall && lesson;
-        p.ch.visible = !!inClass || (!quiet && !p.visitor && !(hall && type === 'faculty'));
+        const training = p.act === 'coach' || p.act === 'jog';
+        p.ch.visible = !!inClass || (!quiet && (!practiceOnly || training) && !p.visitor && !(hall && type === 'faculty'));
         if (!inClass && p.arrival) settle(p);
         if (inClass && currentLesson !== key && lesson.until >= -15) {
           const path = f.nav.path(start, p);
@@ -824,6 +827,12 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     for (const p of f.people) {
       if (p.arrival) { fileIn(p, dt); continue; }
       if (!p.ch.visible || p.act === 'play') continue;
+      // Keep the runner at the point the player tapped until the greeting ends.
+      if (p.act === 'jog' && (me.after?.person === p || talkingTo?.(p.npc.id) || gesture?.P === p)) {
+        p.ch.rotation.y = Math.atan2(me.x - p.ch.position.x, me.z - p.ch.position.z);
+        if (gesture?.P !== p) animateWalk(p.ch, 0, 0);
+        continue;
+      }
       if (p.pose !== 'walk' && p.pose !== 'lie') { animatePerson(p, t, dt, Math.min(1, hype)); continue; }
       if (p.pose === 'walk') {
         p.phase += dt; const s = Math.sin(p.phase * 0.6) * 1.8, dir = Math.cos(p.phase * 0.6) >= 0 ? 1 : -1;
