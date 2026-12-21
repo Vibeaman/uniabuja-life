@@ -285,3 +285,38 @@ test('face the chosen fixture from the actual stopping point', () => {
   const face = indoorHandler('faceToward', { plan: { floors: [{ items }] }, footprint, me: { x: 2, z: -3 } });
   assert.equal(face({ floor: 0, id: 'bath', at: [0, -3] }, items[1]), Math.PI);
 });
+
+import { campusDay } from '../src/campus-day.js';
+import { activity } from '../src/pocket.js';
+import { ACTIONS, newState, actionStatus } from '../src/game.js';
+import { rideQuote } from '../src/economy.js';
+
+test('sports practice, crowds, live matches and the map agree through the day', () => {
+  const people = ['coach', 'jog', 'play', 'cheer', 'idle'].map(act => ({ act, ch: {} }));
+  const match = { ball: {} };
+  const schedule = indoorHandler('scheduleRoom', {
+    type: 'sports', floors: [{ people, match }], quiet: false, currentLesson: undefined
+  });
+  const watch = ACTIONS.sports.find(a => a.label === 'Watch a match');
+  const state = newState('Ada');
+  for (const [day, minutes, count] of [[7,359,0], [7,360,2], [7,493,2], [7,960,5],
+    [7,1109,5], [7,1110,2], [7,1199,2], [7,1200,0], [16,1013,0]]) {
+    Object.assign(state, { day, minutes });
+    const now = campusDay(state);
+    schedule({ ...now, open: true });
+    const label = day + '/' + minutes;
+    assert.deepEqual(people.filter(p => p.ch.visible).map(p => p.act),
+      people.slice(0, count).map(p => p.act), label);
+    assert.equal(match.ball.visible, count === 5, label);
+    assert.equal(actionStatus(state, watch).ok, count === 5, label);
+    assert.equal(activity('sports', now), count === 5 ? '⚽ Five-a-side' : count ? '🏃 Track practice' : '', label);
+  }
+});
+
+test('unavailable school bus does not suggest an on-campus okada', () => {
+  for (const area of ['giri', 'iddo']) {
+    const quote = rideQuote(newState('Ada'), 'bus', { area, offCampus: true, fare: 300, mins: 15 });
+    assert.equal(quote.ok, false);
+    assert.doesNotMatch(quote.reason, /okada/i);
+  }
+});
