@@ -147,3 +147,35 @@ test('camera follows equally over the same time at 30 and 60 fps', () => {
   assert.ok(Math.abs(follow(30) - follow(60)) < 1e-8);
   assert.ok(follow(30) > 5 && follow(30) < 10);
 });
+
+const indoorSource = readFileSync(new URL('../src/interiors.js', import.meta.url), 'utf8');
+function indoorHandler(name, context) {
+  const start = indoorSource.indexOf('  function ' + name + '(');
+  assert.notEqual(start, -1);
+  return runInNewContext('(' + indoorSource.slice(start, indoorSource.indexOf('\n  }', start) + 4) + ')', context);
+}
+
+test('indoor walks spend the full step across short corners and stop exactly at the fixture', () => {
+  const advance = indoorHandler('advancePath', {});
+  const student = { x: 0, z: 0, path: [{ x: 0, z: 0 }, { x: .1, z: 0 }, { x: .1, z: .4 }] };
+  const model = { rotation: {} };
+  assert.equal(advance(student, .25, model), .25);
+  assert.equal(student.z, .15);
+  assert.equal(advance(student, .5, model), .25);
+  assert.equal(student.path.length, 0);
+  assert.equal(student.z, .4);
+  assert.equal(advance(student, .5, model), 0);
+});
+
+test('a student blocked by furniture stays idle and silent', () => {
+  const frames = [], sounds = [];
+  const context = { me: { phase: 0 }, player: {}, stepT: 0, SOFT: new Set(), surfaceAt: () => 'tile',
+    animateWalk: (_, phase, weight) => frames.push(weight), sound: { sfx: { step: s => sounds.push(s) } } };
+  const feedback = indoorHandler('walkFeedback', context);
+  feedback(0);
+  assert.deepEqual(frames, [0]);
+  assert.deepEqual(sounds, []);
+  feedback(.26);
+  assert.deepEqual(frames, [0, 1]);
+  assert.deepEqual(sounds, ['hard']);
+});
