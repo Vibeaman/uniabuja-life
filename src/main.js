@@ -156,7 +156,7 @@ const raycaster = new THREE.Raycaster(), tapPoint = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const groundHit = new THREE.Vector3();
 let travelRoute = [], travelLoc = null;
-const routeLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfde047, depthTest: false, transparent: true, opacity: 0.85 }));
+const routeLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfde047, depthWrite: false, transparent: true, opacity: 0.85 }));
 routeLine.renderOrder = 5; routeLine.visible = false; scene.add(routeLine);
 const destinationRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfde047, depthTest: false, side: THREE.DoubleSide }));
 destinationRing.visible = false; scene.add(destinationRing);
@@ -640,6 +640,7 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
   }
   if (!autoWalking) closePhone();
   guideTo(L);
+  updateGuide();
 }
 
 const jEl = $('joystick'), stick = $('stick');
@@ -1514,13 +1515,36 @@ function guideTo(L) {
   if (L) beacon.position.set(L.doorPoint.x, 20, L.doorPoint.z);
 }
 function updateGuide() {
-  if (!guide) return;
-  const dx = guide.doorPoint.x - player.position.x, dz = guide.doorPoint.z - player.position.z, d = Math.hypot(dx, dz);
-  if (d < 3) { if (!travelRoute.length) toast(`You have arrived at ${guide.name}.`, 'good'); guideTo(null); return; }
-  guideArrow.position.set(player.position.x + (dx / d) * 0.6, 3.5, player.position.z + (dz / d) * 0.6);
+  if (!travelRoute.length) return;
+  const pos = player.position, geometry = routeLine.geometry;
+  // Reuse the planned line. Trim travelled segments and move its leading vertex.
+  const vertices = geometry.attributes.position;
+  const start = vertices.count - travelRoute.length - 1;
+  vertices.setXYZ(start, pos.x, 0.12, pos.z);
+  vertices.needsUpdate = true;
+  geometry.setDrawRange(start, travelRoute.length + 1);
+  routeLine.visible = true;
+
+  let metres = 0, previous = pos, next = null;
+  for (const point of travelRoute) {
+    const distance = Math.hypot(point.x - previous.x, point.z - previous.z);
+    if (!next && distance > 1e-6) next = point;
+    metres += distance;
+    previous = point;
+  }
+  const distanceText = metres < 1 ? '<1 m' : Math.round(metres) + ' m';
+  const readout = $('travel-distance');
+  if (readout.textContent !== distanceText) readout.textContent = distanceText;
+  if (guide) {
+    const text = `To ${guide.name} · ${distanceText}`;
+    if (text !== guideText) $('guide').textContent = guideText = text;
+  }
+  guideArrow.visible = !!next && metres >= 1;
+  if (!guideArrow.visible) return;
+  const dx = next.x - pos.x, dz = next.z - pos.z;
+  const scale = 0.6 / Math.hypot(dx, dz);
+  guideArrow.position.set(pos.x + dx * scale, 3.5, pos.z + dz * scale);
   guideArrow.rotation.y = Math.atan2(dx, dz);
-  const t = `To ${guide.name} · ${Math.round(d)} m`;
-  if (t !== guideText) $('guide').textContent = guideText = t;
 }
 
 const NEWS_VERSION = 'v26';
