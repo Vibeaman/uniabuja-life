@@ -145,6 +145,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #mission-chip { top: 262px; }
 #travel { position: fixed; bottom: 65px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; z-index: 25; padding: 5px 10px; max-width: 90vw; font-size: 13px; }
 #travel-status { overflow-wrap: anywhere; }
+#travel-distance { display: none; color: #fde047; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #fade { z-index: 60; }
 #toasts { z-index: 50; }
 #intro { z-index: 80; }
@@ -1197,6 +1198,7 @@ body.inside .place-card { display: none !important; }
   }
   body:not(.inside) #travel { justify-content: space-between; }
   #travel-status { min-width: 0; }
+  #travel-distance { display: block; flex: none; }
   #stop-travel { flex: none; }
   body:has(#travel:not(.hidden)) #place-card { display: none; }
   body:has(#travel:not(.hidden)) #guide { display: none; }
