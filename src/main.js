@@ -148,8 +148,10 @@ const mama = (() => {
   world.circles.push({ x: GATE_AT.x - 7.4, z: GATE_AT.z - 3.6, r: 1 }, { x: GATE_AT.x - 7.2, z: GATE_AT.z - 2.7, r: 0.5 });
   return { name: MAMA.name, mesh: g, ch, label, chatCooldown: 0, pause: 0, isMama: true };
 })();
-const navigator = createNavigator(world.boxes, world.circles);
-const departureNavigator = createNavigator(world.boxes, world.circles, { radius: 0.44 });
+// Both manual movement and automatic paths must be able to reach every waypoint.
+const walkBounds = { minX: FENCE.minX + 1.5, maxX: FENCE.maxX - 1.5, minZ: FENCE.minZ + 1.5, maxZ: FENCE.maxZ + 22 };
+const navigator = createNavigator(world.boxes, world.circles, { bounds: walkBounds });
+const departureNavigator = createNavigator(world.boxes, world.circles, { radius: 0.44, bounds: walkBounds });
 const raycaster = new THREE.Raycaster(), tapPoint = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const groundHit = new THREE.Vector3();
@@ -178,10 +180,11 @@ function campusNow() {
 
 // ---------- input ----------
 const keys = new Set();
-const cam = { yaw: 0, pitch: 1.05, dist: 42, aerial: true, free: false };
+const ABOVE_DISTANCE = 25;
+const cam = { yaw: 0, pitch: 1.05, dist: ABOVE_DISTANCE, aerial: true, free: false };
 // Free camera: fly around campus while your character stays where it is.
 const freeTarget = new THREE.Vector3();
-const zoomLimits = () => (mapMode ? [55, 240] : cam.free ? [6, 130] : cam.aerial ? [22, 85] : [4, 24]);
+const zoomLimits = () => (mapMode ? [55, 240] : cam.free ? [6, 130] : cam.aerial ? [14, 85] : [4, 24]);
 let mapMode = null;
 function setFreeCam(on) {
   if (on === cam.free) return;
@@ -268,7 +271,7 @@ $('minimap').setAttribute('role', 'button'); $('minimap').tabIndex = 0;
 $('minimap').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') openGameMap(); };
 $('camera-btn').onclick = () => {
   setFreeCam(false);
-  cam.aerial = !cam.aerial; cam.pitch = cam.aerial ? 1.05 : 0.38; cam.dist = cam.aerial ? 42 : 10;
+  cam.aerial = !cam.aerial; cam.pitch = cam.aerial ? 1.05 : 0.38; cam.dist = cam.aerial ? ABOVE_DISTANCE : 10;
   $('camera-btn').textContent = cam.aerial ? 'Aerial view' : 'Follow view'; $('camera-btn').setAttribute('aria-pressed', String(cam.aerial)); updateCamera(true);
 };
 for (const [id, delta] of [['zoom-in', -6], ['zoom-out', 6]]) $(id).onclick = () => { cam.dist = clamp(cam.dist + delta, ...zoomLimits()); };
@@ -355,6 +358,36 @@ function routeLength(from, to) {
   let d = 0, prev = from; for (const p of r) { d += Math.hypot(p.x - prev.x, p.z - prev.z); prev = p; }
   return d;
 }
+function planCampusRide(from, to) {
+  const road = roadRoute(from, to);
+  if (!road || road.length < 2) return null;
+  const drive = keepRight(road);
+  const first = drive[0], last = drive.at(-1);
+  const approach = navigator.route(from, first), finish = navigator.route(last, to);
+  if (!approach || !finish) return null;
+  // Reject a blocked bend before taking payment. Walking colliders also apply while riding.
+  for (let i = 1; i < drive.length; i++) {
+    if (!departureNavigator.clear(drive[i - 1], drive[i])) return null;
+  }
+  const points = [...approach, ...drive.slice(1), ...finish];
+  points[approach.length - 1].pickup = true;
+  points[approach.length + drive.length - 2].dropoff = true;
+  let prev = from, onboard = false, seconds = 0;
+  for (const point of points) {
+    const speed = onboard ? KEKE_SPEED : exhausted ? 3 : WALK_SPEED;
+    seconds += Math.hypot(point.x - prev.x, point.z - prev.z) / speed;
+    if (point.pickup) onboard = true;
+    if (point.dropoff) onboard = false;
+    prev = point;
+  }
+  return { points, seconds };
+}
+function rideOption(metres, L) {
+  const quote = campusKekeQuote(state, metres);
+  if (!quote.ok) return quote;
+  const ride = planCampusRide(player.position, L.doorPoint);
+  return ride ? { ...quote, seconds: ride.seconds } : { ok: false, reason: 'No road connection. Walk instead.' };
+}
 function chooseTrip(L) { return openTrip(L); }
 function chooseTripDialog(L) {
   if (!state || busy) return;
@@ -363,24 +396,24 @@ function chooseTripDialog(L) {
   const metres = routeLength(player.position, L.doorPoint);
   if (metres === null) return walkTo(L.doorPoint, L);
   if (metres < 8) return walkTo(L.doorPoint, L);
-  const q = campusKekeQuote(state, metres);
+  const q = rideOption(metres, L);
   showDialog({
     title: `Go to ${L.name}`, sub: `About ${Math.round(metres)} m away`, accent: '#0b5a35',
     line: q.ok ? (q.scarce ? 'Fuel scarcity: keke drivers have added to their fare.' : 'Walk, or flag down a campus keke. No okada inside school.') : 'Walk there, or flag down a campus keke. No okada inside school.',
     closeLabel: 'Cancel', closeSmall: 'Stay here',
     options: [
       { label: '🚶 Walk', small: `Free · about ${secsTxt(metres / 4.5)}`, run: () => { walkTo(L.doorPoint, L); return {}; } },
-      { label: `🛺 Keke${q.fare ? ` · ₦${q.fare}` : ''}`, small: q.ok ? `About ${secsTxt(metres / KEKE_SPEED)}` : q.reason, disabled: !q.ok, run: () => { walkTo(L.doorPoint, L, { keke: q.fare }); return {}; } },
+      { label: `🛺 Keke${q.fare ? ` · ₦${q.fare}` : ''}`, small: q.ok ? `About ${secsTxt(q.seconds)}` : q.reason, disabled: !q.ok, run: () => { walkTo(L.doorPoint, L, { keke: q.fare }); return {}; } },
     ],
   });
 }
 // ---------- Map mode (LagosLife style) ----------
 // The Map tab zooms the real 3D campus out into an overview with big name boards. Drag to pan,
 // pinch or scroll to zoom, tap a building to open the travel sheet, and pick how to get there.
-let mapNames = true;
+let mapNames = false;
 const youPin = makeLabel('📍 You', { size: 64, scale: 4.5, bg: 'rgba(11,90,53,0.95)' }); youPin.visible = false; scene.add(youPin);
 const mapChips = document.createElement('div'); mapChips.id = 'map-chips'; mapChips.className = 'hidden';
-mapChips.innerHTML = '<button data-mm="where">🔍 Where to?</button><button data-mm="off">📍 UniAbuja <span aria-hidden="true">▾</span></button><button data-mm="names" aria-pressed="true">🏷 Names</button><button data-mm="me">🎯 Me</button><button data-mm="close" aria-label="Close the map">✕</button>';
+mapChips.innerHTML = '<button data-mm="where">🔍 Where to?</button><button data-mm="off">📍 UniAbuja <span aria-hidden="true">▾</span></button><button data-mm="names" aria-pressed="false">🏷 Names</button><button data-mm="me">🎯 Me</button><button data-mm="close" aria-label="Close the map">✕</button>';
 document.body.append(mapChips);
 mapChips.onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -523,10 +556,10 @@ function openTrip(L) {
   const sub = `${activity(L.id, campusNow()) || (L.id === state.residence ? 'Your home' : L.id === 'outside-park' ? 'Outside the Main Gate' : 'UniAbuja main campus')}${metres !== null ? ` · ${Math.round(metres)} m` : ''}`;
   if (near) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [], here: { label: 'You are here · Go inside', go: () => tryInteract() } });
   if (metres === null) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [{ icon: '🚶', name: 'Walk', mins: 0, price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) }] });
-  const q = campusKekeQuote(state, metres);
+  const q = rideOption(metres, L);
   showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [
     { icon: '🚶', name: 'Walk', seconds: metres / (exhausted ? 3 : WALK_SPEED), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) },
-    { icon: '🛺', name: 'Campus keke', seconds: metres / KEKE_SPEED, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
+    { icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
   ] });
 }
 // Off campus: Giri, Iddo, Gwagwalada (and back to campus when you are out).
@@ -574,9 +607,12 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
   let planned = navigator.route(departure, destination);
   // A campus keke drives on the roads: walk to the nearest road, ride, then walk the last bit to the door.
   if (keke && L && planned) {
-    const road = roadRoute(departure, destination), drive = road && keepRight(road);
-    const toRoad = drive && navigator.route(departure, drive[0]), toDoor = drive && navigator.route(drive[drive.length - 1], destination);
-    if (drive && toRoad && toDoor) planned = [...toRoad, { ...drive[0], pickup: true }, ...drive.slice(1), { ...drive[drive.length - 1], dropoff: true }, ...toDoor];
+    // The player can keep moving while the travel sheet is open.
+    const current = campusKekeQuote(state, routeLength(departure, destination));
+    if (!current.ok || current.fare !== keke) return toast(current.reason || 'Fare changed. Choose your trip again.', 'warn');
+    const ride = planCampusRide(departure, destination);
+    if (!ride) return toast('No road connection. Choose Walk instead.', 'warn');
+    planned = ride.points;
   }
   const route = planned && [...prefix, ...planned];
   if (!route) return toast('That spot is blocked or outside campus. Tap an open path or a building entrance.', 'warn');
@@ -587,10 +623,9 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
   $('travel-status').textContent = L ? `Walking to ${L.name}` : 'Walking to tapped spot'; $('travel').classList.remove('hidden');
   if (keke && L) {
     state.money -= keke; logTx(`Campus keke to ${L.name}`, -keke, 'transport');
-    // The keke appears when you reach the road (or at once if no road route was found).
-    riding = { mesh: makeKeke(), onboard: !route.some((p) => p.pickup) }; if (riding.onboard) player.add(riding.mesh);
+    riding = { mesh: makeKeke(), onboard: false };
     audio.sfx.spend(); renderHud(); save();
-    $('travel-status').textContent = `🛺 Keke to ${L.name}`;
+    $('travel-status').textContent = `Walking to pickup · ${L.name}`;
   }
   if (!autoWalking) closePhone();
   guideTo(L);
@@ -664,8 +699,8 @@ function resolve(p) {
     const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = c.r + r;
     if (d < min && d > 1e-4) { p.x = c.x + (dx / d) * min; p.z = c.z + (dz / d) * min; }
   }
-  p.x = clamp(p.x, FENCE.minX + 1.5, FENCE.maxX - 1.5);
-  p.z = clamp(p.z, FENCE.minZ + 1.5, FENCE.maxZ + 22); // across Airport Road to the outside keke park
+  p.x = clamp(p.x, walkBounds.minX, walkBounds.maxX);
+  p.z = clamp(p.z, walkBounds.minZ, walkBounds.maxZ); // across Airport Road to the outside keke park
 }
 
 // ---- Real-time tasks: an action keeps you busy for a few real minutes. The clock never jumps.
@@ -754,8 +789,8 @@ function updatePlayer(dt) {
     const t = travelRoute[0], dx = t.x - player.position.x, dz = t.z - player.position.z, d = Math.hypot(dx, dz);
     if (d <= 0.08) {
       player.position.x = t.x; player.position.z = t.z; travelRoute.shift();
-      if (riding && t.pickup) { riding.onboard = true; player.add(riding.mesh); }
-      if (riding && t.dropoff) { riding.onboard = false; player.remove(riding.mesh); }
+      if (riding && t.pickup) { riding.onboard = true; player.add(riding.mesh); $('travel-status').textContent = `🛺 Riding to ${travelLoc.name}`; }
+      if (riding && t.dropoff) { riding.onboard = false; player.remove(riding.mesh); $('travel-status').textContent = `Walking to ${travelLoc.name}`; }
       if (!travelRoute.length) {
         const L = travelLoc;
         if (riding) { trackAll({ type: 'ride' }); recordRide(state); }
@@ -773,7 +808,7 @@ function updatePlayer(dt) {
     p.x += mx * speed * dt;
     p.z += mz * speed * dt;
     resolve(p);
-    player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(mx, mz), 0.2);
+    player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(mx, mz), 1 - 0.8 ** (60 * dt));
     const prevStep = Math.floor(walkPhase / Math.PI);
     if (riding?.onboard) { animateWalk(player, walkPhase, 0); riding.mesh.position.y = Math.sin(performance.now() / 60) * 0.02; }
     else {
@@ -1177,11 +1212,11 @@ function drawMinimap() { try { paintMinimap(mm, mctx, world, npcs, player); } ca
 function updateLighting(h) { paintSky({ scene, hemi, sun, world, rain: state && campusNow().rain }, h, player.position, state ? powerOn(state) : true); }
 
 const camTarget = new THREE.Vector3(), camDesired = new THREE.Vector3();
-function updateCamera(snap = false) {
+function updateCamera(snap = false, dt = 1 / 60) {
   camTarget.copy(cam.free ? freeTarget : player.position).y += 1.7;
   const cp = Math.cos(cam.pitch);
   camDesired.set(camTarget.x + Math.sin(cam.yaw) * cp * cam.dist, camTarget.y + Math.sin(cam.pitch) * cam.dist, camTarget.z + Math.cos(cam.yaw) * cp * cam.dist);
-  if (snap) camera.position.copy(camDesired); else camera.position.lerp(camDesired, 0.2);
+  if (snap) camera.position.copy(camDesired); else camera.position.lerp(camDesired, 1 - 0.8 ** (60 * dt));
   camera.lookAt(camTarget);
 }
 
@@ -1435,7 +1470,7 @@ function guideTo(L) {
 function updateGuide() {
   if (!guide) return;
   const dx = guide.doorPoint.x - player.position.x, dz = guide.doorPoint.z - player.position.z, d = Math.hypot(dx, dz);
-  if (d < 3) { toast(`You have arrived at ${guide.name}.`, 'good'); guideTo(null); return; }
+  if (d < 3) { if (!travelRoute.length) toast(`You have arrived at ${guide.name}.`, 'good'); guideTo(null); return; }
   guideArrow.position.set(player.position.x + (dx / d) * 0.6, 3.5, player.position.z + (dz / d) * 0.6);
   guideArrow.rotation.y = Math.atan2(dx, dz);
   const t = `To ${guide.name} · ${Math.round(d)} m`;
@@ -2070,7 +2105,7 @@ bigSheet.onclick = (e) => {
   if (k === 'tab') { charTab = b.dataset.tab; return bigSheetOn?.paint(); }
   if (k === 'trip') { const id = b.dataset.id; closeBigSheet(); if (state.away && id === 'keke') return openOffCampus(); if (mapMode && !locById(id)) exitMap(); return locById(id) ? openTrip(locById(id)) : openAreaTrip(AREAS_DEST(id)); }
 };
-bigSheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBigSheet(); });
+bigSheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeBigSheet(); } });
 const AREAS_DEST = (id) => { const A = AREAS.find((x) => x.id === id); return { id, name: A?.name || 'Campus', icon: id === state.residence ? '🏠' : '🏘️', blurb: A?.blurb || '' }; };
 
 // ---------- Character sheet (tap the top bar) ----------
@@ -2138,10 +2173,21 @@ function starButton(L) {
   return `<button class="place-star" data-star="${L.id}" aria-label="${fav ? 'Remove' : 'Save'} ${esc(L.name)} ${fav ? 'from' : 'to'} favourites" aria-pressed="${!!fav}">${fav ? '★' : '☆'}</button>`;
 }
 function openWhereTo(query = '') {
+  const distances = new Map();
+  let origin = null;
+  function distanceTo(L) {
+    const { x, z } = player.position;
+    if (!origin || Math.hypot(x - origin.x, z - origin.z) > 2) {
+      distances.clear();
+      origin = { x, z };
+    }
+    if (!distances.has(L.id)) distances.set(L.id, routeLength(player.position, L.doorPoint));
+    return distances.get(L.id);
+  }
   const paint = () => {
     const q = (bigSheet.querySelector('#wt-q')?.value ?? query).trim().toLowerCase(), h = state.minutes / 60;
     const rows = world.locations.filter((L) => !q || L.name.toLowerCase().includes(q)).map((L) => {
-      const m = state.away ? null : routeLength(player.position, L.doorPoint), hrs = hoursOf(L);
+      const m = state.away ? null : distanceTo(L), hrs = hoursOf(L);
       const closed = campusNow().session?.venue !== L.id &&
         (!openVenue(L.id, state.minutes) || hrs && !(h >= hrs[0] && h < hrs[1]));
       const k = m !== null ? campusKekeQuote(state, m) : null;
@@ -2153,15 +2199,15 @@ function openWhereTo(query = '') {
     const near = rows.filter(r => !r.saved && r.m < 70), far = rows.filter(r => !r.saved && r.m >= 70);
     const areas = AREAS.filter((A) => !q || A.name.toLowerCase().includes(q) || 'off campus'.includes(q));
     const row = (r) => `<div class="place-pair"><button class="ts-row" data-bs="trip" data-id="${r.L.id}"><span class="ts-ri" aria-hidden="true">${PLACE_ICON[interiorType(r.L)] || '📍'}</span><span class="ts-rn"><b>${esc(r.L.name)}</b><small>${r.sub}</small></span></button>${starButton(r.L)}</div>`;
-    const html = bsHead('Where to?', 'Pick a place, then walk or take a keke') +
-      `<label class="ph-search wt-search"><span aria-hidden="true">🔍</span><input id="wt-q" type="search" placeholder="Search a place on campus or off campus" value="${esc(q)}" autocomplete="off" aria-label="Search places"></label>` +
+    if (!bigSheet.querySelector('#wt-results')) {
+      bigSheet.innerHTML = bsHead('Where to?', 'Pick a place, then walk or take a keke') +
+      `<label class="ph-search wt-search"><span aria-hidden="true">🔍</span><input id="wt-q" type="search" placeholder="Search a place on campus or off campus" value="${esc(query)}" autocomplete="off" aria-label="Search places"></label><div id="wt-results"></div>`;
+      bigSheet.querySelector('#wt-q').oninput = paint;
+    }
+    const html =
       (state.away ? '' : (saved.length ? `<p class="bs-sec">★ Favourites</p><div class="ts-rows">${saved.map(row).join('')}</div>` : '') + (near.length ? `<p class="bs-sec">Near you</p><div class="ts-rows">${near.map(row).join('')}</div>` : '') + (far.length ? `<p class="bs-sec">Across campus</p><div class="ts-rows">${far.map(row).join('')}</div>` : '')) +
       (areas.length ? `<p class="bs-sec">Off campus</p><div class="ts-rows">${(state.away ? [{ id: 'keke', name: 'Back to campus' }] : areas).map((A) => `<button class="ts-row" data-bs="trip" data-id="${A.id}"><span class="ts-ri" aria-hidden="true">${A.id === state.residence ? '🏠' : A.id === 'keke' ? '🎓' : '🏘️'}</span><span class="ts-rn"><b>${esc(A.name)}</b><small>${A.id === 'keke' ? 'Okada stops outside the Main Gate' : `Keke ${fmtMoney(A.fare)} · about ${A.mins} min`}</small></span><em>›</em></button>`).join('')}</div>` : '');
-    const had = document.activeElement?.id === 'wt-q', pos = had ? document.activeElement.selectionStart : null;
-    bigSheet.innerHTML = html;
-    const inp = bigSheet.querySelector('#wt-q');
-    inp.oninput = () => paint();
-    if (had) { inp.focus(); inp.setSelectionRange(pos, pos); }
+    bigSheet.querySelector('#wt-results').innerHTML = html || '<p class="bs-sec" role="status">No places found. Try another name.</p>';
   };
   openBigSheet('where', paint);
 }
@@ -2200,7 +2246,7 @@ moreMenu.onclick = (e) => {
     const v = b.dataset.v;
     if (mapMode) exitMap();
     if (v === 'free') setFreeCam(true);
-    else { setFreeCam(false); cam.aerial = v === 'above'; cam.pitch = cam.aerial ? 1.05 : 0.38; cam.dist = cam.aerial ? 42 : 10; updateCamera(true); }
+    else { setFreeCam(false); cam.aerial = v === 'above'; cam.pitch = cam.aerial ? 1.05 : 0.38; cam.dist = cam.aerial ? ABOVE_DISTANCE : 10; updateCamera(true); }
   }
   paintMore();
 };
@@ -2470,7 +2516,7 @@ function startGame(s, pos, rot) {
   player.rotation.y = rot;
   cam.yaw = rot - Math.PI;
   cam.pitch = 1.05;
-  cam.dist = 42;
+  cam.dist = ABOVE_DISTANCE;
   cam.aerial = true;
   stopTravel();
   if (playerLabel) player.remove(playerLabel);
@@ -2859,10 +2905,10 @@ function loop() {
   }
   updateLighting(state ? state.minutes / 60 : 9.5);
   if (mapMode) { scene.fog.near = 400; scene.fog.far = 900; } // a crisp overview, no haze
-  updateCamera();
+  updateCamera(false, dt);
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
-    hudTimer = 0; updateActivityPins(); renderHud(); renderPanel(); drawMinimap();
+    hudTimer = 0; updateActivityPins(); renderHud(); renderPanel(); if (mm.offsetWidth) drawMinimap();
     juiceTick(); coachTick(); paintNudges();
     autoTick(performance.now());
     mama.mesh.visible = !state || mamaStatus(state).here;
