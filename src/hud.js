@@ -22,16 +22,35 @@ export function buildHud({ onSound, isMuted, onMoney, onOpen } = {}) {
   hud.setAttribute('role', 'button'); hud.tabIndex = 0; hud.setAttribute('aria-label', 'Open your character: needs, feelings, goals and more');
   const toggle = () => (onOpen ? onOpen() : hud.classList.toggle('expanded'));
   hud.addEventListener('click', toggle);
-  hud.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  hud.addEventListener('keydown', (e) => { if (e.target === hud && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } });
+}
+
+const compactAmount = new Intl.NumberFormat('en-NG', { notation: 'compact', maximumFractionDigits: 1 });
+export function hudLabels(state, m, width) {
+  const hour = state.minutes / 60;
+  const date = DAY_NAMES[(state.day - 1) % 7], time = fmtTime(state.minutes);
+  const fullClock = `${hour >= 6 && hour < 19 ? '☀️' : '🌙'} Day ${state.day} · ${date} ${time}`;
+  const fullMoney = fmtMoney(state.money);
+  const narrow = width <= 420;
+  return {
+    clock: narrow ? `${date} ${time}` : fullClock, fullClock,
+    mood: narrow && (width < 350 || m.label.length > 9) ? m.emoji : `${m.emoji} ${m.label}`,
+    money: width <= 640 && fullMoney.length > 8 ? '₦' + compactAmount.format(state.money) : fullMoney,
+    fullMoney,
+  };
 }
 
 export function renderHud(state) {
   if (!state) return;
-  const h = state.minutes / 60, m = mood(state);
-  $('clock').textContent = `${h >= 6 && h < 19 ? '☀️' : '🌙'} Day ${state.day} · ${DAY_NAMES[(state.day - 1) % 7]} ${fmtTime(state.minutes)}`;
-  $('mood').textContent = `${m.emoji} ${m.label}`;
+  const m = mood(state);
+  const labels = hudLabels(state, m, window.innerWidth);
+  $('clock').textContent = labels.clock;
+  $('clock').title = labels.fullClock;
+  $('mood').textContent = labels.mood;
   $('mood').title = `Mood ${m.score}/100. A good mood helps you learn and do better in tests.`;
-  $('money').textContent = fmtMoney(state.money);
+  $('money').textContent = labels.money;
+  $('money').title = labels.fullMoney;
+  $('hud-plus').setAttribute('aria-label', `Open your OPay wallet · ${labels.fullMoney}`);
   // The needs live behind a tap; the bar only warns about the lowest one when it gets low.
   const low = NEEDS.filter(([k]) => k !== 'knowledge' && state[k] < 25).sort((a, b) => state[a[0]] - state[b[0]])[0];
   const al = $('need-alert');
