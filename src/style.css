@@ -1134,3 +1134,87 @@ body.inside .place-card { display: none !important; }
   .fitting-mirror { position: relative; }
   #phone-screen:has(.fitting-mirror) { scroll-padding-top: 0; }
 }
+
+/* Keep the clock and wallet legible while the world runs behind the HUD. */
+@media (max-width: 640px) {
+  #hud {
+    top: max(6px, env(safe-area-inset-top)) !important;
+    max-width: calc(100vw - 16px);
+    padding: 3px 4px 3px 10px !important;
+  }
+  #hud #topbar { gap: 6px; justify-content: flex-start; }
+  #hud #clock, #hud #money { flex: none; max-width: none; }
+  #hud #money { margin-left: auto; padding: 6px 7px !important; border-radius: 12px !important; }
+  #hud #mood { padding-left: 6px; min-width: 0; }
+  #hud-plus { flex: 0 0 38px; height: 38px; margin-left: 0; }
+  #hud #topbar:has(#need-alert:not(.hidden)) #mood { display: none; }
+  #hud #need-alert { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #map-chips button { min-height: 40px; }
+  #map-chips button[data-mm="close"] { min-width: 40px; }
+  #left-stack { gap: 5px; }
+  #quest-card.in-stack { gap: 6px; padding: 5px 7px; }
+  #quest-card .qc-txt small { white-space: normal; line-height: 1.2; }
+  #quest-card .qc-x, .pill-x { width: 36px; height: 36px; }
+}
+@media (max-width: 350px) {
+  #hud #topbar { gap: 4px; }
+  #hud #need-alert { padding: 2px 3px; }
+  #quest-card .qc-ico { display: none; }
+  #map-chips button { padding-inline: 5px !important; }
+}
+
+/* Reserve the centre for the player. Keep additional alerts accessible by scrolling. */
+@media (max-width: 700px), (max-height: 500px) and (max-width: 950px) {
+  #left-stack {
+    max-height: calc(50dvh - 96px - env(safe-area-inset-top));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    touch-action: pan-y;
+  }
+  #left-stack > * { flex-shrink: 0; }
+  #left-stack > :empty { display: none !important; }
+  #left-stack #toasts { order: -1; }
+  #left-stack #toasts > :not(:last-child) { display: none; }
+  #left-stack .toast.pill { padding: 5px 8px; gap: 6px; }
+  #left-stack .toast.pill span { overflow-wrap: anywhere; }
+  body:not(.touch) #wants, body.touch #wants,
+  body:not(.touch) #more-btn, body.touch #more-btn { bottom: calc(var(--dock-edge) + 68px); }
+  body:not(.touch) #more-menu, body.touch #more-menu {
+    bottom: calc(var(--dock-edge) + 120px);
+    max-height: calc(100dvh - var(--dock-edge) - 132px - env(safe-area-inset-top));
+  }
+  #wants .want-card { max-height: calc(100dvh - var(--dock-edge) - 148px); overflow-y: auto; }
+  body.place-near #wants, body:has(#travel:not(.hidden)) #wants { visibility: hidden; }
+  body:not(.inside) #place-card, body:not(.inside) #travel {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(70px, calc(env(safe-area-inset-right) + 70px));
+    width: auto;
+    min-width: 0;
+    max-width: 460px;
+    bottom: calc(var(--dock-edge) + 68px);
+    transform: none;
+  }
+  body:not(.inside) #travel { justify-content: space-between; }
+  #travel-status { min-width: 0; }
+  #stop-travel { flex: none; }
+  body:has(#travel:not(.hidden)) #place-card { display: none; }
+  body:has(#travel:not(.hidden)) #guide { display: none; }
+  body:not(.inside) #place-card .pc-text { min-width: 0; }
+  body:not(.inside) #place-card .pc-icon { display: none; }
+  body:not(.inside) #place-card .pc-buttons { width: auto; flex-wrap: wrap; max-width: 100%; }
+  body:not(.inside) #place-card .pc-buttons button { white-space: nowrap; }
+  body:not(.inside) #place-card .pc-text { flex-basis: 120px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 950px) {
+  #left-stack {
+    left: max(8px, env(safe-area-inset-left));
+    top: calc(64px + env(safe-area-inset-top));
+    width: min(360px, calc(50vw - 36px - env(safe-area-inset-left)));
+    max-height: calc(100dvh - 202px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  #quest-card.in-stack { gap: 5px; padding: 5px; }
+  #quest-card .qc-ico { display: none; }
+  #online.off { display: none; }
+  body:not(.touch) #more-btn, body.touch #more-btn { right: max(10px, env(safe-area-inset-right)); }
+}
