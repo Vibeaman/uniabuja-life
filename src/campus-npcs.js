@@ -1,7 +1,7 @@
 import { openVenue, studentStops } from './campus-day.js';
 // Students walking between campus buildings outside.
 import { makeCharacter, animateWalk, poseSit, applyCharacterAppearance } from './character.js';
-import { makeLabel, makeKeke } from './world.js';
+import { makeLabel, makeKeke, roadRoute, keepRight } from './world.js';
 import { MALE_NAMES, FEMALE_NAMES } from './talk.js';
 import { lookFor } from './wardrobe.js';
 
@@ -118,8 +118,7 @@ function depart(n) {
   const target = { ...to.doorPoint };
   const queue = !n.shelter && (id === 'cafeteria' || id === 'keke');
   if (queue && id === 'keke') {
-    // Wait beside the cab, clear of the lamp on the park footpath.
-    target.x = 3.7;
+    // Queue on the park side of the road, just outside the entrance.
     target.z += n.i % 2 ? .65 : -.65;
   } else if (queue) {
     target.x += to.door[0] * n.slot * 1.05;
@@ -166,7 +165,7 @@ function updateNpc(n, dt, player, camera, day) {
   if (d) {
     p.x += dx / d * step;
     p.z += dz / d * step;
-    n.mesh.rotation.y = lerpAngle(n.mesh.rotation.y, Math.atan2(dx, dz), .2);
+    n.mesh.rotation.y = lerpAngle(n.mesh.rotation.y, Math.atan2(dx, dz), 1 - .8 ** (60 * dt));
     n.phase += step * 3.2;
     animateWalk(n.mesh, n.phase, 1);
   }
@@ -183,7 +182,7 @@ function updateNpc(n, dt, player, camera, day) {
   n.leg = (n.leg + 1) % n.stops.length;
   if (n.stops.length > 1 && ['cafeteria','keke'].includes(n.loc.id)) {
     n.queue = n.loc.id;
-    n.mesh.rotation.y = n.queue === 'keke' ? -Math.PI / 2 : Math.atan2(-n.loc.door[0], -n.loc.door[1]);
+    n.mesh.rotation.y = n.queue === 'keke' ? Math.PI / 2 : Math.atan2(-n.loc.door[0], -n.loc.door[1]);
     n.wait = n.queue === 'keke' ? Infinity : 6 + n.slot * 2;
   } else {
     n.mesh.visible = false;
@@ -239,9 +238,14 @@ export function campusTraffic(scene, students) {
   const chat = conversation(scene, students);
   seat(cab, makeCharacter({ shirt: '#065f46', bag: '#063f38' }), 0, .44);
   scene.add(cab);
-  const route = [[2,85], [2,-10], [-2,-10], [-2,85]];
-  cab.position.set(2,0,85);
-  cab.rotation.y = Math.PI;
+  // Return on the other side of the road. Turn across the lanes only at the stops.
+  const locations = students[0].locations;
+  const road = roadRoute(locations.get('keke').doorPoint, locations.get('science').doorPoint);
+  const outbound = keepRight(road), inbound = keepRight([...road].reverse());
+  const route = [inbound.at(-1), ...outbound, ...inbound.slice(0, -1)];
+  const drop = outbound.length + 1;
+  cab.position.set(route[0].x, 0, route[0].z);
+  cab.rotation.y = Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z);
   let stop = 0, wait = 10;
   return (dt, player, camera, day) => {
     for (const n of students) updateNpc(n, dt, player, camera, day);
@@ -259,17 +263,21 @@ export function campusTraffic(scene, students) {
       }
       return;
     }
-    const [x,z] = route[(stop + 1) % route.length], p = cab.position;
+    const {x,z} = route[(stop + 1) % route.length], p = cab.position;
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx,dz), step = Math.min(d, dt * 8);
-    cab.rotation.y = lerpAngle(cab.rotation.y, Math.atan2(dx,dz), .22);
-    p.x += dx / d * step; p.z += dz / d * step;
+    if (d > 0) {
+      cab.rotation.y = lerpAngle(cab.rotation.y, Math.atan2(dx,dz), 1 - .78 ** (60 * dt));
+      p.x += dx / d * step; p.z += dz / d * step;
+    }
     if (step < d) return;
     stop = (stop + 1) % route.length;
-    wait = stop === 0 ? 10 : stop === 1 ? 4 : 0;
-    if (stop === 1) for (const n of students) if (n.aboard) {
+    wait = stop === 0 ? 10 : stop === drop ? 4 : 0;
+    if (stop === drop) for (const n of students) if (n.aboard) {
       scene.add(n.mesh);
       n.mesh.scale.setScalar(1);
-      n.mesh.position.set(3.7,0,z + n.i % 2 * 1.3);
+      const curb = { x, z: z - (n.i % 2 ? 2.5 : 1.3) };
+      const landing = n.nav.free(curb) ? curb : route[drop];
+      n.mesh.position.set(landing.x, 0, landing.z);
       n.aboard = false;
       n.mesh.visible = true;
       n.wait = .5;
