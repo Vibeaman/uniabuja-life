@@ -115,7 +115,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -446,7 +446,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   }
   function walkTo(target, floor, after, label, continuing = false) {
     if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
-    if (!continuing) cancelApproach();
+    if (!continuing) { onLeaveTalk?.(); cancelApproach(); }
     me.path = [];
     me.after = null;
     if (floor !== me.floor) {
@@ -555,7 +555,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (!k) return;
     if (e.type === 'keydown') {
       if (routine.active()) return;
-      cancelApproach(); held.add(k); me.path = []; me.after = null; e.preventDefault();
+      onLeaveTalk?.(); cancelApproach(); held.add(k); me.path = []; me.after = null; e.preventDefault();
     } else held.delete(k);
   };
   const releaseKeys = () => held.clear();
@@ -643,14 +643,13 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const route = nav.conversationPath(me, pos);
     if (!route) { status.textContent = `Can't get close enough to ${npc.name}. Try someone else.`; return; }
     if (pending) return redirectApproach(() => talkTo(npc));
-    selected = null;
+    onLeaveTalk?.(); selected = null;
     const greet = () => {
       if (!P.ch.visible || P.arrival || !nav.canTalk(me, pos)) {
         status.textContent = `${npc.name} moved away. Tap them again to catch up.`;
         return;
       }
       player.rotation.y = Math.atan2(pos.x - me.x, pos.z - me.z);
-      if (P.pose === 'stand') P.rot = Math.atan2(me.x - pos.x, me.z - pos.z) * 180 / Math.PI;
       sound?.sfx?.talk(); status.textContent = `Talking to ${npc.name}, ${npc.title.toLowerCase()}.`; onTalk?.(npc);
     };
     held.clear();
@@ -660,22 +659,35 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (route.length) status.textContent = `Walking over to ${npc.name}…`;
     else greet();
   }
-  const bubbles = [];
-  function say(id, text) {
-    for (const F of floors) for (const P of F.people) if (P.npc.id === id) {
-      P.bubble?.parent?.remove(P.bubble);
-      const b = textSprite(`${P.npc.name}: “${text}”`, { bg: 'rgba(255,255,255,.95)', fg: '#111827', h: 0.36, size: 30 });
-      b.scale.multiplyScalar(1 / SCALE); b.position.y = (P.pose === 'lie' ? 1.2 : 2.85) / SCALE; P.ch.add(b); P.bubble = b; bubbles.push({ b, until: t + 6 });
-    }
+  function canConverse(id) {
+    const floor = floors[me.floor];
+    const p = floor.people.find(person => person.npc.id === id);
+    return !!(p?.ch.visible && !p.arrival && floor.nav.canTalk(me, p.ch.position));
+  }
+
+  // Hold the walking phase so people resume from the same spot after a chat.
+  function attending(p, dt) {
+    const approaching = me.after?.person === p;
+    const chatting = talkingTo?.(p.npc.id);
+    const responding = gesture?.P === p;
+    if (!approaching && !chatting && !responding) return false;
+    if (p.pose !== 'walk' && p.act !== 'jog' && p.pose !== 'stand') return false;
+    if (approaching && p.pose === 'stand' && p.act !== 'jog') return false;
+    const { position, rotation } = p.ch;
+    const yaw = Math.atan2(me.x - position.x, me.z - position.z);
+    rotation.y = lerpAngle(rotation.y, yaw, Math.min(1, dt * 9));
+    if (!responding) animateWalk(p.ch, 0, 0);
+    return true;
   }
   // Gestures with the person you are talking to: you both wave, hug, dance…
   let gesture = null;
-  function emote(kind, id) {
+  function emote(kind, id, reply) {
     let P = null;
     for (const F of floors) for (const Q of F.people) if (Q.npc.id === id) P = Q;
     if (P) player.rotation.y = Math.atan2(P.ch.position.x - me.x, P.ch.position.z - me.z);
     endGesture();
-    gesture = { kind, P: P?.pose === 'stand' ? P : null, start: t, until: t + 2.2 };
+    if (P && reply) status.textContent = `${P.npc.name}: “${reply}”`;
+    gesture = { kind, P: P?.pose === 'stand' || P?.pose === 'walk' ? P : null, start: t, until: t + 2.2 };
   }
   function endGesture() {
     if (!gesture) return;
@@ -824,7 +836,6 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const paused = interrupted || document.hidden;
     interrupted = false;
     envT -= dt; if (envT <= 0) { envT = 0.5; applyEnv(); }
-    for (let i = bubbles.length - 1; i >= 0; i--) if (t > bubbles[i].until) { const { b } = bubbles[i]; b.parent?.remove(b); b.material.map.dispose(); b.material.dispose(); bubbles.splice(i, 1); }
     const wasActing = routine.active();
     if (wasActing) held.clear();
     else if (me.path.length) {
@@ -872,12 +883,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     for (const p of f.people) {
       if (p.arrival) { fileIn(p, dt); continue; }
       if (!p.ch.visible || p.act === 'play') continue;
-      // Keep the runner at the point the player tapped until the greeting ends.
-      if (p.act === 'jog' && (me.after?.person === p || talkingTo?.(p.npc.id) || gesture?.P === p)) {
-        p.ch.rotation.y = Math.atan2(me.x - p.ch.position.x, me.z - p.ch.position.z);
-        if (gesture?.P !== p) animateWalk(p.ch, 0, 0);
-        continue;
-      }
+      if (attending(p, dt)) continue;
       if (p.pose !== 'walk' && p.pose !== 'lie') { animatePerson(p, t, dt, Math.min(1, hype)); continue; }
       if (p.pose === 'walk') {
         p.phase += dt; const s = Math.sin(p.phase * 0.6) * 1.8, dir = Math.cos(p.phase * 0.6) >= 0 ? 1 : -1;
@@ -895,7 +901,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
-    say, emote, hideRooms,
+    canConverse, emote, hideRooms,
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred) {
       const label = action.label;
