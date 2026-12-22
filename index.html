@@ -76,11 +76,16 @@
     <div id="joystick" class="hidden"><div id="stick"></div></div>
     <button id="interact-btn" class="hidden">Enter</button>
     <div id="fade"><span id="fade-text"></span></div>
+    <dialog id="account-dialog" aria-label="Player account">
+      <form method="dialog"><button aria-label="Close account">Close ✕</button></form>
+      <section class="home-life pay-players"></section>
+    </dialog>
     <div id="intro">
       <div class="intro-hero">
         <h1 class="wordmark"><span>UniAbuja</span><span>Life</span></h1>
         <p class="intro-tag">Lectures at eight. Light gone by nine. Jollof, gist, school fees and a CGPA to protect. Your University of Abuja story starts here.</p>
         <button id="continue" class="intro-continue hidden"></button>
+        <button type="button" id="intro-account" class="intro-continue" hidden>Sign in or create account</button>
         <p class="intro-keys">Tap to walk · M map · E enter · P phone · drag to look around</p>
       </div>
       <form class="intro-side" id="intro-form" onsubmit="return false">

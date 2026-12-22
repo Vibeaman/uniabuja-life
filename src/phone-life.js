@@ -1,3 +1,4 @@
+import { walletEntry } from './player-wallet.js';
 import { friendsApp, bondAction, relationshipStatus } from './bonds.js';
 // Phone apps for life sim features: Me (start, traits, dream, skills), Jobs, Business,
 // Friends, NELFUND, SUG Elections, plus school fees for the Portal. Returns HTML strings and
@@ -43,7 +44,7 @@ export function feesHtml(s) {
 export function lifeApp(app, s, head) {
   if (app === 'me') {
     const bg = backgroundOf(s), dp = dreamProgress(s), D = dreamById(s.dream);
-    let h = head('Me') + `<div class="ph-card"><b>${bg.icon} ${esc(bg.name)}</b><small>${esc(bg.blurb)}</small><small>${esc(bg.perk)}</small></div>`;
+    let h = head('Me') + walletEntry(true) + `<div class="ph-card"><b>${bg.icon} ${esc(bg.name)}</b><small>${esc(bg.blurb)}</small><small>${esc(bg.perk)}</small></div>`;
     h += row('Gender · fixed at enrolment', s.gender === 'female' ? 'Female' : s.gender === 'male' ? 'Male' : '—');
     h += sec('Dream') + (D ? `<div class="ph-row"><span>${D.icon} ${D.name}<small>${D.blurb}</small>${bar(dp.pct, '#f59e0b')}<small>${esc(dp.text)}${s.dreamDone ? ` · Achieved on Day ${s.dreamDone}!` : ` · Reward ${fmtMoney(DREAM_REWARD)}`}</small></span></div>` : '<p class="ph-sub">Pick a dream to chase.</p>');
     if (!s.dreamDone) {

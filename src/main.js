@@ -1,3 +1,4 @@
+import { connectIntro, mountWallet, walletEntry, walletReady } from './player-wallet.js';
 import { housingApp, housingAction } from './housing.js';
 import { syncPerks } from './perks.js';
 import './class-office.css';
@@ -2054,7 +2055,7 @@ function renderPhone() {
       '<p class="ph-sub">Prices and times are game estimates.</p>';
   } else if (phoneApp === 'wallet') {
     const R = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
-    h = head('OPay') + walletTop(state, { residenceName: R?.name || `${A?.name || ''} lodge`, isHostel: R?.actions === 'hostel', matric: matricNo(state) }) + campusApp('wallet', state, head);
+    h = head('OPay') + walletEntry() + walletTop(state, { residenceName: R?.name || `${A?.name || ''} lodge`, isHostel: R?.actions === 'hostel', matric: matricNo(state) }) + campusApp('wallet', state, head);
   } else if (phoneApp === 'whatsapp') {
     groupDay = state.day;
     state.chatUnread = 0;
@@ -2154,8 +2155,10 @@ function renderPhone() {
       (state.registered ? '' : '<p class="ph-sub">Go to the Senate Building to sort out your course registration.</p>') +
       `<div class="ph-bal">${g === null ? '—' : g.toFixed(2)}<small>CGPA / 5.00 · ${g === null ? 'No results yet' : degreeClass(g)}</small></div>` +
       (state.grades.length ? state.grades.map((r) => `<div class="ph-row"><span>Test · Day ${r.day}</span><b>${r.score}% · ${r.grade}</b></div>`).join('') : '<p class="ph-sub">No results yet. Tests hold every 5th day at your faculty.</p>') + feesHtml(state);
+  } else if (phoneApp === 'money' && walletReady) {
+    h = head('Player account') + '<section class="home-life pay-players"></section>';
   } else if (phoneApp === 'online') {
-    h = head('Online') + `<button class="ph-row ph-btn" data-app="players">Player chat · Start or join a room ›</button><p class="ph-sub">Invite friends to chat. The campus world is still single-player.</p><div class="ph-bal">${online ?? '—'}<small>${online ? 'players online now' : 'Campus presence offline'}</small></div>`;
+    h = head('Online') + walletEntry(true) + `<button class="ph-row ph-btn" data-app="players">Player chat · Start or join a room ›</button><p class="ph-sub">Invite friends to chat. The campus world is still single-player.</p><div class="ph-bal">${online ?? '—'}<small>${online ? 'players online now' : 'Campus presence offline'}</small></div>`;
   } else if (LIFE_APPS.some(([id]) => id === phoneApp)) {
     state._muted = audio.isMuted();
     h = lifeApp(phoneApp, state, head);
@@ -2171,6 +2174,7 @@ function renderPhone() {
     h = h.replace('<p class="ph-sub">', '<p class="ph-sub">' + note + ' ');
   }
   scr.innerHTML = h;
+  if (phoneApp === 'money' && walletReady) disconnectChat = mountWallet(scr,esc);
   if (phoneApp === 'players') disconnectChat = mountPlayerChat(scr);
   const compose = scr.querySelector('#npc-compose');
   if (compose) {
@@ -2710,7 +2714,7 @@ $('phone-screen').addEventListener('change', (e) => {
   save();
 });
 $('phone-screen').addEventListener('click', (e) => {
-  if (e.target.closest('.player-chat, #npc-compose')) return;
+  if (e.target.closest('.player-chat, .pay-players, #npc-compose')) return;
   const marker = e.target.closest('g[data-geo-place]');
   if (marker && !busy) { geoPlace = marker.dataset.geoPlace; renderPhone(); return; }
   const b = e.target.closest('button');
@@ -3383,3 +3387,5 @@ bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
 if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+
+connectIntro($('intro-account'),$('account-dialog'),esc);
