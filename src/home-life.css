@@ -36,3 +36,9 @@
 .housing button small { display: block; margin-top: 4px; color: inherit; font-weight: 500; }
 .housing button:disabled { opacity: .72; border: 1px dashed currentColor; }
 .housing progress { width: 100%; accent-color: #ffcd65; }
+.bonds header { background: linear-gradient(115deg,#4b234c,#933456); }
+.bonds article { min-width: 0; border-left: 4px solid #f790aa; }
+.bonds article button { display: block; width: 100%; margin-top: 8px; }
+.bonds summary { padding: 13px 0; cursor: pointer; font-weight: 700; color: var(--accent); }
+.bonds button:disabled { opacity: .75; border: 1px dashed currentColor; }
+.bonds article small { display: block; color: inherit; margin-top: 5px; }

@@ -193,10 +193,12 @@ export function planParty(s, type, guests) {
 export const partyLive = (s) => !!(s.party && !s.party.done && s.party.day === s.day && s.minutes >= PARTY_HOURS[0] * 60);
 export function partyAction(s) {
   if (!partyLive(s)) return null;
-  const P = PARTIES.find((p) => p.id === s.party.type);
-  return { party: true, label: `${P.icon} Start your ${P.name.toLowerCase()} (${s.party.guests.length} guest${s.party.guests.length > 1 ? 's' : ''})`, home: true, mins: 120, fx: { fun: P.fun, social: P.social, energy: -10 },
+  const planned = s.party, P = PARTIES.find((p) => p.id === planned.type);
+  return { party: true, label: s.party.surprise ? `🎂 Surprise ${s.party.surprise} in your room` : `${P.icon} Start your ${P.name.toLowerCase()} (${s.party.guests.length} guest${s.party.guests.length > 1 ? 's' : ''})`, home: true, mins: 120,
+    cond: st => partyLive(st) && st.party === planned && st.party.type === P.id,
+    condMsg: () => 'This party has ended.', fx: { fun: P.fun, social: P.social, energy: -10 },
     run: (st) => { st.party.done = true; st.clout = Math.min(100, (st.clout || 0) + P.clout + st.party.guests.length); xp(st, 40);
-      return { msg: `What a night! ${st.party.guests.join(', ')} came through. +${P.clout + st.party.guests.length} Clout.`, kind: 'good', party: true }; } };
+      return { msg: st.party.surprise ? `🎂 You turned off the lights and everyone sang for ${st.party.surprise}. “You remembered!”` : `What a night! ${st.party.guests.join(', ')} came through. +${P.clout + st.party.guests.length} Clout.`, kind: 'good', party: true }; } };
 }
 
 // ---------- Actions that show up in buildings ----------

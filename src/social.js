@@ -53,27 +53,45 @@ export function socialActions(s, npc) {
       onceRel: G.id, msg: `${G.icon} ${G.label}: ${name} liked that.`,
     });
   }
-  if (s.partner !== name && npc.role !== 'mamagate') {
+  if (s.partner !== name && npc.role !== 'mamagate' && canDate(npc)) {
     list.push({
       label: `❤️ Ask ${name} out`, mins: 10, emote: 'wave', rel: { name, pts: 0, title: npc.title },
-      cond: (st) => relOf(st, name).pts >= CLOSE_PTS && !st.partner && !doneToday(st, name, 'askout'),
+      cond: (st) => canAsk(st, name),
       condMsg: (st) => (st.partner ? `You are dating ${st.partner}.` : relOf(st, name).pts < CLOSE_PTS ? `Become close friends with ${name} first` : 'Give them some time.'),
-      onceRel: 'askout', run: (st, ctx) => askOut(st, name, ctx.rng),
+      run: (st, ctx) => askOut(st, name, ctx.rng),
     });
   }
   return list;
 }
 
+// Only local campus peers participate. An online profile is never an NPC invitation.
+export const canDate = r => !!r && !r.playerId && (!r.title || /^(student|roommate|housemate|coursemate|neighbour)$/i.test(r.title));
+const seed = name => [...name].reduce((v,c) => (v * 31 + c.charCodeAt(0)) >>> 0, 7);
+export const daysToBirthday = (name,day) => (seed(name) % 56 + 1 - day % 56 + 56) % 56;
+export const admirer = (s,name,r) => !s.partner && canDate(r) && r.pts >= FRIEND_PTS &&
+  !r.splitDay && (seed(name) + s.day) % 7 === 0 && r.noteDay !== s.day;
+
+export function canAsk(s, name) {
+  const r = s.rel?.[name];
+  return !s.partner && canDate(r) && r.pts >= CLOSE_PTS && r.done?.askout !== s.day && r.splitDay !== s.day;
+}
 export function askOut(s, name, rng = Math.random) {
+  if (!canAsk(s, name)) return {kind:'warn', msg:'You need to be single and close friends. Give them time after a breakup or invitation.'};
+  markDone(s, name, 'askout');
   const r = relOf(s, name);
   const p = Math.max(0.1, Math.min(0.9, 0.35 + (r.pts - CLOSE_PTS) / 100 + ((s.hygiene ?? 70) - 50) / 200 + ((s.fun ?? 60) - 50) / 300));
-  if (rng() < p) { s.partner = name; r.pts = Math.min(MAX_PTS, r.pts + 10); return { msg: `${name} said YES! ❤️ You are now dating. Go on dates at the cafeteria or in town.`, kind: 'good' }; }
+  if (rng() < p) { s.partner = name; delete s.crush; delete r.splitDay; delete r.conflict; r.together = s.day; r.pts = Math.min(MAX_PTS, r.pts + 10); return { msg: `${name} said YES! ❤️ You are now dating. Go on dates at the cafeteria or in town.`, kind: 'good' }; }
   r.pts = Math.max(0, r.pts - 5);
   return { msg: `${name} smiled and said they would rather stay friends for now. It is okay.`, kind: 'warn' };
 }
 export function breakUp(s) {
   if (!s.partner) return { ok: false, msg: 'You are not dating anyone.' };
-  const n = s.partner; s.partner = null; relOf(s, n).pts = Math.max(0, relOf(s, n).pts - 30);
+  const n = s.partner, r = relOf(s,n);
+  s.partner = null;
+  r.splitDay = s.day;
+  delete r.together;
+  delete r.conflict;
+  r.pts = Math.max(0, r.pts - 30);
   return { ok: true, msg: `You and ${n} broke up. Take care of yourself.` };
 }
 export function textFriend(s, name) {
@@ -91,7 +109,7 @@ export function dateAction(s, where, cost = 2500) {
   const name = s.partner;
   return {
     label: `❤️ Date with ${name} at ${where}`, mins: 120, cost, fx: { fun: 25, social: 15, hunger: 15 }, clout: 1, rel: { name, pts: 6 }, emote: 'dance',
-    cond: (st) => st.partner === name && relOf(st, name).done?.date !== st.day, condMsg: () => 'One date a day is enough.', onceRel: 'date',
+    cond: (st) => st.partner === name && !relOf(st,name).conflict && relOf(st, name).done?.date !== st.day, condMsg: st => st.rel?.[name]?.conflict ? 'Talk things through in Friends first.' : 'One date a day is enough.', onceRel: 'date',
     msg: `You and ${name} had a lovely date at ${where}. ❤️`,
   };
 }
@@ -190,6 +208,15 @@ export function resolveElection(s, rng = Math.random) {
 
 // Called by the game on every new day.
 export function socialDay(s, notify, rng = Math.random) {
+  const contacts = Object.entries(s.rel || {}).filter(([,person])=> !person.playerId && person.pts >= FRIEND_PTS);
+  const birthdays = contacts.filter(([name])=>daysToBirthday(name,s.day) === 0);
+  if (birthdays.length) notify('🎂 Birthday today · ' + birthdays.map(([name])=>name).join(', ') + '. Open Friends to celebrate.', 'good');
+  if (contacts.some(([name,person])=>admirer(s,name,person))) notify('💌 A secret admirer left you a note in Friends.', 'good');
+  const r = s.partner && s.rel?.[s.partner];
+  if (r && !r.playerId && !r.conflict && s.day - Math.max(r.seen || s.day, r.together || 0) >= 3) {
+    r.conflict = 'distance';
+    notify(s.partner + ' misses you. Check Friends to talk things through.', 'warn');
+  }
   if (s.sug?.run && s.day > s.sug.run.election) { const r = resolveElection(s, rng); notify(r.msg, r.kind); }
   if (s.sug?.office) {
     const O = officeById(s.sug.office.id);

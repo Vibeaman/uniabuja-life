@@ -1,3 +1,4 @@
+import { friendsApp, bondAction, relationshipStatus } from './bonds.js';
 // Phone apps for life sim features: Me (start, traits, dream, skills), Jobs, Business,
 // Friends, NELFUND, SUG Elections, plus school fees for the Portal. Returns HTML strings and
 // handles their buttons; the main phone code calls these.
@@ -12,7 +13,7 @@ import {
 } from './career.js';
 import { cloutTier } from './festivals.js';
 import { levelOf, openCarryovers } from './academics.js';
-import { relList, textFriend, breakUp, FRIEND_PTS, CLOSE_PTS, OFFICES, officeById, declare, withdraw, currentOffice, nextElection, isElectionDay, MAX_PTS } from './social.js';
+import { textFriend, OFFICES, officeById, declare, withdraw, currentOffice, nextElection, isElectionDay } from './social.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const bar = (f, col = '#22c55e') => `<div class="ph-bar-p"><i style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%;background:${col}"></i></div>`;
@@ -65,7 +66,7 @@ export function lifeApp(app, s, head) {
     h += `<button class="ph-row ph-btn" data-life="slip"><span>📄 Statement of Result<small>This semester's result slip to save or share</small></span><b>›</b></button>`;
     h += `<button class="ph-row ph-btn" data-life="scorecard"><span>🎓 Final scorecard<small>${s.graduated ? 'You graduated! See your results' : 'See your projected graduation scorecard'}</small></span><b>›</b></button>`;
     h += sec('Life') + row('Level', `${levelOf(s.day)} Level`) + row('Clout', `${Math.round(s.clout || 0)} · ${cloutTier(s.clout || 0)}`) + row('Carryovers', openCarryovers(s).length || 'None', openCarryovers(s).length ? 'neg' : 'pos') + row('Job', s.job ? esc(jobTitle(s)) : 'None') + row('Net worth', fmtMoney(netWorth(s))) + row('Ride', esc(carName(s) || 'Keke on campus')) +
-      row('Dating', esc(s.partner || 'Single')) + row('SUG office', esc(currentOffice(s)?.name || '—'));
+      row('Relationship', esc(relationshipStatus(s))) + row('SUG office', esc(currentOffice(s)?.name || '—'));
     return h;
   }
   if (app === 'jobs') {
@@ -93,13 +94,7 @@ export function lifeApp(app, s, head) {
           : `<button class="ph-row ph-btn" data-life="buy:${B.id}" ${s.money < B.price ? 'disabled' : ''}><span>${B.icon} ${B.name}<small>${esc(B.blurb)} About ${fmtMoney(B.base)}/day.</small></span><b>${fmtMoney(B.price)}</b></button>`;
       }).join('') + `<p class="ph-sub">Selling gives back ${SELL_BACK * 100}% of the price. Your Business skill adds a little to every payout.</p>`;
   }
-  if (app === 'friends') {
-    const list = relList(s);
-    return head('Friends') + `<p class="ph-sub">Talk to people inside buildings and around campus to become friends. Gestures unlock as you get closer. Close friends can be asked out.</p>` +
-      (s.partner ? `<div class="ph-card"><b>❤️ Dating ${esc(s.partner)}</b><small>Go on dates at the cafeteria, Jabi Lake (Main Gate), SUG movie night or a Gwags shawarma spot.</small></div><button class="ph-row ph-btn" data-life="breakup"><span>Break up</span><b>💔</b></button>` : '') +
-      (list.length ? list.map((r) => `<div class="ph-row"><span>${esc(r.name)} <small>${esc(r.stage)}${r.title ? ' · ' + esc(r.title) : ''}</small>${bar(r.pts / MAX_PTS, r.pts >= CLOSE_PTS ? '#f43f5e' : r.pts >= FRIEND_PTS ? '#f59e0b' : '#64748b')}</span><button class="ph-mini" data-life="text:${esc(r.name)}" ${r.done?.text === s.day ? 'disabled' : ''}>💬 Text</button></div>`).join('')
-        : '<p class="ph-sub">No friends yet. Tap someone inside a building and say hi.</p>');
-  }
+  if (app === 'friends') return head('Friends') + friendsApp(s,esc);
   if (app === 'nelfund') {
     const N = s.nelfund || { status: 'none', loan: 0 };
     let h = head('NELFUND') + '<div class="ph-card"><b>Nigerian Education Loan Fund</b><small>Interest-free student loan. Pays approved school charges straight to the university, plus an optional ₦20,000 monthly upkeep. No guarantor.</small><small>Repayment starts two years after NYSC: 10% of your salary each month.</small></div>';
@@ -163,7 +158,7 @@ export function lifeClick(b, s) {
     case 'buy': return out(buyBusiness(s, arg), `Business: ${BUSINESSES.find((x) => x.id === arg)?.name}`);
     case 'sell': return out(sellBusiness(s, arg), `Sold: ${BUSINESSES.find((x) => x.id === arg)?.name}`);
     case 'text': return out(textFriend(s, arg));
-    case 'breakup': return out(breakUp(s));
+    case 'bond': return bondAction(s,arg);
     case 'declare': return out(declare(s, arg), 'SUG nomination form');
     case 'withdraw': return out(withdraw(s));
     case 'car': return out(buyCar(s), CAR.name);
