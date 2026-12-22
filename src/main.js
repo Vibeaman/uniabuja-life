@@ -1,6 +1,6 @@
 import { appArt, phoneHeader, storyShelf } from './phone-design.js';
 import './phone-design.css';
-import { seatsFor, roomLesson } from './lecture-seats.js';
+import { roomLesson, lecturerFor } from './lecture-seats.js';
 import { familyAction, familyApp, memoryApp, syncBook } from './home-life.js';
 import './home-life.css';
 import { activity, following, toggleFollow, toggleFavourite, wallpaper, wallpapers, recordAlert, readAlerts, unreadAlerts } from './pocket.js';
@@ -1209,8 +1209,8 @@ function renderPanel(force = false) {
     const small = document.createElement('small');
     small.textContent = st.ok ? describe(a) : st.reason;
     if (st.ok && (a.lecture || a.gst)) {
-      const seats = roomLesson(state, campusNow().session, L.id, a.gst).seats;
-      small.textContent = seats.free + ' of 100 seats left · ' + small.textContent;
+      const { seats, code } = roomLesson(state, campusNow().session, L.id, a.gst);
+      small.textContent = lecturerFor(code).name + ' · ' + seats.free + ' of 100 seats left · ' + small.textContent;
     }
     if (interior) {
       const icon = document.createElement('span');
@@ -1373,7 +1373,7 @@ async function doAction(a, automatic = false) {
       station = null;
       setAllActions(false); $('panel').classList.remove('at-station');
       const lesson = (a.lecture || a.gst) && roomLesson(state, campusNow().session, state.here, a.gst);
-      room.performAction(a, state.task.until, () => seatsFor(state,lesson).occupied);
+      room.performAction(a, state.task.until, lesson);
     }
     trackAll({ type: 'action', ...a, here });
     if (a.onceId) markDone(state, a.onceId);
@@ -2022,9 +2022,9 @@ function renderPhone() {
       <div class="campus-today"><strong>Today · ${esc(phoneDay.headline)}</strong>
       ${phoneDay.lessons.map(l => `<button data-class="${l.venue}" ${l.status ? 'disabled' : ''}>
         <b>${p2(l.start)}:00 · ${esc(l.code)}</b><span>${l.status || 'View route ›'}</span>
-        <small>${l.moved ? 'Moved to ' : ''}${esc(l.place)}${!l.status && l.until <= 15 ? ' · ' + l.seats.free + '/100 seats left' : ''}</small></button>`).join('') || '<p>No lectures this weekend.</p>'}
+        <small>${l.moved ? 'Moved to ' : ''}${esc(l.place)} · ${lecturerFor(l.code).name}${!l.status && l.until <= 15 ? ' · ' + l.seats.free + '/100 seats left' : ''}</small></button>`).join('') || '<p>No lectures this weekend.</p>'}
       </div><p class="ph-sub timetable-note">100 seats per class. Doors open 15 minutes early and close when full or after 30 minutes.</p>` +
-      timetable(state.deptCode).map((d, i) => i === today ? '' : `<div class="ph-row"><b>${WEEKDAYS[i]}</b><span>${d.map(l => `${p2(l.start)}:00 ${esc(l.code)}`).join(' · ')}</span></div>`).join('');
+      timetable(state.deptCode).map((d, i) => i === today ? '' : `<div class="ph-row"><b>${WEEKDAYS[i]}</b><span>${d.map(l => `${p2(l.start)}:00 ${esc(l.code)}<small>${lecturerFor(l.code).name}</small>`).join('')}</span></div>`).join('');
   } else if (phoneApp === 'keke') {
     const from = state.away && AREAS.find((A) => A.id === state.away);
     renderedRideOrigin = rideOrigin();
