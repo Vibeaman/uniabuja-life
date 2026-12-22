@@ -1393,7 +1393,11 @@ const mm = $('minimap'), mctx = mm.getContext('2d');
 function drawMinimap() { try { paintMinimap(mm, mctx, world, npcs, player); } catch (e) { console.warn('minimap', e); } }
 
 // ---------- lighting ----------
-function updateLighting(h) { paintSky({ scene, hemi, sun, world, rain: state && campusNow().rain }, h, player.position, state ? powerOn(state) : true); }
+function updateLighting(h) {
+  // Match the phone map's daylight exposure without changing the simulation clock.
+  paintSky({ scene, hemi, sun, world, rain: !mapMode && state && campusNow().rain },
+    mapMode ? 11 : h, player.position, state ? powerOn(state) : true);
+}
 
 const camTarget = new THREE.Vector3(), camDesired = new THREE.Vector3();
 function updateCamera(snap = false, dt = 1 / 60) {
@@ -2189,6 +2193,7 @@ function paintQuest() {
   questEl.classList.remove('hidden');
 }
 setInterval(paintQuest, 1500);
+addEventListener('resize', paintQuest);
 function trackAll(e) {
   if (!state) return;
   { const r = trackSeason(state, e); if (r) { notify(r.msg, r.kind); if (r.card) drop(r.card, { sure: true }); renderHud(); } }
@@ -3082,7 +3087,7 @@ function darkNow() {
 }
 function paintBlackout() {
   // Interiors have their own 3D lighting. Keep the torch mask on the campus canvas.
-  const dark = interior ? 0 : darkNow();
+  const dark = interior || mapMode ? 0 : darkNow();
   blackoutEl.classList.toggle('on', dark > 0);
   if (!dark) return;
   const W = innerWidth, H = innerHeight;
