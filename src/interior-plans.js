@@ -129,7 +129,7 @@ export const PLANS = {
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [-5.0, -3.4] },
           { id: 'shower', label: 'Showers', pattern: 'bath', at: [-0.5, -3.6] },
         ],
-        people: [[-7.4, 3.15, 180, 'sit'], [-6.5, 3.15, 180, 'sit'], [-1.9, 0.35, 0, 'stand', 'porter'], [7.85, 2.2, 90, 'stand', 'cook'], [-4.3, 4.35, 0, 'sit'], [1.4, -0.9, 90, 'walk']],
+        people: [[-7.45, 3.02, 180, 'sit'], [-8.45, 1.9, 90, 'sit'], [-1.9, 0.35, 0, 'stand', 'porter'], [7.85, 2.2, 90, 'stand', 'cook'], [-4.3, 4.35, 0, 'sit'], [1.4, -0.9, 90, 'walk']],
       },
       {
         name: 'First floor',
