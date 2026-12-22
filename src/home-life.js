@@ -1,3 +1,4 @@
+import { rewards } from './perks.js';
 import { mood, fmtMoney, fmtTime } from './game.js';
 import { FRIEND_PTS } from './social.js';
 import { backgroundOf, bizById } from './economy.js';
@@ -128,6 +129,7 @@ export function memoryApp(s, esc) {
   const pending = Object.keys(milestones).filter(id => !entries.some(e => e.id === id));
   return `<section class="home-life book"><header>UNIABUJA · ${entries.length} / ${Object.keys(milestones).length} MEMORIES
     <h2>${esc(s.name)}’s story</h2>Work income tracked · ${fmtMoney(earned)}</header>
+    ${rewards(s)}
     ${[...entries].reverse().map(e => {
       const [icon, title] = milestones[e.id];
       return `<article><small>${e.day ? 'Day ' + esc(e.day) + ' · ' : ''}${e.time ? esc(e.time) : 'Recovered from save'}</small>

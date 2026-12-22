@@ -1,3 +1,4 @@
+import { hasPerk } from './perks.js';
 // Money side of student life: how your story starts, school fees (hostel accommodation is part
 // of them), the NELFUND student loan, small businesses and ways to get around.
 // Pure game logic with no DOM or 3D, so it can be tested in Node. Everything lives in plain
@@ -182,7 +183,8 @@ export function businessPayout(s, ctx = {}, rng = Math.random) {
     if (id === 'printing' && ctx.testTomorrow) k *= 1.5;
     if (id === 'salon' && ctx.weekend) k *= 1.3;
     const slow = rng() < 0.08;
-    const amt = slow ? Math.round(B.base * 0.2) : Math.round(B.base * k * (ctx.bonus || 1));
+    const basePay = slow ? Math.round(B.base * 0.2) : Math.round(B.base * k * (ctx.bonus || 1));
+    const amt = hasPerk(s, 'profit') ? Math.round(basePay * 1.1) : basePay;
     rec.last = amt; rec.total += amt; total += amt;
     lines.push(`${B.icon} ${B.name}: +${money(amt)}${slow ? ' (slow day)' : ''}`);
   }

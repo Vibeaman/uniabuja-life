@@ -1,3 +1,4 @@
+import { hasPerk } from './perks.js';
 // Clout (how famous you are on campus), the festivals that boost it, the Gist blog's events
 // calendar and fuel scarcity. Pure (no DOM or 3D).
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -6,7 +7,7 @@ export const semDay = (day) => ((day - 1) % SEM) + 1;
 export const sessionDay = (day) => ((day - 1) % SESSION) + 1;
 
 // ---------- Clout ----------
-export function addClout(s, n) { s.clout = clamp((s.clout || 0) + n, 0, 100); return s.clout; }
+export function addClout(s, n) { s.clout = clamp((s.clout || 0) + n + (n > 0 && hasPerk(s, 'fame') ? 1 : 0), 0, 100); return s.clout; }
 export const CLOUT_TIERS = [[0, 'Unknown'], [15, 'Familiar face'], [35, 'Known on campus'], [60, 'Campus big shot'], [85, 'Campus celebrity']];
 export const cloutTier = (c = 0) => CLOUT_TIERS.filter(([n]) => c >= n).pop()[1];
 export const PRESIDENT_CLOUT = 40;

@@ -1,6 +1,8 @@
+import { syncPerks } from './perks.js';
 import { appArt, phoneHeader, storyShelf } from './phone-design.js';
 import './phone-design.css';
 import { roomLesson, lecturerFor } from './lecture-seats.js';
+import { actionCost } from './game.js';
 import { familyAction, familyApp, memoryApp, syncBook } from './home-life.js';
 import './home-life.css';
 import { activity, following, toggleFollow, toggleFavourite, wallpaper, wallpapers, recordAlert, readAlerts, unreadAlerts } from './pocket.js';
@@ -854,8 +856,15 @@ function save() {
   if (!state) return;
   const priorIncome = state.memoryBook?.earned;
   const memories = syncBook(state, false, busy);
+  const perks = busy ? [] : syncPerks(state, !document.hidden && gameAbs(state) === realAbs(state));
+  if (perks.length) toast('🏆 ' + perks.join(' · ') + ' unlocked!', 'good', 'memories');
   for (const title of memories) toast('📖 Memory Book · ' + title, 'good', 'memories');
-  if (phoneApp === 'memories' && (memories.length || priorIncome !== state.memoryBook.earned)) renderPhone();
+  if (phoneApp === 'memories' && (perks.length || memories.length || priorIncome !== state.memoryBook.earned)) {
+    const expanded = document.querySelector('.perk-list')?.open;
+    renderPhone();
+    const list = document.querySelector('.perk-list');
+    if (expanded && list) list.open = true;
+  }
   localStorage.setItem(SAVE_KEY, JSON.stringify({ state, pos: [player.position.x, player.position.z], rot: player.rotation.y }));
 }
 
@@ -1134,8 +1143,8 @@ function chat(n) {
 
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder', fun: 'Fun' };
 function describe(a) {
-  const parts = [`⏱ ${actionDuration(a)}`];
-  if (a.cost) parts.push(`−${fmtMoney(a.cost)}`);
+  const parts = [`⏱ ${actionDuration(a, state)}`];
+  if (a.cost) parts.push(`−${fmtMoney(actionCost(state, a))}`);
   if (a.earn) parts.push(`+${fmtMoney(a.earn)}`);
   for (const [k, v] of Object.entries(a.fx || {})) parts.push(`${v > 0 ? '+' : '−'}${Math.abs(v)} ${FX_NAMES[k]}`);
   if (a.pantry > 0) parts.push(`+${a.pantry} noodles`);
@@ -1368,7 +1377,7 @@ async function doAction(a, automatic = false) {
     const bonus = (a.gig || a.earn) ? certBonus(state, a.label, state.money - before) : 0;
     if (bonus) { state.money += bonus; logTx('Certificate bonus', bonus, 'hustle'); toast(`🎓 Your certificate earned you an extra ${fmtMoney(bonus)}.`, 'good'); }
     if (a.party) setTimeout(() => trackAll({ type: 'party' }), 0);
-    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '', delta: taskDelta(snap, state), paidWork: state.tx.some(t => t.id > txBefore && t.cat === 'hustle' && t.amt > 0), attendedBefore: a.lecture ? attendedBefore ?? null : undefined });
+    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a, state), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '', delta: taskDelta(snap, state), paidWork: state.tx.some(t => t.id > txBefore && t.cat === 'hustle' && t.amt > 0), attendedBefore: a.lecture ? attendedBefore ?? null : undefined });
     if (room && !gesture && state.task) {
       station = null;
       setAllActions(false); $('panel').classList.remove('at-station');
@@ -2093,7 +2102,7 @@ function renderPhone() {
     h = head('Chow') + `<p class="ph-sub">Food delivered to you anywhere on campus or at your lodge. Delivery fee ${fmtMoney(CHOW_FEE)}, about 40 minutes.</p>` +
       CHOW.map((c, i) => {
         const a = chowAction(i), st = actionStatus(state, a);
-        return `<button class="ph-row ph-btn" data-chow="${i}" ${st.ok ? '' : 'disabled'}><span>${esc(c[0])}<small>${st.ok ? `+${c[2]} Food` : esc(st.reason)}</small></span><b>${fmtMoney(a.cost)}</b></button>`;
+        return `<button class="ph-row ph-btn" data-chow="${i}" ${st.ok ? '' : 'disabled'}><span>${esc(c[0])}<small>${st.ok ? `+${c[2]} Food` : esc(st.reason)}</small></span><b>${fmtMoney(actionCost(state, a))}</b></button>`;
       }).join('');
   } else if (phoneApp === 'hustle') {
     h = head('Hustle') + '<p class="ph-sub">Today\'s gigs. Each one can be done once a day, from anywhere.</p>' +
