@@ -640,3 +640,65 @@ test('Mama Gate becomes available again and a disappearing target releases the r
   tick(100);
   assert.equal(s.mama.chatCooldown,0);
 });
+
+import { updateLighting as paintSky } from '../src/sky.js';
+
+test('street lamps share a soft glow, fade at dawn and go dark during outages', () => {
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0,90,240);
+  const world = {lampMat:{},lampTargets:[[3,7],[-5,1]]};
+  const lights = {scene,world,hemi:new THREE.HemisphereLight(),sun:new THREE.DirectionalLight()};
+  const draw = (h,power=true) => paintSky(lights,h,new THREE.Vector3(),power);
+  draw(12);
+  assert.equal(world.lampPools,undefined);
+  assert.equal(lights.hemi.intensity,1);
+  draw(3);
+  const pools=world.lampPools;
+  assert.ok(pools.isInstancedMesh && pools.visible);
+  assert.equal(pools.count,2);
+  assert.equal(pools.material.depthWrite,false);
+  const image=pools.material.map.image;
+  assert.equal(image.data[3],0);
+  assert.ok(image.data[(image.width*32+32)*4+3]>250);
+  const matrix=new THREE.Matrix4();
+  pools.getMatrixAt(1,matrix);
+  assert.equal(matrix.elements[12],-5);
+  assert.equal(matrix.elements[14],1);
+  const peak=pools.material.opacity;
+  draw(6.4);
+  assert.ok(pools.material.opacity>0 && pools.material.opacity<peak);
+  draw(12);
+  assert.equal(pools.visible,false);
+  draw(23,false);
+  assert.equal(pools.visible,false);
+  assert.equal(world.lampMat.emissiveIntensity,0);
+  draw(23);
+  assert.equal(world.lampPools,pools);
+  assert.equal(pools.visible,true);
+  assert.equal(pools.material.opacity,peak);
+  assert.equal(scene.children.filter(c=>c.isInstancedMesh).length,1);
+});
+
+test('opening the map lifts the blackout and closing it restores the night scene', () => {
+  const ctx = { scene:{}, hemi:{}, sun:{}, world:{}, state:{minutes:210}, mapMode:{}, interior:null,
+    campusNow:()=>({rain:true}), powerOn:()=>false, player:{position:{}},
+    paintSky:({rain},hour,focus,power)=>{ctx.sky={hour,rain,power};},
+    blackoutEl:{classList:{toggle:(key,active)=>{ctx.mask=active;}}}, darkNow:()=>.86 };
+  const light=handler('updateLighting',ctx), blackout=handler('paintBlackout',ctx);
+  light(3.5);
+  blackout();
+  assert.deepEqual(ctx.sky,{hour:11,rain:false,power:false});
+  assert.equal(ctx.mask,false);
+  assert.equal(ctx.state.minutes,210);
+  ctx.mapMode=null;
+  light(3.5);
+  assert.deepEqual(ctx.sky,{hour:3.5,rain:true,power:false});
+  Object.assign(ctx,{innerWidth:375,innerHeight:812,THREE,projV:new THREE.Vector3(),camera:new THREE.PerspectiveCamera()});
+  ctx.camera.position.z=5;
+  ctx.camera.updateMatrixWorld();
+  ctx.player={position:new THREE.Vector3(),rotation:{y:0}};
+  ctx.blackoutEl.style={};
+  blackout();
+  assert.equal(ctx.mask,true);
+  assert.match(ctx.blackoutEl.style.background,/0.86/);
+});
