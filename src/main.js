@@ -2174,7 +2174,7 @@ function renderPhone() {
     h = h.replace('<p class="ph-sub">', '<p class="ph-sub">' + note + ' ');
   }
   scr.innerHTML = h;
-  if (phoneApp === 'money' && walletReady) disconnectChat = mountWallet(scr,esc);
+  if (phoneApp === 'money' && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save);
   if (phoneApp === 'players') disconnectChat = mountPlayerChat(scr);
   const compose = scr.querySelector('#npc-compose');
   if (compose) {
