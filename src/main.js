@@ -1,4 +1,4 @@
-import { mountWallet, walletEntry, walletReady } from './player-wallet.js';
+import { connectIntro, mountWallet, walletEntry, walletReady } from './player-wallet.js';
 import { housingApp, housingAction } from './housing.js';
 import { syncPerks } from './perks.js';
 import './class-office.css';
@@ -3387,3 +3387,5 @@ bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
 if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+
+connectIntro($('intro-account'),$('account-dialog'),esc);

@@ -65,3 +65,24 @@ test('mock verified account confirms first, retries one ticket, keeps solo save 
   assert.match(root.innerHTML,/₦4,300/);
   click('logout');await flush();close();
 });
+
+test('email link uses the requesting browser proof once and rejects missing or stale proofs',async()=>{
+  const {linkProof,completeLink}=await import('../src/player-wallet.js');
+  const {verifier,challenge}=await linkProof();
+  assert.match(challenge,/^[\w-]{43}$/);
+  assert.notEqual(challenge,verifier);
+  let stored=null;
+  const storage={getItem:()=>stored,removeItem:()=>stored=null};
+  const request=async(path,data)=>{
+    assert.equal(path,'/auth/v1/token?grant_type=pkce');
+    assert.deepEqual(data,{auth_code:'test',code_verifier:verifier});
+    return {access_token:'test-token',user:{id:'player'}};
+  };
+  await assert.rejects(completeLink('test',storage,request));
+  stored=JSON.stringify({time:Date.now()-4000000,verifier});
+  await assert.rejects(completeLink('test',storage,request));
+  stored=JSON.stringify({time:Date.now(),verifier});
+  await completeLink('test',storage,request);
+  assert.equal(stored,null);
+  await assert.rejects(completeLink('test',storage,request));
+});

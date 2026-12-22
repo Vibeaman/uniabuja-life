@@ -23,6 +23,26 @@ const errors = {
   verified_account_required:'Verify your email to continue.'
 };
 let session, email;
+const proofKey='uniabuja:link-proof';
+const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+export async function linkProof() {
+  const verifier=base64url(crypto.getRandomValues(new Uint8Array(48)));
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+  return {verifier,challenge:base64url(new Uint8Array(digest))};
+}
+function signIn(result) {
+  session={token:result.access_token,id:result.user.id};
+  email=null;
+  if (typeof window !== 'undefined') localStorage.removeItem(proofKey);
+}
+export async function completeLink(code,storage=localStorage,request=post) {
+  const pending=JSON.parse(storage.getItem(proofKey)||'null');
+  if (!pending || Date.now()-pending.time>3600000) throw Error('Open the link in the browser that requested it, or request a new link.');
+  const result=await request('/auth/v1/token?grant_type=pkce',{auth_code:code,code_verifier:pending.verifier});
+  signIn(result);
+  storage.removeItem(proofKey);
+}
+
 async function post(path,data,token) {
   const headers = {apikey:key,'Content-Type':'application/json'};
   if (token) headers.Authorization='Bearer '+token;
@@ -52,9 +72,12 @@ export function mountWallet(screen,esc,request=post) {
     screen.scrollTop=0;
   }
   function auth() {
-    draw(`<article><strong>Your UniAbuja Life account</strong><p>Use your email to sign in or create an online account. Other players see your username. Your solo game stays on this device.</p>
-      ${email ? `<form data-do="verify"><label>Email code for ${esc(email)}<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change email or resend</button>`
-        : '<form data-do="email"><label>Email<input type="email" name="email" required autocomplete="email"></label><button>Email me a code</button></form>'}</article>`);
+    if (walletReady && defaults && location.origin!=='https://uniabuja-life.vercel.app') {
+      return draw('<article><strong>Player accounts</strong><p>Use the live game for email sign-in. Preview links cannot return to this browser address.</p></article>');
+    }
+    draw(`<article><strong>Your UniAbuja Life account</strong><p>Use your email to sign in or create an online account. Other players see your username. Your solo game stays on this device.</p><p>Team beta · Email invitations are currently limited to project team members.</p>
+      ${email ? `<form data-do="verify"><label>Check ${esc(email)}. Open the link in this browser, or enter the code if your email includes one.<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change email or resend</button>`
+        : '<form data-do="email"><label>Email<input type="email" name="email" required autocomplete="email"></label><button>Email me a sign-in link</button></form>'}</article>`);
   }
   function confirmView(retry=false) {
     draw(`<article><strong>${retry?'Check interrupted transfer':'Confirm transfer'}</strong><p>From @${esc(snapshot.username)} to @${esc(review.username)}</p>
@@ -95,15 +118,17 @@ export function mountWallet(screen,esc,request=post) {
       }
       if (op==='email') {
         const address=fields.get('email').trim();
-        await request('/auth/v1/otp',{email:address,create_user:true});
+        const {verifier,challenge}=await linkProof();
+        const pending=JSON.stringify({verifier,time:Date.now()});
+        if (typeof window !== 'undefined') localStorage.setItem(proofKey,pending);
+        await request('/auth/v1/otp',{email:address,create_user:true,code_challenge:challenge,code_challenge_method:'s256'});
         if (!closed) { email=address; auth(); }
         return;
       }
       if (op==='verify') {
         const result=await request('/auth/v1/verify',{email,token:fields.get('code').trim(),type:'email'});
         if (closed) return;
-        session={token:result.access_token,id:result.user.id};
-        email=null;
+        signIn(result);
       }
       if (op==='register') {
         const data=await rpc('register',{username:recipient(fields.get('username'))});
@@ -162,4 +187,34 @@ export function mountWallet(screen,esc,request=post) {
     }
   }
   return ()=>{closed=true;root.onclick=root.onsubmit=null;};
+}
+
+// Do not start a second play session or overwrite the local character on link return.
+export function connectIntro(accountButton,dialog,esc) {
+  if (!walletReady) return;
+  accountButton.hidden=false;
+  let dispose;
+  const open = () => {
+    dispose?.();
+    if (!dialog.open) dialog.showModal();
+    dispose=mountWallet(dialog,esc);
+  };
+  accountButton.onclick=open;
+  dialog.onclose=()=>{dispose?.(); accountButton.textContent=session?'My online account':'Sign in or create account';};
+  const current=new URL(location.href);
+  const code=current.searchParams.get('code');
+  const failed=new URLSearchParams(location.hash.slice(1)).has('error');
+  if (!code && !failed) return;
+  current.searchParams.delete('code');
+  current.hash='';
+  history.replaceState(null,'',current);
+  dialog.showModal();
+  const box=dialog.querySelector('.pay-players');
+  box.textContent='Verifying your sign-in link…';
+  const retry=()=>{
+    box.innerHTML='<p>This link expired or opened in a different browser. Use the same browser to request another link.</p><button>Return to sign-in</button>';
+    box.querySelector('button').onclick=open;
+  };
+  if (failed) return retry();
+  completeLink(code).then(()=>{ if(dialog.open) open(); else accountButton.textContent='My online account'; }).catch(retry);
 }
