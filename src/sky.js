@@ -19,6 +19,30 @@ function makeDome(scene) {
   scene.add(m);
   return m;
 }
+// A single transparent draw for the whole campus, with no per-lamp shadow passes.
+function streetLightPools(targets) {
+  const size = 64, pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const r = Math.hypot(x + .5 - size/2, y + .5 - size/2) / (size/2);
+    const alpha = Math.max(0, 1 - r*r) ** 3;
+    pixels.set([255,255,255,Math.round(255 * alpha)], 4 * (y * size + x));
+  }
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  const material = new THREE.MeshBasicMaterial({
+    map: texture, color: 0xffcc80, opacity: .23, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
+  });
+  const plane = new THREE.PlaneGeometry(13,13).rotateX(-Math.PI/2);
+  const pools = new THREE.InstancedMesh(plane,material,targets.length);
+  const matrix = new THREE.Matrix4();
+  // Road junctions sit at y=.14. Keep the glow just above them to avoid flicker.
+  targets.forEach(([x,z],i) => pools.setMatrixAt(i,matrix.makeTranslation(x,.145,z)));
+  pools.renderOrder = -1;
+  return pools;
+}
+
 export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, power = true) {
   for (let i = 0; i < SKY.length - 1; i++) {
     const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1];
@@ -36,7 +60,7 @@ export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, powe
   scene.fog.color.copy(horizon);
   const t = ((h - 6) / 12) * Math.PI, el = Math.sin(t);
   const day = clamp(el * 1.6, 0, 1);
-  hemi.intensity = 0.35 + 0.65 * day;
+  hemi.intensity = 0.50 + 0.50 * day;
   if (el > 0) {
     sun.intensity = 2.2 * clamp(el * 1.5, 0, 1);
     sun.color.set(el < 0.25 ? 0xffc38a : 0xffffff);
@@ -50,7 +74,17 @@ export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, powe
   sun.position.copy(focus).addScaledVector(sunDir, 110);
   sun.target.position.copy(focus);
   // Street lamps light up at night, unless NEPA has taken light.
-  world.lampMat.emissiveIntensity = day < 0.3 && power ? 3 : 0;
+  const dusk = 1 - THREE.MathUtils.smoothstep(day, .05, .3);
+  const glow = power ? dusk : 0;
+  world.lampMat.emissiveIntensity = 3 * glow;
+  if (glow && !world.lampPools && world.lampTargets?.length) {
+    world.lampPools = streetLightPools(world.lampTargets);
+    scene.add(world.lampPools);
+  }
+  if (world.lampPools) {
+    world.lampPools.visible = glow > 0;
+    world.lampPools.material.opacity = .23 * glow;
+  }
   // Lit windows and the Senate's coloured uplights.
   for (const m of world.nightMats || []) m.emissiveIntensity = day < 0.35 && power ? m.userData.glow : 0;
 }
