@@ -26,6 +26,28 @@ export function routineKind(a) {
   return 'interact';
 }
 
+// Each dining table has two chairs. Walk up alongside one, never through the table.
+export function diningSeat(floor, station, start, nav, occupied) {
+  const tables = floor.items.filter(i => i[0] === 'dtable' && (i[4] === 'dine' || i[4] === 'cook'));
+  const choices = [];
+  for (const table of tables) for (const side of [-1,1]) {
+    const x = table[1], z = table[2] + side * .75;
+    if (occupied(x,z)) continue;
+    for (const dx of [-.95,.95]) {
+      const approach = { x: x + dx, z };
+      if (!nav.walkable(approach) || occupied(approach.x,z)) continue;
+      choices.push({ table, approach, fixture: ['dining-seat',x,z,side < 0 ? 0 : 180],
+        distance: Math.hypot(approach.x-start.x,z-start.z) });
+    }
+  }
+  choices.sort((a,b) => Number(b.table === station.fixture) - Number(a.table === station.fixture) || a.distance-b.distance);
+  // A path can end on a nearby grid square when a table blocks the final step.
+  return choices.find(({ approach }) => {
+    const end = nav.path(start,approach)?.at(-1);
+    return end && end.x === approach.x && end.z === approach.z;
+  });
+}
+
 export function fixtureFor(floor, station, kind) {
   if (!station) return null;
   const objects = floor.items.filter(i => i[4] === station.id);
@@ -98,7 +120,7 @@ export function makeRoutine(player, box) {
     current = { kind, until, fixture, started: Date.now(), yaw: player.rotation.y,
       rotations: joints.map(j => j.rotation.clone()), position: rig.position.clone(), bag: bagG.visible };
     if (props[kind]) props[kind].visible = true;
-    if (['bath','sleep','toilet'].includes(kind) || (kind === 'study' && fixture) || fixture?.[0] === 'sofa') bagG.visible = false;
+    if (['bath','sleep','toilet'].includes(kind) || (kind === 'study' && fixture) || ['sofa','dining-seat'].includes(fixture?.[0])) bagG.visible = false;
   }
   function update(now) {
     if (!current || now >= current.until) { finish(); return false; }
@@ -108,11 +130,11 @@ export function makeRoutine(player, box) {
     const origin = player.position.clone();
     for (const j of joints.slice(0,8)) j.rotation.set(0,0,0);
     rig.position.y = 0.009*breath;
-    const sofa = f?.[0] === 'sofa';
+    const sofa = f?.[0] === 'sofa', dining = f?.[0] === 'dining-seat';
     if (f) {
       player.position.x = f[1]; player.position.z = f[2]; player.rotation.y = (f[3] || 0)*Math.PI/180;
     }
-    if (sofa) poseSit(player);
+    if (sofa || dining) poseSit(player);
     if (kind === 'bath' || kind === 'toilet') {
       const sitting = kind === 'toilet';
       if (sitting) { poseSit(player); rig.position.y = 0.46/player.scale.y - h; head.rotation.x = 0.16+0.04*breath; }
@@ -177,14 +199,18 @@ export function makeRoutine(player, box) {
         rig.rotation.x *= blend;
         current.blend = blend;
       }
-      if (kind === 'study' || sofa) {
+      if (kind === 'study' || sofa || dining) {
         // Turn toward the seat before lowering onto the seat. Reverse on completion.
         const turn = THREE.MathUtils.smoothstep(blend, 0, .75);
         const sit = THREE.MathUtils.smoothstep(blend, .25, 1);
         const delta = player.rotation.y - current.yaw;
         player.rotation.y = current.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn;
-        const seatedHip = ((sofa ? 0.55 : 0.57) + 0.07) / player.scale.y; // Cushion top plus hip clearance.
+        const seatedHip = ((dining ? 0.475 : sofa ? 0.55 : 0.57) + 0.07) / player.scale.y; // Cushion top plus hip clearance.
         rig.position.y = THREE.MathUtils.lerp(current.position.y, seatedHip - h, sit);
+        if (dining && kind === 'eat') {
+          // Keep the plate above the tabletop regardless of student height.
+          props.eat.position.y = THREE.MathUtils.lerp(1.24, (0.87 / player.scale.y - rig.position.y) / h, sit);
+        }
         for (const joint of [legL,legR,kneeL,kneeR]) joint.rotation.x *= sit;
       }
     }
