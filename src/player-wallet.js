@@ -30,6 +30,23 @@ export async function linkProof() {
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   return {verifier,challenge:base64url(new Uint8Array(digest))};
 }
+export async function googleLoginUrl(project,origin,storage) {
+  const {verifier,challenge}=await linkProof();
+  const target=new URL('/auth/v1/authorize',project);
+  target.search=new URLSearchParams({provider:'google',redirect_to:origin+'/',
+    code_challenge:challenge,code_challenge_method:'s256',prompt:'select_account'});
+  storage.setItem(proofKey,JSON.stringify({verifier,time:Date.now()}));
+  return target.href;
+}
+export function readCallback(current) {
+  const params=current.searchParams, fragment=new URLSearchParams(current.hash.slice(1));
+  const code=params.get('code');
+  const failed=['error','error_code','error_description'].some(k=>params.has(k)||fragment.has(k));
+  if (!code && !failed) return null;
+  for (const name of ['code','error','error_code','error_description']) params.delete(name);
+  current.hash='';
+  return {code,failed};
+}
 function signIn(result) {
   session={token:result.access_token,id:result.user.id};
   email=null;
@@ -61,7 +78,8 @@ export function walletEntry(account=false) {
   if (account && walletReady) return `<button class="ph-row ph-btn" data-app="money"><span>${session?'My online account':'Sign in or create account'}<small>Player username &amp; online wallet</small></span><b>›</b></button>`;
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
-export function mountWallet(screen,esc,request=post) {
+export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
+  let google=false, teamEmail=!walletReady;
   const root=screen.querySelector('.pay-players');
   let closed=false, busy=false, snapshot, review;
   const rpc = (operation,params={})=>request('/rest/v1/rpc/campus_wallet_v1',{operation,...params},session.token);
@@ -73,11 +91,14 @@ export function mountWallet(screen,esc,request=post) {
   }
   function auth() {
     if (walletReady && defaults && location.origin!=='https://uniabuja-life.vercel.app') {
-      return draw('<article><strong>Player accounts</strong><p>Use the live game for email sign-in. Preview links cannot return to this browser address.</p></article>');
+      return draw('<article><strong>Player accounts</strong><p>Use the live game for sign-in. Preview links cannot return to this browser address.</p></article>');
     }
-    draw(`<article><strong>Your UniAbuja Life account</strong><p>Use your email to sign in or create an online account. Other players see your username. Your solo game stays on this device.</p><p>Team beta · Email invitations are currently limited to project team members.</p>
-      ${email ? `<form data-do="verify"><label>Check ${esc(email)}. Open the link in this browser, or enter the code if your email includes one.<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change email or resend</button>`
-        : '<form data-do="email"><label>Email<input type="email" name="email" required autocomplete="email"></label><button>Email me a sign-in link</button></form>'}</article>`);
+    draw(`<article><strong>Your UniAbuja Life account</strong>
+      <p>Sign in to claim a username and send game money. Your solo game stays on this device.</p>
+      ${google && !email ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
+      ${email ? `<form data-do="verify"><label>Check ${esc(email)}. Open the link in this browser, or enter the code if your email includes one.<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change sign-in method</button>`
+        : teamEmail ? `<details ${google?'':'open'}><summary>Team email sign-in</summary><p>Sign-in emails are limited to project team members.</p><form data-do="email"><label>Email<input type="email" name="email" required autocomplete="email"></label><button>Email me a sign-in link</button></form></details>` : ''}
+      </article>`);
   }
   function confirmView(retry=false) {
     draw(`<article><strong>${retry?'Check interrupted transfer':'Confirm transfer'}</strong><p>From @${esc(snapshot.username)} to @${esc(review.username)}</p>
@@ -112,8 +133,15 @@ export function mountWallet(screen,esc,request=post) {
       if (op==='logout' || op==='reset') {
         const token=session?.token;
         session=email=null;
-        auth();
+        if (token || (!google && !teamEmail)) loadOptions(); else auth();
         if (token) void request('/auth/v1/logout?scope=local',{},token).catch(()=>{});
+        return;
+      }
+      if (op==='google' && google && !session) {
+        const target=await googleLoginUrl(url,location.origin,localStorage);
+        if (closed) return;
+        beforeRedirect();
+        location.assign(target);
         return;
       }
       if (op==='email') {
@@ -161,7 +189,7 @@ export function mountWallet(screen,esc,request=post) {
       if (!closed) home(data);
     } catch(e) {
       if (closed) return;
-      if (e.expired) { session=null; auth(); }
+      if (e.expired) { session=null; loadOptions(); }
       else if (op==='send' && !e.rejected) confirmView(true);
       else if (op==='send') { sessionStorage.removeItem(pendingKey()); home(snapshot); }
       else if (op==='refresh' || (op==='verify' && session)) draw('<button data-do="refresh">Retry wallet</button>');
@@ -173,19 +201,29 @@ export function mountWallet(screen,esc,request=post) {
   }
   root.onsubmit=e=>{e.preventDefault();return run(e.target.dataset.do,new FormData(e.target));};
   root.onclick=e=>{const button=e.target.closest('button[data-do]');if(button)return run(button.dataset.do);};
-  if (session) { draw('<p>Checking balance…</p>'); run('refresh'); }
-  else {
+  function loadOptions() {
+    google=false;
+    teamEmail=!walletReady;
     auth();
-    if (walletReady) {
-      const status = root.querySelector('[role=status]');
-      status.textContent='Checking connection…';
+    if (walletReady && (!defaults || location.origin==='https://uniabuja-life.vercel.app')) {
+      const status=root.querySelector('[role=status]');
+      status.textContent='Checking sign-in options…';
       fetch(url+'/auth/v1/settings',{headers:{apikey:key},signal:AbortSignal.timeout(10000)})
         .then(async res=>{
-          if (!res.ok || !(await res.json()).external?.email) throw Error();
-          if (!closed && !busy) status.textContent='✓ Connected · Email sign-in available';
-        }).catch(()=>{ if (!closed && !busy) status.textContent='Could not verify email sign-in. Check your connection.'; });
+          if (!res.ok) throw Error();
+          const {external}=await res.json();
+          if (closed || session) return;
+          google=external?.google===true;
+          teamEmail=external?.email===true;
+          if (busy) return;
+          if (!google && !teamEmail) throw Error();
+          if (!email) auth();
+          else status.textContent='';
+        }).catch(()=>{ if (!closed && !busy) status.textContent='Sign-in unavailable. Reopen to retry or keep playing solo.'; });
     }
   }
+  if (session) { draw('<p>Checking balance…</p>'); run('refresh'); }
+  else loadOptions();
   return ()=>{closed=true;root.onclick=root.onsubmit=null;};
 }
 
@@ -202,17 +240,15 @@ export function connectIntro(accountButton,dialog,esc) {
   accountButton.onclick=open;
   dialog.onclose=()=>{dispose?.(); accountButton.textContent=session?'My online account':'Sign in or create account';};
   const current=new URL(location.href);
-  const code=current.searchParams.get('code');
-  const failed=new URLSearchParams(location.hash.slice(1)).has('error');
-  if (!code && !failed) return;
-  current.searchParams.delete('code');
-  current.hash='';
+  const callback=readCallback(current);
+  if (!callback) return;
+  const {code,failed}=callback;
   history.replaceState(null,'',current);
   dialog.showModal();
   const box=dialog.querySelector('.pay-players');
-  box.textContent='Verifying your sign-in link…';
+  box.textContent='Verifying your account…';
   const retry=()=>{
-    box.innerHTML='<p>This link expired or opened in a different browser. Use the same browser to request another link.</p><button>Return to sign-in</button>';
+    box.innerHTML='<p>Sign-in was cancelled or could not be completed. Try again in the same browser.</p><button>Return to sign-in</button>';
     box.querySelector('button').onclick=open;
   };
   if (failed) return retry();

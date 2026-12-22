@@ -11,3 +11,9 @@ Only virtual naira moves between verified Supabase accounts. Solo cash, savings,
 5. For a dedicated preview, set the test project Site URL to the preview origin. In two browser profiles, open Phone → OPay → Send game money. Claim separate usernames. Verify a ₦700 transfer leaves ₦4,300 and ₦5,700 after refreshing. Check both histories. Confirm a rejected or cancelled transfer leaves balances unchanged. Try two concurrent sends of ₦3,000 from the same ₦4,300 account. Only one should succeed.
 
 A pending transfer request ID is kept in session storage for retries in the same tab. After closing the tab check recent activity before initiating a new transfer. Wallet history shows the last 20 transfers. Usernames are permanent and searchable by exact handle. Account deletion requires a ledger retention workflow because transfers reference both accounts.
+
+## Google sign-in
+
+Create a Google OAuth web client with the live game origin and the exact callback shown in Supabase Auth → Providers → Google (https://ydnmxtbbgbhoplbvpadv.supabase.co/auth/v1/callback for production). Enter the client ID and secret only in Supabase. Use basic identity scopes and add beta testers while the Google app is in testing. Allow the game root as the Supabase return URL. No game email sender is needed for Google sign-in.
+
+Check the account dialog on mobile and desktop. With Google disabled it should offer only enabled alternatives. With Google enabled, try cancelling and retrying, then sign in twice with the same account to verify the same username and balance. From the phone, verify that Continue restores the local character after the redirect.

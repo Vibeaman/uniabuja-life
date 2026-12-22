@@ -86,3 +86,36 @@ test('email link uses the requesting browser proof once and rejects missing or s
   assert.equal(stored,null);
   await assert.rejects(completeLink('test',storage,request));
 });
+
+test('Google authorization returns to the game with only the PKCE challenge exposed',async()=>{
+  const {googleLoginUrl,completeLink}=await import('../src/player-wallet.js');
+  const map=new Map();
+  const storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+  const target=new URL(await googleLoginUrl('https://example.supabase.co','https://game.example',storage));
+  assert.equal(target.origin+target.pathname,'https://example.supabase.co/auth/v1/authorize');
+  assert.equal(target.searchParams.get('provider'),'google');
+  assert.equal(target.searchParams.get('redirect_to'),'https://game.example/');
+  assert.equal(target.searchParams.get('code_challenge_method'),'s256');
+  const {verifier}=JSON.parse(map.get('uniabuja:link-proof'));
+  assert.ok(!target.href.includes(verifier));
+  const {createHash}=await import('node:crypto');
+  assert.equal(target.searchParams.get('code_challenge'),createHash('sha256').update(verifier).digest('base64url'));
+  await completeLink('returned',storage,async(path,data)=>{
+    assert.deepEqual(data,{auth_code:'returned',code_verifier:verifier});
+    return {access_token:'mock',user:{id:'player'}};
+  });
+  assert.equal(map.size,0);
+});
+
+test('callback removes sign-in codes and cancellation data but preserves ordinary game URLs',async()=>{
+  const {readCallback}=await import('../src/player-wallet.js');
+  for (const suffix of ['&error=access_denied&error_description=cancelled','#error=denied','&code=bad#error_code=failed']){
+    const location=new URL('https://game.example/?play=1'+suffix);
+    assert.ok(readCallback(location).failed);
+    assert.equal(location.href,'https://game.example/?play=1');
+  }
+  const url=new URL('https://game.example/?code=test');
+  assert.deepEqual(readCallback(url),{code:'test',failed:false});
+  assert.equal(url.href,'https://game.example/');
+  assert.equal(readCallback(url),null);
+});
