@@ -1,3 +1,4 @@
+import { housingApp, housingAction } from './housing.js';
 import { syncPerks } from './perks.js';
 import { appArt, phoneHeader, storyShelf } from './phone-design.js';
 import './phone-design.css';
@@ -1326,7 +1327,7 @@ async function doAction(a, automatic = false) {
   if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
     const ev = roommateEvent(state);
     if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
-    if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
+    if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your housemate' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
   }
   const room = interior;
   const target = automatic || a.gig ? null : station;
@@ -1804,13 +1805,13 @@ APP_ICONS.gist = '📰';
 for (const [id, , , icon] of LIFE_APPS) APP_ICONS[id] = icon;
 APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
-APPS.unshift(['room', 'My Room', '#f59e0b']);
+APPS.unshift(['room', 'My Room', '#f59e0b'], ['house', 'Housing', '#087868']);
 APPS.unshift(['family', 'Family', '#2dd4bf'], ['memories', 'Memory Book', '#fbbf24']);
 APPS.push(['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
 // The first page shows the apps you use most, under the clock. The rest follow on the next pages.
 const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'games', 'cases', 'events'];
 let avatarRotation = 0, wardrobeTab = 'clothes';
-const APPS_PER_PAGE = 16, NEW_APPS = ['family', 'memories', 'games', 'cases', 'courses', 'events', 'health'];
+const APPS_PER_PAGE = 16, NEW_APPS = ['house', 'family', 'memories', 'games', 'cases', 'courses', 'events', 'health'];
 let phonePage = 0;
 // Phone home: keep the page you were on, light up the dots as you swipe, search apps as you type.
 function wirePhoneHome() {
@@ -1954,11 +1955,13 @@ function renderPhone() {
   } else if (phoneApp === 'news') {
     state.newsSeen = NEWS_VERSION;
     h = head("What's new") + WHATS_NEW.map(([t, d]) => `<div class="ph-row ph-news-item"><span><b>${t}</b><small>${d}</small></span></div>`).join('');
+  } else if (phoneApp === 'house') {
+    h = head('Housing') + housingApp(state, esc, panelOpen ? panelLoc?.id : null);
   } else if (phoneApp === 'room') {
     const room = ensureRoom(state), home = atOwnHome(), L = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
     const name = L?.name || `${A?.name || 'Your'} lodge`;
     const disabled = home ? '' : 'disabled';
-    h = head('My Room') + `<p class="ph-sub">${esc(name)} · Your own corner of campus life</p><div id="room-preview" class="custom-preview"></div>` +
+    h = head('My Room') + '<button class="ph-row ph-btn" data-app="house">🏘️ Housing &amp; roommates →</button>' + `<p class="ph-sub">${esc(name)} · Your own corner of campus life</p><div id="room-preview" class="custom-preview"></div>` +
       '<div class="ph-chips"><button data-room-turn="-1" aria-label="View room from left">↶ View</button><button data-room-turn="1" aria-label="View room from right">View ↷</button></div>' +
       `<p class="ph-sub room-status">${home ? 'You are home. Pick furniture for each spot and try a layout.' : 'Viewing only. Go to your own hostel or lodge to buy, place or decorate.'} Furniture is cosmetic; the Gear below is useful.</p>` +
       (home ? '' : L ? `<button class="ph-row ph-btn" data-guide="${L.id}"><span>Directions home</span><b>›</b></button>` : state.away ? '<button class="ph-row ph-btn" data-ride="keke"><span>Keke back to campus first</span><b>›</b></button>' : `<button class="ph-row ph-btn" data-ride="${state.residence}"><span>Keke home to ${esc(A?.name || '')}</span><b>${fmtMoney(A?.fare || 0)}</b></button>`) +
@@ -2711,6 +2714,14 @@ $('phone-screen').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.disabled || busy) return;
+  if (phoneApp === 'house' && b.dataset.house) {
+    if (taskActive()) return taskNag();
+    const msg = housingAction(state, b.dataset.house, panelOpen ? panelLoc?.id : null);
+    if (msg) { rewardDream(); renderHud(); renderPanel(true); save(); }
+    renderPhone();
+    toast(msg || 'Things changed. Check the updated choices.', msg ? 'good' : 'warn', 'house');
+    return;
+  }
   if (phoneApp === 'family' && b.dataset.family) {
     if (familyAction(state, b.dataset.family)) { renderHud(); save(); }
     renderPhone();
