@@ -23,6 +23,7 @@ import { dropCard, albumOf, ladderOf } from './collect.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
 import { buildWorld, makeLabel, makeKeke } from './world.js';
 import { createCampusNpcs, campusTraffic, lerpAngle, LINES } from './campus-npcs.js';
+import { createStreetKekes, CURB_RANGE } from './street-kekes.js';
 import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './minimap.js';
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
@@ -51,7 +52,7 @@ import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
-import { FENCE, roadRoute, keepRight } from './world.js';
+import { FENCE, roadRoute, keepRight, nearestRoad } from './world.js';
 import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS, CATS, MILESTONES, swapHustle, checkIn, chestReady, openChest, tomorrowReward } from './missions.js';
 import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLOUT } from './wants.js';
 import { feelings, addFeeling } from './feelings.js';
@@ -208,6 +209,9 @@ bootStage(3, 'Getting students ready…');
 const npcs = createCampusNpcs(scene, world, navigator);
 const campusPeople = [...npcs, mama, ...crew];
 const moveTraffic = campusTraffic(scene, npcs);
+// Kekes cruising the roads, for flagging down from the roadside.
+const streetKekes = createStreetKekes(scene, world.locations.filter((L) => L.doorPoint.z < FENCE.maxZ - 2 && !['gate', 'keke'].includes(L.id)));
+let hailedKeke = null;
 const rainEffect = createRain(scene);
 let cachedDay, dayKey, phoneDay;
 function campusNow() {
@@ -293,6 +297,8 @@ const endDrag = (e) => {
     tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
     raycaster.setFromCamera(tapPoint, camera);
     const hit = raycaster.intersectObjects(world.buildings, true).find(h => !inCutaway(h.point, sightPlanes));
+    const kekeHit = raycaster.intersectObjects(streetKekes.kekes.filter((k) => k.mesh.visible).map((k) => k.mesh), true)[0];
+    if (kekeHit && (!hit || kekeHit.distance < hit.distance)) return flagKeke();
     const person = tappedPerson(raycaster, campusPeople, hit?.distance);
     if (person) return approachPerson(person);
     if (hit) { let obj = hit.object; while (obj && !obj.userData.location) obj = obj.parent; if (obj) { walkTo(obj.userData.location.doorPoint, obj.userData.location); return; } }
@@ -390,7 +396,7 @@ function setDock(id) {
 function stopTravel() {
   if (travelPerson) { travelPerson.pause = 0; travelPerson = null; }
   guideTo(null);
-  if (riding) { player.remove(riding.mesh); riding = null; }
+  if (riding) { player.remove(riding.mesh); if (riding.street) streetKekes.release(riding.street, player.position); riding = null; }
   travelRoute = []; travelLoc = null; routeLine.visible = destinationRing.visible = false; $('travel').classList.add('hidden');
 }
 // ---------- Getting around campus: walk or take a campus keke (no okada inside school) ----------
@@ -448,6 +454,48 @@ function chooseTripDialog(L) {
       { label: `🛺 Keke${q.fare ? ` · ₦${q.fare}` : ''}`, small: q.ok ? `About ${secsTxt(q.seconds)}` : q.reason, disabled: !q.ok, run: () => { walkTo(L.doorPoint, L, { keke: q.fare }); return {}; } },
     ],
   });
+}
+// ---------- Flagging a keke from the roadside ----------
+const hailBtn = Object.assign(document.createElement('button'), { id: 'hail-btn', className: 'hidden' });
+document.body.append(hailBtn);
+const kekesRunning = () => state && state.minutes >= 390 && state.minutes < 1260;
+function flagKeke() {
+  if (!state || busy || state.away || riding) return;
+  if (hailedKeke?.state === 'waiting') return openWhereTo();
+  if (hailedKeke) return toast('A keke is already coming for you. Wait by the road.');
+  if (!kekesRunning()) return toast('No kekes now (they run 6:30 AM – 9 PM).', 'warn');
+  if (nearestRoad(player.position.x, player.position.z).dist > CURB_RANGE) return toast('Stand by the road to flag a keke.', 'warn');
+  stopTravel();
+  const r = streetKekes.hail(player.position);
+  if (r.status === 'full') { audio.sfx.tap?.(); return toast('🙅🏾 That keke is full. It can\'t take any more passengers. Flag the next one.', 'warn'); }
+  if (r.status === 'none') return toast('No free keke on the road right now. Try again soon.', 'warn');
+  hailedKeke = r.keke;
+  if (r.status === 'passing') { toast('🛺 A keke is coming down the road…'); return paintHail(true); }
+  toast(r.metres < 20 ? '🛺 The keke is pulling over for you.' : '🛺 A keke saw you waving. Wait by the road.', 'good');
+  paintHail(true);
+}
+hailBtn.onclick = flagKeke;
+let hailSig = '';
+function paintHail(force = false) {
+  const p = player.position;
+  const canHail = state && !busy && !panelOpen && !phoneApp && !mapMode && !state.away && !riding && !travelRoute.length && kekesRunning();
+  const mode = !canHail ? '' : hailedKeke?.state === 'waiting' ? 'waiting' : hailedKeke ? 'coming' : nearestRoad(p.x, p.z).dist <= CURB_RANGE ? 'hail' : '';
+  if (mode === hailSig && !force) return;
+  hailSig = mode;
+  hailBtn.classList.toggle('hidden', !mode);
+  hailBtn.disabled = mode === 'coming';
+  hailBtn.textContent = { hail: '✋ Flag a keke', coming: '🛺 Keke coming…', waiting: '🛺 Tell the driver where' }[mode] || '';
+}
+function updateStreetKekes(dt, day) {
+  const { arrived, refused } = streetKekes.update(dt, kekesRunning() || !!hailedKeke);
+  if (hailedKeke) {
+    const k = hailedKeke, far = Math.hypot(k.pos.x - player.position.x, k.pos.z - player.position.z);
+    if (refused === k) { hailedKeke = null; toast('🙅🏾 That keke is full. It can\'t take any more passengers. Flag the next one.', 'warn'); }
+    else if (k.state === 'drive') { hailedKeke = null; toast('The keke driver got tired of waiting and drove off.', 'warn'); }
+    else if (k.state === 'waiting' && far > 14) { streetKekes.dismiss(k); hailedKeke = null; toast('You walked away, so the keke drove off.'); }
+    else if (arrived === k) { toast('🛺 Keke don reach! Tell the driver where you\'re going.', 'good'); if (!busy && !panelOpen) openWhereTo(); }
+  }
+  paintHail();
 }
 // ---------- Map mode (LagosLife style) ----------
 // The Map tab zooms the real 3D campus out into an overview with big name boards. Drag to pan,
@@ -610,6 +658,9 @@ function openTrip(L) {
   if (near) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [], here: { label: 'You are here · Go inside', go: () => tryInteract() } });
   if (metres === null) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [{ icon: '🚶', name: 'Walk', estimate: 'Check route', price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) }] });
   const q = rideOption(metres, L);
+  if (hailedKeke?.state === 'waiting') return showTrip({ icon, title: L.name, sub: sub + ' · the keke is waiting', blurb: L.blurb, place: L, rows: [
+    { icon: '🛺', name: 'Hop on this keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
+  ] });
   showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [
     { icon: '🚶', name: 'Walk', seconds: metres / (exhausted ? 3 : WALK_SPEED), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) },
     { icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
@@ -735,6 +786,7 @@ function walkTo(destination, L = null, { keke = 0, meet = null } = {}) {
   if (keke && L) {
     state.money -= keke; logTx(`Campus keke to ${L.name}`, -keke, 'transport');
     riding = { mesh: makeKeke(), onboard: false };
+    if (hailedKeke?.state === 'waiting') { streetKekes.board(hailedKeke); riding.street = hailedKeke; hailedKeke = null; }
     audio.sfx.spend(); renderHud(); save();
     $('travel-status').textContent = `Walking to pickup · ${L.name}`;
   }
@@ -1681,6 +1733,9 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v26';
 const WHATS_NEW = [
+  ['✋ Flag a keke', 'Stand by any road and tap “Flag a keke” (or tap a passing keke). A keke with a free seat pulls over and asks where you are going. If it is full, the driver waves you off: flag the next one.'],
+  ['🌗 Light and dark phone', 'Tap ☀️ or 🌙 at the top of your phone to switch modes.'],
+  ['✨ Wants in one place', 'Your three wants now sit together in one small button. Tap it to see them all.'],
   ['🏟️ Convocation Square', 'The paved square with covered grandstands in front of the University Press. Matriculation now happens here, the graduating set convocates here at the end of each session, and there are Saturday night shows.'],
   ['⏹️ Stop an action', 'Tap Stop on the timer to end sleep, a bath, a class or a shift early. You keep the share you earned for the time spent. Leaving a building stops it too.'],
   ['🔍 Zoom inside buildings on phones', 'The ＋ / − and Above buttons are back inside buildings, and you can zoom out further.'],
@@ -1760,6 +1815,22 @@ let geoMap = null, geoLoading = null;
 function loadGeo() { geoLoading ??= import('./geography.js').then((m) => { geoMap = m; if (phoneApp === 'map' && mapTab === 'geographic') renderPhone(); }); return geoLoading; }
 let lastMapKey = '', phoneApp = null, mapTab = 'campus', geoView = 'region', geoPlace = 'main', renderedPhoneKey = '';
 function togglePhone() { phoneApp ? closePhone() : openPhone(); }
+// Light or dark phone. Your choice is saved with the game.
+const themeBtn = Object.assign(document.createElement('button'), { id: 'phone-theme', type: 'button' });
+$('phone-close').before(themeBtn);
+function paintPhoneTheme() {
+  const light = state?.phoneTheme === 'light';
+  $('phone').classList.toggle('ph-light', light);
+  themeBtn.textContent = light ? '🌙' : '☀️';
+  themeBtn.setAttribute('aria-label', light ? 'Switch the phone to dark mode' : 'Switch the phone to light mode');
+  themeBtn.title = light ? 'Dark mode' : 'Light mode';
+}
+themeBtn.onclick = () => {
+  if (!state) return;
+  state.phoneTheme = state.phoneTheme === 'light' ? 'dark' : 'light';
+  paintPhoneTheme(); save();
+  toast(state.phoneTheme === 'light' ? '☀️ Phone in light mode' : '🌙 Phone in dark mode');
+};
 function openPhone(app = 'home') {
   if (!state || busy) return;
   dismissChoices();
@@ -1772,6 +1843,7 @@ function openPhone(app = 'home') {
   phone.classList.remove('hidden');
   document.body.classList.add('phone-open');
   $('phone').classList.toggle('app-home', app === 'home');
+  paintPhoneTheme();
   renderPhone();
   $('phone-screen').scrollTop = 0;
 }
@@ -2393,22 +2465,24 @@ const NEED_ROWS = [['hunger', 'Hunger', '#fb923c', '🍲'], ['energy', 'Energy',
 // ---------- Wants: three round buttons bottom-left ----------
 const wantsEl = Object.assign(document.createElement('div'), { id: 'wants' });
 document.body.append(wantsEl);
-let wantOpen = -1;
+let wantOpen = false;
+// The three wants sit together in one small capsule; tap it to see all three.
 function paintWants() {
   if (!state) return;
   const list = ensureWants(state);
-  const sig = list.map((w) => w.id).join() + wantOpen + (wantOpen >= 0 ? Math.floor(minsLeft(state, list[wantOpen]) / 5) : '');
+  const sig = list.map((w) => w.id).join() + wantOpen + (wantOpen ? list.map((w) => Math.floor(minsLeft(state, w) / 5)).join() : '');
   if (wantsEl.dataset.sig === sig) return;
   wantsEl.dataset.sig = sig;
-  const card = wantOpen >= 0 ? (() => { const w = list[wantOpen], d = wantDef(w.id), l = minsLeft(state, w); return `<div class="want-card" role="dialog" aria-label="Want: ${esc(d.title)}"><button class="pill-x want-x" data-want="close" aria-label="Close">✕</button><small class="bs-tag" style="color:#f6b800">WANT</small><div class="want-title"><span aria-hidden="true">${d.icon}</span><b>${esc(d.title)}</b></div><p>${esc(d.desc)}</p><div class="bs-chips"><span class="bs-xp">+${WANT_XP} XP</span><span class="bs-money">+${WANT_CLOUT} clout</span><span class="want-vibe">${d.vibe}</span><span class="want-left">${Math.floor(l / 60)}h ${l % 60}m left</span></div><button class="want-swap" data-want="swap">↻ Swap for another</button></div>`; })() : '';
-  wantsEl.innerHTML = card + `<div class="want-row">${list.map((w, i) => `<button class="want-btn ${i === wantOpen ? 'on' : ''}" data-want="${i}" aria-label="Want: ${esc(wantDef(w.id).title)}">${wantDef(w.id).icon}</button>`).join('')}</div>`;
+  const card = wantOpen ? `<div class="want-card" role="dialog" aria-label="Your wants"><button class="pill-x want-x" data-want="close" aria-label="Close">✕</button><small class="bs-tag" style="color:#f6b800">WANTS · +${WANT_XP} XP · +${WANT_CLOUT} clout each</small>` +
+    list.map((w, i) => { const d = wantDef(w.id), l = minsLeft(state, w); return `<div class="want-item"><span class="want-ic" aria-hidden="true">${d.icon}</span><div class="want-text"><b>${esc(d.title)}</b><p>${esc(d.desc)}</p><small><span class="want-vibe">${d.vibe}</span> ${Math.floor(l / 60)}h ${l % 60}m left</small></div><button class="want-swap" data-want="swap" data-i="${i}" aria-label="Swap ${esc(d.title)} for another want">↻</button></div>`; }).join('') + '</div>' : '';
+  wantsEl.innerHTML = card + `<button class="want-stack ${wantOpen ? 'on' : ''}" data-want="toggle" aria-expanded="${wantOpen}" aria-label="Wants: ${list.map((w) => esc(wantDef(w.id).title)).join(', ')}">${list.map((w) => `<span aria-hidden="true">${wantDef(w.id).icon}</span>`).join('')}</button>`;
 }
 wantsEl.onclick = (e) => {
   const b = e.target.closest('[data-want]'); if (!b) return;
   const k = b.dataset.want;
-  if (k === 'close') wantOpen = -1;
-  else if (k === 'swap') { const d = swapWant(state, wantOpen); toast(`New want: ${d.title}`); save(); }
-  else wantOpen = wantOpen === +k ? -1 : +k;
+  if (k === 'close') wantOpen = false;
+  else if (k === 'swap') { const d = swapWant(state, +b.dataset.i); toast(`New want: ${d.title}`); save(); }
+  else wantOpen = !wantOpen;
   wantsEl.dataset.sig = ''; paintWants();
 };
 
@@ -2453,7 +2527,7 @@ function openWhereTo(query = '') {
     const areas = AREAS.filter((A) => !q || A.name.toLowerCase().includes(q) || 'off campus'.includes(q));
     const row = (r) => `<div class="place-pair"><button class="ts-row" data-bs="trip" data-id="${r.L.id}"><span class="ts-ri" aria-hidden="true">${PLACE_ICON[interiorType(r.L)] || '📍'}</span><span class="ts-rn"><b>${esc(r.L.name)}</b><small>${r.sub}</small></span></button>${starButton(r.L)}</div>`;
     if (!bigSheet.querySelector('#wt-results')) {
-      bigSheet.innerHTML = bsHead('Where to?', 'Pick a place, then walk or take a keke') +
+      bigSheet.innerHTML = bsHead('Where to?', hailedKeke?.state === 'waiting' ? '🛺 The keke is waiting. Where are you going?' : 'Pick a place, then walk or take a keke') +
       `<label class="ph-search wt-search"><span aria-hidden="true">🔍</span><input id="wt-q" type="search" placeholder="Search a place on campus or off campus" value="${esc(query)}" autocomplete="off" aria-label="Search places"></label><div id="wt-results"></div>`;
       bigSheet.querySelector('#wt-q').oninput = paint;
     }
@@ -3162,6 +3236,7 @@ function loop() {
   if (state) {
     const day = campusNow();
     moveTraffic(dt, player, camera, day);
+    updateStreetKekes(dt, day);
     updateOutdoorChat(elapsed);
     rainEffect(dt, player.position, day.rain && !mapMode && !state.away);
     if ((phoneApp === 'timetable' || phoneApp === 'map' && mapTab === 'campus') && phoneDay !== day) renderPhone();
@@ -3253,4 +3328,4 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
