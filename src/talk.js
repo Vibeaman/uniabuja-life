@@ -24,6 +24,7 @@ export const ROLES = {
   security: { title: 'Security', lines: ['Show your ID card, please.', 'Gate closes at ten tonight.', 'No loitering here after dark.'] },
   coach: { title: 'Coach', lines: ['Warm up before you play!', 'We need strikers for the inter-faculty cup.', 'Three laps, no excuses.'] },
   leader: { title: 'SUG official', lines: ['Come for the meeting on Friday.', 'We are fighting for better hostel water.', 'Vote wisely this election.'] },
+  imam: { title: 'Imam', lines: ['Assalamu alaikum. You are welcome here.', 'Make your ablution well before you pray.', "The study circle meets after Asr. Come and join us.", 'Be patient with your exams. Hard work and prayer go together.'] },
   neighbour: { title: 'Neighbour', lines: ['Abeg reduce your music small.', 'NEPA take light again, generator dey?', 'Landlord say rent go increase.'] },
 };
 
@@ -43,6 +44,7 @@ const HELP = {
   security: { label: 'Help direct visitors', mins: 30, earn: 300, fx: { social: 3, energy: -3 }, msg: 'Visitors sorted. +₦300.' },
   coach: { label: 'Help set out the cones', mins: 20, fx: { social: 4, energy: -3 }, msg: 'The coach noticed you. Maybe a spot on the team?' },
   leader: { label: 'Help paste election posters', mins: 30, earn: 400, fx: { social: 6, energy: -4 }, msg: 'Posters up all over. +₦400.' },
+  imam: { label: 'Help roll up the prayer mats', mins: 15, fx: { social: 5, energy: -2 }, msg: 'Mats rolled and stacked. The imam prayed for your exams.' },
   neighbour: { label: 'Help carry water up', mins: 20, earn: 200, fx: { energy: -4, social: 3 }, msg: 'Two jerrycans later, +₦200 and a happy neighbour.' },
 };
 

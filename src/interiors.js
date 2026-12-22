@@ -11,7 +11,7 @@ import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
 import { seededName, roleOf, ROLES, genderOf } from './talk.js';
 import { MAMA } from './gate.js';
 import { normaliseAppearance } from './wardrobe.js';
-import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, animateEmote, resetEmote } from './character.js';
+import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, posePrayer, animateEmote, resetEmote } from './character.js';
 import { npcLook } from './campus-npcs.js';
 import { genderFor, lookSeed } from './phone-social.js';
 import { defaultAct, extraPeople, standSeat, animate as animatePerson, football } from './interior-life.js';
@@ -37,6 +37,11 @@ function floorTexture(kind) {
     }
     g.fillStyle = 'rgba(90,120,60,0.35)'; for (let i = 0; i < 18; i++) g.fillRect((i * 53) % 128, (i * 29) % 128, 2, 2);
   } else if (kind === 'checker') { fill('#f2f2ee'); g.fillStyle = '#1b1d22'; g.fillRect(0, 0, 64, 64); g.fillRect(64, 64, 64, 64); }
+  else if (kind === 'prayer') {
+    // Green prayer carpet with a row line (saff) every metre.
+    fill('#1f6b46'); g.fillStyle = '#185a3a'; for (let x = 0; x < 128; x += 16) g.fillRect(x, 0, 8, 128);
+    g.fillStyle = '#e9c46a'; g.fillRect(0, 0, 128, 4); g.fillStyle = '#2b8a5c'; g.fillRect(0, 4, 128, 3);
+  }
   else if (kind === 'tile' || kind === 'blue') {
     fill(kind === 'blue' ? '#b9d4e3' : '#e4e0d8'); g.strokeStyle = kind === 'blue' ? '#8fb3c7' : '#c9c3b8'; g.lineWidth = 3;
     for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); }
@@ -122,7 +127,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -317,9 +322,11 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       [1.8, 3, 180, 'stand'], [.6, 3, 180, 'stand'], [-.6, 3, 180, 'stand']);
     const people = rows.map(([x, z, rot, pose, role, act, kit], i) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
-      const id = `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : genderOf(id);
+      const { gender: kitGender, ...look } = kit || {};
+      const id = `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : kitGender || genderOf(id);
       const ch = makeCharacter();
-      applyCharacterAppearance(ch, { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...(kit || {}) });
+      applyCharacterAppearance(ch, { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...look });
+      if (pose === 'pray' || pose === 'kneel') posePrayer(ch, pose === 'pray' ? 0 : null);
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
       // Fans sit on the stand tiers, not on chair height.
@@ -474,6 +481,9 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function goStation(s, fixture) {
     if (pending) return redirectApproach(() => goStation(s, fixture));
     if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
+    // The women's section is for sisters; brothers pray in the main hall (and the other way round).
+    const own = s.for && gender && s.for !== gender ? stations.find((x) => x.pattern === s.pattern && x.for === gender) : null;
+    if (own) { status.textContent = s.for === 'female' ? "That's the women's section. Brothers pray in the main hall." : 'Sisters pray in the women\'s section.'; s = own; fixture = undefined; }
     s = { ...stationAt(s.id, s.floor), fixture };
     me.path = []; me.after = null; held.clear();
     selected = s;
@@ -646,6 +656,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (routine.active()) return;
     const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P || !P.ch.visible) return;
     if (P.arrival) { status.textContent = 'Let them get to their seat first.'; return; }
+    if (P.pose === 'pray') { status.textContent = `${npc.name} is praying. Greet them after the prayer.`; return; }
     const pos = P.ch.position, nav = floors[me.floor].nav;
     const route = nav.conversationPath(me, pos);
     if (!route) { status.textContent = `Can't get close enough to ${npc.name}. Try someone else.`; return; }
@@ -891,6 +902,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       if (p.arrival) { fileIn(p, dt); continue; }
       if (!p.ch.visible || p.act === 'play') continue;
       if (attending(p, dt)) continue;
+      // Everyone praying follows the same clock, so the rows move together behind the imam.
+      if (p.pose === 'pray' || p.pose === 'kneel') { posePrayer(p.ch, p.pose === 'pray' ? t : null); continue; }
       if (p.pose !== 'walk' && p.pose !== 'lie') { animatePerson(p, t, dt, Math.min(1, hype)); continue; }
       if (p.pose === 'walk') {
         p.phase += dt; const s = Math.sin(p.phase * 0.6) * 1.8, dir = Math.cos(p.phase * 0.6) >= 0 ? 1 : -1;
@@ -912,7 +925,10 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred) {
       const label = action.label;
-      const target = stationAt(preferred?.id, preferred?.floor) || stations.find(x => x.pattern && new RegExp(x.pattern, 'i').test(label));
+      const fits = (x) => !x.for || !gender || x.for === gender;
+      let target = stationAt(preferred?.id, preferred?.floor) || stations.find(x => x.pattern && fits(x) && new RegExp(x.pattern, 'i').test(label));
+      // Brothers pray in the main hall, sisters in the women's section, whichever spot was selected.
+      if (target && !fits(target)) { target = stations.find((x) => x.pattern === target.pattern && fits(x)) || target; preferred = null; }
       if (!target) { selected = null; return Promise.resolve(true); }
       if (disposed || routine.active()) return Promise.resolve(false);
       held.clear(); cancelApproach();

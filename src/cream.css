@@ -1,0 +1,172 @@
+/* ==========================================================================
+   Cream theme: the look of the dock buttons and the in-building choices,
+   carried to every sheet, card, pill and menu that used to be near-black.
+   Surfaces are cream fading into mint, rows are white, text is deep teal.
+   Loaded after style.css and campus-dock.css so it wins without fighting.
+   ========================================================================== */
+:root {
+  --cr-surface: linear-gradient(165deg, #fffdf5 0%, #f3fbf5 55%, #dcf4ee 100%);
+  --cr-solid: #f7fbf5;          /* sticky headers sit on this */
+  --cr-row: #ffffff;
+  --cr-soft: #e6f6ef;           /* icon discs, quiet buttons */
+  --cr-ink: #104756;
+  --cr-muted: #4f6f78;
+  --cr-line: #d7ebe4;
+  --cr-hover: #fff1ac;
+  --cr-pick: linear-gradient(#ffeb82, #ffbf36);
+  --cr-pick-ink: #493710;
+  --cr-edge: 2px solid #fff;
+  --cr-shadow: 0 10px 30px #002c4140, 0 2px 0 #b6ddd3;
+  --cr-row-shadow: 0 2px 1px #1a756c2e;
+}
+
+/* ---------- Shared surfaces ---------- */
+.glass, #prompt, #travel {
+  background: var(--cr-surface) !important; color: var(--cr-ink) !important;
+  border: var(--cr-edge) !important; box-shadow: var(--cr-shadow); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+#travel #stop-travel { background: var(--cr-pick); color: var(--cr-pick-ink); border: 0; border-radius: 999px; font-weight: 800; padding: 6px 14px; }
+#prompt kbd { background: var(--cr-ink); color: #fff; }
+
+/* ---------- Top bar ---------- */
+#hud { background: linear-gradient(#ffffff, #e3f7f1) !important; color: var(--cr-ink) !important; border: var(--cr-edge) !important;
+  box-shadow: inset 0 2px #ffffffc9, 0 3px #8cc7bd, 0 8px 18px #00243533 !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#hud #clock { color: var(--cr-ink); }
+#hud #mood { color: #6d28d9; border-left-color: #b9ddd4; }
+#hud #money { color: var(--cr-ink) !important; background: #d9f3ea !important; }
+#hud-sound { color: var(--cr-ink); }
+#hud.expanded .need { color: var(--cr-ink); } #hud.expanded .need .bar { background: #d4ebe3 !important; }
+#hud.expanded #gpa-row { color: var(--cr-muted); }
+#need-alert { color: #92400e; background: #fde68a; } #need-alert.crit { color: #fff; background: #dc2626; }
+
+/* ---------- Pills: toasts, nudges, daily goals ---------- */
+.pill { background: linear-gradient(#ffffff, #eaf8f3) !important; color: var(--cr-ink) !important; border: var(--cr-edge) !important;
+  box-shadow: 0 3px 0 #b9ddd4, 0 6px 16px #00243526 !important; }
+.pill-x, .nudge > i, .pill.dp > i { background: var(--cr-soft); color: var(--cr-ink); }
+.pill-go { background: var(--cr-pick); color: var(--cr-pick-ink); box-shadow: 0 2px 0 #c98b0e; }
+.dp-ring { background: conic-gradient(var(--tier) var(--deg), #cfe6df 0); }
+.dp-ring::before { background: #fbfdf9; }
+.dp-ring.big small { color: var(--cr-muted); }
+#mission-chip, #quest-card { background: linear-gradient(#ffffff, #eaf8f3) !important; color: var(--cr-ink) !important; border: var(--cr-edge) !important; box-shadow: 0 3px 0 #b9ddd4, 0 8px 18px #00243526 !important; }
+#quest-card small { color: var(--cr-muted); }
+
+/* ---------- Place card (the strip at a building's door) ---------- */
+.place-card { background: var(--cr-surface); color: var(--cr-ink); border: var(--cr-edge); box-shadow: var(--cr-shadow); }
+.pc-icon { background: var(--cr-soft); }
+.pc-text small { color: var(--cr-muted); }
+.pc-buttons button { background: #fff; color: var(--cr-ink); box-shadow: var(--cr-row-shadow); }
+.pc-buttons button.primary { background: #16a34a; color: #fff; box-shadow: 0 3px 0 #0f7a36; }
+
+/* ---------- Building sheet (outside), e.g. the Central Mosque card ---------- */
+#panel:not(.interior-mode) { background: var(--cr-surface) !important; color: var(--cr-ink); border: var(--cr-edge) !important; box-shadow: var(--cr-shadow); }
+#panel:not(.interior-mode) #panel-sub { color: var(--cr-muted); opacity: 1; }
+#panel:not(.interior-mode) .action { background: var(--cr-row) !important; color: var(--cr-ink); border-radius: 18px !important; box-shadow: var(--cr-row-shadow); }
+#panel:not(.interior-mode) .action small { color: var(--cr-muted); opacity: 1; }
+#panel:not(.interior-mode) .action:hover:not(:disabled) { background: var(--cr-hover) !important; }
+#panel:not(.interior-mode) .action:disabled { background: #e8eff0 !important; color: #52636b; opacity: 1; }
+#panel:not(.interior-mode) .action.story { background: #fff4c9 !important; }
+#panel:not(.interior-mode) #panel-close { background: var(--cr-soft); color: var(--cr-ink); border-radius: 18px; }
+
+/* ---------- Travel sheet and the big sheets (Where to?, missions, character…) ---------- */
+#trip-sheet, #big-sheet, #more-menu { background: var(--cr-surface); color: var(--cr-ink); border: var(--cr-edge); box-shadow: var(--cr-shadow); }
+.bs-head { background: var(--cr-solid); }
+.ts-grip { background: #b9d9d0; }
+#trip-sheet header p, .bs-head p, .ts-rn small, .bs-card small, .bs-col > small, .bs-note, #more-menu small { color: var(--cr-muted); }
+.ts-blurb { color: #2d5560; }
+.ts-x, .bs-x, .bs-swap { background: #fff; color: var(--cr-ink); box-shadow: var(--cr-row-shadow); }
+.ts-rows { background: #fff; box-shadow: var(--cr-row-shadow); }
+.ts-row { border-bottom-color: var(--cr-line); }
+.ts-row.on { background: #fff6cf; box-shadow: inset 0 0 0 2px #f2b318; }
+.ts-ri, .bs-ic, .bs-fire { background: var(--cr-soft); }
+.ts-icon { background: #d2f1e6; }
+.ts-go, .bs-go { background: var(--cr-pick); color: var(--cr-pick-ink); box-shadow: 0 3px 0 #c98b0e; }
+.ts-go:disabled { background: #e2ebea; color: #7b8f93; box-shadow: none; }
+.bs-card { background: #fff; box-shadow: var(--cr-row-shadow); }
+.bs-link { background: var(--cr-soft); color: var(--cr-ink); }
+.bs-count { border-color: #cfe6df; }
+.bs-done { color: #15803d; }
+.bs-money { background: #fff1c2; color: #8a5a00; } .bs-xp { background: #ede9fe; color: #5b21b6; }
+.bs-main details summary { color: #0369a1; } .bs-main details p { color: #2d5560; }
+.place-star { background: #fff; color: #b7791f; border: 0; box-shadow: var(--cr-row-shadow); }
+.ph-search.wt-search, #big-sheet .ph-search { background: #fff; box-shadow: var(--cr-row-shadow); }
+#big-sheet .ph-search input { color: var(--cr-ink); } #big-sheet .ph-search input::placeholder { color: #7d979c; }
+#more-menu > button:hover { background: var(--cr-hover); }
+#more-menu .mm-views button { background: #fff; color: var(--cr-ink); border: 0; box-shadow: var(--cr-row-shadow); }
+#more-menu .mm-views button.on { background: var(--cr-pick); color: var(--cr-pick-ink); }
+#more-menu .bs-sec, #big-sheet .bs-sec { color: var(--cr-muted); }
+#map-chips button { background: linear-gradient(#ffffff, #e3f7f1); color: var(--cr-ink); border: var(--cr-edge); box-shadow: 0 3px 0 #8cc7bd, 0 6px 14px #00243526; }
+
+/* ---------- Dialogs: people, roommate, Mama Gate, scorecards ---------- */
+.gate-card { background: var(--cr-surface) !important; color: var(--cr-ink) !important; border: var(--cr-edge) !important; box-shadow: var(--cr-shadow) !important; }
+.gate-head h2, .sc-card h2 { color: var(--cr-ink) !important; }
+.gate-head p, .gate-tip, .sc-kicker, .sc-dept, .sc-part em { color: var(--cr-muted) !important; }
+.gate-line { color: #24515b !important; } .gate-line.bad { color: #b91c1c !important; }
+#gate-photo, #dlg-photo { box-shadow: 0 0 0 3px #fff, 0 4px 10px #00243530 !important; background: #d9f3ea !important; }
+.gate-opts button { background: #fff !important; color: var(--cr-ink) !important; box-shadow: var(--cr-row-shadow); }
+.gate-opts button small { color: var(--cr-muted) !important; }
+.gate-opts button:hover:not(:disabled) { background: var(--cr-hover) !important; }
+.gate-opts button.primary { background: var(--cr-pick) !important; color: var(--cr-pick-ink) !important; box-shadow: 0 4px 0 #c98b0e; }
+.gate-opts button.primary small { color: #6b4e0a !important; }
+.gate-opts button[data-i="close"] { background: none !important; box-shadow: none; color: var(--cr-muted) !important; }
+.sc-grade span { color: var(--cr-ink) !important; } .sc-part i { background: #d4ebe3 !important; }
+.sc-titles span { background: #fff1c2 !important; color: #8a5a00; }
+#coach { background: var(--cr-surface) !important; color: var(--cr-ink) !important; border: 2px solid #f2c94c !important; }
+#coach button { background: #fff !important; color: var(--cr-ink) !important; box-shadow: var(--cr-row-shadow); }
+#coach button.primary { background: var(--cr-pick) !important; color: var(--cr-pick-ink) !important; }
+#coach small { color: var(--cr-muted) !important; }
+
+/* ---------- Wants, ⋯ button, task pill, keke ---------- */
+.want-stack, #more-btn { background: linear-gradient(#ffffff, #d2f7ef); color: var(--cr-ink); border: var(--cr-edge);
+  box-shadow: inset 0 2px #ffffffc9, 0 3px #3e8283, 0 6px 13px #00243555; }
+.want-stack span { background: #e9faf4; border-color: #fff; }
+.want-card { background: var(--cr-surface); color: var(--cr-ink); border: var(--cr-edge); box-shadow: var(--cr-shadow); }
+.want-card p, .want-text small { color: var(--cr-muted); }
+.want-item { border-top-color: var(--cr-line); }
+.want-vibe { background: var(--cr-soft); color: var(--cr-ink); }
+.want-swap { background: #fff; color: var(--cr-ink); box-shadow: var(--cr-row-shadow); }
+.want-card .pill-x { background: #fff; box-shadow: var(--cr-row-shadow); }
+#task-pill { background: linear-gradient(#ffffff, #e3f7f1); color: var(--cr-ink); border: var(--cr-edge); box-shadow: 0 3px 0 #8cc7bd, 0 8px 20px #00243533; }
+#task-pill .tp-stop { background: var(--cr-pick); color: var(--cr-pick-ink); }
+#hail-btn { background: var(--cr-pick); color: var(--cr-pick-ink); border: var(--cr-edge); box-shadow: inset 0 2px #ffffffa0, 0 3px #c98b0e, 0 6px 13px #00243540; }
+#hail-btn:disabled { background: #fff6cf; }
+
+/* ---------- Inside a building ---------- */
+.interior-status { background: linear-gradient(#ffffff, #e3f7f1); color: var(--cr-ink); border: var(--cr-edge); box-shadow: 0 3px 0 #8cc7bd, 0 6px 14px #00243526; }
+
+/* ---------- The phone: cream by default (🌙 switches to dark) ---------- */
+#phone.ph-light { border-color: #ffffff; box-shadow: 0 0 0 2px #cfe9e1, 0 22px 60px #0024356b; }
+#phone.ph-light:not(.app-home) { background: var(--cr-surface) !important; }
+#phone.ph-light:not(.app-home) .ph-bar, #phone.ph-light:not(.app-home) #phone-close { color: var(--cr-ink); }
+#phone.ph-light #phone-theme { background: #fff; box-shadow: var(--cr-row-shadow); }
+#phone.ph-light:not(.app-home) #phone-screen { color: var(--cr-ink); }
+#phone.ph-light .ph-row, #phone.ph-light .ph-tabs button, #phone.ph-light .ph-chips button, #phone.ph-light .ph-back { background: #fff; color: var(--cr-ink); box-shadow: var(--cr-row-shadow); }
+#phone.ph-light .ph-btn:hover { background: var(--cr-hover); }
+#phone.ph-light .ph-tabs button.on, #phone.ph-light .ph-chips button.on { background: var(--cr-pick); color: var(--cr-pick-ink); box-shadow: 0 2px 0 #c98b0e; }
+#phone.ph-light .ph-row small, #phone.ph-light .ph-sub, #phone.ph-light .ph-bal small { color: var(--cr-muted); }
+#phone.ph-light .ph-mini { background: var(--cr-soft); color: var(--cr-ink); }
+#phone.ph-light .ph-bar-p { background: #d4ebe3; }
+#phone.ph-light .ph-row.selected { outline-color: #f2b318; }
+#phone.ph-light:not(.app-home) #phone-screen small, #phone.ph-light:not(.app-home) #phone-screen label { color: var(--cr-muted); }
+#phone.ph-light:not(.app-home) #phone-screen :is(.gm-card, .hg-game, .cs-card, .co-row, .ev-type, .al-set, .ld-next, .hl-stats div, .wl-actions i, .wl-missing button, .alert-item, .wa-msg) { background: #fff; color: var(--cr-ink); border-color: var(--cr-line); box-shadow: var(--cr-row-shadow); }
+#phone.ph-light:not(.app-home) #phone-screen .wa-msg.rep { background: #dcf8e7; }
+#phone.ph-light:not(.app-home) #phone-screen .wa-chat { background: #f1ecdf; }
+#phone.ph-light:not(.app-home) #phone-screen .wl-missing { border-color: #a9cfc5; }
+#phone.ph-light:not(.app-home) #phone-screen :is(input, textarea, select) { background: #fff; color: var(--cr-ink); border-color: #bcdcd2; }
+#phone.ph-light:not(.app-home) #phone-screen .ph-search { background: #fff; box-shadow: var(--cr-row-shadow); }
+#phone.ph-light:not(.app-home) #phone-screen .ph-search input { color: var(--cr-ink); }
+#phone.ph-light:not(.app-home) #phone-screen .op-alert { border-bottom-color: var(--cr-line); }
+
+/* ---------- Character sheet ---------- */
+.cs-tabs button { background: #fff; color: var(--cr-ink); box-shadow: var(--cr-row-shadow); }
+.cs-tabs button.on { background: var(--cr-pick); color: var(--cr-pick-ink); }
+.cs-summary { background: #d7f5ea; color: #0f5a49; box-shadow: var(--cr-row-shadow); }
+.cs-summary small { color: #24515b; }
+.cs-hero small { color: var(--cr-muted); }
+.cs-val { color: var(--cr-muted); }
+.bs-freeze { color: #0369a1; background: #e0f2fe; }
+.bs-week span { background: var(--cr-soft); color: var(--cr-muted); }
+.bs-week span.on { background: var(--cr-pick); color: var(--cr-pick-ink); }
+#quest-card .qc-x { background: var(--cr-soft); color: var(--cr-ink); }
+.bs-miles span { background: var(--cr-soft); color: var(--cr-muted); opacity: .75; }
+.bs-miles span.on { background: #fff1c2; color: #8a5a00; opacity: 1; }
+#phone.ph-light:not(.app-home) #phone-screen .wa-msg.rep small { color: #3f6b5c; }

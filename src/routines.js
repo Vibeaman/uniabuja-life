@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { animateEmote, animateWalk, poseSit } from './character.js';
+import { animateEmote, animateWalk, poseSit, posePrayer } from './character.js';
 
 // A room tap uses the closest station in that room, never one across a wall.
 export function roomStation(floor, { x, z }) {
@@ -16,6 +16,7 @@ export function routineKind(a) {
   const l = a.label || '';
   if (a.bath || /\b(bath|shower)\b/i.test(l)) return 'bath';
   if (/\btoilet\b/i.test(l)) return 'toilet';
+  if (/\bpray|salah|jumu'ah/i.test(l)) return 'pray';
   if (a.sleep || /\b(nap|sleep|doze)\b/i.test(l)) return 'sleep';
   if (/\bcook|catering/i.test(l)) return 'cook';
   if (a.fx?.hunger > 0 || /\b(eat|snack)\b/i.test(l)) return 'eat';
@@ -57,7 +58,7 @@ export function fixtureFor(floor, station, kind) {
     const sofa = objects.find(i => i[0] === 'sofa');
     if (sofa) return ['sofa', sofa[1] + .45, sofa[2] - .08, sofa[3]];
   }
-  const wanted = { bath: /^shower$/, toilet: /^(wc|booth)$/, sleep: /^(own:|hbed|bed|bunk)/, study: /^own:(plasticchair|armchair)/ };
+  const wanted = { bath: /^shower$/, toilet: /^(wc|booth)$/, sleep: /^(own:|hbed|bed|bunk)/, study: /^own:(plasticchair|armchair)/, pray: /^mat$/ };
   const matches = objects.filter(i => wanted[kind]?.test(i[0]));
   if (matches.includes(station.fixture)) return station.fixture;
   const distance = i => Math.hypot(i[1] - station.at[0], i[2] - station.at[1]);
@@ -121,7 +122,7 @@ export function makeRoutine(player, box) {
     current = { kind, until, fixture, started: Date.now(), yaw: player.rotation.y,
       rotations: joints.map(j => j.rotation.clone()), position: rig.position.clone(), bag: bagG.visible };
     if (props[kind]) props[kind].visible = true;
-    if (['bath','sleep','toilet'].includes(kind) || (kind === 'study' && fixture) || ['sofa','dining-seat'].includes(fixture?.[0])) bagG.visible = false;
+    if (['bath','sleep','toilet','pray'].includes(kind) || (kind === 'study' && fixture) || ['sofa','dining-seat'].includes(fixture?.[0])) bagG.visible = false;
   }
   function update(now) {
     if (!current || now >= current.until) { finish(); return false; }
@@ -187,6 +188,7 @@ export function makeRoutine(player, box) {
       animateWalk(player,t*9,1); rig.position.y = 0.08*Math.abs(Math.sin(t*9));
       elbowL.rotation.x = elbowR.rotation.x = -1.4;
     } else if (kind === 'dance') animateEmote(player,'dance',t);
+    else if (kind === 'pray') { posePrayer(player, t); if (f) player.rotation.y = (f[3] || 0) * Math.PI / 180; }
     else {
       armR.rotation.x = -0.7 - 0.38*wave; elbowR.rotation.x = -0.86;
       armL.rotation.x = -0.3; elbowL.rotation.x = -0.5+0.3*breath;

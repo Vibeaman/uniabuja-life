@@ -25,7 +25,7 @@ export const FOOTPRINTS = {
   // Lodge compound, sports complex, gate and keke park.
   kerosene: [1.2, 0.6], drum: [0.7, 0.7], stall: [2.4, 1.4], kiosk: [2.4, 1.4], mstall: [2.2, 1.2], booth: [1.2, 1.2],
   keke: [1.4, 2.2], tree: [0.8, 0.8], goal: [2.6, 0.9], stands: [5.0, 1.8], ball: [0.3, 0.3, false], cone: [0.3, 0.3, false],
-  snooker: [3.0, 1.6], stage: [5.0, 2.0], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
+  snooker: [3.0, 1.6], stage: [5.0, 2.0], mat: [0.7, 1.2, false], mihrab: [2.0, 0.4], minbar: [0.9, 1.6], wudu: [2.4, 0.8], shoerack: [1.4, 0.35], lattice: [2.2, 0.12], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
 };
 // Footprints for the player's own room furniture from rooms.js, by furniture kind.
 const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
@@ -819,6 +819,49 @@ PLANS.square = {
       { id: 'plaza', label: 'The square', pattern: 'photos', at: [-4.5, 4.4] },
     ],
     people: [[0, -2.6, 0, 'stand', 'lecturer'], [-6.0, -4.9, 0, 'sit', 'student'], [6.0, -4.9, 0, 'sit', 'student'], [-3.5, 2.8, 180, 'sit', 'student'], [3.5, 0.2, 180, 'sit', 'student'], [5.5, 4.4, 200, 'walk', 'student']],
+  }],
+};
+
+// ---------- Central Mosque ----------
+// Entrance (shoes off here), ablution room, the men's prayer hall facing the mihrab, and the
+// women's section behind a wooden lattice with its own door from the entrance.
+const MEN = { gender: 'male', hat: 'kufi' }, SISTER = { gender: 'female', hat: 'hijab' };
+PLANS.mosque = {
+  name: 'Central Mosque', entrance: 0,
+  floors: [{
+    name: 'Ground floor',
+    rooms: [
+      { name: 'Prayer hall', rect: [-9, -6, 9, 0.5], floor: 'prayer' },
+      { name: "Women's section", rect: [-9, 0.5, -2, 6], floor: 'prayer' },
+      { name: 'Entrance', rect: [-2, 0.5, 3, 6], floor: 'terrazzo' },
+      { name: 'Ablution room', rect: [3, 0.5, 9, 6], floor: 'tile' },
+    ],
+    walls: [[-2, 0.5, -2, 6, [[3.2, 1.4]]], [3, 0.5, 3, 6, [[3.2, 1.4]]], [-2, 0.5, 9, 0.5, [[0.5, 1.8], [6, 1.4]]]],
+    items: [
+      ['mihrab', 0, -5.75, 0], ['minbar', 2.2, -5.15, 0],
+      ...[-3.7, -2.3, -0.9].flatMap((z) => [-6.0, -4.8, -3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6].map((x) => ['mat', x, z, 180, 'pray'])),
+      ['mat', 0, -4.95, 180],
+      ['lattice', -7.75, 0.5, 0], ['lattice', -5.5, 0.5, 0], ['lattice', -3.25, 0.5, 0],
+      ...[2.2, 3.7].flatMap((z) => [-7.8, -6.6, -5.4, -4.2, -3.0].map((x) => ['mat', x, z, 180, 'prayw'])),
+      ['rug', 7.0, -4.3, 0, 'circle'], ['shelf', 8.7, -4.3, 270], ['fan', 8.5, -1.4], ['fan', -8.5, -1.4],
+      ['bucket', 8.5, -0.2, 0, 'clean'], ['plant', -8.5, -5.5], ['plant', 5.2, -5.6],
+      ['shoerack', 1.9, 5.75, 180], ['shoerack', -1.25, 5.75, 180], ['notice', 2.95, 2.0, 270],
+      ['wudu', 6.0, 5.55, 180, 'wudu'], ['wudu', 8.55, 3.1, 270, 'wudu'], ['water', 3.5, 1.0],
+    ],
+    stations: [
+      { id: 'pray', label: 'Prayer hall', pattern: "Salah|Jumu'ah", at: [0, -2.3], for: 'male' },
+      { id: 'prayw', label: "Women's section", pattern: "Salah|Jumu'ah", at: [-5.4, 2.95], for: 'female' },
+      { id: 'circle', label: "Qur'an study circle", pattern: 'study circle', at: [5.9, -3.2] },
+      { id: 'clean', label: 'Cleaning things', pattern: 'clean the mosque', at: [7.6, -0.6] },
+      { id: 'wudu', label: 'Ablution taps', pattern: 'ablution', at: [6.0, 4.2] },
+    ],
+    people: [
+      [0, -4.95, 180, 'pray', 'imam', null, MEN],
+      [-2.4, -3.7, 180, 'pray', 'student', null, MEN], [-1.2, -3.7, 180, 'pray', 'student', null, MEN], [1.2, -3.7, 180, 'pray', 'student', null, MEN], [2.4, -3.7, 180, 'pray', 'student', null, MEN],
+      [-6.6, 2.2, 180, 'pray', 'student', null, SISTER], [-4.2, 2.2, 180, 'pray', 'student', null, SISTER],
+      [7.0, -3.6, 180, 'kneel', 'student', null, MEN], [6.3, -4.3, 90, 'kneel', 'student', null, MEN], [7.7, -4.3, 270, 'kneel', 'student', null, MEN],
+      [5.4, 4.5, 0, 'stand', 'student', null, MEN], [0.4, 3.2, 90, 'walk', 'student', null, MEN],
+    ],
   }],
 };
 

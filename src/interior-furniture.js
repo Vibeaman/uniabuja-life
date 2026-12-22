@@ -125,6 +125,53 @@ const B = {
   water(k) { k.box(0.38, 1.0, 0.38, 0, 0.5, 0, WHITE); k.cyl(0.15, 0.42, 0, 1.22, 0, '#7dd3fc', 0.15, 12, GLASS); k.box(0.06, 0.06, 0.06, -0.08, 0.8, 0.2, '#ef4444'); k.box(0.06, 0.06, 0.06, 0.08, 0.8, 0.2, '#3b82f6'); },
   plant(k) { k.cyl(0.2, 0.4, 0, 0.2, 0, '#9a3412', 0.15); k.ball(0.28, 0, 0.62, 0, '#15803d'); k.ball(0.2, 0.12, 0.85, 0.05, '#16a34a'); k.ball(0.18, -0.12, 0.8, -0.05, '#166534'); },
   shelf(k) { bookcase(k, 2.4, 0.45); },
+  // ---------- Central Mosque ----------
+  // Prayer mat, its arch at the +z end (placed at 180° so worshippers face the mihrab).
+  mat(k) {
+    k.box(0.72, 0.015, 1.25, 0, 0.008, 0, '#7f1d1d', undefined); k.box(0.6, 0.017, 1.1, 0, 0.009, 0, '#b91c1c');
+    k.box(0.46, 0.019, 0.42, 0, 0.01, 0.28, '#14532d'); k.box(0.3, 0.02, 0.12, 0, 0.011, 0.5, '#14532d');
+    k.box(0.5, 0.019, 0.03, 0, 0.01, -0.3, '#facc15'); k.box(0.5, 0.019, 0.03, 0, 0.01, -0.42, '#facc15');
+  },
+  // The niche in the qibla wall, facing +z.
+  mihrab(k) {
+    const TILE = '#0f766e', GOLD = '#d4a017';
+    k.box(2.0, 2.9, 0.12, 0, 1.45, 0, '#f5f0e6'); k.box(1.7, 2.6, 0.06, 0, 1.35, 0.08, TILE);
+    k.box(1.1, 1.9, 0.05, 0, 1.0, 0.12, '#134e4a');
+    for (let i = 0; i < 5; i++) { const w = 1.1 - i * 0.22; k.box(w, 0.14, 0.05, 0, 2.0 + i * 0.12, 0.12, '#134e4a'); }
+    for (const x of [-0.6, 0.6]) k.box(0.08, 2.0, 0.08, x, 1.0, 0.15, GOLD);
+    for (let i = 0; i < 5; i++) { const w = 1.28 - i * 0.24; k.box(w, 0.05, 0.08, 0, 2.06 + i * 0.12, 0.15, GOLD); }
+    k.box(1.3, 0.06, 0.09, 0, 0.03, 0.15, GOLD);
+    k.box(0.06, 0.24, 0.02, 0, 2.62, 0.13, GOLD); k.ball(0.05, 0, 2.78, 0.13, GOLD);
+  },
+  // Stepped pulpit for the Friday sermon; the imam climbs from +z.
+  minbar(k) {
+    const W = '#7c4a21', T = '#a0682f';
+    for (let i = 0; i < 4; i++) k.box(0.8, 0.28 * (i + 1), 0.4, 0, 0.14 * (i + 1), 0.6 - i * 0.4, i === 3 ? T : W);
+    for (const x of [-0.42, 0.42]) { k.box(0.06, 0.9, 1.6, x, 0.85, 0, W); k.box(0.07, 0.06, 1.65, x, 1.32, 0, T); }
+    for (const x of [-0.42, 0.42]) k.box(0.06, 1.0, 0.06, x, 1.6, -0.62, W);
+    k.box(0.92, 0.08, 0.5, 0, 2.12, -0.55, '#166534'); k.ball(0.08, 0, 2.25, -0.55, '#d4a017');
+  },
+  // Ablution row: a low ledge with taps and stools; the user sits on the +z side.
+  wudu(k) {
+    k.box(2.4, 0.5, 0.25, 0, 0.25, -0.28, '#cbd5e1'); k.box(2.4, 1.1, 0.06, 0, 0.85, -0.37, '#e2e8f0');
+    k.box(2.4, 0.06, 0.3, 0, 0.5, -0.24, '#94a3b8');
+    for (const x of [-0.9, -0.3, 0.3, 0.9]) {
+      k.cyl(0.02, 0.22, x, 0.95, -0.28, STEEL); k.box(0.04, 0.04, 0.12, x, 1.05, -0.24, STEEL);
+      k.cyl(0.11, 0.26, x, 0.13, 0.22, '#1d4ed8', 0.13); k.cyl(0.13, 0.02, x, 0.27, 0.22, '#1e40af');
+    }
+  },
+  shoerack(k) {
+    k.box(1.4, 0.05, 0.35, 0, 0.88, 0, LIGHTWOOD); for (const y of [0.05, 0.45]) k.box(1.4, 0.04, 0.35, 0, y, 0, LIGHTWOOD);
+    for (const x of [-0.68, 0.68]) k.box(0.04, 0.9, 0.35, x, 0.45, 0, WOOD);
+    const SHOES = ['#111827', '#78350f', '#f8fafc', '#1d4ed8', '#7c2d12', '#b45309'];
+    for (let i = 0; i < 8; i++) k.box(0.13, 0.07, 0.26, -0.5 + (i % 4) * 0.33 + (i > 3 ? 0.08 : 0), i > 3 ? 0.51 : 0.11, 0, SHOES[i % SHOES.length]);
+  },
+  // Wooden lattice screen between the men's rows and the women's section.
+  lattice(k) {
+    k.box(2.2, 0.08, 0.1, 0, 0.04, 0, DARKWOOD); k.box(2.2, 0.08, 0.1, 0, 1.86, 0, DARKWOOD);
+    for (let x = -1.05; x <= 1.06; x += 0.21) k.box(0.04, 1.8, 0.05, x, 0.95, 0, WOOD);
+    for (let y = 0.3; y < 1.8; y += 0.25) k.box(2.15, 0.04, 0.05, 0, y, 0, WOOD);
+  },
   shelf2(k) { bookcase(k, 2.4, 0.8, 0, 5, WOOD, [1, -1]); },
   longtable(k) {
     k.box(3.0, 0.06, 1.1, 0, 0.75, 0, LIGHTWOOD); for (const x of [-1.35, 1.35]) k.box(0.08, 0.75, 0.9, x, 0.375, 0, DARKWOOD);

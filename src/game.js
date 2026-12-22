@@ -259,6 +259,7 @@ export const ACTIONS = {
       run: (s) => { (s.ownedItems ??= []).push('pattern:ankara'); return { msg: 'Six yards of bright ankara. It is in your wardrobe now: pick it under Pattern.', kind: 'good' }; } },
   ],
   mosque: [
+    { label: 'Make ablution (wudu)', mins: 5, fx: { hygiene: 4 }, msg: 'Cool water on a hot afternoon. You are fresh and ready to pray.' },
     { label: 'Pray (Salah)', mins: 20, fx: { fun: 5, social: 4 }, msg: 'You prayed in the cool of the mosque. Your mind feels calm and clear.' },
     { label: 'Jumu\'ah prayer', mins: 90, hours: [13, 15], cond: (s) => (s.day - 1) % 7 === 4, condMsg: () => 'Jumu\'ah is on Fridays, 1pm to 3pm', fx: { social: 18, fun: 6 }, msg: 'Jumu\'ah done. The khutbah was about patience during exams. You greeted plenty friends after.' },
     { label: 'Join the Qur\'an study circle', mins: 60, hours: [16, 20], fx: { knowledge: 2, social: 10 }, msg: 'Good discussion at the study circle tonight.' },

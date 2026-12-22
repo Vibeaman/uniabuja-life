@@ -1046,7 +1046,7 @@ function updateNearby() {
 }
 
 // ---------- place card ----------
-const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour', market: 'seller', ict: 'clerk', halls: 'lecturer', press: 'clerk', snooker: 'seller', minimart: 'seller', cyber: 'clerk', privatehostel: 'porter', square: 'student' };
+const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour', market: 'seller', ict: 'clerk', halls: 'lecturer', press: 'clerk', snooker: 'seller', minimart: 'seller', cyber: 'clerk', privatehostel: 'porter', square: 'student', mosque: 'imam' };
 const PLACE_ICON = { hostel: '🛏️', faculty: '🎓', library: '📚', cafeteria: '🍛', health: '🏥', senate: '🏛️', sug: '📣', sports: '⚽', gate: '🚧', keke: '🛺', lodge: '🏠', market: '🛒', mosque: '🕌', ict: '💻', halls: '🏫', press: '📖', snooker: '🎱', minimart: '🏪', cyber: '🖨️', privatehostel: '🏢', square: '🏟️' };
 const greetings = new Map();
 function greeting(L) {
@@ -1247,7 +1247,7 @@ function openPanel(L) {
     loadInteriors().then(({ mountInterior }) => {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
       interior = mountInterior($('panel-interior'), type, {
-        onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, wallColor: L.color, fullscreen: true,
+        onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
         room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
@@ -1733,8 +1733,9 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v26';
 const WHATS_NEW = [
+  ['🕌 Pray inside the mosque', 'Walk into the Central Mosque: shoes at the door, ablution taps, the prayer hall facing the mihrab and the women\'s section behind the lattice. Pray with the congregation behind the imam.'],
   ['✋ Flag a keke', 'Stand by any road and tap “Flag a keke” (or tap a passing keke). A keke with a free seat pulls over and asks where you are going. If it is full, the driver waves you off: flag the next one.'],
-  ['🌗 Light and dark phone', 'Tap ☀️ or 🌙 at the top of your phone to switch modes.'],
+  ['🌗 Cream and dark phone', 'The phone and every sheet now use the cream look of the dock. Prefer dark? Tap 🌙 at the top of your phone.'],
   ['✨ Wants in one place', 'Your three wants now sit together in one small button. Tap it to see them all.'],
   ['🏟️ Convocation Square', 'The paved square with covered grandstands in front of the University Press. Matriculation now happens here, the graduating set convocates here at the end of each session, and there are Saturday night shows.'],
   ['⏹️ Stop an action', 'Tap Stop on the timer to end sleep, a bath, a class or a shift early. You keep the share you earned for the time spent. Leaving a building stops it too.'],
@@ -1819,7 +1820,7 @@ function togglePhone() { phoneApp ? closePhone() : openPhone(); }
 const themeBtn = Object.assign(document.createElement('button'), { id: 'phone-theme', type: 'button' });
 $('phone-close').before(themeBtn);
 function paintPhoneTheme() {
-  const light = state?.phoneTheme === 'light';
+  const light = state?.phoneTheme !== 'dark';  // cream unless you chose dark
   $('phone').classList.toggle('ph-light', light);
   themeBtn.textContent = light ? '🌙' : '☀️';
   themeBtn.setAttribute('aria-label', light ? 'Switch the phone to dark mode' : 'Switch the phone to light mode');
@@ -1827,9 +1828,9 @@ function paintPhoneTheme() {
 }
 themeBtn.onclick = () => {
   if (!state) return;
-  state.phoneTheme = state.phoneTheme === 'light' ? 'dark' : 'light';
+  state.phoneTheme = state.phoneTheme === 'dark' ? 'light' : 'dark';
   paintPhoneTheme(); save();
-  toast(state.phoneTheme === 'light' ? '☀️ Phone in light mode' : '🌙 Phone in dark mode');
+  toast(state.phoneTheme === 'dark' ? '🌙 Phone in dark mode' : '☀️ Phone in cream mode');
 };
 function openPhone(app = 'home') {
   if (!state || busy) return;

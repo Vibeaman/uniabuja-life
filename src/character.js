@@ -179,3 +179,44 @@ export function poseSit(ch) {
   if (j) { j.kneeL.rotation.x = j.kneeR.rotation.x = Math.PI / 2; j.elbowL.rotation.x = j.elbowR.rotation.x = -0.9; }
   return 0.76 - h; // hips (at height h) down to seat level
 }
+
+// Salah, one rak'ah in a loop: standing (qiyam), bowing (ruku), standing, prostration (sujud),
+// sitting on the heels (jalsa), prostration, then up again. `t` is seconds; everyone praying
+// together passes the same clock, so a congregation moves as one behind the imam.
+// With t === null the person stays seated on their heels (a study circle).
+// Each key: [lean of the body, hip height (of standing), thigh, knee, arm, elbow, arm in-turn, seconds].
+const SALAH = [
+  [0, 1, 0, 0, -0.5, -1.45, 0.34, 5.0],                           // qiyam: hands folded on the chest
+  [1.45, 1, -1.45, 0, -1.3, -0.1, 0.05, 3.0],                      // ruku: back flat, hands on the knees
+  [0, 1, 0, 0, -0.1, -0.1, 0, 1.6],                                // standing up again
+  [0.2, 0.52, -0.2, Math.PI / 2, -0.4, -0.3, 0, 0.7],             // down onto the knees
+  [1.85, 0.5, -1.85, Math.PI / 2, -0.85, -0.2, 0.12, 3.0],        // sujud: forehead and palms on the floor
+  [0, 0.25, -Math.PI / 2, 2.8, -0.45, -0.6, 0.05, 2.2],            // jalsa: sitting on the heels
+  [1.85, 0.5, -1.85, Math.PI / 2, -0.85, -0.2, 0.12, 3.0],        // sujud again
+  [0.2, 0.52, -0.2, Math.PI / 2, -0.4, -0.3, 0, 0.7],             // back up to the knees, then stand
+];
+const SALAH_LEN = SALAH.reduce((n, k) => n + k[7], 0);
+const smooth = (x) => x * x * (3 - 2 * x);
+export function posePrayer(ch, t) {
+  let key = SALAH[5];
+  if (t !== null) {
+    let s = ((t % SALAH_LEN) + SALAH_LEN) % SALAH_LEN, i = 0;
+    while (s > SALAH[i][7]) { s -= SALAH[i][7]; i++; }
+    const a = SALAH[i], b = SALAH[(i + 1) % SALAH.length], move = Math.min(1, a[7] * 0.35);
+    // Hold each position, then flow into the next during the last third of it.
+    const w = smooth(Math.max(0, (s - (a[7] - move)) / move));
+    key = a.map((v, k) => v + (b[k] - v) * w);
+  }
+  const [lean, hip, thigh, knee, arm, elbow, turn] = key;
+  const { armL, armR, legL, legR } = ch.userData.limbs, j = ch.userData.joints, rig = ch.userData.body.rig;
+  const h = rig.scale.y || 1;
+  // Turn the body about the hips, and keep the hips where the legs put them.
+  rig.rotation.set(lean, 0, 0);
+  rig.position.set(0, hip * h - h * Math.cos(lean), -h * Math.sin(lean));
+  ch.userData.body.bagG.visible = false;
+  legL.rotation.set(thigh, 0, 0); legR.rotation.set(thigh, 0, 0);
+  armL.rotation.set(arm, 0, -turn); armR.rotation.set(arm, 0, turn);
+  if (j) { j.kneeL.rotation.x = j.kneeR.rotation.x = knee; j.elbowL.rotation.x = j.elbowR.rotation.x = elbow; }
+  const head = ch.userData.appearanceParts?.head;
+  if (head) head.rotation.x = lean > 1 ? 0.25 : 0.12;
+}
