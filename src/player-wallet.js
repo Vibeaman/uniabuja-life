@@ -133,7 +133,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
       if (op==='logout' || op==='reset') {
         const token=session?.token;
         session=email=null;
-        if (token) loadOptions(); else auth();
+        if (token || (!google && !teamEmail)) loadOptions(); else auth();
         if (token) void request('/auth/v1/logout?scope=local',{},token).catch(()=>{});
         return;
       }
@@ -212,9 +212,10 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
         .then(async res=>{
           if (!res.ok) throw Error();
           const {external}=await res.json();
-          if (closed || busy || session) return;
+          if (closed || session) return;
           google=external?.google===true;
           teamEmail=external?.email===true;
+          if (busy) return;
           if (!google && !teamEmail) throw Error();
           if (!email) auth();
           else status.textContent='';
