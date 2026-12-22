@@ -171,8 +171,8 @@ export function mountWallet(screen,esc,request=post) {
       root.querySelectorAll('button,input').forEach(el=>el.disabled=false);
     }
   }
-  root.onsubmit=e=>{e.preventDefault();run(e.target.dataset.do,new FormData(e.target));};
-  root.onclick=e=>{const button=e.target.closest('button[data-do]');if(button)run(button.dataset.do);};
+  root.onsubmit=e=>{e.preventDefault();return run(e.target.dataset.do,new FormData(e.target));};
+  root.onclick=e=>{const button=e.target.closest('button[data-do]');if(button)return run(button.dataset.do);};
   if (session) { draw('<p>Checking balance…</p>'); run('refresh'); }
   else {
     auth();

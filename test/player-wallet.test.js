@@ -37,7 +37,7 @@ test('mock verified account confirms first, retries one ticket, keeps solo save 
   }
   const open=()=>mountWallet(screen,String,request);
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
-  const submit=async(op,fields)=>{root.onsubmit({preventDefault(){},target:{dataset:{do:op},fields}});await flush();};
+  const submit=(op,fields)=>root.onsubmit({preventDefault(){},target:{dataset:{do:op},fields}});
   const click=op=>root.onclick({target:{closest:()=>({dataset:{do:op}})}});
   let close=open();
   await submit('email',{email:'test@example.invalid'});
@@ -47,15 +47,15 @@ test('mock verified account confirms first, retries one ticket, keeps solo save 
   await submit('review',{username:'@Ada',amount:'700'});
   assert.match(root.innerHTML,/From @daisy to @ada/);
   assert.equal(calls.at(-1).operation,'lookup');
-  click('cancel');await flush();
+  await click('cancel');
   assert.equal(values.size,0);
   await submit('review',{username:'@Ada',amount:'700'});
-  click('send');click('send');await flush();
+  await Promise.all([click('send'),click('send')]);
   assert.equal(calls.filter(c=>c.operation==='send').length,1);
   assert.match(root.innerHTML,/Retry same transfer/);
   close();close=open();await flush();
   assert.match(root.innerHTML,/Retry same transfer/);
-  click('send');await flush();
+  await click('send');
   const sends=calls.filter(c=>c.operation==='send');
   assert.equal(sends.length,2);
   assert.deepEqual(sends[0],sends[1]);
@@ -63,7 +63,7 @@ test('mock verified account confirms first, retries one ticket, keeps solo save 
   assert.equal(values.size,0);
   assert.match(root.innerHTML,/Sent ₦700 to @ada/);
   assert.match(root.innerHTML,/₦4,300/);
-  click('logout');await flush();close();
+  await click('logout');close();
 });
 
 test('email link uses the requesting browser proof once and rejects missing or stale proofs',async()=>{
