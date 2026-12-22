@@ -1,0 +1,29 @@
+.home-life {
+  --paper: #193043; --ink: #edf9ff; --accent: #72ead3; --button-ink: #093530;
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 10px;
+  font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; padding: 4px 0 16px;
+}
+.ph-light .home-life {
+  --paper: var(--cr-row); --ink: var(--cr-ink); --accent: #006961; --button-ink: white;
+}
+.home-life :is(article,header) {
+  padding: 14px; border-radius: 18px; background: var(--paper); color: var(--ink);
+  box-shadow: 0 3px 9px #001b2514;
+}
+.home-life header { background: linear-gradient(120deg,#07514f,#006858); color: white; font-size: 13px; }
+.home-life.book header { background: linear-gradient(115deg,#4b2c57,#773e59); border-left: 6px solid #ffc756; }
+.home-life.book article { border-left: 4px solid #ffc756; }
+.home-life h2 { font-size: 22px; margin: 2px 0; color: white; }
+.home-life strong { display: block; font-size: 16px; }
+.home-life p { margin: 5px 0 10px; }
+.home-life button {
+  min-height: 44px; border-radius: 14px; padding: 9px 12px; cursor: pointer;
+  color: var(--button-ink); background: var(--accent); border: none; font: inherit; font-weight: 700;
+}
+.home-life button:disabled { background: var(--paper); color: var(--ink); cursor: default; }
+.home-row, .home-contact { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.home-row button { flex: 1 1 auto; }
+.home-row button[data-family$=":cold"] { background: var(--paper); color: var(--ink); border: 1px solid currentColor; }
+.home-contact > div { flex: 1 1 90px; }
+.home-contact progress { display: block; max-width: 110px; width: 100%; accent-color: var(--accent); }
+.ph-app[data-app="memories"] > span { white-space: normal; line-height: 1.1; }
