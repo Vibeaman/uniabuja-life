@@ -1,7 +1,8 @@
-import { WALL, W, D, wallPieces } from './interior-plans.js';
+import { WALL, wallPieces } from './interior-plans.js';
 import { generatorOn, homePower, hasGear } from './upkeep.js';
 
-// Door headers are cut away in follow view. Leave the gap open to the camera too.
+// wallPieces already contains the perimeter, including the solid upper floors.
+// Keep the actual entrance open to the sightline just like the interior doorways.
 export function cameraWalls(plan, innerHeight, outerHeight) {
   const pad = WALL / 2 + .12;
   return plan.floors.map((floor, i) => wallPieces(floor, i ? null : plan.entrance)
@@ -10,11 +11,7 @@ export function cameraWalls(plan, innerHeight, outerHeight) {
       x1: Math.min(p.x1,p.x2) - pad, x2: Math.max(p.x1,p.x2) + pad,
       z1: Math.min(p.z1,p.z2) - pad, z2: Math.max(p.z1,p.z2) + pad,
       height: p.h || (p.outer ? outerHeight : innerHeight),
-    }))
-    // The outside edge counts as solid even at the entrance, so the camera never drops out through
-    // the front door: it rises over the wall instead.
-    .concat(i ? [] : [[-W / 2, D / 2, W / 2, D / 2], [-W / 2, -D / 2, W / 2, -D / 2], [-W / 2, -D / 2, -W / 2, D / 2], [W / 2, -D / 2, W / 2, D / 2]]
-      .map(([x1, z1, x2, z2]) => ({ x1: x1 - pad, x2: x2 + pad, z1: z1 - pad, z2: z2 + pad, height: outerHeight }))));
+    })));
 }
 
 // Raise the sightline over nearby walls instead of zooming into the student.
