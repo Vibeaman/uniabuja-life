@@ -429,6 +429,13 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function cancelApproach() {
     if (pending) { pending(false); pending = null; }
   }
+  // Let the cancelled doAction await release its busy flag before opening another menu.
+  function redirectApproach(next) {
+    me.path = []; me.after = null; selected = null;
+    cancelApproach();
+    status.textContent = 'Walk cancelled.';
+    queueMicrotask(() => { if (!disposed) next(); });
+  }
   function setFloor(fi) {
     me.floor = fi;
     floors.forEach((f, i) => { f.g.visible = i === fi; });
@@ -457,7 +464,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (label) status.textContent = label;
   }
   function goStation(s, fixture) {
-    if (pending || routine.active()) { status.textContent = 'Finish your current action first.'; return; }
+    if (pending) return redirectApproach(() => goStation(s, fixture));
+    if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
     s = { ...stationAt(s.id, s.floor), fixture };
     me.path = []; me.after = null; held.clear();
     selected = s;
@@ -472,6 +480,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     return Math.atan2(cx - me.x, cz - me.z);
   }
   function exitBuilding() {
+    if (pending) return redirectApproach(exitBuilding);
     // Leaving in the middle of an action (sleep, bath, class) stops it first, with partial reward.
     if (routine.active()) { if (!onStopAction?.()) { status.textContent = 'Finish your current action first.'; return; } routine.finish(); }
     if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = stations.find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
@@ -509,7 +518,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   } else controls.append(exit);
   if (fullscreen && onActions) {
     const act = document.createElement('button'); act.className = 'interior-actions-btn';
-    act.textContent = '✦ Actions'; act.onclick = onActions;
+    act.textContent = '✦ Actions'; act.onclick = () => pending ? redirectApproach(onActions) : onActions();
     act.setAttribute('aria-controls', 'panel-actions');
     act.setAttribute('aria-expanded', 'false');
     host._corner.append(act);
@@ -601,7 +610,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   }
   function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
-    if (pending || routine.active()) return;
+    if (routine.active()) return;
     const hits = cast(e); if (!hits.length) return;
     const h = firstUseful(hits), t = tagOf(h.object);
     if (t.exit) return exitBuilding();
@@ -620,12 +629,13 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`);
   }
   function talkTo(npc) {
-    if (pending || routine.active()) return;
+    if (routine.active()) return;
     const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P || !P.ch.visible) return;
     if (P.arrival) { status.textContent = 'Let them get to their seat first.'; return; }
     const pos = P.ch.position, nav = floors[me.floor].nav;
     const route = nav.conversationPath(me, pos);
     if (!route) { status.textContent = `Can't get close enough to ${npc.name}. Try someone else.`; return; }
+    if (pending) return redirectApproach(() => talkTo(npc));
     selected = null;
     const greet = () => {
       if (!P.ch.visible || P.arrival || !nav.canTalk(me, pos)) {
@@ -891,7 +901,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
         }, `Walking to ${target.label}…`, true);
       });
     },
-    stopAction() { routine.finish(); status.textContent = 'Stopped.'; },
+    stopAction() { wasPerforming = false; routine.finish(); status.textContent = 'Stopped.'; },
     performAction(action, until) {
       if (disposed) return;
       held.clear(); me.path = []; me.after = null; endGesture();

@@ -1009,6 +1009,14 @@ body.touch.phone-open #left-stack, body.touch.phone-open #daily-pills { display:
 
 /* Real-time task pill: what you are busy doing and how long is left */
 #task-pill { position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 30; background: rgba(15,23,42,.92); color: #fff; border: 1px solid #ffffff22; border-radius: 999px; padding: 9px 16px; font-weight: 700; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: auto; display: flex; align-items: center; gap: 10px; }
+#task-pill { box-sizing: border-box; width: max-content; max-width: calc(100% - 16px); }
+#task-pill .tp-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#task-pill .tp-time, #task-pill .tp-stop { flex: none; }
+body.inside:not(.phone-open) #task-pill { bottom: calc(var(--choice-edge, 128px) + 4px); }
+@media (max-width: 400px) {
+  #task-pill { font-size: 12px; padding: 5px 8px 5px 12px; gap: 7px; }
+  #task-pill .tp-stop { min-height: 36px; }
+}
 #task-pill.hidden { display: none; }
 #task-pill .tp-stop { border: 0; border-radius: 999px; background: #fde68a; color: #111; font: inherit; font-size: 13px; font-weight: 800; padding: 5px 12px; cursor: pointer; }
 #task-pill .tp-stop:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
