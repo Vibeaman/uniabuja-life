@@ -28,8 +28,9 @@ export const FOOTPRINTS = {
   snooker: [3.0, 1.6], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
 };
 // Footprints for the player's own room furniture from rooms.js, by furniture kind.
-const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6, false], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
+const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
 export function sizeOf(kind) {
+  if (kind === 'own:armchair') return [0.9, 0.6];
   if (kind.startsWith('own:')) return OWN_SIZES[furnitureById(kind.slice(4))?.kind] || [0.5, 0.5, false];
   return FOOTPRINTS[kind];
 }
@@ -54,9 +55,9 @@ function frontBedroom(x1, x2, station) {
 // One roommate bunk and storage are fixed; the furniture bought in My Room goes in these
 // slots, which change with the chosen layout. Local coordinates, [x, z, rotation].
 export const OWN_LAYOUTS = {
-  cosy: { bed: [2.05, 4.8, 0], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.6, 0], light: [3.55, 5.65, 0], plant: [0.4, 1.4, 0], shelf: [5.75, 3.3, 270], decor: [2.55, 2.5, 90], bedAt: [1.2, 3.3], readAt: [4.9, 4.2] },
-  study: { bed: [2.05, 4.8, 0], desk: [5.6, 3.6, 270], seat: [4.95, 3.6, 90], rug: [3.2, 2.4, 0], light: [5.6, 5.5, 0], plant: [0.4, 1.4, 0], shelf: [4.3, 5.75, 180], decor: [2.55, 2.5, 90], bedAt: [1.2, 3.3], readAt: [4.6, 3.6] },
-  open: { bed: [2.3, 5.25, 90], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.0, 0], light: [3.9, 5.65, 0], plant: [4.6, 0.4, 0], shelf: [5.75, 3.3, 270], decor: [2.55, 2.5, 90], bedAt: [2.3, 4.15], readAt: [4.9, 4.2] },
+  cosy: { bed: [2.05, 4.8, 0], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.6, 0], light: [3.55, 5.65, 0], plant: [0.4, 1.4, 0], shelf: [5.75, 3.3, 270], decor: [2.55, 2.5, 90], bedAt: [1.2, 3.3], readAt: [4.25, 4.8] },
+  study: { bed: [2.05, 4.8, 0], desk: [5.6, 3.6, 270], seat: [4.95, 3.6, 270], rug: [3.2, 2.4, 0], light: [5.6, 5.5, 0], plant: [0.4, 1.4, 0], shelf: [4.3, 5.75, 180], decor: [2.55, 2.5, 90], bedAt: [1.2, 3.3], readAt: [4.95, 2.85] },
+  open: { bed: [2.3, 5.25, 90], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.0, 0], light: [3.9, 5.65, 0], plant: [4.6, 0.4, 0], shelf: [5.75, 3.3, 270], decor: [2.55, 2.5, 90], bedAt: [2.3, 4.15], readAt: [4.25, 4.8] },
 };
 const STARTER_ROOM = { layout: 'cosy', wall: 'cream', equipped: { bed: 'mattress', desk: 'starterdesk', seat: 'plasticchair' } };
 export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', read: 'read' }) {
