@@ -272,7 +272,7 @@ test('a character who walked away cannot open a remote conversation', () => {
   const me = { floor: 0, x: 0, z: 0 }, npc = { name: 'Sani', title: 'Student' };
   const nav = buildNav({ entrance: 0, floors: [{ walls: [], items: [] }] }, 0);
   const ch = { visible: true, position: { x: 4, z: 0 } }, status = {};
-  const talk = indoorHandler('talkTo', { me, floors: [{ nav, people: [{ ch, npc }] }],
+  const talk = indoorHandler('talkTo', { me, onLeaveTalk: noop, floors: [{ nav, people: [{ ch, npc }] }],
     pending: null, routine: { active: () => false }, selected: null, held: new Set(), status,
     player: { rotation: {} }, sound: null, onTalk: () => assert.fail('remote greeting') });
   talk(npc);
@@ -425,6 +425,7 @@ test('a floor tap replaces an approach but cannot interrupt an active routine', 
   let acting = true;
   const ctx = {
     me: { floor: 0, path: [], after: noop }, status: {}, routine: { active: () => acting },
+    onLeaveTalk: () => { ctx.left = true; },
     cast: () => [{ object: {}, point: { x: 3, z: 2 } }], firstUseful: hits => hits[0],
     tagOf: () => ({}), plan: { floors: [{}], entrance: 0 }, W: 20, D: 20,
     roomAt: () => 'Plaza', roomStation: () => null, selected: {},
@@ -434,10 +435,12 @@ test('a floor tap replaces an approach but cannot interrupt an active routine', 
   for (const name of ['cancelApproach', 'walkTo', 'pick']) ctx[name] = indoorHandler(name, ctx);
   ctx.pick({});
   assert.equal(ctx.me.after, noop);
+  assert.equal(ctx.left, undefined);
   acting = false;
   ctx.pick({});
   assert.equal(await old, false);
   assert.equal(ctx.me.path[0].x, 3);
+  assert.equal(ctx.left, true);
   assert.equal(ctx.me.after(), undefined);
   assert.equal(ctx.status.textContent, 'Plaza');
 });
@@ -491,4 +494,57 @@ test('resuming a hostel walk cannot skip straight to the door', () => {
   assert.equal(me.x, .26);
   walk(90, false);
   assert.equal(me.x, .52);
+});
+
+test('the full greeting stays in the action sheet as plain text', () => {
+  const nodes = [];
+  const append = handler('appendGreeting', { document: { createElement: () => ({ setAttribute: noop }) } });
+  const box = { append: node => nodes.push(node) };
+  const line = 'Where is the lecture? <Meet at the hostel> ' + 'Long line '.repeat(20);
+  append(box, line);
+  append(box, undefined);
+  assert.equal(nodes.length,1);
+  assert.equal(nodes[0].className,'npc-greeting');
+  assert.equal(nodes[0].textContent, '“' + line + '”');
+  assert.equal(nodes[0].innerHTML,undefined);
+});
+
+test('a walking student waits during approach, chat and wave, then resumes', () => {
+  const p = { npc:{id:'student'}, pose:'walk', phase:1.2, ch:{position:{x:1,z:1},rotation:{y:0}} };
+  let speaking = false, idle = 0;
+  const ctx = { me:{x:2,z:1,after:{person:p}}, gesture:null, talkingTo:id => speaking && id === 'student',
+    lerpAngle:(a,b,k)=>a+(b-a)*k, animateWalk:()=>idle++ };
+  const attend = indoorHandler('attending',ctx);
+  assert.ok(attend(p,.12));
+  assert.equal(p.ch.rotation.y,Math.PI/2);
+  ctx.me.after = null;
+  speaking = true;
+  assert.ok(attend(p,.12));
+  speaking = false;
+  ctx.gesture = {P:p};
+  assert.ok(attend(p,.12));
+  assert.equal(idle,2);
+  ctx.gesture = null;
+  assert.equal(attend(p,.12),false);
+  assert.equal(p.phase,1.2);
+  speaking = true;
+  p.pose = 'sit';
+  assert.equal(attend(p,.12),false);
+});
+
+test('social choices require a visible student in reach on the current floor', () => {
+  const nav = buildNav({entrance:0,floors:[{items:[],walls:[[0,-6,0,6]]}]},0);
+  const p = {npc:{id:'student'},ch:{visible:true,position:{x:-1,z:0}}};
+  const me = {floor:0,x:-.4,z:0};
+  const can = indoorHandler('canConverse',{me,floors:[{nav,people:[p]},{nav,people:[]}]});
+  assert.ok(can('student'));
+  p.ch.visible = false;
+  assert.equal(can('student'),false);
+  p.ch.visible = true;
+  me.x = .4;
+  assert.equal(can('student'),false);
+  me.x = -5;
+  assert.equal(can('student'),false);
+  me.floor = 1;
+  assert.equal(can('student'),false);
 });
