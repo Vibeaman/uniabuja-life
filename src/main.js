@@ -190,7 +190,9 @@ const departureNavigator = createNavigator(world.boxes, world.circles, { radius:
 const raycaster = new THREE.Raycaster(), tapPoint = new THREE.Vector2();
 const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const groundHit = new THREE.Vector3();
-let travelRoute = [], travelLoc = null;
+let travelRoute = [], travelLoc = null, travelPerson = null;
+// Conversation sightlines ignore the person's own collision circle.
+const conversationSight = createNavigator(world.boxes, [], { radius: 0, step: 128 });
 const routeLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfde047, depthWrite: false, transparent: true, opacity: 0.85 }));
 routeLine.renderOrder = 5; routeLine.visible = false; scene.add(routeLine);
 const destinationRing = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfde047, depthTest: false, side: THREE.DoubleSide }));
@@ -204,6 +206,7 @@ let playerLabel = null;
 
 bootStage(3, 'Getting students ready…');
 const npcs = createCampusNpcs(scene, world, navigator);
+const campusPeople = [...npcs, mama, ...crew];
 const moveTraffic = campusTraffic(scene, npcs);
 const rainEffect = createRain(scene);
 let cachedDay, dayKey, phoneDay;
@@ -290,6 +293,8 @@ const endDrag = (e) => {
     tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
     raycaster.setFromCamera(tapPoint, camera);
     const hit = raycaster.intersectObjects(world.buildings, true).find(h => !inCutaway(h.point, sightPlanes));
+    const person = tappedPerson(raycaster, campusPeople, hit?.distance);
+    if (person) return approachPerson(person);
     if (hit) { let obj = hit.object; while (obj && !obj.userData.location) obj = obj.parent; if (obj) { walkTo(obj.userData.location.doorPoint, obj.userData.location); return; } }
     if (raycaster.ray.intersectPlane(groundPlane, groundHit)) walkTo({ x: groundHit.x, z: groundHit.z });
   }
@@ -383,6 +388,7 @@ function setDock(id) {
   for (const key of ['home', 'buy', 'map', 'phone']) { const b = $(`dock-${key}`); b.classList.toggle('selected', key === id); if (key === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
 }
 function stopTravel() {
+  if (travelPerson) { travelPerson.pause = 0; travelPerson = null; }
   guideTo(null);
   if (riding) { player.remove(riding.mesh); riding = null; }
   travelRoute = []; travelLoc = null; routeLine.visible = destinationRing.visible = false; $('travel').classList.add('hidden');
@@ -629,7 +635,61 @@ function openAreaTrip(d) {
   showTrip({ icon: d.icon, title: d.name, sub: state.away ? 'From ' + AREAS.find((x) => x.id === state.away).name : atOutsidePark() ? 'From Outside Keke Park' : 'For more rides, visit Outside Keke Park', blurb: d.blurb, rows });
 }
 
-function walkTo(destination, L = null, { keke = 0 } = {}) {
+function tappedPerson(ray, people, wallDistance = Infinity) {
+  const visible = people.filter(n => n.mesh.visible && !n.aboard);
+  const roots = new Map(visible.map(n => [n.mesh,n]));
+  for (const hit of ray.intersectObjects([...roots.keys()], true)) {
+    if (hit.distance >= wallDistance) break;
+    for (let o = hit.object; o && o.visible; o = o.parent) {
+      if (roots.has(o)) return roots.get(o);
+    }
+  }
+  return null;
+}
+
+function canGreet(n, from) {
+  const pos = n.mesh.position;
+  return n.mesh.visible && !n.aboard &&
+    Math.hypot(from.x-pos.x, from.z-pos.z) < (n.isMama || n.charId ? 2.8 : 2.6) &&
+    conversationSight.clear(from, pos);
+}
+
+function greetingRoute(from, n) {
+  const pos = n.mesh.position;
+  const bearing = Math.atan2(from.z-pos.z, from.x-pos.x);
+  for (const radius of [1.65, 2.2]) {
+    for (const step of [0,1,-1,2,-2,3,-3,4]) {
+      const angle = bearing + step * Math.PI / 4;
+      const spot = { x: pos.x + radius*Math.cos(angle), z: pos.z + radius*Math.sin(angle) };
+      if (!navigator.free(spot) || !canGreet(n,spot)) continue;
+      const route = navigator.route(from,spot);
+      if (route?.length) return route;
+    }
+  }
+  return null;
+}
+
+function updateOutdoorChat(elapsed) {
+  // Mama Gate is stationary and doesn't run the student traffic update.
+  mama.chatCooldown = Math.max(0, mama.chatCooldown - elapsed);
+  if (travelPerson && (!travelPerson.mesh.visible || travelPerson.aboard)) {
+    const name = travelPerson.name;
+    stopTravel();
+    toast(`${name} has moved on.`, 'warn');
+  }
+}
+
+function approachPerson(n) {
+  if (riding) return toast('Finish your ride before chatting.', 'warn');
+  if (taskActive()) return taskNag();
+  if (n.chatCooldown > 0) return toast(`${n.name} is busy right now. Try again later.`, 'warn');
+  if (!canGreet(n,player.position)) return walkTo(n.mesh.position, null, { meet:n });
+  pauseAuto();
+  stopTravel();
+  chat(n);
+}
+
+function walkTo(destination, L = null, { keke = 0, meet = null } = {}) {
   if (!state || busy) return;
   if (taskActive()) return taskNag();
   if (!autoWalking) {
@@ -639,7 +699,7 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
   if (state.away) return toast('Take a keke back to campus first.', 'warn');
   if (panelOpen) closePanel();
   // A footprint tap always targets the entrance rather than the blocked room.
-  if (!L) L = world.locations.find(l => !['field', 'gate', 'shed'].includes(l.kind) && Math.abs(destination.x - l.x) <= l.w / 2 && Math.abs(destination.z - l.z) <= l.d / 2);
+  if (!meet && !L) L = world.locations.find(l => !['field', 'gate', 'shed'].includes(l.kind) && Math.abs(destination.x - l.x) <= l.w / 2 && Math.abs(destination.z - l.z) <= l.d / 2);
   if (L) destination = L.doorPoint;
   let departure = player.position, prefix = [];
   // Manual walking can leave the avatar touching a wall (0.45 clearance).
@@ -650,7 +710,11 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
       if (navigator.free(p) && departureNavigator.clear(departure, p)) { departure = p; prefix = [p]; break outer; }
     }
   }
-  let planned = navigator.route(departure, destination);
+  let planned = meet ? greetingRoute(departure, meet) : navigator.route(departure, destination);
+  if (meet) {
+    if (!planned) return toast(`Can't reach ${meet.name} from here.`, 'warn');
+    destination = planned.at(-1);
+  }
   // A campus keke drives on the roads: walk to the nearest road, ride, then walk the last bit to the door.
   if (keke && L && planned) {
     // The player can keep moving while the travel sheet is open.
@@ -663,10 +727,11 @@ function walkTo(destination, L = null, { keke = 0 } = {}) {
   const route = planned && [...prefix, ...planned];
   if (!route) return toast('That spot is blocked or outside campus. Tap an open path or a building entrance.', 'warn');
   stopTravel(); travelRoute = route; travelLoc = L;
+  if (meet) { travelPerson = meet; meet.pause = Infinity; }
   keys.clear(); joy.x = joy.y = 0; stick.style.transform = '';
   routeLine.geometry.dispose(); routeLine.geometry = new THREE.BufferGeometry().setFromPoints([player.position, ...route].map(p => new THREE.Vector3(p.x, 0.12, p.z)));
   destinationRing.visible = true; destinationRing.position.set(destination.x, 0.15, destination.z);
-  $('travel-status').textContent = L ? `Walking to ${L.name}` : 'Walking to tapped spot'; $('travel').classList.remove('hidden');
+  $('travel-status').textContent = meet ? `Walking over to ${meet.name}` : L ? `Walking to ${L.name}` : 'Walking to tapped spot'; $('travel').classList.remove('hidden');
   if (keke && L) {
     state.money -= keke; logTx(`Campus keke to ${L.name}`, -keke, 'transport');
     riding = { mesh: makeKeke(), onboard: false };
@@ -878,10 +943,11 @@ function updatePlayer(dt, routeDt = dt) {
       }
     }
     if (!travelRoute.length) {
-      const L = travelLoc;
+      const L = travelLoc, person = travelPerson;
       if (riding) { trackAll({ type: 'ride' }); recordRide(state); }
       stopTravel();
-      if (autoPlan && L && autoPlan.place.L === L) { const p = autoPlan; autoBusy = true; setTimeout(() => autoDo(p), 250); }
+      if (person) chat(person);
+      else if (autoPlan && L && autoPlan.place.L === L) { const p = autoPlan; autoBusy = true; setTimeout(() => autoDo(p), 250); }
       else toast(L ? `Arrived at ${L.name}. Tap Enter to see inside.` : 'Arrived at your spot.', 'good');
       save();
     }
@@ -905,9 +971,17 @@ function updateNearby() {
   if (!panelOpen && !busy) {
     const p = player.position;
     for (const L of world.locations) if (Math.hypot(p.x - L.doorPoint.x, p.z - L.doorPoint.z) < 3.2) { nearby = { type: 'loc', loc: L, key: L.id }; break; }
-    if (!nearby) for (const n of npcs) if (!n.aboard && n.mesh.visible && n.mesh.position.distanceTo(p) < 2.6) { nearby = { type: 'npc', npc: n, key: n.name }; break; }
-    if (!nearby && mama.mesh.visible && mama.mesh.position.distanceTo(p) < 2.8) nearby = { type: 'npc', npc: mama, key: 'mama' };
-    if (!nearby) for (const c of crew) if (c.mesh.visible && c.mesh.position.distanceTo(p) < 2.8) { nearby = { type: 'npc', npc: c, key: c.charId }; break; }
+    if (!nearby && !riding && !travelPerson) {
+      let best = Infinity;
+      for (const n of campusPeople) {
+        if (!canGreet(n,p)) continue;
+        const score = n.mesh.position.distanceTo(p) + (n.chatCooldown > 0 ? 3 : 0);
+        if (score < best) {
+          best = score;
+          nearby = { type: 'npc', npc: n, key: n.charId || n.name };
+        }
+      }
+    }
   }
   const key = nearby ? nearby.key : '';
   if (key === promptKey) return;
@@ -963,10 +1037,12 @@ function tryInteract() {
   if (panelOpen) { closePanel(); return; }
   if (!nearby) return;
   if (nearby.type === 'loc') openPanel(nearby.loc);
-  else chat(nearby.npc);
+  else approachPerson(nearby.npc);
 }
 
 function chat(n) {
+  if (!canGreet(n,player.position)) return toast(`${n.name} has moved on.`, 'warn');
+  player.rotation.y = Math.atan2(n.mesh.position.x-player.position.x,n.mesh.position.z-player.position.z);
   if (n.chatCooldown > 0) { toast(`${n.name} is busy right now. Try again later.`, 'warn'); return; }
   if (n.charId) return openCharacter(n);
   if (n.isMama) {
@@ -991,6 +1067,7 @@ function chat(n) {
   const up = addRel(state, n.name, 3, 'Student');
   rewardDream();
   if (up) toast(up, 'good');
+  renderHud(); save();
 }
 
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder', fun: 'Fun' };
@@ -3080,6 +3157,7 @@ function loop() {
   if (state) {
     const day = campusNow();
     moveTraffic(dt, player, camera, day);
+    updateOutdoorChat(elapsed);
     rainEffect(dt, player.position, day.rain && !mapMode && !state.away);
     if ((phoneApp === 'timetable' || phoneApp === 'map' && mapTab === 'campus') && phoneDay !== day) renderPhone();
     if (phoneApp === 'home' && phoneDay !== day) {
