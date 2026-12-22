@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { cameraWalls, clearPitch, indoorPower, positionFollowCamera } from '../src/indoor-view.js';
-import { PLANS, buildNav, landing } from '../src/interior-plans.js';
+import { PLANS, buildNav, entryPoint, landing } from '../src/interior-plans.js';
 import { powerOn } from '../src/game.js';
 
 const walls = cameraWalls(PLANS.hostel, 2.3, 2.7)[1];
@@ -60,4 +60,25 @@ test('unpaid lodge electricity only affects the home', () => {
   const s = {day:5,minutes:1200,residence:'giri',nepaBill:{paid:false,due:4}};
   assert.equal(indoorPower(s,true,true).power,false);
   assert.equal(indoorPower(s,true,false).power,true);
+});
+
+test('every entrance frames the student at the chosen angle without opening solid walls', () => {
+  for (const [name, plan] of Object.entries(PLANS)) {
+    const [ground, upper] = cameraWalls(plan, 2.3, plan.outdoor ? 1.5 : 2.7);
+    const { x, z } = entryPoint(plan);
+    for (const [width, height, pitch, distance] of [[375,812,.78,5.4], [1280,720,.62,4.6]]) {
+      const camera = new PerspectiveCamera(55,width/height,.05,90);
+      const target = new Vector3(x,.94,z);
+      const angle = positionFollowCamera(camera,target,ground,Math.PI,pitch,distance,pitch,.016);
+      assert.equal(angle,pitch,name);
+      camera.updateMatrixWorld();
+      const head = new Vector3(x,1.7,z).project(camera);
+      const feet = new Vector3(x,.04,z).project(camera);
+      assert.ok(head.y < 1 && feet.y > -1 && head.y - feet.y > .38,name);
+      for (const side of [-1,1]) {
+        assert.ok(clearPitch(ground,x + side * 1.25,z,Math.PI,pitch,distance) > pitch,name);
+      }
+      if (upper) assert.ok(clearPitch(upper,x,z,Math.PI,pitch,distance) > pitch,name);
+    }
+  }
 });
