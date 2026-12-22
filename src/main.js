@@ -785,12 +785,15 @@ function paintTask() {
     return save();
   }
   const left = state.task.until - Date.now();
-  const txt = `${state.task.icon} ${state.task.label} · ${fmtLeft(left)} left`;
+  // Align to countdown boundaries even when the 3D scene renders slowly.
+  nextTaskPaint = state.task.until - Math.max(0, Math.ceil(left / 1000) - 1) * 1000;
+  const txt = `${state.task.icon} ${state.task.label}`;
   if (!taskEl.firstChild) {
-    taskEl.innerHTML = '<span class="tp-txt"></span><button class="tp-stop" type="button">Stop</button>';
+    taskEl.innerHTML = '<span class="tp-txt"></span><span class="tp-time"></span><button class="tp-stop" type="button">Stop</button>';
     taskEl.querySelector('.tp-stop').onclick = (e) => { e.stopPropagation(); cancelTask(); };
   }
   const span = taskEl.querySelector('.tp-txt');
+  taskEl.querySelector('.tp-time').textContent = `${fmtLeft(left)} left`;
   if (span.textContent !== txt) { span.textContent = txt; taskEl.querySelector('.tp-stop').setAttribute('aria-label', `Stop ${state.task.label} early`); }
   taskEl.classList.remove('hidden');
 }
@@ -3028,7 +3031,7 @@ function juiceTick() {
   audio.setLayers(mix);
 }
 updateCamera(true);
-let frameN = 0;
+let nextTaskPaint = 0;
 function awayCatchUp(gap) {
   const r = catchUp(state, gap, notify);
   if (gap >= 60) notify(awayText(r), 'good');
@@ -3045,7 +3048,7 @@ function loop() {
     const gap = realAbs(state) - gameAbs(state);
     if (gap > 30) awayCatchUp(gap);
     else if (gap >= 1) advance(state, gap, { running: isRunning && moving, sleeping: !!(taskActive() && state.task.sleep) }, notify);
-    if (state.task && (frameN++ % 15 === 0)) paintTask();
+    if (state.task && Date.now() >= nextTaskPaint) paintTask();
   }
   if (state && !busy) {
     updatePlayer(dt, routeDt);
