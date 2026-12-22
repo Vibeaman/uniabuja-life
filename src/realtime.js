@@ -7,6 +7,12 @@ import { logTx } from './ledger.js';
 import { recordAction } from './life.js';
 import { cure } from './campus-life3.js';
 
+export function routeSeconds(elapsed, interrupted) {
+  // Only planned routes can spend a long frame on already validated segments.
+  // Never fast-forward a trip on return from another tab or a suspended phone.
+  return Math.min(elapsed, interrupted || elapsed > 1 ? 0.1 : 0.5);
+}
+
 const LAGOS_MS = 3600 * 1000, DAY_MS = 86400 * 1000;
 const lagosDayIndex = (ms) => Math.floor((ms + LAGOS_MS) / DAY_MS);
 // The real Monday (as a day index) of the week containing `ms`.
