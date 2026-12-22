@@ -33,3 +33,30 @@ export const seats = desks.flatMap(({ x, z }) =>
 export const studentSeat = seats[4];
 export const classmates = seats.filter(p => p !== studentSeat).sort((a,b) =>
   (seats.indexOf(a) * 37 % CAPACITY) - (seats.indexOf(b) * 37 % CAPACITY));
+
+// Fictional teaching staff. The course code, not the room or day, determines
+// the instructor, so a venue change doesn't change who teaches the course.
+const staff = [
+  ['Dr Amaka Nwosu','female',13], ['Prof Musa Danjuma','male',12],
+  ['Dr Kemi Afolabi','female',17], ['Dr Chidi Eze','male',5],
+  ['Prof Amina Bello','female',23], ['Dr Bassey Ekong','male',9],
+  ['Dr Ene Idoko','female',7], ['Prof Tunde Ajayi','male',20],
+  ['Dr Safiya Garba','female',19], ['Dr Emeka Okafor','male',15],
+  ['Prof Zainab Sani','female',11], ['Dr David Otobo','male',18]
+].map(([name,gender,look]) => ({ name, gender, look, short: name.split(' ')[0] + ' ' + name.split(' ')[2] }));
+
+export function lecturerFor(code = 'GST') {
+  if (/^GST\b/.test(code)) return staff[0];
+  let key = 0;
+  for (const c of code) key = (key * 31 + c.charCodeAt(0)) >>> 0;
+  return staff[1 + key % (staff.length - 1)];
+}
+
+export const rearDoor = 6.94;
+export function aislePath(position, z = rearDoor) {
+  // Step sideways off the bench first. Even a second tap during that step
+  // must not cut diagonally through a desk.
+  const path = position.x === 0 ? [] : [{ x:0, z:position.z }];
+  path.push({ x:0, z:Math.max(studentSeat.z,Math.min(rearDoor,z)) });
+  return path;
+}

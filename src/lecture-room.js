@@ -4,10 +4,10 @@ import { buildItem, mat } from './interior-furniture.js';
 import { makeCharacter, applyCharacterAppearance } from './character.js';
 import { npcLook } from './campus-npcs.js';
 import { animate } from './interior-life.js';
-import { desks, classmates, studentSeat } from './lecture-seats.js';
+import { desks, classmates, studentSeat, lecturerFor } from './lecture-seats.js';
 
 // Batch the seated audience by outfit. Four draw calls regardless of attendance.
-function audience(group, own, variant) {
+function studentGeometry(own, variant) {
   // Simple seated silhouettes for distant students. No face rigs or animation
   // loops per seat. Use the full articulated model for the student and lecturer.
   const skin = ['#663822','#9a5130','#472916','#ba7450'][variant];
@@ -41,16 +41,53 @@ function audience(group, own, variant) {
   const geometry = mergeGeometries(parts);
   parts.forEach(g => g.dispose());
   own.geos.push(geometry);
-  const places = classmates.filter((_, i) => i % 4 === variant);
+  return geometry;
+}
+function audience(group, own, variant, layout = [...classmates,studentSeat]) {
+  // The lobby and the close-up share one set of geometry per building.
+  own.students ??= [];
+  const geometry = own.students[variant] ??= studentGeometry(own,variant);
+  const places = layout.filter((_, i) => i % 4 === variant);
   const mesh = new THREE.InstancedMesh(geometry, mat('#ffffff', {vertexColors:true}), places.length);
-  places.forEach(({x,z}, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x,0,z)));
+  mesh.raycast = () => {}; // Taps pass through background students to the desks.
+  places.forEach(({x,z,yaw=0}, i) => mesh.setMatrixAt(i, new THREE.Matrix4().makeRotationY(yaw).setPosition(x,0,z)));
   mesh.computeBoundingSphere();
   group.add(mesh);
   return mesh;
 }
 
+// The building cutaway has fewer benches than the full classroom. Mirror the
+// same occupancy ratio without covering interactive classmates or the aisle.
+export function lobbyClass(floor, view, own) {
+  const rows = floor.items.filter(([kind]) => kind === 'deskrow');
+  const students = view.people.filter(p => p.pose === 'sit' && p.x < 0);
+  const places = [];
+  for (const dx of [-.8,1.6,-1.6,.8,0]) {
+    for (const [,cx,cz,angle] of rows) {
+      const yaw = (angle-180)*Math.PI/180;
+      const x = cx + dx*Math.cos(yaw) + .22*Math.sin(yaw);
+      const z = cz - dx*Math.sin(yaw) + .22*Math.cos(yaw);
+      if (students.every(p=>Math.hypot(x-p.x,z-p.z)>.53)) places.push({x,z,yaw});
+    }
+  }
+  const extras = [0,1,2,3].map(i => audience(view.g,own,i,places));
+  let last;
+  return {
+    show(occupied) {
+      const n = Math.max(0,Math.round(occupied * rows.length * 5 / 100) - students.length);
+      if (n === last) return;
+      last = n;
+      extras.forEach((mesh,i) => {
+        mesh.count = Math.min(mesh.instanceMatrix.count, Math.max(0,Math.ceil((n-i)/4)));
+        mesh.visible = mesh.count > 0;
+      });
+    },
+    dispose() { extras.forEach(mesh => mesh.dispose()); }
+  };
+}
+
 // Loaded only when the player actually takes a class. Keep the building and its
-// navigation unchanged so stopping returns the player to the same entrance.
+// navigation separate from the aisle until the player returns to the lobby.
 export function lectureRoom({ scene, box, mergeStatic, own, scale, textSprite }) {
   const group = new THREE.Group(), shell = new THREE.Group();
   scene.add(group); group.add(shell);
@@ -69,29 +106,49 @@ export function lectureRoom({ scene, box, mergeStatic, own, scale, textSprite })
   mergeStatic(shell, own);
   const crowd = [0,1,2,3].map(i => audience(group,own,i));
   const ch = makeCharacter();
-  applyCharacterAppearance(ch,npcLook('female',13));
+
   ch.scale.setScalar(scale); ch.position.set(0,.04,-6.45);
   group.add(ch);
   const lecturer = { ch, x:0, z:-6.45, rot:0, phase:0, pose:'stand', act:'lecture' };
-  const label = textSprite('LECTURER', { h:.24, bg:'rgba(0,65,58,.94)' });
-  group.add(label);
+  let label, instructor, lastCount = -1;
+  function teach(code) {
+    const next = lecturerFor(code);
+    if (next === instructor) return;
+    instructor = next;
+    applyCharacterAppearance(ch,npcLook(next.gender,next.look));
+    if (label) {
+      group.remove(label);
+      label.material?.map?.dispose();
+      label.material?.dispose();
+    }
+    label = textSprite(next.short, { h:.24, bg:'rgba(0,65,58,.94)' });
+    group.add(label);
+  }
+  teach();
   const {x,z} = studentSeat;
   return {
-    group, fixture: ['lecture-seat',x,z,180],
+    group, teach, fixture: ['lecture-seat',x,z,180],
     update(n,t,dt) {
-      crowd.forEach((mesh,i) => { mesh.count = Math.max(0,Math.ceil((n-i)/4)); });
+      if (n !== lastCount) {
+        crowd.forEach((mesh,i) => { mesh.count = Math.max(0,Math.ceil((n-i)/4)); });
+        lastCount = n;
+      }
       animate(lecturer,t,dt);
       // Pace within the board, keeping clear of the lectern and the side wall.
       ch.position.x = (lecturer.off || 0) * .58;
       label.position.set(ch.position.x,2.02,ch.position.z);
     },
-    frame(camera, yaw, distance, pitch) {
+    frame(camera, yaw, distance, pitch, aisle) {
       // Vertical FOV is fixed, so portrait view needs a little more distance.
       // Preserve the player's relative zoom and orbit controls.
       distance *= Math.max(1, .62 / camera.aspect);
+      const px = aisle?.x ?? x, pz = aisle?.z ?? z;
+      const blend = Math.min(1,(pz-z)/4);
+      // Gradually lower the camera toward the board as the student walks back.
+      pitch = Math.max(.08,pitch - (camera.aspect < .8 ? .3 : .14)*blend);
       const r = distance * Math.cos(pitch);
-      camera.position.set(x-Math.sin(yaw)*r,1.15+distance*Math.sin(pitch),z-Math.cos(yaw)*r);
-      camera.lookAt(-.25,1,z-.8);
+      camera.position.set(px-Math.sin(yaw)*r,1.15+distance*Math.sin(pitch),pz-Math.cos(yaw)*r);
+      camera.lookAt(px*.24,1,pz-.8-1.5*blend);
     },
     dispose() { crowd.forEach(mesh => mesh.dispose()); }
   };

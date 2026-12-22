@@ -1,5 +1,5 @@
-import { lectureRoom } from './lecture-room.js';
-import { fullMessage } from './lecture-seats.js';
+import { lectureRoom, lobbyClass } from './lecture-room.js';
+import { fullMessage, lecturerFor, studentSeat, aislePath } from './lecture-seats.js';
 // 3D cutaway interiors. Stylized game rooms, not surveyed university interiors.
 import { routeSeconds } from './realtime.js';
 import * as THREE from 'three';
@@ -158,7 +158,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = 'You came in through the front door.';
   const floorsBar = document.createElement('div'); floorsBar.className = 'interior-stations interior-floors';
   const controls = document.createElement('div'); controls.className = 'interior-stations';
-  let hideRooms = () => false;
+  let rooms, hideRooms = () => false;
   if (fullscreen) {
     // Full-screen mode: the 3D view fills the host and the controls float over it.
     stage.classList.add('full');
@@ -170,7 +170,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     // The room list is tucked behind a small "Rooms" button so the room stays in view (like LagosLife).
     {
       side.classList.add('tucked');
-      const rooms = document.createElement('button'); rooms.className = 'interior-rooms-btn'; rooms.textContent = '🗺 Rooms';
+      rooms = document.createElement('button'); rooms.className = 'interior-rooms-btn'; rooms.textContent = '🗺 Rooms';
       const header = document.createElement('div'); header.className = 'actions-head';
       const title = document.createElement('b'); title.textContent = 'Where to?';
       const close = document.createElement('button'); close.className = 'actions-close';
@@ -187,6 +187,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       };
       close.onclick = () => { hideRooms(); rooms.focus({ preventScroll: true }); };
       rooms.onclick = () => {
+        if (me.aisle) return returnToBuilding();
         if (hideRooms()) return;
         onRooms?.();
         side.classList.remove('tucked');
@@ -501,6 +502,12 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   }
   function exitBuilding() {
     if (pending) return redirectApproach(exitBuilding);
+    if (attendingClass && !me.aisle) {
+      if (routine.active()) onStopAction?.();
+      else leaveClass();
+      return;
+    }
+    if (me.aisle) returnToBuilding();
     // Leaving in the middle of an action (sleep, bath, class) stops it first, with partial reward.
     if (routine.active()) { if (!onStopAction?.()) { status.textContent = 'Finish your current action first.'; return; } routine.finish(); }
     if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = stations.find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
@@ -549,7 +556,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function setInside(on) {
     inside = on; viewBtn.textContent = on ? '🏠 Above' : '👤 Inside'; viewBtn.classList.toggle('active', on);
     viewBtn.setAttribute('aria-label', on ? 'Switch back to the view from above' : 'Switch to the close-up camera behind you');
-    topView.disabled = on; camYaw = player.rotation.y; youTag.visible = !on; exitTag.visible = !on;
+    topView.disabled = on; camYaw = attendingClass ? Math.PI + .24 : player.rotation.y; youTag.visible = !on; exitTag.visible = !on;
     for (const F of floors) for (const m of F.markers.values()) m.userData.marker.pin.visible = !on;
     for (const F of floors) F.headers.visible = !on;
     for (const F of floors) F.g.traverse((o) => { if (o.userData.label) o.visible = !on; });
@@ -625,6 +632,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function cast(e) {
     const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, activeCam());
+    // The aisle is a plane. Avoid raycasting every student and desk on touch.
+    if (attendingClass) return [];
     const objs = [floors[me.floor].g, me.floor === 0 ? mat3 : null, ground, pave].filter(Boolean);
     return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.userData.station && !h.object.parent?.userData.station) && visibleChain(h.object));
   }
@@ -637,7 +646,13 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
     if (routine.active()) return;
-    const hits = cast(e); if (!hits.length) return;
+    const hits = cast(e);
+    if (me.aisle) {
+      const point = ray.ray.intersectPlane(aislePlane,new THREE.Vector3());
+      if (point) me.aisle.path = aislePath(me.aisle,point.z);
+      return;
+    }
+    if (!hits.length) return;
     const h = firstUseful(hits), t = tagOf(h.object);
     if (t.exit) return exitBuilding();
     if (t.npc) return talkTo(t.npc);
@@ -723,9 +738,25 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   const SOFT = new Set(['carpet', 'red', 'dirt', 'pitch', 'track']);
   const surfaceAt = (p) => plan.floors[me.floor].rooms.find((r) => p.x >= r.rect[0] && p.x <= r.rect[2] && p.z >= r.rect[1] && p.z <= r.rect[3])?.floor;
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const aislePlane = new THREE.Plane(new THREE.Vector3(0,1,0),-.04);
   let currentLesson, quiet = false, hall, attendingClass;
   function leaveClass() {
-    if (!attendingClass) return;
+    if (!attendingClass || me.aisle) return;
+    routine.finish();
+    wasPerforming = false;
+    held.clear(); hideRooms(); onRooms?.();
+    me.aisle = { ...studentSeat, path:aislePath(studentSeat) };
+    exit.textContent = '🚪 Exit to campus';
+    if (rooms) rooms.textContent = '🚪 Lobby';
+    status.textContent = 'Class continues. Tap along the aisle or choose Lobby.';
+    envT = 0;
+  }
+  function returnToBuilding() {
+    if (!me.aisle) return;
+    held.clear();
+    me.aisle = null;
+    if (rooms) rooms.textContent = '🗺 Rooms';
+    status.textContent = 'Back in the building.';
     camYaw = attendingClass.yaw;
     attendingClass = null;
     hall.group.visible = false;
@@ -733,6 +764,31 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     mat3.visible = me.floor === 0 && !!onExit;
     player.position.set(me.x,.04,me.z);
     envT = 0;
+  }
+  let audienceView;
+  function syncInstructor(lesson) {
+    if (lesson && (type === 'faculty' || type === 'halls')) {
+      audienceView ??= lobbyClass(plan.floors[0], floors[0], own);
+    }
+    audienceView?.show(lesson?.seats.occupied ?? 0);
+    if (!lesson) return;
+    const teacher = lecturerFor(lesson.code);
+    for (const p of floors[0].people) {
+      if (p.npc.role !== 'lecturer' || p.pose !== 'stand' || p.teacher === teacher) continue;
+      if (!p.visitor && (p.x >= 0 || !['faculty','halls'].includes(type))) continue;
+      p.teacher = teacher;
+      p.npc.name = teacher.name;
+      p.npc.gender = teacher.gender;
+      applyCharacterAppearance(p.ch,npcLook(teacher.gender,teacher.look));
+      if (p.nameTag) {
+        p.ch.remove(p.nameTag);
+        p.nameTag.material.map.dispose();
+        p.nameTag.material.dispose();
+      }
+      p.nameTag = textSprite(teacher.short,{h:.32,bg:'rgba(0,65,58,.94)'});
+      p.nameTag.position.y = 2.74;
+      p.ch.add(p.nameTag);
+    }
   }
   function scheduleRoom(e) {
     const lesson = e.lesson, key = lesson?.start;
@@ -791,10 +847,16 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   }
   function applyEnv() {
     const e = env ? env() : { minutes: 720, power: true };
-    scheduleRoom(e);
+    // The course keeps running independently of this player's activity.
+    if (me.aisle && (e.lesson?.code !== attendingClass.lesson.code ||
+        e.lesson?.start !== attendingClass.lesson.start)) returnToBuilding();
+    if (!attendingClass) {
+      syncInstructor(e.lesson);
+      scheduleRoom(e);
+    }
     const closed = type === 'faculty' && ['Class full','Doors locked'].includes(e.lesson?.status);
     me.doorMessage = e.lesson?.seats?.full ? fullMessage : 'Doors locked. Wait outside or choose another activity.';
-    if (closed && !me.doorClosed) status.textContent = me.doorMessage;
+    if (!attendingClass && closed && !me.doorClosed) status.textContent = me.doorMessage;
     me.doorClosed = !!closed;
 
     const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
@@ -814,9 +876,13 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     lastPower = e.power;
     const source = e.generator ? 'Generator' : e.power ? '' : e.lamp && dark > .3 ? 'Lamp' : 'No light';
     if (attendingClass) {
-      const seats = attendingClass.count();
-      attendingClass.occupied = Math.min(99,seats);
-      floorTag.textContent = (attendingClass.occupied + 1) + '/100 seats';
+      const lesson = attendingClass.lesson;
+      if (e.lesson?.code === lesson.code && e.lesson.start === lesson.start) {
+        attendingClass.occupied = e.lesson.seats.occupied;
+      }
+      const count = Math.min(100,attendingClass.occupied + (me.aisle ? 0 : 1));
+      const text = count + '/100 seats';
+      if (floorTag.textContent !== text) floorTag.textContent = text;
       return;
     }
     floorTag.textContent = plan.floors[me.floor].name + (source ? ' · ' + source : '');
@@ -887,7 +953,16 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const wasActing = routine.active();
     if (!wasActing && attendingClass) leaveClass();
     if (wasActing) held.clear();
-    else if (me.path.length) {
+    else if (me.aisle) {
+      const aisle = me.aisle;
+      if (held.size) {
+        const direction = Number(held.has('b')) - Number(held.has('f'));
+        if (direction) aisle.path = aislePath(aisle,aisle.z + direction*dt*2.6);
+      }
+      const distance = advancePath(aisle,routeSeconds(elapsed,paused)*2.6,player);
+      walkFeedback(distance);
+      if (!aisle.path.length) player.rotation.y = lerpAngle(player.rotation.y,Math.PI,Math.min(1,dt*6));
+    } else if (me.path.length) {
       // Only a validated path may cross several corners in one slow frame.
       followPath(elapsed, paused);
       if (disposed) return; // Reaching the front door can destroy this scene.
@@ -914,7 +989,10 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     } else animateWalk(player, me.phase, 0);
     if (gesture && (me.path.length || held.size)) endGesture();
     player.position.set(me.x, 0.04, me.z);
-    if (attendingClass) player.position.set(hall.fixture[1],.04,hall.fixture[2]);
+    if (attendingClass) {
+      const position = me.aisle || studentSeat;
+      player.position.set(position.x,.04,position.z);
+    }
     const acting = routine.update(Date.now());
     if (attendingClass && !acting) leaveClass();
     if (acting) lineAt = t;
@@ -922,11 +1000,18 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     wasPerforming = acting;
     // Keyboard steering is already camera-relative. Following a strafe would spin the view.
     if (attendingClass) {
-      hall.update(attendingClass.occupied,t,dt);
-      if (inside) hall.frame(pcam,camYaw,camDist,camPitch);
+      const max = me.aisle && me.aisle.z > studentSeat.z + .7 ? 100 : 99;
+      hall.update(Math.min(max,attendingClass.occupied),t,dt);
+      if (inside) hall.frame(pcam,camYaw,camDist,camPitch,me.aisle);
     } else if (inside) followCamera(dt, me.path.length > 0);
     lantern.position.set(player.position.x, 2.38, player.position.z);
     youTag.visible = !inside && !acting;
+    if (attendingClass) {
+      // No second crowd update or marker animation behind the live hall.
+      renderer.render(scene,activeCam());
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     const f = floors[me.floor];
     if (f.match?.ball.visible) {
       const goal = f.match.update(dt, t);
@@ -961,6 +1046,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     canConverse, emote, hideRooms,
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred) {
+      if (me.aisle) returnToBuilding();
       const label = action.label;
       const fits = (x) => !x.for || !gender || x.for === gender;
       let target = stationAt(preferred?.id, preferred?.floor) || stations.find(x => x.pattern && fits(x) && new RegExp(x.pattern, 'i').test(label));
@@ -998,19 +1084,25 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
         }, selected.seat ? 'Walking to a free seat…' : `Walking to ${target.label}…`, true);
       });
     },
-    stopAction() { wasPerforming = false; routine.finish(); leaveClass(); status.textContent = 'Stopped.'; },
-    performAction(action, until, count) {
+    stopAction() {
+      if (attendingClass) return leaveClass();
+      wasPerforming = false; routine.finish(); status.textContent = 'Stopped.';
+    },
+    performAction(action, until, lesson) {
       if (disposed) return;
       held.clear(); me.path = []; me.after = null; endGesture();
       const kind = routineKind(action);
       const fixture = selected?.seat?.fixture || fixtureFor(plan.floors[me.floor], selected, kind);
       if (action.lecture || action.gst) {
         hall ??= lectureRoom({scene,box,mergeStatic,own,scale:SCALE,textSprite});
-        attendingClass = { count, occupied: Math.min(99,count()), yaw:camYaw };
+        hall.teach(lesson.code);
+        attendingClass = { lesson, occupied:lesson.seats.occupied, yaw:camYaw };
+        exit.textContent = '🚪 Leave class';
+        hideRooms();
         floors[me.floor].g.visible = false; mat3.visible = false;
         hall.group.visible = true; camYaw = Math.PI + .24; envT = 0;
         routine.start('study', until, hall.fixture);
-        status.textContent = 'Taking notes · Switch to Above to see the class';
+        status.textContent = lecturerFor(lesson.code).name + ' · ' + lesson.code;
         return;
       }
       routine.start(kind, until, fixture);
@@ -1025,7 +1117,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     },
     dispose() {
       cancelApproach(); routine.finish();
-      hall?.dispose();
+      hall?.dispose(); audienceView?.dispose();
       disposed = true; cancelAnimationFrame(frame); ro.disconnect();
       document.removeEventListener('visibilitychange', interruptWalk);
       removeEventListener('blur', releaseKeys);
