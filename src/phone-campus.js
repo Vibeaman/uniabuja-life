@@ -5,7 +5,7 @@ import { fmtMoney } from './game.js';
 import { dailyTotals, spendByCat, CAT_NAMES } from './ledger.js';
 import { notices, VENUE_NAMES, currentAssignment, hasHandouts, handoutTotal, buyHandouts, payDues, openCarryovers, CARRYOVER_FEE, semOf, isFacultyWeek, FACULTY_WEEK, levelOf } from './academics.js';
 import { timetable } from './campus.js';
-import { seededName } from './talk.js';
+import { electionPanel, classChoice } from './class-office.js';
 import { cloutTier, cloutRank, upcoming, fuelScarce, PRESIDENT_CLOUT } from './festivals.js';
 import { GEAR, hasGear, buyGear, offCampus, potMeals, payRent, payNepa, nepaCutOff, rentLocked } from './upkeep.js';
 import { backgroundOf } from './economy.js';
@@ -50,21 +50,21 @@ function opay(s, head) {
 
 // ---------- Department WhatsApp group ----------
 function whatsapp(s, head) {
-  const rep = seededName(`rep:${s.deptCode}`), n = notices(s), lecs = timetable(s.deptCode)[(s.day - 1) % 7] || [], a = currentAssignment(s);
-  let h = head(`${s.deptCode} ${levelOf(s.day)}L · Class Group`) + `<p class="ph-sub">${esc(s.dept)} · Course rep: ${esc(rep)} · ${(s.chat || []).length} messages</p>`;
+  const n = notices(s), lecs = timetable(s.deptCode)[(s.day - 1) % 7] || [], a = currentAssignment(s);
+  let h = head(`${s.deptCode} ${levelOf(s.day)}L · Class Group`);
   const pins = [];
   for (const st of n.cancelled) pins.push(`❌ ${lecs.find((l) => l.start === st)?.code || ''} ${p2(st)}:00 cancelled today`);
   for (const [st, v] of Object.entries(n.moved)) pins.push(`📍 ${lecs.find((l) => l.start === Number(st))?.code || ''} ${p2(st)}:00 moved to ${VENUE_NAMES[v]}`);
   if (fuelScarce(s)) pins.push('⛽ Fuel scarcity: transport fares are up');
   if (isFacultyWeek(s.day)) pins.push(`🎉 ${FACULTY_WEEK[s.faculty]?.name} is on at the faculty`);
   if (pins.length) h += `<div class="wa-pin">${pins.map((p) => `<div>${esc(p)}</div>`).join('')}</div>`;
-  h += sec('Your checklist') +
-    `<button class="ph-row ph-btn" data-wa="handouts" ${hasHandouts(s) ? 'disabled' : ''}><span>📚 Handouts this semester<small>${hasHandouts(s) ? `Bought${s.handouts.plug ? ' (photocopy from the plug)' : ''}` : 'Transfer to the course rep. Without them: −12 on tests'}</small></span><b>${hasHandouts(s) ? '✓' : fmtMoney(handoutTotal(s))}</b></button>` +
+  h += electionPanel(s,esc) + sec('Your checklist') +
+    `<button class="ph-row ph-btn" data-wa="handouts" ${hasHandouts(s) ? 'disabled' : ''}><span>📚 Handouts this semester<small>${hasHandouts(s) ? `Bought${s.handouts.plug ? ' (photocopy from the plug)' : ''}` : 'Pay the department. Without them: −12 on tests'}</small></span><b>${hasHandouts(s) ? '✓' : fmtMoney(handoutTotal(s))}</b></button>` +
     row('📝 Assignment', !a ? 'None yet' : a.submitted ? 'Submitted ✓' : s.day > a.due ? 'Missed ✗' : a.printed ? `Printed · submit by Day ${a.due}` : `Print & submit by Day ${a.due}`, a?.submitted ? 'pos' : a && s.day > a.due ? 'neg' : '') +
     row('🔁 Carryovers', openCarryovers(s).length ? `${openCarryovers(s).length} open · ${fmtMoney(CARRYOVER_FEE)} each at the Senate` : 'None', openCarryovers(s).length ? 'neg' : 'pos') +
     `<button class="ph-row ph-btn" data-wa="dues" ${s.duesPaid === semOf(s.day) ? 'disabled' : ''}><span>💰 Class dues<small>${s.duesPaid === semOf(s.day) ? 'Paid this semester' : 'For the departmental dinner'}</small></span><b>${s.duesPaid === semOf(s.day) ? '✓' : '₦500'}</b></button>`;
-  const msgs = (s.chat || []).slice(-40);
-  h += sec('Chat') + (msgs.length ? `<div class="wa-chat">${msgs.map((m) => `<div class="wa-msg ${m.rep ? 'rep' : ''}"><b>${esc(m.from)}${m.rep ? ' · Course rep' : ''}</b><p>${esc(m.text)}</p><small>Day ${m.day} · ${hm(m.min)}</small></div>`).join('')}</div>` : '<p class="ph-sub">No messages yet. They arrive through the day.</p>');
+  const msgs = (s.chat || []).slice(-40).reverse();
+  h += sec('Chat') + (msgs.length ? `<div class="wa-chat">${msgs.map((m) => `<div class="wa-msg ${m.rep ? 'rep' : ''}"><b>${esc(m.from)}${m.rep ? ' · ' + esc(m.office || 'Course rep') : ''}</b><p>${esc(m.text)}</p><small>Day ${m.day} · ${hm(m.min)}</small></div>`).join('')}</div>` : '<p class="ph-sub">No messages yet. They arrive through the day.</p>');
   return h;
 }
 
@@ -95,6 +95,7 @@ export function campusApp(app, s, head) {
 
 // Phone buttons for these apps. Returns { msg, kind, cost?, label? } or null.
 export function campusClick(b, s) {
+  if (b.dataset.office) return classChoice(s,b.dataset.office);
   if (b.dataset.opaySos) { const r = callHome(s); return { msg: (r.ok ? '📞 ' : '') + r.msg, kind: r.ok ? 'good' : 'bad', logged: true }; }
   if (b.dataset.opayTab) { opayTab = b.dataset.opayTab; return { kind: 'quiet' }; }
   const out = (r, label) => ({ msg: r.msg, kind: r.ok ? 'good' : 'bad', cost: 0, label, logged: true });

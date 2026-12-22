@@ -3,6 +3,7 @@
 // Returns HTML strings and handles their buttons; main.js wires them in.
 import { fmtMoney } from './game.js';
 import { relList, stageOf, FRIEND_PTS } from './social.js';
+import { classTeam } from './academics.js';
 import { seededName, FEMALE_NAMES } from './talk.js';
 import { backgroundOf, feesPaid } from './economy.js';
 import { levelOf } from './academics.js';
@@ -45,8 +46,8 @@ const REPLIES = { gist: ['😂😂 You no go believe…', 'Gist? Ehn, the SUG pe
 export function contacts(s) {
   const bg = backgroundOf(s), list = [];
   if (bg.from) list.push({ name: bg.from, family: true, stage: 'Family', pts: 999 });
-  const rep = seededName(`rep:${s.deptCode}`);
-  list.push({ name: rep, stage: 'Course rep', pts: 500, rep: true });
+  const {contact:rep,role} = classTeam(s);
+  list.push({ name: rep, stage: role==='rep' ? 'Assistant Course Rep' : 'Course rep', pts: 500, rep: true });
   for (const r of relList(s)) if (r.pts > 0 && r.name !== rep) list.push(r);
   return list;
 }
