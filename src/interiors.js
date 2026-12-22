@@ -1,4 +1,5 @@
 // 3D cutaway interiors. Stylized game rooms, not surveyed university interiors.
+import { routeSeconds } from './realtime.js';
 import * as THREE from 'three';
 import { cameraWalls, positionFollowCamera } from './indoor-view.js';
 import { roomStation, makeRoutine, fixtureFor, routineKind } from './routines.js';
@@ -485,7 +486,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (routine.active()) { if (!onStopAction?.()) { status.textContent = 'Finish your current action first.'; return; } routine.finish(); }
     if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = stations.find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
     hideRooms();
-    if (me.floor !== 0) { walkTo(null, 0, () => exitBuilding()); status.textContent = 'Heading downstairs to the exit…'; return; }
+    if (me.floor !== 0) return walkTo(null, 0, exitBuilding);
     walkTo(entryPoint(plan), 0, () => onExit?.(), 'Walking to the front door…');
   }
 
@@ -802,18 +803,28 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (type === 'sports' && !floors[me.floor].match?.ball.visible) return 'Track practice · Five-a-side runs 16:00–18:30 in dry weather.';
     return lines[lineN++ % lines.length];
   }
+  let interrupted = false;
+  const interruptWalk = () => { interrupted = true; };
+  document.addEventListener('visibilitychange', interruptWalk);
+  function followPath(elapsed, interrupted) {
+    const distance = advancePath(me, routeSeconds(elapsed, interrupted) * 2.6, player);
+    walkFeedback(distance);
+    if (!me.path.length) { const arrive = me.after; me.after = null; arrive?.(); }
+  }
   function tick(now) {
     if (disposed) return;
-    const dt = Math.min((now - last) / 1000, 0.12); last = now; t += dt;
+    const elapsed = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(elapsed, 0.12); last = now; t += dt;
+    const paused = interrupted || document.hidden;
+    interrupted = false;
     envT -= dt; if (envT <= 0) { envT = 0.5; applyEnv(); }
     for (let i = bubbles.length - 1; i >= 0; i--) if (t > bubbles[i].until) { const { b } = bubbles[i]; b.parent?.remove(b); b.material.map.dispose(); b.material.dispose(); bubbles.splice(i, 1); }
     const wasActing = routine.active();
     if (wasActing) held.clear();
     else if (me.path.length) {
-      // Spend the full frame's movement across corners, then run the arrival once.
-      const distance = advancePath(me, dt * 2.6, player);
-      walkFeedback(distance);
-      if (!me.path.length) { const a = me.after; me.after = null; a?.(); }
+      // Only a validated path may cross several corners in one slow frame.
+      followPath(elapsed, paused);
+      if (disposed) return; // Reaching the front door can destroy this scene.
     } else if (held.size) {
       // Keyboard walking relative to the camera, sliding along walls and furniture.
       const yaw = inside ? camYaw : Math.atan2(-Math.sin(az), -Math.cos(az));
@@ -920,6 +931,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     dispose() {
       cancelApproach(); routine.finish();
       disposed = true; cancelAnimationFrame(frame); ro.disconnect();
+      document.removeEventListener('visibilitychange', interruptWalk);
       removeEventListener('blur', releaseKeys);
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.onwheel = null;
