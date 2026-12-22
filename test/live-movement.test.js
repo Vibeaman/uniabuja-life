@@ -399,3 +399,66 @@ test('faculty notices describe the actual room and study group between lectures'
   assert.ok(people.every(p => !p.ch.visible));
   assert.match(note(), /No lecture/);
 });
+
+test('switching rooms mid-walk drops the old action before opening the new choices', async () => {
+  let busy = true, opened, arrived;
+  const target = { id: 'shop', floor: 0, label: 'Shop' };
+  const ctx = {
+    me: { path: [{ x: 1 }], after: () => assert.fail('old action ran') },
+    selected: {}, held: new Set(), floors: [{ markers: [] }], status: {},
+    disposed: false, queueMicrotask, routine: { active: () => false },
+    stationAt: () => target, onStation: s => { if (!busy) opened = s.id; },
+  };
+  const old = new Promise(resolve => { ctx.pending = resolve; });
+  old.then(result => { arrived = result; busy = false; });
+  for (const name of ['cancelApproach', 'redirectApproach', 'goStation']) ctx[name] = indoorHandler(name, ctx);
+  ctx.goStation(target);
+  await old;
+  assert.equal(arrived, false);
+  assert.equal(ctx.me.path.length, 0);
+  assert.equal(ctx.me.after, null);
+  assert.equal(opened, 'shop');
+});
+
+test('a floor tap replaces an approach but cannot interrupt an active routine', async () => {
+  let acting = true;
+  const ctx = {
+    me: { floor: 0, path: [], after: noop }, status: {}, routine: { active: () => acting },
+    cast: () => [{ object: {}, point: { x: 3, z: 2 } }], firstUseful: hits => hits[0],
+    tagOf: () => ({}), plan: { floors: [{}], entrance: 0 }, W: 20, D: 20,
+    roomAt: () => 'Plaza', roomStation: () => null, selected: {},
+    floors: [{ nav: { path: (_, p) => [p] } }],
+  };
+  const old = new Promise(resolve => { ctx.pending = resolve; });
+  for (const name of ['cancelApproach', 'walkTo', 'pick']) ctx[name] = indoorHandler(name, ctx);
+  ctx.pick({});
+  assert.equal(ctx.me.after, noop);
+  acting = false;
+  ctx.pick({});
+  assert.equal(await old, false);
+  assert.equal(ctx.me.path[0].x, 3);
+  assert.equal(ctx.me.after(), undefined);
+  assert.equal(ctx.status.textContent, 'Plaza');
+});
+
+test('short task countdown tracks time across slow frames and clears on expiry', () => {
+  let now = 123, saved = 0;
+  const nodes = { '.tp-txt': {}, '.tp-time': {}, '.tp-stop': { setAttribute: noop } };
+  const ctx = {
+    state: { task: { until: 8123, label: 'Read', icon: '📚' } }, Date: { now: () => now },
+    taskActive: () => now < 8123, fmtLeft: ms => Math.ceil(ms / 1000) + 's',
+    taskEl: { firstChild: true, querySelector: key => nodes[key], classList: { add: noop, remove: noop } },
+    nextTaskPaint: 0, save: () => saved++,
+  };
+  const paint = handler('paintTask', ctx);
+  paint();
+  assert.equal(ctx.nextTaskPaint, 1123);
+  now = 7240;
+  paint();
+  assert.equal(nodes['.tp-time'].textContent, '1s left');
+  assert.equal(ctx.nextTaskPaint, 8123);
+  now = 8123;
+  paint();
+  assert.equal(ctx.state.task, null);
+  assert.equal(saved, 1);
+});
