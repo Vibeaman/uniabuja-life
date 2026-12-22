@@ -73,3 +73,41 @@ for (const kind of ['bath','toilet','sleep','study','cook','eat','exercise','dan
     assert.equal(rig.position.y,0);
   });
 }
+
+test('students approach from the side, sit facing the desk and recover their bag', () => {
+  for (const type of ['hostel','lodge']) for (const layout of ['cosy','study','open']) {
+    for (const seat of ['plasticchair','armchair']) {
+      const plan = planFor(type, { room: { layout, equipped: { bed: 'bedframe', desk: 'studydesk', seat } } });
+      const i = plan.floors.length - 1, floor = plan.floors[i], nav = buildNav(plan,i);
+      const st = floor.stations.find(s => s.id === 'read');
+      const chair = fixtureFor(floor,st,'study'), desk = floor.items.find(it => it[0] === 'own:studydesk');
+      const [x,z] = st.at, approach = { x,z };
+      assert.ok(nav.walkable(approach),type + layout);
+      assert.equal(nav.walkable({x:chair[1],z:chair[2]}),false);
+      assert.deepEqual(nav.path(i ? landing() : entryPoint(plan),approach).at(-1),approach);
+      const player = makeCharacter(), { rig,bagG } = player.userData.body;
+      player.scale.setScalar(.72);
+      bagG.visible = true;
+      const yaw = Math.atan2(chair[1]-x,chair[2]-z);
+      player.rotation.y = yaw;
+      const animation = makeRoutine(player,box);
+      const now = Date.now();
+      animation.start('study',now + 10000,chair);
+      const sample = ms => { player.position.set(x,.04,z); animation.update(now + ms); };
+      sample(320);
+      const bend = player.userData.joints.kneeL.rotation.x;
+      assert.ok(bend > 0 && bend < Math.PI/2);
+      sample(1000);
+      assert.equal(bagG.visible,false);
+      const forward = new THREE.Vector3(0,0,1).applyEuler(player.rotation);
+      assert.ok(forward.dot(new THREE.Vector3(desk[1]-chair[1],0,desk[2]-chair[2]).normalize()) > .99);
+      assert.ok(Math.abs(forward.x*(x-chair[1])+forward.z*(z-chair[2])) < .001);
+      assert.ok(Math.abs((rig.position.y + rig.scale.y)*player.scale.y - .64) < .001);
+      if (seat === 'armchair') animation.finish();
+      else { sample(9800); assert.ok(player.userData.joints.kneeL.rotation.x < bend); sample(10001); }
+      assert.equal(player.rotation.y,yaw);
+      assert.equal(bagG.visible,true);
+      assert.equal(rig.position.y,0);
+    }
+  }
+});
