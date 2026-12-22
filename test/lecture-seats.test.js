@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { newState, ACTIONS, perform } from '../src/game.js';
+import { newState, ACTIONS, actionStatus, perform } from '../src/game.js';
 import { FACULTIES } from '../src/campus.js';
 import { campusDay } from '../src/campus-day.js';
 import { lectureStatus } from '../src/academics.js';
-import { seatsFor, seats, classmates, studentSeat } from '../src/lecture-seats.js';
+import { roomLesson, seatsFor, seats, classmates, studentSeat } from '../src/lecture-seats.js';
 import { lectureRoom } from '../src/lecture-room.js';
 import { makeCharacter } from '../src/character.js';
 import { makeRoutine } from '../src/routines.js';
@@ -59,6 +59,21 @@ test('a reachable entrance and 100 distinct places, with a moving lecturer and o
   }
   assert.notEqual(teacher.position.x,x);
   assert.ok(teacher.position.z < studentSeat.z);
+  for (const [width,height] of [[320,740],[360,640],[375,812],[430,932],[894,566],[1366,768]]) {
+    const camera = new THREE.PerspectiveCamera(55,width/height,.05,90);
+    room.frame(camera,Math.PI+.24,4.6,.62);
+    camera.updateMatrixWorld(true);
+    function inFrame(x,y,z) {
+      const point = new THREE.Vector3(x,y,z).project(camera);
+      assert.ok(Math.abs(point.x)<.97 && Math.abs(point.y)<.75, width+'px '+point.toArray());
+    }
+    inFrame(studentSeat.x-.25,1.28,studentSeat.z);
+    inFrame(studentSeat.x,.9,studentSeat.z-.42);
+    for (let i=0; i<450; i++) {
+      room.update(99,i/10,.1);
+      for (const side of [-1,1]) inFrame(teacher.position.x+side*.35,1.55,teacher.position.z);
+    }
+  }
   room.dispose();
 });
 
@@ -79,4 +94,21 @@ test('Daisy faces the board seated at the desk, takes notes and restores her bag
     r.finish();
     assert.ok(!book.visible && p.userData.body.bagG.visible);
   }
+});
+
+test('GST admission and the physical door use the same local class even when a course moved', () => {
+  const s = { ...newState('Daisy'), day:9, here:'healthsci', minutes:9*60+51 };
+  const gst = ACTIONS.faculty.find(a=>a.gst);
+  const room = () => roomLesson(s,campusDay(s).session,s.here,true);
+  assert.equal(room().status,'Class full');
+  assert.match(actionStatus(s,gst).reason,/100\/100/);
+  s.minutes = 10*60;
+  assert.ok(room().seats.free && actionStatus(s,gst).ok);
+  const other = {venue:'science',status:'Class full',seats:{full:true}};
+  assert.equal(roomLesson(s,other,s.here,true).code,'GST');
+  assert.equal(roomLesson(s,other,'science',true),other);
+  assert.equal(roomLesson(s,other,'library',false),null);
+  s.strike = 1;
+  assert.equal(room(),null);
+  assert.ok(!actionStatus(s,gst).ok);
 });

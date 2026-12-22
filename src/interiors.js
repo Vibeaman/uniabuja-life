@@ -792,8 +792,9 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function applyEnv() {
     const e = env ? env() : { minutes: 720, power: true };
     scheduleRoom(e);
-    const closed = type === 'faculty' && e.lesson?.seats?.full && e.lesson.status !== 'Attended';
-    if (closed && !me.doorClosed) status.textContent = fullMessage;
+    const closed = type === 'faculty' && ['Class full','Doors locked'].includes(e.lesson?.status);
+    me.doorMessage = e.lesson?.seats?.full ? fullMessage : 'Doors locked. Wait outside or choose another activity.';
+    if (closed && !me.doorClosed) status.textContent = me.doorMessage;
     me.doorClosed = !!closed;
 
     const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
@@ -870,7 +871,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const distance = advancePath(me, routeSeconds(elapsed, interrupted) * 2.6, player);
     if (me.doorClosed && me.floor === 0 && before.x >= 0 && me.x < 0) {
       Object.assign(me,before); me.path = []; me.after = null; cancelApproach();
-      status.textContent = fullMessage;
+      status.textContent = me.doorMessage;
       return;
     }
     walkFeedback(distance);
@@ -899,7 +900,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       const x = me.x, z = me.z;
       if (len > 0) {
         mx /= len; mz /= len; const step = dt * 2.6, nav = floors[me.floor].nav;
-        if (blocked(x + mx * step)) { mx = 0; status.textContent = fullMessage; }
+        if (blocked(x + mx * step)) { mx = 0; status.textContent = me.doorMessage; }
         if (nav.walkable({ x: x + mx * step, z: z + mz * step })) { me.x += mx * step; me.z += mz * step; }
         else if (mx && nav.walkable({ x: x + mx * step, z })) me.x += mx * step;
         else if (mz && nav.walkable({ x, z: z + mz * step })) me.z += mz * step;
