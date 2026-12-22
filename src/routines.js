@@ -93,7 +93,7 @@ export function makeRoutine(player, box) {
     current = { kind, until, fixture, started: Date.now(), yaw: player.rotation.y,
       rotations: joints.map(j => j.rotation.clone()), position: rig.position.clone(), bag: bagG.visible };
     if (props[kind]) props[kind].visible = true;
-    if (['bath','sleep','toilet'].includes(kind)) bagG.visible = false;
+    if (['bath','sleep','toilet'].includes(kind) || (kind === 'study' && fixture)) bagG.visible = false;
   }
   function update(now) {
     if (!current || now >= current.until) { finish(); return false; }
@@ -139,7 +139,7 @@ export function makeRoutine(player, box) {
       poseSit(player); head.rotation.x = 0.52 + 0.04*breath;
       rig.position.y = -0.33;
     } else if (kind === 'study' || kind === 'phone') {
-      if (f) { poseSit(player); rig.position.y = 0.57/player.scale.y - h; player.rotation.y += Math.PI; }
+      if (f) { poseSit(player); player.rotation.y += Math.PI; }
       armL.rotation.x = armR.rotation.x = -0.65;
       elbowL.rotation.x = -1.52; elbowR.rotation.x = -1.43 + 0.12*wave;
       head.rotation.x = 0.31; head.rotation.y = 0.12*breath;
@@ -167,6 +167,16 @@ export function makeRoutine(player, box) {
       const blend = THREE.MathUtils.smoothstep(Math.min(t, (current.until - now) / 1000), 0, 0.65);
       player.position.lerp(origin, 1 - blend);
       if (kind === 'sleep') rig.rotation.x *= blend;
+      if (kind === 'study') {
+        // Turn toward the desk before lowering onto the seat. Reverse on completion.
+        const turn = THREE.MathUtils.smoothstep(blend, 0, .75);
+        const sit = THREE.MathUtils.smoothstep(blend, .25, 1);
+        const delta = player.rotation.y - current.yaw;
+        player.rotation.y = current.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn;
+        const seatedHip = (0.57 + 0.07) / player.scale.y; // Cushion top plus hip clearance.
+        rig.position.y = THREE.MathUtils.lerp(current.position.y, seatedHip - h, sit);
+        for (const joint of [legL,legR,kneeL,kneeR]) joint.rotation.x *= sit;
+      }
     }
     return true;
   }
