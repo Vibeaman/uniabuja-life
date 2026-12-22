@@ -116,7 +116,7 @@ export const PLANS = {
           ['gametable', -4.3, 5.0], ['plant', -8.6, 5.6], ['notice', -5.5, 5.92, 180],
           ['counter', -1.9, 1.0, 0, 'shop'], ['notice', 1.6, 0.12], ['water', 2.6, 0.45], ['bench', -1.7, 5.55, 180], ['bench', 1.7, 5.55, 180],
           ['plant', 2.6, 4.6], ['plant', -2.6, 4.6],
-          ['kcounter', 8.6, 2.6, 270, 'cook'], ['fridge', 8.55, 5.3, 270, 'cook'], ['sink', 5.5, 0.35], ['dtable', 5.2, 3.8], ['cylinder', 8.6, 0.5],
+          ['kcounter', 8.6, 2.6, 270, 'cook'], ['fridge', 8.55, 5.3, 270, 'cook'], ['sink', 5.5, 0.35], ['dtable', 5.2, 3.8, 0, 'cook'], ['cylinder', 8.6, 0.5],
           ['plant', -8.6, -1.0], ['notice', -1.5, -0.12, 180],
           ...toiletRow([-8.35, -7.15, -5.95]).map((i) => [...i, 0, 'toilet']), ['basins', -3.35, -4.0, 270, 'toilet'],
           ...showerRow([-2.3, -1.1, 0.1]).map((i) => [...i, 0, 'shower']), ['bench', 2.25, -3.6, 270], ['bucket', 1.5, -5.4], ['bucket', 2.4, -5.4],
@@ -125,11 +125,11 @@ export const PLANS = {
         stations: [
           { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|jam session|Campaign|Nollywood', at: [-5.3, 3.1] },
           { id: 'shop', label: 'Hostel shop', pattern: 'Buy noodles', at: [-1.9, 1.9] },
-          { id: 'cook', label: 'Kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [7.5, 2.6] },
+          { id: 'cook', label: 'Kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [7.9, 1.7] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [-5.0, -3.4] },
           { id: 'shower', label: 'Showers', pattern: 'bath', at: [-0.5, -3.6] },
         ],
-        people: [[-7.45, 3.02, 180, 'sit'], [-8.45, 1.9, 90, 'sit'], [-1.9, 0.35, 0, 'stand', 'porter'], [7.85, 2.2, 90, 'stand', 'cook'], [-4.3, 4.35, 0, 'sit'], [1.4, -0.9, 90, 'walk']],
+        people: [[-7.45, 3.02, 180, 'sit'], [-8.45, 1.9, 90, 'sit'], [-1.9, 0.35, 0, 'stand', 'porter'], [7.85, 3.5, 90, 'stand', 'cook'], [-4.3, 4.35, 0, 'sit'], [1.4, -0.9, 90, 'walk']],
       },
       {
         name: 'First floor',
@@ -342,7 +342,7 @@ export const PLANS = {
         stations: [
           { id: 'food', label: 'Food counter', pattern: 'rice|Amala|cook in the kitchen|shift', at: [-4.4, -0.3] },
           { id: 'snack', label: 'Snack bar', pattern: 'Puff', at: [3.6, -0.4] },
-          { id: 'dine', label: 'Dining tables', pattern: 'Hang out|Date|Campaign', at: [-3.3, 2.8] },
+          { id: 'dine', label: 'Dining tables', pattern: 'Hang out|Date|Campaign|rice|Amala|Puff', at: [-3.3, 2.8] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [6, -3.4] },
         ],
         people: [[-6.5, -2.1, 0, 'stand', 'cook'], [-2.3, -2.1, 0, 'stand', 'cook'], [-4.4, -3.0, 0, 'stand', 'cook'], [-1.2, -4.6, 180, 'stand', 'cook'],
