@@ -81,12 +81,17 @@ export function lectureRoom({ scene, box, mergeStatic, own, scale, textSprite })
     update(n,t,dt) {
       crowd.forEach((mesh,i) => { mesh.count = Math.max(0,Math.ceil((n-i)/4)); });
       animate(lecturer,t,dt);
+      // Pace within the board, keeping clear of the lectern and the side wall.
+      ch.position.x = (lecturer.off || 0) * .58;
       label.position.set(ch.position.x,2.02,ch.position.z);
     },
     frame(camera, yaw, distance, pitch) {
+      // Vertical FOV is fixed, so portrait view needs a little more distance.
+      // Preserve the player's relative zoom and orbit controls.
+      distance *= Math.max(1, .62 / camera.aspect);
       const r = distance * Math.cos(pitch);
       camera.position.set(x-Math.sin(yaw)*r,1.15+distance*Math.sin(pitch),z-Math.cos(yaw)*r);
-      camera.lookAt(x*.64,1,z-.8);
+      camera.lookAt(-.25,1,z-.8);
     },
     dispose() { crowd.forEach(mesh => mesh.dispose()); }
   };

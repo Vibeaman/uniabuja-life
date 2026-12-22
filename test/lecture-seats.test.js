@@ -59,6 +59,21 @@ test('a reachable entrance and 100 distinct places, with a moving lecturer and o
   }
   assert.notEqual(teacher.position.x,x);
   assert.ok(teacher.position.z < studentSeat.z);
+  for (const [width,height] of [[320,740],[360,640],[375,812],[430,932],[894,566],[1366,768]]) {
+    const camera = new THREE.PerspectiveCamera(55,width/height,.05,90);
+    room.frame(camera,Math.PI+.24,4.6,.62);
+    camera.updateMatrixWorld(true);
+    function inFrame(x,y,z) {
+      const point = new THREE.Vector3(x,y,z).project(camera);
+      assert.ok(Math.abs(point.x)<.97 && Math.abs(point.y)<.75, width+'px '+point.toArray());
+    }
+    inFrame(studentSeat.x-.25,1.28,studentSeat.z);
+    inFrame(studentSeat.x,.9,studentSeat.z-.42);
+    for (let i=0; i<450; i++) {
+      room.update(99,i/10,.1);
+      for (const side of [-1,1]) inFrame(teacher.position.x+side*.35,1.55,teacher.position.z);
+    }
+  }
   room.dispose();
 });
 
