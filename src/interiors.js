@@ -29,7 +29,14 @@ function floorTexture(kind) {
   if (texCache.has(kind)) return texCache.get(kind);
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   const fill = (col) => { g.fillStyle = col; g.fillRect(0, 0, 128, 128); };
-  if (kind === 'checker') { fill('#f2f2ee'); g.fillStyle = '#1b1d22'; g.fillRect(0, 0, 64, 64); g.fillRect(64, 64, 64, 64); }
+  if (kind === 'pavers') {
+    // Interlocking paving bricks, like the Convocation Square plaza.
+    fill('#cfc6b4');
+    for (let y = 0; y < 128; y += 16) for (let x = (y / 16) % 2 ? -16 : 0; x < 128; x += 32) {
+      g.fillStyle = ['#d8cfbd', '#c7bda9', '#d2c8b5'][(x + y) % 3 === 0 ? 0 : (x / 32 + y / 16) % 2 ? 1 : 2]; g.fillRect(x + 1, y + 1, 30, 14);
+    }
+    g.fillStyle = 'rgba(90,120,60,0.35)'; for (let i = 0; i < 18; i++) g.fillRect((i * 53) % 128, (i * 29) % 128, 2, 2);
+  } else if (kind === 'checker') { fill('#f2f2ee'); g.fillStyle = '#1b1d22'; g.fillRect(0, 0, 64, 64); g.fillRect(64, 64, 64, 64); }
   else if (kind === 'tile' || kind === 'blue') {
     fill(kind === 'blue' ? '#b9d4e3' : '#e4e0d8'); g.strokeStyle = kind === 'blue' ? '#8fb3c7' : '#c9c3b8'; g.lineWidth = 3;
     for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); }

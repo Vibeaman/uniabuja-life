@@ -180,6 +180,11 @@ const B = {
   },
   stove(k) { k.box(1.6, 0.6, 0.9, 0, 0.3, 0, '#3f3f46'); for (const x of [-0.4, 0.4]) { k.cyl(0.36, 0.5, x, 0.85, 0, '#71717a', 0.34, 16); k.cyl(0.36, 0.02, x, 1.1, 0, '#ea580c', 0.36, 16); } },
   prep(k) { k.box(2.0, 0.05, 0.8, 0, 0.9, 0, STEEL); legs(k, 2.0, 0.8, 0.9, STEEL); k.box(2.0, 0.03, 0.7, 0, 0.3, 0, STEEL); for (const x of [-0.6, 0, 0.6]) k.cyl(0.15, 0.12, x, 0.98, 0, ['#16a34a', '#dc2626', '#f97316'][Math.floor(rnd() * 3)], 0.12); },
+  stage(k) {
+    // Raised white concrete stage with a lectern and steps down to the plaza.
+    k.box(5.0, 0.6, 1.6, 0, 0.3, -0.2, '#f1f5f9'); k.box(1.6, 0.3, 0.4, 0, 0.15, 0.8, '#e2e8f0');
+    k.box(0.6, 0.9, 0.4, 0, 1.05, -0.4, '#7c4a1e');
+  },
   snooker(k) {
     k.box(3.0, 0.2, 1.6, 0, 0.72, 0, '#5b3a1e'); k.box(2.7, 0.04, 1.3, 0, 0.83, 0, '#15803d'); legs(k, 2.6, 1.2, 0.62, '#3f2a14');
     const balls = ['#dc2626', '#dc2626', '#dc2626', '#facc15', '#2563eb', '#111827', '#ec4899', '#16a34a', WHITE];

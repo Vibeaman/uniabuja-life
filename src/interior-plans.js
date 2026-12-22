@@ -25,7 +25,7 @@ export const FOOTPRINTS = {
   // Lodge compound, sports complex, gate and keke park.
   kerosene: [1.2, 0.6], drum: [0.7, 0.7], stall: [2.4, 1.4], kiosk: [2.4, 1.4], mstall: [2.2, 1.2], booth: [1.2, 1.2],
   keke: [1.4, 2.2], tree: [0.8, 0.8], goal: [2.6, 0.9], stands: [5.0, 1.8], ball: [0.3, 0.3, false], cone: [0.3, 0.3, false],
-  snooker: [3.0, 1.6], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
+  snooker: [3.0, 1.6], stage: [5.0, 2.0], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
 };
 // Footprints for the player's own room furniture from rooms.js, by furniture kind.
 const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
@@ -803,22 +803,22 @@ PLANS.square = {
   floors: [{
     name: 'Ground',
     rooms: [
-      { name: 'Turf', rect: [-9, -1, 9, 6], floor: 'pitch' },
+      { name: 'Plaza', rect: [-9, -1, 9, 6], floor: 'pavers' },
       { name: 'Grandstand', rect: [-9, -6, 9, -1], floor: 'cement' },
     ],
     walls: [],
     items: [
       ['stands', -6.0, -4.9, 0, 'stands'], ['stands', 0, -4.9, 0, 'stands'], ['stands', 6.0, -4.9, 0, 'stands'],
-      ['podium', 0, -2.2, 0, 'event'], ['flag', -1.6, -2.2], ['flag', 1.6, -2.2],
-      ...[-6.5, -3.5, 3.5, 6.5].flatMap((x) => [['seats', x, 0.6, 180, 'event'], ['seats', x, 2.0, 180, 'event']]),
-      ['banner', 0, 5.9, 180, 'turf'], ['cone', -8.2, 5.2], ['cone', 8.2, 5.2],
+      ['stage', 0, -2.4, 0, 'event'], ['flag', -3.2, -2.4], ['flag', 3.2, -2.4],
+      ...[-6.5, -3.5, 3.5, 6.5].flatMap((x) => [['seats', x, 0.8, 180, 'event'], ['seats', x, 2.2, 180, 'event']]),
+      ['plant', -8.4, 5.4, 0, 'plaza'], ['plant', 8.4, 5.4], ['tree', -8.4, 3.6], ['tree', 8.4, 3.6],
     ],
     stations: [
-      { id: 'event', label: 'Ceremony seats', pattern: 'oath|Convocation|show|matriculation', at: [0, 0.6] },
-      { id: 'stands', label: 'Grandstand', pattern: 'stands|gist', at: [-3.0, -3.2] },
-      { id: 'turf', label: 'Turf', pattern: 'photos|turf', at: [-4.5, 4.4] },
+      { id: 'event', label: 'Ceremony seats', pattern: 'oath|Convocation|show|matriculation', at: [0, 0.8] },
+      { id: 'stands', label: 'Grandstand', pattern: 'stands|gist', at: [-3.0, -3.3] },
+      { id: 'plaza', label: 'The square', pattern: 'photos', at: [-4.5, 4.4] },
     ],
-    people: [[0, -2.9, 0, 'stand', 'lecturer'], [-6.0, -4.9, 0, 'sit', 'student'], [6.0, -4.9, 0, 'sit', 'student'], [-3.5, 2.6, 180, 'sit', 'student'], [3.5, 0.0, 180, 'sit', 'student'], [5.5, 4.4, 200, 'walk', 'student']],
+    people: [[0, -2.6, 0, 'stand', 'lecturer'], [-6.0, -4.9, 0, 'sit', 'student'], [6.0, -4.9, 0, 'sit', 'student'], [-3.5, 2.8, 180, 'sit', 'student'], [3.5, 0.2, 180, 'sit', 'student'], [5.5, 4.4, 200, 'walk', 'student']],
   }],
 };
 

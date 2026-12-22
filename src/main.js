@@ -1681,7 +1681,7 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v26';
 const WHATS_NEW = [
-  ['🏟️ Convocation Square', 'The artificial-turf ground in front of the University Press. Matriculation now happens here, the graduating set convocates here at the end of each session, and there are Saturday night shows.'],
+  ['🏟️ Convocation Square', 'The paved square with covered grandstands in front of the University Press. Matriculation now happens here, the graduating set convocates here at the end of each session, and there are Saturday night shows.'],
   ['⏹️ Stop an action', 'Tap Stop on the timer to end sleep, a bath, a class or a shift early. You keep the share you earned for the time spent. Leaving a building stops it too.'],
   ['🔍 Zoom inside buildings on phones', 'The ＋ / − and Above buttons are back inside buildings, and you can zoom out further.'],
   ['🛰️ Real campus map', 'The whole campus was rebuilt from Google Maps satellite views. Roads now curve like Mohammed Maccido Road, from the gate down to the roundabout by the Senate, and every building sits in its real spot.'],

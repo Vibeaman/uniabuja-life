@@ -12,7 +12,7 @@ const LINES = {
   gate: ['Security is checking IDs', 'Kekes are lining up outside'],
   keke: ['Drivers are calling for passengers', 'A keke just left full'],
   market: ['Traders are calling: "Fine customer, come and buy!"', 'Fresh tomatoes just arrived', 'Somebody is haggling hard over garri', 'Data vendors are shouting MTN, Glo, Airtel!', 'Ankara sellers are folding new fabric'],
-  square: ['The turf is green and empty, perfect for photos', 'Workers are setting up chairs for an event', 'Someone is rehearsing a speech at the dais', 'Friends are gisting in the grandstand'],
+  square: ['The square is quiet, perfect for photos', 'Workers are setting up chairs for an event', 'Someone is rehearsing a speech at the dais', 'Friends are gisting in the grandstand'],
   ict: ['A CBT exam is going on: silence!', 'Freshers queueing at the help desk', 'The Wi-Fi is actually fast today', 'Someone forgot their portal password again'],
   halls: ['Six hundred students in one GST class', 'The microphone keeps cutting out', 'Someone is reading alone in the back rows', 'An evening tutorial is filling up'],
   press: ['Fresh past question booklets just came out', 'The binding machine is busy', 'Final year students collecting their projects'],

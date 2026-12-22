@@ -37,7 +37,7 @@ const SPOTS = {
   'ict': { x: 11.5, z: -52.6, w: 14, d: 10, door: [0, 1] },
   'tetfund': { x: 21.0, z: -68.0, w: 16, d: 12, door: [0, 1] },
   'press': { x: 67.1, z: 20.9, w: 12, d: 9, door: [0, -1] },
-  // The artificial-turf Convocation Square in front of the University Press.
+  // The paved Convocation Square, with its covered grandstands, in front of the University Press.
   'convocation': { x: 42, z: 42, w: 36, d: 24, door: [0, -1] },
   'clinic': { x: -114.0, z: -28.0, w: 12, d: 9, door: [0, -1] },
   'cue': { x: -44.5, z: -79.5, w: 10, d: 8, door: [0, 1] },
@@ -171,7 +171,7 @@ export const LOCATIONS = [
   { id: 'vet', ...at('vet'), name: 'Faculty of Veterinary Medicine', actions: 'faculty', h: 9, color: '#eef7f6', roof: 0x00796b, blurb: FAC_BLURB },
   { id: 'healthsci', ...at('healthsci'), name: 'Faculty of Health Sciences', actions: 'faculty', h: 10, color: '#f3f7fb', roof: 0x0277bd, blurb: FAC_BLURB },
   { id: 'convocation', ...at('convocation'), name: 'Convocation Square', actions: 'square', h: 6, kind: 'square', roof: 0x22c55e,
-    blurb: 'The artificial-turf ground with a covered grandstand where matriculation, convocation, shows and big parties happen.' },
+    blurb: 'The big paved square with covered grandstands and a raised stage where matriculation, convocation, shows and big parties happen.' },
   { id: 'ict', ...at('ict'), name: 'ICT Centre', actions: 'ict', h: 9, color: '#e8f1fb', roof: 0x0d47a1,
     blurb: 'The university ICT Centre: CBT exams, the portal help desk and free campus Wi-Fi when the network behaves.' },
   { id: 'tetfund', ...at('tetfund'), name: 'TETFund Lecture Halls', actions: 'halls', h: 9, color: '#f6f1e7', roof: 0x8d6e63,
@@ -448,50 +448,83 @@ function addShed(scene, L, out) {
 }
 
 function addSquare(scene, L, out) {
-  // Convocation Square: a bright artificial-turf ground, a covered grandstand with the VIP dais at the back,
-  // open stands on both sides and a name arch at the entrance. Built with the entrance facing +z.
-  const { x, z, w, d } = L, white = std(0xf8fafc), green = std(0x15803d), back = z - d / 2, front = z + d / 2;
-  const turf = canvasTex(512, 340, (g, W, H) => {
-    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#34c759' : '#2fb350'; g.fillRect((i * W) / 12, 0, W / 12 + 1, H); }
-    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 4; g.strokeRect(18, 18, W - 36, H - 36);
-    g.beginPath(); g.arc(W / 2, H / 2, 46, 0, Math.PI * 2); g.stroke();
-  }, false);
-  const geo = new THREE.PlaneGeometry(w - 2, d - 6); geo.rotateX(-Math.PI / 2);
-  scene.add(mesh(geo, new THREE.MeshStandardMaterial({ map: turf, roughness: 0.8 }), x, 0.04, z + 1.5, { cast: false }));
-  // Covered grandstand along the back, three tiers, green roof on white posts.
-  const gw = w * 0.72, gz = back + 2;
-  for (let i = 0; i < 3; i++) scene.add(mesh(new THREE.BoxGeometry(gw, 0.8 + i * 0.8, 1.2), std(i % 2 ? 0x16a34a : 0xe5e7eb), x, (0.8 + i * 0.8) / 2, gz + 1.2 - i * 1.2));
-  for (let k = 0; k <= 4; k++) scene.add(mesh(new THREE.BoxGeometry(0.3, 5.6, 0.3), white, x - gw / 2 + (k * gw) / 4, 2.8, gz - 1.4));
-  const roof = mesh(new THREE.BoxGeometry(gw + 1, 0.3, 4.6), green, x, 5.7, gz + 0.3); roof.rotation.x = -0.08; scene.add(roof);
-  out.boxes.push({ minX: x - gw / 2, maxX: x + gw / 2, minZ: gz - 1.6, maxZ: gz + 1.8 });
-  // VIP dais with a lectern and flags in front of the grandstand.
-  scene.add(mesh(new THREE.BoxGeometry(7, 0.6, 2.6), std(0xb91c1c), x, 0.3, gz + 3.3));
-  scene.add(mesh(new THREE.BoxGeometry(0.9, 1.2, 0.6), std(0x7c4a1e), x, 1.2, gz + 3.6));
-  out.boxes.push({ minX: x - 3.5, maxX: x + 3.5, minZ: gz + 2, maxZ: gz + 4.6 });
-  const flag = (fx, cols) => {
-    scene.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.5, 6), std(0xcbd5e1), fx, 2.85, gz + 3.9));
-    const t = canvasTex(96, 48, (g) => { cols.forEach((c, i) => { g.fillStyle = c; g.fillRect((i * 96) / cols.length, 0, 96 / cols.length + 1, 48); }); }, false);
-    const f = mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide }), fx + 0.72, 4.6, gz + 3.9); scene.add(f);
-    out.circles.push({ x: fx, z: gz + 3.9, r: 0.2 });
+  // Convocation Square, from photos of the real one: a paved plaza of interlocking bricks with a few
+  // patches of grass, long covered grandstands (green and white seats on concrete steps, under metal roofs
+  // on grey steel columns) along the back and both sides, a raised white stage in front of the main stand,
+  // and lawns with trees, red-shrub planters and lamp posts at the open front. Built facing +z.
+  const { x, z, w, d } = L, back = z - d / 2, front = z + d / 2;
+  const concrete = std(0xd6d3cd), steel = std(0x6b7280), roofM = std(0x9ca3af), fascia = std(0x15803d);
+  // The plaza.
+  const pav = canvasTex(256, 256, (g, W, H) => {
+    g.fillStyle = '#cfc6b4'; g.fillRect(0, 0, W, H);
+    for (let y = 0; y < H; y += 16) for (let xx = (y / 16) % 2 ? -16 : 0; xx < W; xx += 32) { g.fillStyle = ((xx >> 5) + (y >> 4)) % 3 ? '#d8cfbd' : '#c4baa6'; g.fillRect(xx + 1, y + 1, 30, 14); }
+  });
+  pav.wrapS = pav.wrapT = THREE.RepeatWrapping; pav.repeat.set((w - 2) / 4, (d - 4) / 4);
+  const plaza = new THREE.PlaneGeometry(w - 2, d - 4); plaza.rotateX(-Math.PI / 2);
+  scene.add(mesh(plaza, new THREE.MeshStandardMaterial({ map: pav, roughness: 0.95 }), x, 0.045, z - 1, { cast: false }));
+  for (const [gx, gz, gw, gd] of [[-5, 2, 3.5, 1.6], [6, 4, 2.6, 1.2], [-9, 6, 2, 1.1], [9, -1, 2.2, 1.4]]) {
+    const patch = new THREE.CircleGeometry(1, 14); patch.rotateX(-Math.PI / 2); patch.scale(gw, 1, gd);
+    scene.add(mesh(patch, std(0x6aa84f), x + gx, 0.05, z + gz, { cast: false }));
+  }
+  // Seats: rows of green seats with white blocks, drawn on the top of each step.
+  const seatTex = canvasTex(256, 32, (g, W) => {
+    g.fillStyle = '#9ca3af'; g.fillRect(0, 0, W, 32);
+    for (let i = 0; i < 16; i++) { g.fillStyle = i % 8 < 2 ? '#f8fafc' : '#15803d'; g.fillRect(i * 16 + 2, 4, 12, 22); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(i * 16 + 2, 22, 12, 4); }
+  });
+  // A covered stand of `rows` steps, `len` long, facing into the plaza along +local z; rotated into place.
+  const stand = (cx, cz, len, rot, rows = 5, stairs = [0]) => {
+    const grp = new THREE.Group(); grp.position.set(cx, 0, cz); grp.rotation.y = rot; scene.add(grp);
+    const depth = rows * 0.9;
+    for (let r = 0; r < rows; r++) {
+      const h = 0.45 + r * 0.45, zz = depth / 2 - 0.45 - r * 0.9;
+      grp.add(mesh(new THREE.BoxGeometry(len, h, 0.9), concrete, 0, h / 2, zz));
+      const tex = seatTex.clone(); tex.needsUpdate = true; tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(len / 4, 1);
+      grp.add(mesh(new THREE.BoxGeometry(len, 0.18, 0.55), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), 0, h + 0.09, zz - 0.1));
+    }
+    for (const sx of stairs) for (let r = 0; r < rows; r++) grp.add(mesh(new THREE.BoxGeometry(1.1, 0.47 + r * 0.45, 0.9), std(0xe7e5e4), sx, (0.47 + r * 0.45) / 2, depth / 2 - 0.45 - r * 0.9));
+    const roofH = 0.45 * rows + 3.4;
+    for (let k = 0; k <= Math.round(len / 4.5); k++) {
+      const px = -len / 2 + (k * len) / Math.round(len / 4.5);
+      grp.add(mesh(new THREE.BoxGeometry(0.22, roofH, 0.22), steel, px, roofH / 2, depth / 2 + 0.6));
+      grp.add(mesh(new THREE.BoxGeometry(0.22, roofH + 0.6, 0.22), steel, px, (roofH + 0.6) / 2, -depth / 2));
+    }
+    const roof = mesh(new THREE.BoxGeometry(len + 0.8, 0.14, depth + 2), roofM, 0, roofH + 0.35, 0.3); roof.rotation.x = -0.09; grp.add(roof);
+    grp.add(mesh(new THREE.BoxGeometry(len + 0.8, 0.45, 0.12), fascia, 0, roofH + 0.25, depth / 2 + 1.3));
+    // Collision: the steps and the back row of columns.
+    const c = Math.round(Math.cos(rot)), s = Math.round(Math.sin(rot)), hx = Math.abs(c) * len / 2 + Math.abs(s) * depth / 2, hz = Math.abs(s) * len / 2 + Math.abs(c) * depth / 2;
+    out.boxes.push({ minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz });
+    return roofH;
   };
-  flag(x - 4.6, ['#008751', '#ffffff', '#008751']); flag(x + 4.6, ['#0b5a35', '#f6b800']);
-  // Open stands down both sides.
+  const mainLen = w * 0.62, sideLen = d * 0.62;
+  const roofH = stand(x, back + 2.6, mainLen, 0, 6, [-mainLen / 4, mainLen / 4]);
+  stand(x - w / 2 + 2.4, z - 2.5, sideLen, Math.PI / 2, 4, [0]);
+  stand(x + w / 2 - 2.4, z - 2.5, sideLen, -Math.PI / 2, 4, [0]);
+  // Name on the main stand's roof edge.
+  const sign = canvasTex(1024, 96, (g, W, H) => { g.fillStyle = '#15803d'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; const txt = 'UNIVERSITY OF ABUJA · CONVOCATION SQUARE'; let fs = 40; do { g.font = `bold ${fs}px system-ui, sans-serif`; fs -= 2; } while (g.measureText(txt).width > W - 24 && fs > 12); g.fillText(txt, W / 2, H / 2 + 2); });
+  scene.add(mesh(new THREE.PlaneGeometry(12, 1.3), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.6 }), x, roofH + 0.95, back + 2.6 + 3.0 + 0.66));
+  // Raised white stage with steps, in front of the main stand.
+  const sz = back + 8.4;
+  scene.add(mesh(new THREE.BoxGeometry(7, 0.9, 4.4), std(0xf1f5f9), x, 0.45, sz));
+  for (let i = 0; i < 3; i++) scene.add(mesh(new THREE.BoxGeometry(2.4, 0.3 * (i + 1), 0.5), std(0xe2e8f0), x, 0.15 * (i + 1), sz + 2.2 + 1.25 - i * 0.5));
+  out.boxes.push({ minX: x - 3.5, maxX: x + 3.5, minZ: sz - 2.2, maxZ: sz + 2.2 });
+  // Front lawns: trees, low concrete planters with red shrubs, lamp posts.
+  const shrub = std(0xb91c1c), leaf = std(0x2f7d32), trunk = std(0x5b3a1e);
   for (const s of [-1, 1]) {
-    const sx = x + s * (w / 2 - 1.2);
-    for (let i = 0; i < 2; i++) scene.add(mesh(new THREE.BoxGeometry(1.1, 0.7 + i * 0.7, d * 0.55), std(i ? 0x15803d : 0xe5e7eb), sx + s * i * 1.0, (0.7 + i * 0.7) / 2, z - 1));
-    out.boxes.push({ minX: Math.min(sx - 0.55, sx + s * 1.55), maxX: Math.max(sx - 0.55, sx + s * 1.55), minZ: z - 1 - d * 0.275, maxZ: z - 1 + d * 0.275 });
+    const px = x + s * (w / 2 - 5.5), pz = front - 2.2;
+    scene.add(mesh(new THREE.BoxGeometry(6, 0.55, 1.6), concrete, px, 0.27, pz));
+    for (let k = -2; k <= 2; k++) scene.add(mesh(new THREE.SphereGeometry(0.42, 8, 6), k % 2 ? shrub : leaf, px + k * 1.1, 0.75, pz));
+    out.boxes.push({ minX: px - 3, maxX: px + 3, minZ: pz - 0.8, maxZ: pz + 0.8 });
+    const tx = x + s * (w / 2 - 1.5), tz = front - 1.2;
+    scene.add(mesh(new THREE.CylinderGeometry(0.18, 0.25, 2.6, 7), trunk, tx, 1.3, tz));
+    const crown = mesh(new THREE.SphereGeometry(1.9, 9, 7), leaf, tx, 3.4, tz); crown.scale.y = 0.6; scene.add(crown);
+    out.circles.push({ x: tx, z: tz, r: 0.4 });
+    for (const lz of [z - 4, z + 4]) {
+      const lx = x + s * 7.5;
+      scene.add(mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.5, 6), steel, lx, 2.75, lz));
+      scene.add(mesh(new THREE.BoxGeometry(0.9, 0.2, 0.35), std(0xfef9c3, { emissive: 0xfef3c7, emissiveIntensity: 0.3 }), lx, 5.55, lz));
+      out.circles.push({ x: lx, z: lz, r: 0.2 });
+    }
   }
-  // Floodlights in the corners.
-  for (const [cx, cz] of [[x - w / 2 + 0.6, front - 0.6], [x + w / 2 - 0.6, front - 0.6], [x - w / 2 + 0.6, back + 0.6], [x + w / 2 - 0.6, back + 0.6]]) {
-    scene.add(mesh(new THREE.CylinderGeometry(0.12, 0.16, 9, 6), std(0x9ca3af), cx, 4.5, cz));
-    scene.add(mesh(new THREE.BoxGeometry(1.4, 0.8, 0.3), std(0xfef9c3, { emissive: 0xfef3c7, emissiveIntensity: 0.3 }), cx, 9.2, cz));
-    out.circles.push({ x: cx, z: cz, r: 0.25 });
-  }
-  // Name arch over the entrance.
-  const sign = canvasTex(512, 96, (g, W, H) => { g.fillStyle = '#15803d'; g.fillRect(0, 0, W, H); g.fillStyle = '#fef3c7'; g.font = 'bold 50px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CONVOCATION SQUARE', W / 2, H / 2 + 2); }, false);
-  const signM = new THREE.MeshStandardMaterial({ map: sign, roughness: 0.6 });
-  for (const s of [-1, 1]) { scene.add(mesh(new THREE.BoxGeometry(0.6, 5, 0.6), white, x + s * 3.4, 2.5, front)); out.circles.push({ x: x + s * 3.4, z: front, r: 0.4 }); }
-  scene.add(mesh(new THREE.BoxGeometry(7.6, 1.2, 0.4), [white, white, white, white, signM, signM], x, 5.4, front));
 }
 
 // Builds a structure whose builder assumes its door faces `design`, then turns it to face L.door and
