@@ -2,7 +2,7 @@
 import { routeSeconds } from './realtime.js';
 import * as THREE from 'three';
 import { cameraWalls, positionFollowCamera } from './indoor-view.js';
-import { roomStation, makeRoutine, fixtureFor, routineKind } from './routines.js';
+import { roomStation, diningSeat, makeRoutine, fixtureFor, routineKind } from './routines.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLANS, INTERIORS, W, D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor } from './interior-plans.js';
 import { buildItem, mat, setScreens } from './interior-furniture.js';
@@ -904,8 +904,16 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       if (disposed || routine.active()) return Promise.resolve(false);
       held.clear(); cancelApproach();
       selected = { ...target, fixture: preferred?.fixture };
-      const item = fixtureFor(plan.floors[target.floor], selected, routineKind(action));
-      let approach = target.approach;
+      const floor = plan.floors[target.floor], kind = routineKind(action);
+      const dining = (kind === 'eat' && ['food','snack','cook','dine'].includes(target.id)) ||
+        (kind === 'talk' && target.id === 'dine');
+      const F = floors[target.floor];
+      if (dining) {
+        selected.seat = diningSeat(floor, selected, me.floor === target.floor ? me : landing(), F.nav,
+          (x,z) => F.people.some(p => p.ch.visible && Math.hypot(p.ch.position.x-x,p.ch.position.z-z) < .6));
+      }
+      const item = selected.seat?.fixture || fixtureFor(floor, selected, kind);
+      let approach = selected.seat?.approach || target.approach;
       if (item?.[0] === 'sofa') {
         // Approach from the aisle between the door and the coffee table.
         const aisle = { x: item[1] + .55, z: item[2] - .72 };
@@ -918,9 +926,9 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       return new Promise(resolve => {
         pending = resolve;
         walkTo(approach, target.floor, () => {
-          player.rotation.y = faceToward(target, item);
+          player.rotation.y = selected.seat ? Math.atan2(item[1]-me.x,item[2]-me.z) : faceToward(target, item);
           pending = null; resolve(true);
-        }, `Walking to ${target.label}…`, true);
+        }, selected.seat ? 'Walking to a free seat…' : `Walking to ${target.label}…`, true);
       });
     },
     stopAction() { wasPerforming = false; routine.finish(); status.textContent = 'Stopped.'; },
@@ -928,7 +936,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       if (disposed) return;
       held.clear(); me.path = []; me.after = null; endGesture();
       const kind = routineKind(action);
-      const fixture = fixtureFor(plan.floors[me.floor], selected, kind);
+      const fixture = selected?.seat?.fixture || fixtureFor(plan.floors[me.floor], selected, kind);
       routine.start(kind, until, fixture);
       status.textContent = action.label;
     },

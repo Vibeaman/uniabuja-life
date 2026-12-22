@@ -5,7 +5,8 @@ import { makeCharacter } from '../src/character.js';
 import { ACTIONS, newState } from '../src/game.js';
 import { lifeApp, lifeClick } from '../src/phone-life.js';
 import { planFor, buildNav, entryPoint, landing } from '../src/interior-plans.js';
-import { makeRoutine, fixtureFor, roomStation, routineKind } from '../src/routines.js';
+import { extraPeople } from "../src/interior-life.js";
+import { diningSeat, makeRoutine, fixtureFor, roomStation, routineKind } from '../src/routines.js';
 
 for (const gender of ['male','female']) test('Me cannot change a saved ' + gender + ' student', () => {
   const s = JSON.parse(JSON.stringify({ ...newState('Student'), gender }));
@@ -169,5 +170,59 @@ test('common room phone and gist use a reachable free cushion and leave other ac
     animation.finish();
     assert.equal(player.userData.body.bagG.visible,true);
     assert.equal(player.userData.joints.kneeL.rotation.x,0);
+  }
+});
+
+test('every cafeteria table offers meals and routes to a free chair outside the queue', () => {
+  const plan = planFor('cafeteria'), floor = plan.floors[0], nav = buildNav(plan,0), start = entryPoint(plan);
+  const people = [...floor.people,...extraPeople('cafeteria')];
+  const occupied = (x,z) => people.some(([a,b]) => Math.hypot(x-a,z-b)<.6);
+  const dine = floor.stations.find(s => s.id === 'dine');
+  const meals = ACTIONS.cafeteria.filter(a => routineKind(a) === 'eat');
+  assert.ok(meals.length >= 4);
+  for (const meal of meals) assert.match(meal.label,new RegExp(dine.pattern,'i'));
+  const tables = floor.items.filter(i => i[0] === 'dtable');
+  assert.equal(tables.length,12);
+  for (const fixture of tables) {
+    const seat = diningSeat(floor,{...dine,fixture},start,nav,occupied);
+    const [,x,z,yaw] = seat.fixture;
+    assert.equal(occupied(x,z),false);
+    assert.equal(occupied(seat.approach.x,seat.approach.z),false);
+    assert.deepEqual(nav.path(start,seat.approach).at(-1),seat.approach);
+    assert.equal(yaw,z > seat.table[2] ? 180 : 0);
+    const full = [-.75,.75].every(dz => occupied(fixture[1],fixture[2]+dz));
+    assert.equal(seat.table === fixture,!full);
+  }
+  assert.equal(diningSeat(floor,dine,start,nav,()=>true),undefined);
+});
+
+test('hostel meals use the table, cooking has a clear stove spot, and lodge kitchens still work', () => {
+  const plan = planFor('hostel'), floor = plan.floors[0], nav = buildNav(plan,0);
+  const kitchen = floor.stations.find(s => s.id === 'cook');
+  const [x,z] = kitchen.at;
+  const occupied = (x,z) => floor.people.some(([a,b]) => Math.hypot(x-a,z-b)<.6);
+  assert.equal(occupied(x,z),false);
+  assert.deepEqual(nav.path(entryPoint(plan),{x,z}).at(-1),{x,z});
+  const seat = diningSeat(floor,kitchen,entryPoint(plan),nav,occupied);
+  assert.equal(seat.table[4],'cook');
+  assert.ok(Math.hypot(x-seat.fixture[1],z-seat.fixture[2])>1);
+  const lodge = planFor('lodge');
+  assert.equal(diningSeat(lodge.floors[0],kitchen,entryPoint(lodge),buildNav(lodge,0),occupied),undefined);
+  for (const height of ['short','average','tall']) {
+    const player = makeCharacter({height}), animation = makeRoutine(player,box);
+    player.scale.setScalar(.72);
+    player.position.set(seat.approach.x,.04,seat.approach.z);
+    const {bagG,rig} = player.userData.body;
+    bagG.visible = true;
+    animation.start('eat',Date.now()+15000,seat.fixture);
+    animation.update(Date.now()+1000);
+    assert.equal(player.userData.joints.kneeL.rotation.x,Math.PI/2);
+    assert.equal(bagG.visible,false);
+    const plate = rig.children.find(g => g.visible && g.children.some(o => o.geometry?.parameters?.height === .08 && o.geometry?.parameters?.width === .42));
+    assert.ok(Math.abs(plate.getWorldPosition(new THREE.Vector3()).y-.91)<.001);
+    animation.finish();
+    assert.equal(plate.visible,false);
+    assert.equal(player.userData.joints.kneeL.rotation.x,0);
+    assert.equal(bagG.visible,true);
   }
 });
