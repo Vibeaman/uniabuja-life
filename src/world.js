@@ -660,12 +660,15 @@ export function buildWorld(scene) {
   const inFence = (x, z, m) => x > F.minX + m && x < F.maxX - m && z > F.minZ + m && z < F.maxZ - m;
   // Street lights along every road, alternating sides, kept off junctions, walkways and buildings.
   const lampPos = [];
+  out.lampTargets = [];
   for (const [a, b] of ROAD_SEGS) {
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), nx = -dz / len, nz = dx / len;
     for (let s = 7, i = 0; s < len - 5; s += 18, i++) {
       const side = i % 2 ? 1 : -1, x = a[0] + (dx * s) / len + nx * 5.5 * side, z = a[1] + (dz * s) / len + nz * 5.5 * side;
       if (nearestRoad(x, z).dist < 5.2 || !inFence(x, z, 1.5) || pathDist(x, z) < 2.5 || noTree.some((r) => inRect(x, z, r)) || lampPos.some(([px, pz]) => Math.hypot(px - x, pz - z) < 8)) continue;
       lampPos.push([x, z]);
+      // Aim the light partly onto the road rather than into the grass behind the pole.
+      out.lampTargets.push([x - nx * side * 2.4, z - nz * side * 2.4]);
     }
   }
   const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 4.6, 6);
