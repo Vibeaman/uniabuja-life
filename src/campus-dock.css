@@ -145,6 +145,18 @@ body.inside #panel.interior-mode #panel-actions, body.inside #panel .interior-si
   font-size: 16px;
   color: var(--ink);
 }
+#panel .npc-greeting {
+  margin: 5px 2px 10px;
+  padding: 10px 13px;
+  background: #fff;
+  color: #124541;
+  border-radius: 4px 16px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 #panel .actions-close {
   display: block;
   min-width: 44px;
@@ -301,6 +313,10 @@ body.inside .interior-stage.full .interior-hud {
 body.inside .interior-stage.full .interior-floor { position: static; }
 body.inside .interior-stage.full .interior-hud button:disabled { display: none; }
 body.inside .interior-status {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  width: max-content;
+  box-sizing: border-box;
   top: auto;
   bottom: calc(var(--choice-edge) + 12px);
   font-size: 12px;
