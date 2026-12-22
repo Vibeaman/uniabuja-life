@@ -1,3 +1,4 @@
+import { housemate } from './housing.js';
 // Recurring campus characters with favours, quests and drama: your strict HOD, the handout
 // plug, the campus photographer and your noisy roommate. Pure (no DOM or 3D): each option
 // returns { msg, kind } and changes the save.
@@ -55,13 +56,14 @@ export function characterOptions(id, s) {
 // ---------- The noisy roommate (or neighbour) at night ----------
 export function roommateEvent(s, rnd = Math.random) {
   const h = (s.minutes || 0) / 60;
-  if (!(h >= 22 || h < 2) || s.roomieDay === s.day || rnd() > 0.2) return null;
+  const mate = housemate(s);
+  if (!(h >= 22 || h < 2) || s.roomieDay === s.day || rnd() > mate.noise) return null;
   s.roomieDay = s.day;
-  const who = seededName(`roomie:${s.residence}:${s.name}`, s.gender === 'female' ? 'female' : 'male');
+  const who = mate.name;
   return {
-    who, line: `${who} is blasting Afrobeats with four friends in your room. It is past midnight.`,
+    who, line: `${who} is blasting Afrobeats with four friends in your room. It’s getting late.`,
     options: [
-      { id: 'join', label: 'Join the jam', small: '+20 Fun, −15 Energy, +friendship', run: () => { s.fun = Math.min(100, (s.fun || 0) + 20); s.energy = Math.max(0, (s.energy || 0) - 15); addRel(s, who, 4, 'Roommate'); return { msg: `You danced till 2am with ${who}. Worth it.`, kind: 'good' }; } },
+      { id: 'join', label: 'Join the jam', small: '+20 Fun, −15 Energy, +friendship', run: () => { s.fun = Math.min(100, (s.fun || 0) + 20); s.energy = Math.max(0, (s.energy || 0) - 15); addRel(s, who, 4, 'Roommate'); return { msg: `You danced with ${who}. Worth it.`, kind: 'good' }; } },
       { id: 'complain', label: 'Complain politely', small: 'Quiet, but they will not be happy', run: () => { addRel(s, who, -4, 'Roommate'); return { msg: `"Ehen? Okay o." ${who} turned it down and hissed.`, kind: 'warn' }; } },
       { id: 'plugs', label: s.gear?.earplugs ? 'Put in your earplugs' : 'Buy earplugs from the shop (₦300)', small: 'Sleep through it', disabled: !s.gear?.earplugs && s.money < 300,
         run: () => { if (!s.gear?.earplugs) { s.money -= 300; logTx(s, 'Earplugs', -300, 'other'); (s.gear ??= {}).earplugs = true; } return { msg: 'Earplugs in. You can still feel the bass, but you will sleep.', kind: 'good' }; } },

@@ -31,3 +31,8 @@
 .perk-list summary { min-height: 44px; box-sizing: border-box; cursor: pointer; padding: 14px 0; font-weight: 750; color: var(--accent); }
 .perk-list article { margin: 0 0 12px; }
 .perk-list progress { width: 100%; display: block; accent-color: var(--accent); }
+.housing header { background: linear-gradient(120deg,#193b5c,#03776a); }
+.housing article button { width: 100%; margin-top: 10px; }
+.housing button small { display: block; margin-top: 4px; color: inherit; font-weight: 500; }
+.housing button:disabled { opacity: .72; border: 1px dashed currentColor; }
+.housing progress { width: 100%; accent-color: #ffcd65; }
