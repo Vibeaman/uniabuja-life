@@ -15,7 +15,7 @@ import { extraActions, certBonus, trackSeason, partyLive, seasonNow, seasonState
 import { casesApp, casesClick, coursesApp, coursesClick, healthApp, healthClick, eventsApp, eventsClick } from './phone-campus3.js';
 import { gamesHome, gameClick, startGame as startHostelGame, aiStep, checkOver, gameOn } from './hostel-games.js';
 import { contacts } from './phone-social.js';
-import { startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
+import { routeSeconds, startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
 import { mountPlayerChat, playerChatView } from './player-chat.js';
 import { writeCharacterMessage, ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
@@ -2963,11 +2963,6 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 let resumed = false;
 document.addEventListener('visibilitychange', () => { resumed = true; });
-function routeSeconds(elapsed, interrupted) {
-  // Only planned routes can spend a long frame on already validated segments.
-  // Never fast-forward a trip on return from another tab or a suspended phone.
-  return Math.min(elapsed, interrupted || elapsed > 1 ? 0.1 : 0.5);
-}
 let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null, lastAbs = null, lowBattery = false;
 
 // ---------- Screen and sound "juice" ----------
