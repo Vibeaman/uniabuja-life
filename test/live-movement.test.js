@@ -1,3 +1,4 @@
+import { routeSeconds } from '../src/realtime.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -323,7 +324,7 @@ test('unavailable school bus does not suggest an on-campus okada', () => {
 });
 
 test('a 134 m route matches the 30 second estimate even on slow frames', () => {
-  const budget = handler('routeSeconds', {});
+  const budget = routeSeconds;
   for (const fps of [3, 5, 10, 30, 60]) {
     const s = scene(), tick = handler('updatePlayer', s);
     s.travelRoute = [{ x: 34, z: 0 }, { x: 34, z: 100 }];
@@ -461,4 +462,33 @@ test('short task countdown tracks time across slow frames and clears on expiry',
   paint();
   assert.equal(ctx.state.task, null);
   assert.equal(saved, 1);
+});
+
+test('indoor walks keep pace on slow phones, including corners and a single arrival', () => {
+  for (const fps of [3, 5, 10, 30, 60]) {
+    let arrivals = 0, travelled = 0;
+    const me = { x: 0, z: 0, path: [{ x: .25, z: 0 }, { x: .25, z: 10 }], after: () => arrivals++ };
+    const walk = indoorHandler('followPath', {
+      me, routeSeconds, player: { rotation: {} }, advancePath: indoorHandler('advancePath', {}),
+      walkFeedback: d => { travelled += d; },
+    });
+    for (let i = 0; i < 3 * fps; i++) walk(1 / fps, false);
+    assert.ok(Math.abs(travelled - 7.8) < 1e-6);
+    assert.equal(arrivals, 0);
+    for (let i = 0; i < fps; i++) walk(1 / fps, false);
+    assert.equal(me.z, 10);
+    assert.equal(arrivals, 1);
+    assert.equal(me.after, null);
+  }
+});
+
+test('resuming a hostel walk cannot skip straight to the door', () => {
+  const me = { x: 0, z: 0, path: [{ x: 1, z: 0 }], after: () => assert.fail('premature exit') };
+  const walk = indoorHandler('followPath', {
+    me, routeSeconds, player: { rotation: {} }, advancePath: indoorHandler('advancePath', {}), walkFeedback: noop,
+  });
+  walk(.45, true);
+  assert.equal(me.x, .26);
+  walk(90, false);
+  assert.equal(me.x, .52);
 });
