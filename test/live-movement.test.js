@@ -17,7 +17,7 @@ function scene() {
   const s = {
     phoneApp: 'chats', panelOpen: false, busy: false, keys: new Set(), joy: { x: 0, y: 0 },
     player: { position: { x: 0, z: 0 }, rotation: {}, userData: {} }, cam: { yaw: 0, dist: 20 },
-    travelRoute: [{ x: 9, z: 0 }], travelLoc: null, moving: false, isRunning: false,
+    travelRoute: [{ x: 9, z: 0 }], travelLoc: null, travelPerson: null, moving: false, isRunning: false,
     riding: null, exhausted: false, walkPhase: 0, autoPlan: null, KEKE_SPEED: 11,
     freeTarget: { x: 0, z: 0 }, clamp: (n, a, b) => Math.max(a, Math.min(n, b)),
     animateWalk: noop, resolve: noop, lerpAngle: noop, audio: { sfx: { step: noop } },
@@ -547,4 +547,96 @@ test('social choices require a visible student in reach on the current floor', (
   assert.equal(can('student'),false);
   me.floor = 1;
   assert.equal(can('student'),false);
+});
+
+import * as THREE from 'three';
+
+test('outdoor taps pick the visible student in front of a building and skip hidden parts and passengers', () => {
+  const make = z => {
+    const mesh = new THREE.Group();
+    mesh.add(new THREE.Mesh(new THREE.BoxGeometry(1,2,1),new THREE.MeshBasicMaterial()));
+    mesh.position.z = z;
+    mesh.updateMatrixWorld(true);
+    return {mesh};
+  };
+  const near = make(4), far = make(0);
+  const ray = new THREE.Raycaster(new THREE.Vector3(0,0,8),new THREE.Vector3(0,0,-1));
+  const pick = handler('tappedPerson',{});
+  assert.equal(pick(ray,[far,near],6),near);
+  assert.equal(pick(ray,[near,far],3),null);
+  near.mesh.children[0].visible = false;
+  assert.equal(pick(ray,[near,far]),far);
+  near.mesh.children[0].visible = true;
+  near.aboard = true;
+  far.mesh.visible = false;
+  assert.equal(pick(ray,[near,far]),null);
+});
+
+test('walking to a student goes around a building and only greets once on arrival', () => {
+  const walls = [{minX:-.1,maxX:.1,minZ:-3,maxZ:3}];
+  const s = scene(), n = { name:'Ada', mesh:{visible:true,position:{x:1,z:0}}, pause:0 };
+  Object.assign(s,{navigator:createNavigator(walls),conversationSight:createNavigator(walls,[],{radius:0}),
+    state:{},world:{locations:[]},autoWalking:false,mapMode:false,stick:{style:{}},THREE,
+    routeLine:{geometry:new THREE.BufferGeometry()},destinationRing:{position:new THREE.Vector3()},
+    $:()=>({classList:{add:noop,remove:noop}}),updateGuide:noop,closePhone:noop,departureNavigator:createNavigator(walls),
+    chat:person=>{assert.equal(person,n);assert.ok(s.canGreet(person,s.player.position));s.chats++;}, chats:0});
+  s.player.position.x = -1;
+  for (const name of ['canGreet','greetingRoute','approachPerson','walkTo','stopTravel']) s[name]=handler(name,s);
+  assert.equal(s.canGreet(n,s.player.position),false);
+  s.approachPerson(n);
+  assert.equal(s.travelPerson,n);
+  assert.equal(s.chats,0);
+  assert.ok(n.pause>0);
+  s.stopTravel();
+  assert.equal(n.pause,0);
+  assert.equal(s.travelPerson,null);
+  s.approachPerson(n);
+  const tick=handler('updatePlayer',s);
+  for(let i=0;i<80;i++) tick(.1);
+  assert.equal(s.chats,1);
+  assert.equal(s.travelPerson,null);
+  assert.equal(n.pause,0);
+  assert.ok(Math.hypot(s.player.position.x-1,s.player.position.z)>1);
+});
+
+test('a student who boards or goes indoors cannot grant social points', () => {
+  const s=scene(), n={name:'Ada',mesh:{visible:false,position:{x:1,z:0}}};
+  s.state={social:20};
+  s.conversationSight=createNavigator();
+  s.canGreet=handler('canGreet',s);
+  const chat=handler('chat',s);
+  chat(n);
+  n.mesh.visible=true; n.aboard=true;
+  chat(n);
+  n.aboard=false; n.mesh.position.x=10;
+  chat(n);
+  assert.equal(s.state.social,20);
+});
+
+test('a crowd offers the nearest available conversation before a busy student', () => {
+  const person = (name,x,chatCooldown) => ({name,mesh:{visible:true,position:new THREE.Vector3(x,0,0)},chatCooldown});
+  const s=scene();
+  Object.assign(s,{world:{locations:[]},campusPeople:[person('Bola',2,0),person('Ada',.8,12),person('Kemi',1.5,0)],
+    nearby:null,promptKey:'',isTouch:true,conversationSight:createNavigator(),$:()=>({classList:{remove:noop,add:noop}})});
+  s.player.position=new THREE.Vector3();
+  s.canGreet=handler('canGreet',s);
+  const tick=handler('updateNearby',s);
+  tick();
+  assert.equal(s.nearby.npc.name,'Kemi');
+  s.campusPeople[1].chatCooldown=0;
+  tick();
+  assert.equal(s.nearby.npc.name,'Ada');
+});
+
+test('Mama Gate becomes available again and a disappearing target releases the route', () => {
+  const s = {mama:{chatCooldown:40},travelPerson:{name:'Ada',mesh:{visible:false}},toast:noop,
+    stopTravel:()=>{s.travelPerson=null;}};
+  const tick=handler('updateOutdoorChat',s);
+  tick(39);
+  assert.equal(s.mama.chatCooldown,1);
+  assert.equal(s.travelPerson,null);
+  tick(1);
+  assert.equal(s.mama.chatCooldown,0);
+  tick(100);
+  assert.equal(s.mama.chatCooldown,0);
 });
