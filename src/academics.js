@@ -69,9 +69,9 @@ export function buyHandouts(s, { plug = false } = {}) {
   const late = semDay(s.day) > 10 && !plug;
   const cost = Math.round(handoutTotal(s) * (plug ? 0.6 : 1)) + (late ? 500 : 0);
   if (s.money < cost) return { ok: false, msg: `Handouts cost ${money(cost)}.` };
-  s.money -= cost; logTx(s, plug ? 'Photocopied handouts (plug)' : 'Handouts from the course rep', -cost, 'school');
+  s.money -= cost; logTx(s, plug ? 'Photocopied handouts (plug)' : 'Department handouts', -cost, 'school');
   s.handouts = { sem, plug, faulty: plug && Math.random() < 0.3 };
-  return { ok: true, cost, msg: plug ? `You bought photocopied handouts for ${money(cost)}. Cheaper… hopefully no missing pages.` : `You bought all ${COURSES_PER_SEM} handouts for ${money(cost)}${late ? ' (₦500 late fee, the course rep was not smiling)' : ''}.` };
+  return { ok: true, cost, msg: plug ? `You bought photocopied handouts for ${money(cost)}. Cheaper… hopefully no missing pages.` : `You bought all ${COURSES_PER_SEM} handouts for ${money(cost)}${late ? ' (₦500 late fee)' : ''}.` };
 }
 export const hasHandouts = (s) => s.handouts?.sem === semOf(s.day);
 
@@ -102,7 +102,7 @@ export function submitAssignment(s) {
   if (!a || !a.printed || a.submitted) return { ok: false, msg: a?.submitted ? 'Already submitted.' : 'Print your assignment first.' };
   if (s.day > a.due) return { ok: false, msg: 'The deadline has passed.' };
   s.assign[a.id].submitted = true; s.assign[a.id].day = s.day;
-  return { ok: true, msg: `You submitted your ${a.course} assignment. The course rep ticked your name.` };
+  return { ok: true, msg: `You submitted your ${a.course} assignment. Your name is on the submission list.` };
 }
 // Assignments missed this semester (past their deadline, not submitted).
 export function missedAssignments(s) {
@@ -147,6 +147,22 @@ export function writeCarryover(s, rnd = Math.random) {
   return { msg: `Carryover ${c.code}: ${score}%. Still a fail. You will have to register it again.`, kind: 'bad' };
 }
 
+// Expiry is derived from the date, including when a save catches up offline.
+export function classTerm(s, day=s.day) {
+  const c = s.classElection;
+  return c && c.sem===semOf(day) && c.dept===s.dept && c.faculty===s.faculty &&
+    day < GRADUATION_DAY && !s.graduated ? c : null;
+}
+export function classTeam(s, day=s.day) {
+  const c=classTerm(s,day), role=c?.won ? c.role : null;
+  const player=s.name || 'You';
+  const repName=seededName('rep:'+s.deptCode);
+  const rep=role==='rep' ? player : repName===player ? repName+' (rep)' : repName;
+  const deputy=seededName('assistant:'+s.deptCode);
+  const assistant=role==='assistant' ? player : deputy===rep || deputy===player ? deputy+' (assistant)' : deputy;
+  return {rep,assistant,role,contact:role==='rep'?assistant:rep};
+}
+
 // ---------- The class WhatsApp group ----------
 // Every day has a few messages at set times: notices from the course rep plus class banter.
 const BANTER = [
@@ -155,14 +171,14 @@ const BANTER = [
   'Make una no forget say test dey Friday o', 'Anybody wan share keke to Gwags after class?', 'Na who dey go library tonight?', 'I don tire for this semester abeg',
 ];
 export function chatFor(s, day = s.day) {
-  const r = rng(day * 977 + strHash(s.deptCode || 'X')), rep = seededName(`rep:${s.deptCode}`), dept = s.dept || 'the department';
+  const r = rng(day * 977 + strHash(s.deptCode || 'X')), team = classTeam(s,day), rep = team.contact, dept = s.dept || 'the department';
   const name = () => seededName(`mate:${s.deptCode}:${Math.floor(r() * 40)}`);
-  const msgs = [], add = (min, from, text, kind = 'chat', rep2 = false) => msgs.push({ day, min, from, text, kind, rep: rep2 });
+  const msgs = [], add = (min, from, text, kind = 'chat', rep2 = false) => msgs.push({ day, min, from, text, kind, rep: rep2, ...(rep2 && team.role==='rep' ? {office:'Assistant Course Rep'} : {}) });
   const n = notices(s, day), lecs = timetable(s.deptCode)[weekday(day)] || [];
   for (const st of n.cancelled) add(7 * 60 + 52, rep, `📢 ${lecs.find((l) => l.start === st)?.code || 'The 8am'} class is CANCELLED today. The lecturer travelled. Spread the word!`, 'cancel', true);
   for (const [st, v] of Object.entries(n.moved)) add(Math.max(6 * 60 + 30, (Number(st) - 1) * 60 + 30), rep, `📢 VENUE CHANGE: ${lecs.find((l) => l.start === Number(st))?.code || 'Our'} ${p2(st)}:00 class is now holding at the ${VENUE_NAMES[v]}. Not our faculty!`, 'venue', true);
   const d = semDay(day);
-  if (d === 2) add(10 * 60, rep, `📚 Handouts for this semester are out: ${money(handoutTotal(s))} for all ${COURSES_PER_SEM} courses. Pay me by Day ${(semOf(day) - 1) * SEM_DAYS + 10}. After that, ₦500 extra. No story.`, 'handout', true);
+  if (d === 2) add(10 * 60, rep, `📚 Handouts for this semester are out: ${money(handoutTotal(s))} for all ${COURSES_PER_SEM} courses. Pay the department by Day ${(semOf(day) - 1) * SEM_DAYS + 10}. After that, ₦500 extra. No story.`, 'handout', true);
   if (d === 9 || d === 10) add(18 * 60, rep, '⏰ Last call for handouts! Tomorrow it attracts ₦500 late fee.', 'handout', true);
   if (d === 4 || d === 16) add(13 * 60, rep, `📝 ASSIGNMENT: ${currentAssignment(s, day)?.course} assignment is out. Print it (cybercafé at the library or Main Gate) and submit at the faculty office by Day ${currentAssignment(s, day)?.due}.`, 'assignment', true);
   if (d === 8 || d === 20) add(19 * 60, rep, '⏰ Assignment deadline is tomorrow! Those who never submit, una dey find carryover.', 'assignment', true);
@@ -170,7 +186,7 @@ export function chatFor(s, day = s.day) {
   if (isFacultyWeek(day) && d === 15) add(9 * 60, rep, `🎉 ${FACULTY_WEEK[s.faculty]?.name} starts today! Exhibitions and events at the faculty until Day ${day + 2}.`, 'event', true);
   if (d === 7) add(16 * 60, rep, '🎭 Rag Day is TOMORROW! Wear your craziest outfit. Parade starts at the SUG by 10am.', 'event', true);
   if (d === 11) add(16 * 60, rep, '🕺 Old School Day tomorrow! Bell-bottoms, afros and Fela vibes at the SUG.', 'event', true);
-  if (weekday(day) < 5 && r() < 0.35) add(12 * 60 + Math.floor(r() * 60), rep, '💰 Class dues of ₦500 for the departmental dinner. Pay to the course rep (WhatsApp app).', 'dues', true);
+  if (weekday(day) < 5 && r() < 0.35) add(12 * 60 + Math.floor(r() * 60), rep, '💰 Class dues of ₦500 for the departmental dinner. Pay through Class Group.', 'dues', true);
   const k = 2 + Math.floor(r() * 3);
   for (let i = 0; i < k; i++) add(8 * 60 + Math.floor(r() * 13 * 60), name(), BANTER[Math.floor(r() * BANTER.length)].replace('{c}', lecs[0]?.code || 'GST 111').replace('{d}', dept));
   return msgs.sort((a, b) => a.min - b.min);
@@ -188,7 +204,7 @@ export function payDues(s) {
   if (s.duesPaid === semOf(s.day)) return { ok: false, msg: 'You already paid dues this semester.' };
   if (s.money < 500) return { ok: false, msg: 'Dues are ₦500.' };
   s.money -= 500; logTx(s, 'Class dues', -500, 'school'); s.duesPaid = semOf(s.day);
-  return { ok: true, cost: 500, msg: 'You paid your class dues. The course rep sent a 🙏.' };
+  return { ok: true, cost: 500, msg: 'You paid your class dues. Payment confirmed.' };
 }
 
 // ---------- Programme: levels, graduation ----------

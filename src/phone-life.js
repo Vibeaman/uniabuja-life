@@ -1,3 +1,4 @@
+import { walletEntry } from './player-wallet.js';
 import { friendsApp, bondAction, relationshipStatus } from './bonds.js';
 // Phone apps for life sim features: Me (start, traits, dream, skills), Jobs, Business,
 // Friends, NELFUND, SUG Elections, plus school fees for the Portal. Returns HTML strings and
@@ -12,7 +13,8 @@ import {
   applyJob, quitJob, jobTitle, JOB_SKILL, JOB_SHIFTS, earnMult,
 } from './career.js';
 import { cloutTier } from './festivals.js';
-import { levelOf, openCarryovers } from './academics.js';
+import { titles } from './class-office.js';
+import { classTeam, levelOf, openCarryovers } from './academics.js';
 import { textFriend, OFFICES, officeById, declare, withdraw, currentOffice, nextElection, isElectionDay } from './social.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -42,7 +44,7 @@ export function feesHtml(s) {
 export function lifeApp(app, s, head) {
   if (app === 'me') {
     const bg = backgroundOf(s), dp = dreamProgress(s), D = dreamById(s.dream);
-    let h = head('Me') + `<div class="ph-card"><b>${bg.icon} ${esc(bg.name)}</b><small>${esc(bg.blurb)}</small><small>${esc(bg.perk)}</small></div>`;
+    let h = head('Me') + walletEntry(true) + `<div class="ph-card"><b>${bg.icon} ${esc(bg.name)}</b><small>${esc(bg.blurb)}</small><small>${esc(bg.perk)}</small></div>`;
     h += row('Gender · fixed at enrolment', s.gender === 'female' ? 'Female' : s.gender === 'male' ? 'Male' : '—');
     h += sec('Dream') + (D ? `<div class="ph-row"><span>${D.icon} ${D.name}<small>${D.blurb}</small>${bar(dp.pct, '#f59e0b')}<small>${esc(dp.text)}${s.dreamDone ? ` · Achieved on Day ${s.dreamDone}!` : ` · Reward ${fmtMoney(DREAM_REWARD)}`}</small></span></div>` : '<p class="ph-sub">Pick a dream to chase.</p>');
     if (!s.dreamDone) {
@@ -66,7 +68,7 @@ export function lifeApp(app, s, head) {
     h += `<button class="ph-row ph-btn" data-life="slip"><span>📄 Statement of Result<small>This semester's result slip to save or share</small></span><b>›</b></button>`;
     h += `<button class="ph-row ph-btn" data-life="scorecard"><span>🎓 Final scorecard<small>${s.graduated ? 'You graduated! See your results' : 'See your projected graduation scorecard'}</small></span><b>›</b></button>`;
     h += sec('Life') + row('Level', `${levelOf(s.day)} Level`) + row('Clout', `${Math.round(s.clout || 0)} · ${cloutTier(s.clout || 0)}`) + row('Carryovers', openCarryovers(s).length || 'None', openCarryovers(s).length ? 'neg' : 'pos') + row('Job', s.job ? esc(jobTitle(s)) : 'None') + row('Net worth', fmtMoney(netWorth(s))) + row('Ride', esc(carName(s) || 'Keke on campus')) +
-      row('Relationship', esc(relationshipStatus(s))) + row('SUG office', esc(currentOffice(s)?.name || '—'));
+      row('Relationship', esc(relationshipStatus(s))) + row('Class office', titles[classTeam(s).role] || '—') + row('SUG office', esc(currentOffice(s)?.name || '—'));
     return h;
   }
   if (app === 'jobs') {

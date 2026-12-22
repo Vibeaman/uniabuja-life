@@ -1,0 +1,5 @@
+.class-office header { background: linear-gradient(125deg,#143958,#09634f); }
+.class-office article { min-width: 0; border-left: 4px solid #f4ba53; }
+.class-office button { width: 100%; margin-top: 7px; }
+.class-office progress { display: block; width: 100%; accent-color: var(--accent); }
+.class-office summary { color: var(--accent); cursor: pointer; font-weight: 700; padding: 13px 0; }

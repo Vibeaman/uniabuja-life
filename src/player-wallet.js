@@ -1,6 +1,9 @@
 // Online game currency is independent of the editable single-player save.
-const url = import.meta.env?.VITE_SUPABASE_URL?.replace(/\/$/,'');
-const key = import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY;
+// Client publishable key only. Set both Vite overrides to use an isolated project.
+const env = import.meta.env || {};
+const defaults = env.PROD && !env.VITE_SUPABASE_URL && !env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const url = defaults ? 'https://ydnmxtbbgbhoplbvpadv.supabase.co' : env.VITE_SUPABASE_URL?.replace(/\/$/,'');
+const key = defaults ? 'sb_publishable_6uC4U6I1KaoAnw8T34D5dQ_JV0UteTI' : env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const walletReady = Boolean(url?.startsWith('https://') && key?.startsWith('sb_publishable_'));
 const money = n => '₦' + n.toLocaleString('en-NG');
 export function recipient(raw) {
@@ -34,7 +37,8 @@ async function post(path,data,token) {
   }
   return body;
 }
-export function walletEntry() {
+export function walletEntry(account=false) {
+  if (account && walletReady) return `<button class="ph-row ph-btn" data-app="money"><span>${session?'My online account':'Sign in or create account'}<small>Player username &amp; online wallet</small></span><b>›</b></button>`;
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
 export function mountWallet(screen,esc,request=post) {
@@ -48,7 +52,7 @@ export function mountWallet(screen,esc,request=post) {
     screen.scrollTop=0;
   }
   function auth() {
-    draw(`<article><strong>Send to a real player</strong><p>Use your email to sign in or create an online account. Your email stays private.</p>
+    draw(`<article><strong>Your UniAbuja Life account</strong><p>Use your email to sign in or create an online account. Other players see your username. Your solo game stays on this device.</p>
       ${email ? `<form data-do="verify"><label>Email code for ${esc(email)}<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change email or resend</button>`
         : '<form data-do="email"><label>Email<input type="email" name="email" required autocomplete="email"></label><button>Email me a code</button></form>'}</article>`);
   }
@@ -144,6 +148,18 @@ export function mountWallet(screen,esc,request=post) {
   }
   root.onsubmit=e=>{e.preventDefault();run(e.target.dataset.do,new FormData(e.target));};
   root.onclick=e=>{const button=e.target.closest('button[data-do]');if(button)run(button.dataset.do);};
-  if (session) { draw('<p>Checking balance…</p>'); run('refresh'); } else auth();
+  if (session) { draw('<p>Checking balance…</p>'); run('refresh'); }
+  else {
+    auth();
+    if (walletReady) {
+      const status = root.querySelector('[role=status]');
+      status.textContent='Checking connection…';
+      fetch(url+'/auth/v1/settings',{headers:{apikey:key},signal:AbortSignal.timeout(10000)})
+        .then(async res=>{
+          if (!res.ok || !(await res.json()).external?.email) throw Error();
+          if (!closed && !busy) status.textContent='✓ Connected · Email sign-in available';
+        }).catch(()=>{ if (!closed && !busy) status.textContent='Could not verify email sign-in. Check your connection.'; });
+    }
+  }
   return ()=>{closed=true;root.onclick=root.onsubmit=null;};
 }
