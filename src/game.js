@@ -1,3 +1,4 @@
+import { speechAction } from './class-office.js';
 import { hasPerk } from './perks.js';
 import { roomLesson, fullMessage } from './lecture-seats.js';
 import { campusDay, openVenue } from './campus-day.js';
@@ -91,7 +92,7 @@ function campusEvent(s, notify) {
     notify('No water in the hostels today. You bought sachet water and queued at the borehole. −₦200, −5 Energy', 'bad');
   } else if (r < 0.3 && s.money >= 1000) {
     s.money -= 1000;
-    notify('Your course rep is collecting departmental dues. −₦1,000', 'bad');
+    notify('Departmental dues collected. −₦1,000', 'bad');
   } else if (r < 0.38) {
     s.social = clamp(s.social + 8, 0, 100);
     notify('Departmental week is on! Everyone is wearing their dinner outfits. +8 Social', 'good');
@@ -173,7 +174,7 @@ const FACULTY = [
     cond: (s) => isExamDay(s) && !s.examDone && s.here === s.faculty, condMsg: (s) => (s.strike > 0 ? 'ASUU strike: no tests' : isExamDay(s) && s.here !== s.faculty ? 'Write it at ' + FACULTIES[s.faculty].name : isExamDay(s) ? 'Already written today' : 'Only on test days (every 5th day)') },
   { gst: true, label: 'Attend GST lecture (Use of English)', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 6, energy: -4 }, msg: 'You took a seat and opened your notebook for GST.' },
   { label: 'See your lecturer', mins: 30, hours: [9, 15], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 3, social: 2 }, msg: 'Your lecturer explained the tricky topic.' },
-  { label: "Buy this semester's handouts from the course rep", mins: 15, hours: [8, 17], cond: (s) => s.here === s.faculty && !hasHandouts(s), condMsg: (s) => (hasHandouts(s) ? 'You have your handouts' : 'Buy them at your own faculty'), run: (s) => { const r = buyHandouts(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: "Buy this semester's handouts from the department", mins: 15, hours: [8, 17], cond: (s) => s.here === s.faculty && !hasHandouts(s), condMsg: (s) => (hasHandouts(s) ? 'You have your handouts' : 'Buy them at your own faculty'), run: (s) => { const r = buyHandouts(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   { label: 'Submit your assignment at the faculty office', mins: 20, hours: [8, 16], cond: (s) => { const a = currentAssignment(s); return s.here === s.faculty && !!a && a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Submitted' : s.day > a.due ? 'Deadline passed' : !a.printed ? 'Print it at a cybercafé first (library or Main Gate)' : 'Submit it at your own faculty'; }, run: (s) => { const r = submitAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   { label: 'Write your carryover exam', mins: 90, hours: [9, 15], cond: (s) => isExamDay(s) && s.here === s.faculty && openCarryovers(s).some((c) => c.paid), condMsg: (s) => (!openCarryovers(s).length ? 'No carryovers' : !openCarryovers(s).some((c) => c.paid) ? 'Register it at the Senate Building first' : 'Only on test days at your faculty'), fx: { energy: -8 }, run: (s, ctx) => writeCarryover(s, ctx.rng) },
 ];
@@ -510,6 +511,7 @@ export function perform(s, a, notify, opts = {}) {
 const DATE_SPOTS = { cafeteria: ['the cafeteria', 2500], gate: ['Jabi Lake', 6000], 'area-gwagwalada': ['a Gwags shawarma spot', 3000], sug: ['movie night', 1500] };
 export function dynamicActions(s, key) {
   const out = [shiftAction(s, key), campaignAction(s, key)];
+  if (key === 'faculty') out.push(speechAction(s));
   if (key === 'sug') out.push(officeHoursAction(s));
   if (DATE_SPOTS[key]) out.push(dateAction(s, ...DATE_SPOTS[key]));
   // Lectures moved to a building that is not a faculty today.

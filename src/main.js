@@ -1,5 +1,6 @@
 import { housingApp, housingAction } from './housing.js';
 import { syncPerks } from './perks.js';
+import './class-office.css';
 import { appArt, phoneHeader, storyShelf } from './phone-design.js';
 import './phone-design.css';
 import { roomLesson, lecturerFor } from './lecture-seats.js';
@@ -221,7 +222,7 @@ const moveTraffic = campusTraffic(scene, npcs);
 const streetKekes = createStreetKekes(scene, world.locations.filter((L) => L.doorPoint.z < FENCE.maxZ - 2 && !['gate', 'keke'].includes(L.id)));
 let hailedKeke = null;
 const rainEffect = createRain(scene);
-let cachedDay, dayKey, phoneDay, familyDay;
+let cachedDay, dayKey, phoneDay, familyDay, groupDay;
 function campusNow() {
   const key = [state.day, state.minutes, state.deptCode, state.faculty, state.strike, state.attended].join('/');
   if (key !== dayKey) { cachedDay = campusDay(state); dayKey = key; }
@@ -2055,6 +2056,7 @@ function renderPhone() {
     const R = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
     h = head('OPay') + walletTop(state, { residenceName: R?.name || `${A?.name || ''} lodge`, isHostel: R?.actions === 'hostel', matric: matricNo(state) }) + campusApp('wallet', state, head);
   } else if (phoneApp === 'whatsapp') {
+    groupDay = state.day;
     state.chatUnread = 0;
     h = campusApp(phoneApp, state, head);
   } else if (phoneApp === 'wallet-old') {
@@ -2745,9 +2747,11 @@ $('phone-screen').addEventListener('click', (e) => {
   }
   if (b.dataset.follow) return followHustle(b.dataset.follow);
   if (b.dataset.class) return classTrip(b.dataset.class);
+  if (b.dataset.office && phoneApp !== 'whatsapp') return;
+  if (b.dataset.office && taskActive()) return taskNag();
   const cr = campusClick(b, state);
   if (cr && b.dataset.gear && cr.kind === 'good') setTimeout(() => trackAll({ type: 'buy', id: b.dataset.gear }), 0);
-  if (cr) { renderHud(); renderPhone(); renderPanel(true); save(); if (cr.msg) toast(cr.msg, cr.kind === 'quiet' ? undefined : cr.kind); if (cr.kind === 'good' && !cr.msg?.includes('already')) audio.sfx.coin?.(); return; }
+  if (cr) { renderHud(); renderPhone(); renderPanel(true); save(); if (cr.msg) toast(cr.msg, cr.kind === 'quiet' ? undefined : cr.kind); if (!b.dataset.office && cr.kind === 'good' && !cr.msg?.includes('already')) audio.sfx.coin?.(); return; }
   const sr = chatsClick(b, state, locForKey) || gramClick(b, state) || gistClick(b, state) || walletClick(b, state) || albumClick(b) ||
     (phoneApp === 'cases' && casesClick(b, state)) || (phoneApp === 'courses' && coursesClick(b, state)) || (phoneApp === 'health' && healthClick(b, state)) || (phoneApp === 'events' && eventsClick(b, state)) || (phoneApp === 'games' && gameClick(b, state));
   if (sr) {
@@ -3312,6 +3316,7 @@ function loop() {
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
     hudTimer = 0; updateActivityPins(); renderHud(); renderPanel(); if (mm.offsetWidth) drawMinimap();
+    if (phoneApp === 'whatsapp' && groupDay !== state.day) renderPhone();
     if (phoneApp === 'family' && familyDay !== state.day) renderPhone();
     juiceTick(); coachTick(); paintNudges();
     autoTick(performance.now());
@@ -3333,7 +3338,8 @@ function loop() {
       state.chatAbs = chatNow;
       if (msgs.length) {
         state.chat = [...(state.chat || []), ...msgs].slice(-80);
-        state.chatUnread = (state.chatUnread || 0) + msgs.length;
+        if (phoneApp === 'whatsapp') renderPhone();
+        else state.chatUnread = (state.chatUnread || 0) + msgs.length;
         audio.sfx.waPop();
         for (const m of msgs.filter((x) => x.rep).slice(-2)) toast(`💬 ${state.deptCode} class group · ${m.from}: ${m.text}`, m.kind === 'cancel' || m.kind === 'venue' ? 'warn' : '', 'whatsapp');
       }
