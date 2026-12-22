@@ -1,3 +1,4 @@
+import { seatsFor } from './lecture-seats.js';
 import { timetable } from './campus.js';
 import { notices, VENUE_NAMES } from './academics.js';
 
@@ -7,9 +8,10 @@ export function campusDay(s) {
   const { moved, cancelled } = notices(s);
   const lessons = (timetable(s.deptCode)[weekday] || []).map(l => {
     const venue = moved[l.start] || s.faculty, until = l.start * 60 - s.minutes;
+    const seats = seatsFor(s, l);
     const status = s.strike > 0 ? 'On strike' : cancelled.includes(l.start) ? 'Cancelled'
-      : s.attended === s.day + '-' + l.start ? 'Attended' : until < -30 ? 'Doors locked' : '';
-    return { ...l, venue, place: VENUE_NAMES[venue], moved: !!moved[l.start], until, status };
+      : s.attended === s.day + '-' + l.start ? 'Attended' : seats.full ? 'Class full' : until < -30 ? 'Doors locked' : '';
+    return { ...l, seats, venue, place: VENUE_NAMES[venue], moved: !!moved[l.start], until, status };
   });
   const next = lessons.find(l => !l.status);
   const session = lessons.find(l => l.until <= 25 && l.until > -90 && !['Cancelled', 'On strike'].includes(l.status));

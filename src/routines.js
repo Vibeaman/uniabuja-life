@@ -88,6 +88,8 @@ export function makeRoutine(player, box) {
     for (let i=0;i<5;i++) part(page,[0.16,0.003,0.009],[side*0.13,0.044,0.1-i*0.045],'#727984');
   }
   props.study.rotation.x = -0.5;
+  const pen = part(props.study,[.018,.22,.018],[.12,.15,.03],'#183c87');
+  pen.rotation.z = -.32; pen.visible = false;
   for (const name of ['cook','eat']) {
     const pot = name === 'cook';
     part(props[name], [0.42,pot ? 0.24 : 0.08,0.33], [0,0,0], pot ? '#455564' : '#f4f3ed');
@@ -132,6 +134,7 @@ export function makeRoutine(player, box) {
     const origin = player.position.clone();
     for (const j of joints.slice(0,8)) j.rotation.set(0,0,0);
     rig.position.y = 0.009*breath;
+    const lecture = f?.[0] === 'lecture-seat';
     const sofa = f?.[0] === 'sofa', dining = f?.[0] === 'dining-seat';
     if (f) {
       player.position.x = f[1]; player.position.z = f[2]; player.rotation.y = (f[3] || 0)*Math.PI/180;
@@ -170,10 +173,19 @@ export function makeRoutine(player, box) {
       poseSit(player); head.rotation.x = 0.52 + 0.04*breath;
       rig.position.y = -0.33;
     } else if (kind === 'study' || kind === 'phone') {
-      if (f && !sofa) { poseSit(player); player.rotation.y += Math.PI; }
+      if (f && !sofa) { poseSit(player); if (!lecture) player.rotation.y += Math.PI; }
       armL.rotation.x = armR.rotation.x = -0.65;
       elbowL.rotation.x = -1.52; elbowR.rotation.x = -1.43 + 0.12*wave;
-      head.rotation.x = 0.31; head.rotation.y = 0.12*breath;
+      const writing = lecture && Math.sin(t*.88) > -.35;
+      head.rotation.x = lecture && !writing ? .04 : .31;
+      head.rotation.y = .12*breath;
+      pen.visible = writing;
+      props.study.rotation.x = lecture ? -.04 : -.5;
+      if (writing) {
+        pen.position.x = .12 + .065*Math.sin(t*5);
+        pen.position.z = .03 + .04*Math.sin(t*2);
+        elbowR.rotation.x += .09*Math.sin(t*10);
+      }
       props[kind].position.set(0,kind === 'study' ? 1.4 : 1.55,0.46);
     } else if (kind === 'cook' || kind === 'eat') {
       const bite = (1+Math.sin(t*2.7))/2;
@@ -208,8 +220,11 @@ export function makeRoutine(player, box) {
         const sit = THREE.MathUtils.smoothstep(blend, .25, 1);
         const delta = player.rotation.y - current.yaw;
         player.rotation.y = current.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn;
-        const seatedHip = ((dining ? 0.475 : sofa ? 0.55 : 0.57) + 0.07) / player.scale.y; // Cushion top plus hip clearance.
+        const seatedHip = ((dining || lecture ? 0.475 : sofa ? 0.55 : 0.57) + 0.07) / player.scale.y; // Cushion top plus hip clearance.
         rig.position.y = THREE.MathUtils.lerp(current.position.y, seatedHip - h, sit);
+        if (lecture) {
+          props.study.position.set(0, (.86/player.scale.y - rig.position.y)/h, .42/player.scale.y);
+        }
         if (dining && kind === 'eat') {
           // Keep the plate above the tabletop regardless of student height.
           props.eat.position.y = THREE.MathUtils.lerp(1.24, (0.87 / player.scale.y - rig.position.y) / h, sit);

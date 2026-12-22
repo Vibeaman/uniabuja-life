@@ -1,3 +1,4 @@
+import { seatsFor, fullMessage, gstSlot } from './lecture-seats.js';
 import { campusDay, openVenue } from './campus-day.js';
 import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
@@ -166,7 +167,7 @@ const FACULTY = [
   attendLecture,
   { label: 'Write test', mins: 90, hours: [9, 15], test: true,
     cond: (s) => isExamDay(s) && !s.examDone && s.here === s.faculty, condMsg: (s) => (s.strike > 0 ? 'ASUU strike: no tests' : isExamDay(s) && s.here !== s.faculty ? 'Write it at ' + FACULTIES[s.faculty].name : isExamDay(s) ? 'Already written today' : 'Only on test days (every 5th day)') },
-  { label: 'Attend GST lecture (Use of English)', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 6, energy: -4 }, msg: 'The GST hall was packed. You stood at the back but still took notes.' },
+  { gst: true, label: 'Attend GST lecture (Use of English)', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 6, energy: -4 }, msg: 'You took a seat and opened your notebook for GST.' },
   { label: 'See your lecturer', mins: 30, hours: [9, 15], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 3, social: 2 }, msg: 'Your lecturer explained the tricky topic.' },
   { label: "Buy this semester's handouts from the course rep", mins: 15, hours: [8, 17], cond: (s) => s.here === s.faculty && !hasHandouts(s), condMsg: (s) => (hasHandouts(s) ? 'You have your handouts' : 'Buy them at your own faculty'), run: (s) => { const r = buyHandouts(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   { label: 'Submit your assignment at the faculty office', mins: 20, hours: [8, 16], cond: (s) => { const a = currentAssignment(s); return s.here === s.faculty && !!a && a.printed && !a.submitted && s.day <= a.due; }, condMsg: (s) => { const a = currentAssignment(s); return !a ? 'No assignment right now' : a.submitted ? 'Submitted' : s.day > a.due ? 'Deadline passed' : !a.printed ? 'Print it at a cybercafé first (library or Main Gate)' : 'Submit it at your own faculty'; }, run: (s) => { const r = submitAssignment(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
@@ -281,7 +282,7 @@ export const ACTIONS = {
   ],
   halls: [
     FACULTY[0],
-    { label: 'Attend a GST lecture in the big hall', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 8, energy: -5 }, msg: 'Six hundred students, one microphone. You still caught the main points.' },
+    { gst: true, label: 'Attend a GST lecture in the big hall', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 8, energy: -5 }, msg: 'You found a seat in the GST hall and took notes.' },
     { label: 'Read in an empty hall', mins: 90, hours: [7, 22], fx: { knowledge: 7, energy: -5 }, msg: 'A whole lecture theatre to yourself. You covered a lot.' },
     { label: 'Join an evening tutorial class', mins: 120, hours: [16, 21], cost: 1000, fx: { knowledge: 12, social: 6, energy: -8 }, msg: 'The tutor explained it better than the lecturer. Money well spent.' },
   ],
@@ -405,6 +406,7 @@ export function powerOn(s) {
 }
 
 export function actionStatus(s, a) {
+  if (a.gst && !s.strike && seatsFor(s, campusDay(s).session || gstSlot(s)).full) return { ok: false, reason: fullMessage };
   if (a.marketStall && !openVenue('market', s.minutes)) return { ok: false, reason: 'Market open 06:40–23:30' };
   const h = s.minutes / 60;
   if (a.hours && (h < a.hours[0] || h >= a.hours[1])) return { ok: false, reason: `Open ${pad2(a.hours[0])}:00–${pad2(a.hours[1])}:00` };
@@ -427,7 +429,7 @@ function resultsText(s) {
 }
 
 export function perform(s, a, notify, opts = {}) {
-  const st = opts.force ? { ok: true } : actionStatus(s, a);
+  const st = opts.force && !a.lecture && !a.gst ? { ok: true } : actionStatus(s, a);
   if (!st.ok) return { msg: st.reason, kind: 'bad', fail: true };
   const h = s.minutes / 60;
   const night = h >= 20 || h < 5;

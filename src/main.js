@@ -1,3 +1,6 @@
+import { appArt, phoneHeader, storyShelf } from './phone-design.js';
+import './phone-design.css';
+import { seatsFor, gstSlot } from './lecture-seats.js';
 import { familyAction, familyApp, memoryApp, syncBook } from './home-life.js';
 import './home-life.css';
 import { activity, following, toggleFollow, toggleFavourite, wallpaper, wallpapers, recordAlert, readAlerts, unreadAlerts } from './pocket.js';
@@ -1179,7 +1182,7 @@ function renderPanel(force = false) {
   const extra = station?.extra || [];
   const list = [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]];
   const statuses = list.map((a) => actionStatus(state, a));
-  const sig = statuses.map((s) => s.ok + (s.reason || '')).join('|') + state.pantry + (state.story ? state.story.id + state.story.step : '');
+  const sig = Math.floor(state.minutes) + '|' + statuses.map((s) => s.ok + (s.reason || '')).join('|') + state.pantry + (state.story ? state.story.id + state.story.step : '');
   if (!force && sig === panelSig) return;
   panelSig = sig;
   $('panel-title').textContent = L.name;
@@ -1205,6 +1208,10 @@ function renderPanel(force = false) {
     strong.textContent = a.label;
     const small = document.createElement('small');
     small.textContent = st.ok ? describe(a) : st.reason;
+    if (st.ok && (a.lecture || a.gst)) {
+      const seats = seatsFor(state, campusNow().session || gstSlot(state));
+      small.textContent = seats.free + ' of 100 seats left · ' + small.textContent;
+    }
     if (interior) {
       const icon = document.createElement('span');
       icon.className = 'choice-icon'; icon.setAttribute('aria-hidden', 'true');
@@ -1365,7 +1372,8 @@ async function doAction(a, automatic = false) {
     if (room && !gesture && state.task) {
       station = null;
       setAllActions(false); $('panel').classList.remove('at-station');
-      room.performAction(a, state.task.until);
+      const lesson = (a.lecture || a.gst) && (campusNow().session || gstSlot(state));
+      room.performAction(a, state.task.until, () => seatsFor(state,lesson).occupied);
     }
     trackAll({ type: 'action', ...a, here });
     if (a.onceId) markDone(state, a.onceId);
@@ -1895,7 +1903,7 @@ function renderPhone() {
   $('phone').dataset.wall = wallpaper(state);
   $('phone').classList.toggle('app-home', phoneApp === 'home');
   const scr = $('phone-screen');
-  const head = (t) => `<div class="ph-head"><button class="ph-back" data-app="home" aria-label="Back">‹</button><b>${t}</b></div>`;
+  const head = phoneHeader(scr, phoneApp, iconSrc);
   const fac = FACULTIES[state.faculty].name;
   $('phone-time').textContent = fmtTime(state.minutes);
   let h = '';
@@ -1908,7 +1916,7 @@ function renderPhone() {
     const { next } = phoneDay;
     const seen = state.appsSeen || [];
     const badge = { family: seen.includes('family') && state.family?.answered !== state.day ? 1 : 0, messages: unreadAlerts(state), whatsapp: state.chatUnread || 0, chats: unreadChats(state), album: albumOf(state).last && state.albumSeen !== albumOf(state).last ? 1 : 0 };
-    const icon = ([id, n, c]) => `<button class="ph-app" data-app="${id}" data-name="${esc(n.toLowerCase())}"><i aria-hidden="true" style="--app-color:${c}"><img src="${iconSrc(id === 'family' ? 'house' : id === 'memories' ? 'books' : id)}" alt="" draggable="false" onerror="this.replaceWith(document.createTextNode('${APP_ICONS[id] || '📱'}'))"></i>${NEW_APPS.includes(id) && !seen.includes(id) && !badge[id] ? '<em class="ph-new">NEW</em>' : ''}<span>${esc(n)}</span>${badge[id] ? `<b class="ph-badge">${Math.min(99, badge[id])}</b>` : ''}</button>`;
+    const icon = ([id, n, c]) => `<button class="ph-app" data-app="${id}" data-name="${esc(n.toLowerCase())}"><i aria-hidden="true" style="--app-color:${c}"><img src="${iconSrc(appArt(id))}" alt="" draggable="false" onerror="this.replaceWith(document.createTextNode('${APP_ICONS[id] || '📱'}'))"></i>${NEW_APPS.includes(id) && !seen.includes(id) && !badge[id] ? '<em class="ph-new">NEW</em>' : ''}<span>${esc(n)}</span>${badge[id] ? `<b class="ph-badge">${Math.min(99, badge[id])}</b>` : ''}</button>`;
     const favs = FAV_APPS.map((id) => APPS.find((a) => a[0] === id)).filter(Boolean), rest = APPS.filter((a) => !FAV_APPS.includes(a[0]));
     const pages = [];
     for (let i = 0; i < rest.length; i += APPS_PER_PAGE) pages.push(rest.slice(i, i + APPS_PER_PAGE));
@@ -2014,8 +2022,8 @@ function renderPhone() {
       <div class="campus-today"><strong>Today · ${esc(phoneDay.headline)}</strong>
       ${phoneDay.lessons.map(l => `<button data-class="${l.venue}" ${l.status ? 'disabled' : ''}>
         <b>${p2(l.start)}:00 · ${esc(l.code)}</b><span>${l.status || 'View route ›'}</span>
-        <small>${l.moved ? 'Moved to ' : ''}${esc(l.place)}</small></button>`).join('') || '<p>No lectures this weekend.</p>'}
-      </div><p class="ph-sub timetable-note">Doors open 15 minutes before class and lock 30 minutes after it starts.</p>` +
+        <small>${l.moved ? 'Moved to ' : ''}${esc(l.place)}${!l.status && l.until <= 15 ? ' · ' + l.seats.free + '/100 seats left' : ''}</small></button>`).join('') || '<p>No lectures this weekend.</p>'}
+      </div><p class="ph-sub timetable-note">100 seats per class. Doors open 15 minutes early and close when full or after 30 minutes.</p>` +
       timetable(state.deptCode).map((d, i) => i === today ? '' : `<div class="ph-row"><b>${WEEKDAYS[i]}</b><span>${d.map(l => `${p2(l.start)}:00 ${esc(l.code)}`).join(' · ')}</span></div>`).join('');
   } else if (phoneApp === 'keke') {
     const from = state.away && AREAS.find((A) => A.id === state.away);
@@ -2072,7 +2080,7 @@ function renderPhone() {
       }).join('') +
       `<p class="ph-sub">Finish all three: +${fmtMoney(BONUS.money)} · +${BONUS.rep} Rep${state.ms.bonus ? ' (claimed)' : ''}</p>`;
   } else if (phoneApp === 'stories') {
-    let cur = '<p class="ph-sub">Pick a story. You can follow one at a time.</p>';
+    let cur = '<p class="ph-sub">Your choices shape what happens next. Play one story at a time.</p>';
     const st = storyStep(state);
     if (st) {
       const S = storyById(state.story.id), at = resolveAt(state, st.at), L = locById(at), A = AREAS.find((x) => x.id === at);
@@ -2080,10 +2088,7 @@ function renderPhone() {
         (L ? `<button class="ph-row ph-btn" data-guide="${L.id}"><span>Get directions to ${esc(L.name)}</span><b>›</b></button>` : `<p class="ph-sub">Take a keke to ${esc(A?.name || '')}.</p>`) +
         '<button class="ph-row ph-btn" data-story="quit"><span>Abandon this story</span><b>✕</b></button>';
     }
-    h = head('Campus Stories') + cur + STORIES.map((S) => {
-      const done = state.storiesDone?.includes(S.id), on = state.story?.id === S.id;
-      return `<button class="ph-row ph-btn" data-story="${S.id}" ${done || state.story ? 'disabled' : ''}><span>${esc(S.title)}<small>${esc(S.blurb)}</small></span><b>${done ? 'Done' : on ? 'Active' : 'Start'}</b></button>`;
-    }).join('');
+    h = head('Campus Stories') + cur + storyShelf(STORIES, state, iconSrc, esc);
   } else if (phoneApp === 'chow') {
     h = head('Chow') + `<p class="ph-sub">Food delivered to you anywhere on campus or at your lodge. Delivery fee ${fmtMoney(CHOW_FEE)}, about 40 minutes.</p>` +
       CHOW.map((c, i) => {
@@ -2809,7 +2814,7 @@ $('phone-screen').addEventListener('click', (e) => {
   else if (b.dataset.story) {
     if (b.dataset.story === 'quit') { state.story = null; toast('Story abandoned.', 'warn'); }
     else { const S = storyById(b.dataset.story); state.story = { id: S.id, step: 0 }; toast(`Story started: ${S.title}. ${S.steps[0].hint}`, 'good'); }
-    renderPhone(); renderPanel(true); save();
+    renderPhone(); $('phone-screen').scrollTop = 0; renderPanel(true); save();
   }
   else if (b.dataset.tab) { mapTab = b.dataset.tab; renderPhone(); }
   else if (b.dataset.geoView) {
