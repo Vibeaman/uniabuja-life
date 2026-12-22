@@ -1,6 +1,6 @@
 import { appArt, phoneHeader, storyShelf } from './phone-design.js';
 import './phone-design.css';
-import { seatsFor, gstSlot } from './lecture-seats.js';
+import { seatsFor, roomLesson } from './lecture-seats.js';
 import { familyAction, familyApp, memoryApp, syncBook } from './home-life.js';
 import './home-life.css';
 import { activity, following, toggleFollow, toggleFavourite, wallpaper, wallpapers, recordAlert, readAlerts, unreadAlerts } from './pocket.js';
@@ -1209,7 +1209,7 @@ function renderPanel(force = false) {
     const small = document.createElement('small');
     small.textContent = st.ok ? describe(a) : st.reason;
     if (st.ok && (a.lecture || a.gst)) {
-      const seats = seatsFor(state, campusNow().session || gstSlot(state));
+      const seats = roomLesson(state, campusNow().session, L.id, a.gst).seats;
       small.textContent = seats.free + ' of 100 seats left · ' + small.textContent;
     }
     if (interior) {
@@ -1266,7 +1266,7 @@ function openPanel(L) {
         env: () => {
           const day = campusNow();
           return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
-            open: openVenue(L.id, day.minute), lesson: day.session?.venue === L.id ? day.session : null };
+            open: openVenue(L.id, day.minute), lesson: roomLesson(state, day.session, L.id, type === 'faculty' || type === 'halls') };
         },
         onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
         onRooms: dismissChoices,
@@ -1372,7 +1372,7 @@ async function doAction(a, automatic = false) {
     if (room && !gesture && state.task) {
       station = null;
       setAllActions(false); $('panel').classList.remove('at-station');
-      const lesson = (a.lecture || a.gst) && (campusNow().session || gstSlot(state));
+      const lesson = (a.lecture || a.gst) && roomLesson(state, campusNow().session, state.here, a.gst);
       room.performAction(a, state.task.until, () => seatsFor(state,lesson).occupied);
     }
     trackAll({ type: 'action', ...a, here });

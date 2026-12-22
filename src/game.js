@@ -1,4 +1,4 @@
-import { seatsFor, fullMessage, gstSlot } from './lecture-seats.js';
+import { roomLesson, fullMessage } from './lecture-seats.js';
 import { campusDay, openVenue } from './campus-day.js';
 import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
@@ -406,7 +406,11 @@ export function powerOn(s) {
 }
 
 export function actionStatus(s, a) {
-  if (a.gst && !s.strike && seatsFor(s, campusDay(s).session || gstSlot(s)).full) return { ok: false, reason: fullMessage };
+  if (a.gst) {
+    const lesson = roomLesson(s, campusDay(s).session, s.here, true);
+    if (lesson?.seats.full) return { ok: false, reason: fullMessage };
+    if (lesson?.until < -30) return { ok: false, reason: 'Doors locked. Wait outside or choose another activity.' };
+  }
   if (a.marketStall && !openVenue('market', s.minutes)) return { ok: false, reason: 'Market open 06:40–23:30' };
   const h = s.minutes / 60;
   if (a.hours && (h < a.hours[0] || h >= a.hours[1])) return { ok: false, reason: `Open ${pad2(a.hours[0])}:00–${pad2(a.hours[1])}:00` };

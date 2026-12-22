@@ -12,7 +12,16 @@ export function seatsFor(s, lesson) {
   return { occupied, free: CAPACITY - occupied, full: occupied === CAPACITY };
 }
 export const fullMessage = 'Class full · 100/100 seats. Wait outside or choose another activity.';
-export const gstSlot = s => ({ code: 'GST', start: Math.floor(s.minutes / 60) });
+// A relocated class only reserves its actual venue. Drop-in GST runs on the
+// hour at the other faculties and TETFund while their GST action is open.
+export function roomLesson(s, session, venue, offersGST) {
+  if (session && session.venue === venue) return session;
+  if (!offersGST || s.strike > 0 || s.minutes < 480 || s.minutes >= 960) return null;
+  const start = Math.floor(s.minutes / 60), until = start * 60 - s.minutes;
+  const lesson = { code: 'GST', place: 'Use of English', start, until, venue };
+  const seats = seatsFor(s, lesson);
+  return { ...lesson, seats, status: seats.full ? 'Class full' : until < -30 ? 'Doors locked' : '' };
+}
 
 // Two banks of ten benches, five individual places per bench. The player takes
 // the front aisle seat. The remaining places fill in a staggered order.

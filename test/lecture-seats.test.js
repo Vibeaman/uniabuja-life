@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { newState, ACTIONS, perform } from '../src/game.js';
+import { newState, ACTIONS, actionStatus, perform } from '../src/game.js';
 import { FACULTIES } from '../src/campus.js';
 import { campusDay } from '../src/campus-day.js';
 import { lectureStatus } from '../src/academics.js';
-import { seatsFor, seats, classmates, studentSeat } from '../src/lecture-seats.js';
+import { roomLesson, seatsFor, seats, classmates, studentSeat } from '../src/lecture-seats.js';
 import { lectureRoom } from '../src/lecture-room.js';
 import { makeCharacter } from '../src/character.js';
 import { makeRoutine } from '../src/routines.js';
@@ -79,4 +79,21 @@ test('Daisy faces the board seated at the desk, takes notes and restores her bag
     r.finish();
     assert.ok(!book.visible && p.userData.body.bagG.visible);
   }
+});
+
+test('GST admission and the physical door use the same local class even when a course moved', () => {
+  const s = { ...newState('Daisy'), day:9, here:'healthsci', minutes:9*60+51 };
+  const gst = ACTIONS.faculty.find(a=>a.gst);
+  const room = () => roomLesson(s,campusDay(s).session,s.here,true);
+  assert.equal(room().status,'Class full');
+  assert.match(actionStatus(s,gst).reason,/100\/100/);
+  s.minutes = 10*60;
+  assert.ok(room().seats.free && actionStatus(s,gst).ok);
+  const other = {venue:'science',status:'Class full',seats:{full:true}};
+  assert.equal(roomLesson(s,other,s.here,true).code,'GST');
+  assert.equal(roomLesson(s,other,'science',true),other);
+  assert.equal(roomLesson(s,other,'library',false),null);
+  s.strike = 1;
+  assert.equal(room(),null);
+  assert.ok(!actionStatus(s,gst).ok);
 });
