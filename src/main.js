@@ -1028,6 +1028,15 @@ function dismissChoices() {
   return true;
 }
 
+function appendGreeting(box, line) {
+  if (!line) return;
+  const quote = document.createElement('p');
+  quote.className = 'npc-greeting';
+  quote.setAttribute('role', 'status');
+  quote.textContent = `“${line}”`;
+  box.append(quote);
+}
+
 function renderPanel(force = false) {
   if (!panelOpen) return;
   const L = panelLoc;
@@ -1048,6 +1057,7 @@ function renderPanel(force = false) {
     const close = document.createElement('button'); close.className = 'actions-close'; close.textContent = '✕'; close.setAttribute('aria-label', 'Close actions');
     close.onclick = () => { dismissChoices(); $('panel-interior').querySelector('.interior-actions-btn')?.focus({ preventScroll: true }); };
     head.append(title, close); box.append(head);
+    appendGreeting(box, station?.line);
   }
   list.forEach((a, i) => {
     if (station && !extra.includes(a) && (extra.length || !new RegExp(station.pattern, 'i').test(a.label))) return;
@@ -1127,13 +1137,13 @@ function openPanel(L) {
         },
         onEvent: (ev) => { if (ev.type === 'goal') drop('goal', { sure: true }); },
         talkingTo: id => station?.npcId === id,
+        onLeaveTalk: () => { if (station?.npcId && !busy) dismissChoices(); },
         onTalk: (npc) => {
           if (!panelOpen || busy) return;
           interior.hideRooms(); setAllActions(false);
           const line = lineFor(npc.role);
           drop(npc.role);
-          interior?.say(npc.id, line);
-          station = { label: `${npc.name} · ${npc.title}`, pattern: '(?!)', npcId: npc.id, extra: [...talkActions(npc, line), ...socialActions(state, npc)] };
+          station = { line, label: `${npc.name} · ${npc.title}`, pattern: '(?!)', npcId: npc.id, extra: [...talkActions(npc, line), ...socialActions(state, npc)] };
           renderPanel(true); $('panel-actions').scrollTop = 0;
         },
       });
@@ -1168,6 +1178,10 @@ async function doAction(a, automatic = false) {
   }
   const room = interior;
   const target = automatic || a.gig ? null : station;
+  if (target?.npcId && !room?.canConverse(target.npcId)) {
+    dismissChoices();
+    return toast('Move closer and tap them again to talk.', 'warn');
+  }
   if (room && !a.emote && !target?.npcId && actionStatus(state, a).ok) {
     busy = true;
     station = null;
@@ -1182,7 +1196,14 @@ async function doAction(a, automatic = false) {
   busy = true;
   // Gestures play out in the room instead of behind the fade screen.
   const gesture = !!(a.emote && interior && actionStatus(state, a).ok);
-  if (gesture) { interior.emote?.(a.emote, station?.npcId); if (a.sayLine && station?.npcId) interior.say(station.npcId, a.sayLine); await sleep(1300); }
+  if (gesture) {
+    // Clear the choices so both characters and the reply are visible.
+    interior.emote?.(a.emote, station?.npcId, a.sayLine);
+    station = null;
+    setAllActions(false);
+    $('panel').classList.remove('at-station');
+    await sleep(1300);
+  }
   else if (!room) { fade(true, `${a.label}…`); await sleep(850); }
   const snap = Object.fromEntries([...TASK_STATS, 'money'].map((k) => [k, state[k]])), attendedBefore = state.attended;
   const res = perform(state, a, notify, { clock: false });
