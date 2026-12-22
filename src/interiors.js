@@ -406,7 +406,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     camera.left = -halfW; camera.right = halfW; camera.top = halfW / aspect; camera.bottom = -halfW / aspect;
     camera.updateProjectionMatrix();
     pcam.aspect = aspect; pcam.updateProjectionMatrix();
-    // Drop exterior walls that face the camera so the rooms stay visible (all walls stand in close-up).
+    // Drop exterior walls that face the camera so the rooms stay visible (followCamera handles the entrance in close-up).
     const vx = Math.sin(az), vz = Math.cos(az);
     for (const f of floors) for (const [k, [nx, nz]] of Object.entries(sides)) {
       const facing = !inside && (top || nx * vx + nz * vz > 0.25);
@@ -568,6 +568,11 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (walking && !down && !pinch) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
     headV.set(player.position.x, .94, player.position.z);
     orbitPitch = positionFollowCamera(pcam, headV, wallRects[me.floor], camYaw, camPitch, camDist, orbitPitch, dt);
+    // Looking in through the front door, cut away the foreground facade so the
+    // door frame doesn't fill the sides of the screen on portrait phones.
+    const front = floors[0], cutaway = me.floor === 0 && pcam.position.z > D / 2;
+    front.full.front.visible = !cutaway;
+    front.low.front.visible = cutaway;
   }
   const lerpAngle = (a, b, k) => a + ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * k;
 
