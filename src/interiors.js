@@ -1,3 +1,5 @@
+import { lectureRoom } from './lecture-room.js';
+import { fullMessage } from './lecture-seats.js';
 // 3D cutaway interiors. Stylized game rooms, not surveyed university interiors.
 import { routeSeconds } from './realtime.js';
 import * as THREE from 'three';
@@ -721,7 +723,17 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   const SOFT = new Set(['carpet', 'red', 'dirt', 'pitch', 'track']);
   const surfaceAt = (p) => plan.floors[me.floor].rooms.find((r) => p.x >= r.rect[0] && p.x <= r.rect[2] && p.z >= r.rect[1] && p.z <= r.rect[3])?.floor;
   const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-  let currentLesson, quiet = false;
+  let currentLesson, quiet = false, hall, attendingClass;
+  function leaveClass() {
+    if (!attendingClass) return;
+    camYaw = attendingClass.yaw;
+    attendingClass = null;
+    hall.group.visible = false;
+    floors[me.floor].g.visible = true;
+    mat3.visible = me.floor === 0 && !!onExit;
+    player.position.set(me.x,.04,me.z);
+    envT = 0;
+  }
   function scheduleRoom(e) {
     const lesson = e.lesson, key = lesson?.start;
     // Keep a small study group between lectures without inventing a class.
@@ -751,7 +763,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       }
     }
     if (currentLesson != null && !lesson) status.textContent = 'Class has ended.';
-    if (key !== currentLesson && lesson) status.textContent = `🎓 ${lesson.code} · ${lesson.place}`;
+    if (key !== currentLesson && lesson && !lesson.seats?.full) status.textContent = `🎓 ${lesson.code} · ${lesson.place}`;
     currentLesson = key;
   }
   function settle(p) {
@@ -780,6 +792,10 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function applyEnv() {
     const e = env ? env() : { minutes: 720, power: true };
     scheduleRoom(e);
+    const closed = type === 'faculty' && e.lesson?.seats?.full && e.lesson.status !== 'Attended';
+    if (closed && !me.doorClosed) status.textContent = fullMessage;
+    me.doorClosed = !!closed;
+
     const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
     hemi.intensity = .46 + 1.04 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
     scene.background.copy(NIGHT).lerp(DAY, day);
@@ -796,6 +812,12 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     }
     lastPower = e.power;
     const source = e.generator ? 'Generator' : e.power ? '' : e.lamp && dark > .3 ? 'Lamp' : 'No light';
+    if (attendingClass) {
+      const seats = attendingClass.count();
+      attendingClass.occupied = Math.min(99,seats);
+      floorTag.textContent = (attendingClass.occupied + 1) + '/100 seats';
+      return;
+    }
     floorTag.textContent = plan.floors[me.floor].name + (source ? ' · ' + source : '');
   }
 
@@ -842,8 +864,15 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   let interrupted = false;
   const interruptWalk = () => { interrupted = true; };
   document.addEventListener('visibilitychange', interruptWalk);
+  function blocked(x) { return me.doorClosed && me.floor === 0 && me.x >= 0 && x < 0; }
   function followPath(elapsed, interrupted) {
+    const before = { x:me.x, z:me.z };
     const distance = advancePath(me, routeSeconds(elapsed, interrupted) * 2.6, player);
+    if (me.doorClosed && me.floor === 0 && before.x >= 0 && me.x < 0) {
+      Object.assign(me,before); me.path = []; me.after = null; cancelApproach();
+      status.textContent = fullMessage;
+      return;
+    }
     walkFeedback(distance);
     if (!me.path.length) { const arrive = me.after; me.after = null; arrive?.(); }
   }
@@ -855,6 +884,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     interrupted = false;
     envT -= dt; if (envT <= 0) { envT = 0.5; applyEnv(); }
     const wasActing = routine.active();
+    if (!wasActing && attendingClass) leaveClass();
     if (wasActing) held.clear();
     else if (me.path.length) {
       // Only a validated path may cross several corners in one slow frame.
@@ -869,6 +899,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       const x = me.x, z = me.z;
       if (len > 0) {
         mx /= len; mz /= len; const step = dt * 2.6, nav = floors[me.floor].nav;
+        if (blocked(x + mx * step)) { mx = 0; status.textContent = fullMessage; }
         if (nav.walkable({ x: x + mx * step, z: z + mz * step })) { me.x += mx * step; me.z += mz * step; }
         else if (mx && nav.walkable({ x: x + mx * step, z })) me.x += mx * step;
         else if (mz && nav.walkable({ x, z: z + mz * step })) me.z += mz * step;
@@ -882,12 +913,17 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     } else animateWalk(player, me.phase, 0);
     if (gesture && (me.path.length || held.size)) endGesture();
     player.position.set(me.x, 0.04, me.z);
+    if (attendingClass) player.position.set(hall.fixture[1],.04,hall.fixture[2]);
     const acting = routine.update(Date.now());
+    if (attendingClass && !acting) leaveClass();
     if (acting) lineAt = t;
     else if (wasPerforming) status.textContent = 'Done. Tap a place to choose your next action.';
     wasPerforming = acting;
     // Keyboard steering is already camera-relative. Following a strafe would spin the view.
-    if (inside) followCamera(dt, me.path.length > 0);
+    if (attendingClass) {
+      hall.update(attendingClass.occupied,t,dt);
+      if (inside) hall.frame(pcam,camYaw,camDist,camPitch);
+    } else if (inside) followCamera(dt, me.path.length > 0);
     lantern.position.set(player.position.x, 2.38, player.position.z);
     youTag.visible = !inside && !acting;
     const f = floors[me.floor];
@@ -943,6 +979,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       }
       const item = selected.seat?.fixture || fixtureFor(floor, selected, kind);
       let approach = selected.seat?.approach || target.approach;
+      if ((action.lecture || action.gst) && type === 'faculty') approach = {x:.85,z:3};
       if (item?.[0] === 'sofa') {
         // Approach from the aisle between the door and the coffee table.
         const aisle = { x: item[1] + .55, z: item[2] - .72 };
@@ -960,12 +997,21 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
         }, selected.seat ? 'Walking to a free seat…' : `Walking to ${target.label}…`, true);
       });
     },
-    stopAction() { wasPerforming = false; routine.finish(); status.textContent = 'Stopped.'; },
-    performAction(action, until) {
+    stopAction() { wasPerforming = false; routine.finish(); leaveClass(); status.textContent = 'Stopped.'; },
+    performAction(action, until, count) {
       if (disposed) return;
       held.clear(); me.path = []; me.after = null; endGesture();
       const kind = routineKind(action);
       const fixture = selected?.seat?.fixture || fixtureFor(plan.floors[me.floor], selected, kind);
+      if (action.lecture || action.gst) {
+        hall ??= lectureRoom({scene,box,mergeStatic,own,scale:SCALE,textSprite});
+        attendingClass = { count, occupied: Math.min(99,count()), yaw:camYaw };
+        floors[me.floor].g.visible = false; mat3.visible = false;
+        hall.group.visible = true; camYaw = Math.PI + .24; envT = 0;
+        routine.start('study', until, hall.fixture);
+        status.textContent = 'Taking notes · Switch to Above to see the class';
+        return;
+      }
       routine.start(kind, until, fixture);
       status.textContent = action.label;
     },
@@ -978,6 +1024,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     },
     dispose() {
       cancelApproach(); routine.finish();
+      hall?.dispose();
       disposed = true; cancelAnimationFrame(frame); ro.disconnect();
       document.removeEventListener('visibilitychange', interruptWalk);
       removeEventListener('blur', releaseKeys);

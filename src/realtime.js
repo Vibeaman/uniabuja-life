@@ -1,3 +1,4 @@
+import { notices } from './academics.js';
 // Real-time clock: the game runs on real Lagos time (UTC+1, no daylight saving).
 // Day 1 is the Monday of the week you started, so game weekdays match the real calendar.
 // While you are away, your character keeps living: sleeps at night, eats, bathes and goes to lectures.
@@ -84,8 +85,8 @@ export function catchUp(s, mins, notify = () => {}) {
     // They went to class for you, if they were on campus and the lecture had not been attended.
     const lec = !s.away && !asleep && lectureNow(s);
     if (lec && s.attended !== s.day + '-' + lec.start && s.energy > 20 && LECTURE) {
-      const here = s.here; s.here = s.faculty;
-      const r = perform(s, LECTURE, () => {}, { clock: false, force: true });
+      const here = s.here; s.here = notices(s).moved[lec.start] || s.faculty;
+      const r = perform(s, LECTURE, () => {}, { clock: false });
       s.here = here;
       if (r.kind !== 'bad') { out.lectures.push(lec.code); recordAction(s, LECTURE, 0, 'Lecture hall'); }
     }

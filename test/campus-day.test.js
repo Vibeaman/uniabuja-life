@@ -23,7 +23,10 @@ test('a term of reminders agrees with actual admission including relocations and
       assert.ok(lectureStatus(start, next.venue).ok);
       assert.equal(session.venue, next.venue);
       assert.equal(studentStops(1, campusDay(start), 'hostel-int')[0], next.venue);
-      assert.equal(campusDay(at(day, m + 30)).next.start, l.start);
+      const last = at(day, m + 30);
+      const seats = campusDay(last).session.seats;
+      assert.equal(campusDay(last).next?.start === l.start, !seats.full);
+      assert.equal(lectureStatus(last, l.venue).ok, !seats.full);
       assert.notEqual(campusDay(at(day, m + 31)).next?.start, l.start);
       assert.notEqual(campusDay(at(day, m, { attended: day + '-' + l.start })).next?.start, l.start);
       if (l.moved) {
@@ -154,7 +157,7 @@ test('moved lessons offer one attendance action at the venue before and during c
       s.minutes = next.start * 60 + offset;
       const actions = [...ACTIONS[key], ...dynamicActions(s, key)].filter(a => a.lecture);
       assert.equal(actions.length, 1, key);
-      assert.equal(actionStatus(s, actions[0]).ok, offset >= -15);
+      assert.equal(actionStatus(s, actions[0]).ok, offset >= -15 && !campusDay(s).session.seats.full);
     }
   }
   for (const key of ['faculty', 'halls', 'library', 'sug', 'senate']) assert.ok(seen.has(key), key);

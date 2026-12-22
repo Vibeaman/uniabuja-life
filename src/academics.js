@@ -1,3 +1,4 @@
+import { seatsFor, fullMessage } from './lecture-seats.js';
 // Department life: the class WhatsApp group, handouts, assignments, carryovers, venue changes,
 // cancelled 8 o'clock classes, the late cutoff and faculty weeks. Pure (no DOM or 3D).
 import { FACULTIES, timetable, lectureNow } from './campus.js';
@@ -55,6 +56,8 @@ export function lectureStatus(s, placeId) {
   if (n.cancelled.includes(lec.start)) return { ok: false, reason: `${lec.code} at 8:00 was cancelled (see the class WhatsApp group)`, lec };
   if (s.attended === s.day + '-' + lec.start) return { ok: false, reason: 'You already attended this lecture', lec };
   if (placeId !== venue) return { ok: false, reason: n.moved[lec.start] ? `${lec.code} moved to ${VENUE_NAMES[venue]} today` : 'Your lectures hold at ' + FACULTIES[s.faculty].name, lec, venue };
+  const seats = seatsFor(s, lec);
+  if (seats.full) return { ok: false, reason: fullMessage, full: true, late: true, lec, venue };
   if (h > lec.start + 0.5) return { ok: false, reason: `Too late: the lecturer locked the door at ${p2(lec.start)}:30. Marked absent.`, lec, late: true };
   return { ok: true, lec, venue, moved: !!n.moved[lec.start] };
 }

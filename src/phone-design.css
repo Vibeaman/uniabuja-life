@@ -1,0 +1,93 @@
+/* Keep the campus typeface and the user's light/dark preference. */
+#phone:not(.app-home) #phone-screen {
+  --paper-ink: #e7f4ff; --paper-muted: #bad1e4; --paper-tile: #1b2c42; --paper-border: #ffffff1c;
+  --chip-bg: #323c59; --chip-ink: #f3e7ff;
+  background: radial-gradient(ellipse 95% 220px at 90% 0%,color-mix(in srgb,var(--app-mid) 21%,transparent),transparent);
+  scroll-padding-block: 10px;
+}
+#phone.ph-light:not(.app-home) #phone-screen {
+  --paper-ink: var(--cr-ink); --paper-muted: #435d67; --paper-tile: #fffefa; --paper-border: #13465819;
+  --chip-bg: color-mix(in srgb,var(--app-mid) 10%,white); --chip-ink: var(--app-deep);
+}
+#phone-screen .app-banner {
+  position: relative; isolation: isolate; overflow: hidden; padding: 10px; gap: 11px;
+  margin: 3px 0 14px; border-radius: 21px; color: white;
+  background: radial-gradient(circle at 93% 0,#ffffff21 0 30px,transparent 31px),
+    radial-gradient(circle at 80% 120%,#ffffff18 0 52px,transparent 53px),
+    linear-gradient(115deg,var(--app-deep),var(--app-mid));
+  box-shadow: 0 5px 12px #132e4421, inset 0 1px #ffffff40;
+}
+#phone #phone-screen .app-banner .ph-back {
+  flex: none; width: 42px; height: 42px; font-size: 26px;
+  color: white; background: #ffffff21; border: 1px solid #ffffff45; box-shadow: none;
+}
+#phone-screen .app-banner div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.app-banner div span, .story-meta {
+  display: block; font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: 1.1px;
+}
+.app-banner div span { color: #ffebae; margin-bottom: 2px; }
+.app-banner div b { font-size: 18px; line-height: 1.14; }
+.app-banner img { width: 50px; height: 50px; transform: rotate(8deg); filter: drop-shadow(0 4px 3px #10112938); }
+#phone:not(.app-home) #phone-screen .ph-row {
+  min-height: 47px; border-radius: 16px; padding: 11px 12px; gap: 10px; margin-bottom: 9px;
+  border: 1px solid var(--paper-border); box-shadow: 0 3px 7px #17384e0b;
+  line-height: 1.35; overflow-wrap: anywhere;
+}
+#phone-screen .ph-row > span:first-child { font-weight: 650; }
+#phone-screen .ph-row small { margin-top: 3px; font-weight: 450; line-height: 1.4; font-size: 12px; }
+#phone-screen .ph-row.ph-btn > span + b:last-child:not([class]) {
+  padding: 6px 9px; border-radius: 12px; background: var(--chip-bg); color: var(--chip-ink);
+  max-width: 45%; text-align: center; font-size: 12px;
+}
+#phone-screen .ph-sub { line-height: 1.5; }
+#phone-screen .ph-section { display: flex; align-items: center; gap: 7px; margin: 18px 1px 9px; }
+#phone-screen .ph-section::before { content:""; width:5px; height:15px; border-radius:4px; background:#f4b83a; }
+#phone-screen .ph-card {
+  background: linear-gradient(130deg,var(--app-mid),var(--app-deep)); color: white;
+  padding: 15px; border-radius: 18px; line-height: 1.4; box-shadow: 0 5px 12px #14244116;
+}
+#phone-screen .ph-card small { margin-top: 5px; }
+#phone-screen .ph-bal { padding: 12px 14px; border-radius: 18px; background: var(--chip-bg); color: var(--chip-ink); overflow-wrap: anywhere; }
+#phone-screen :is(.ph-chips,.ph-tabs) button { min-height: 40px; border-radius: 14px; }
+#phone-screen :is(.ph-chips,.ph-tabs) button.on { box-shadow: inset 0 -2px #0002; }
+#phone-screen :is(.ph-btn,.story-cover,.ph-app,.ph-back):enabled:active { transform: scale(.98); }
+#phone-screen :is(.chat-row,.gm-card,.al-set,.cs-card,.co-row,.hg-game,.alert-item,.campus-today,.ev-type) {
+  border-radius: 17px; border-color: var(--paper-border);
+}
+.shelf-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; margin: 15px 2px 10px; }
+.shelf-label span { font-size: 12px; color: var(--paper-muted); }
+#phone-screen .story-cover {
+  display: grid; grid-template-columns: clamp(64px,24%,92px) minmax(0,1fr); width: 100%; padding: 6px;
+  background: var(--paper-tile); color: var(--paper-ink); border: 1px solid var(--paper-border);
+  border-radius: 20px; margin-bottom: 11px; text-align: left; font: inherit; cursor:pointer;
+  box-shadow: 0 4px 10px #17384e10; opacity: 1;
+}
+.story-art {
+  overflow: hidden; border-radius: 15px; display:grid; place-items:center;
+  background: radial-gradient(circle at 105% 10%, #fff7 0 24px,transparent 25px),
+    repeating-linear-gradient(-35deg,transparent 0 12px,#fff3 13px 14px),var(--paper);
+}
+.story-art img { width: 78%; transform: rotate(-9deg); filter:drop-shadow(0 6px 3px #36335124); }
+.story-copy { display: flex; flex-direction: column; align-items:flex-start; padding: 7px 7px 6px 12px; gap: 4px; color: var(--paper-muted); font-size: 12px; line-height: 1.35; }
+.story-copy strong { font-size: 15px; color: var(--paper-ink); line-height: 1.2; }
+.story-copy b { border-radius: 20px; padding: 5px 12px; background: var(--app-deep); color: white; margin-top: 4px; }
+.story-cover:disabled { cursor: default; }
+.story-cover:disabled b { color: var(--chip-ink); background: var(--chip-bg); }
+@media (hover:hover) {
+  #phone-screen :is(.ph-btn,.story-cover):enabled:hover { outline:2px solid #edae28; outline-offset:-2px; }
+}
+@media (max-height: 550px), (max-width: 360px) {
+  #phone-screen .app-banner { padding: 6px 8px; gap: 8px; margin-bottom: 10px; }
+  .app-banner img { width: 36px; height: 36px; }
+  .app-banner div b { font-size: 16px; }
+  .story-copy { padding-left: 9px; }
+}
+/* Detail views keep their own Back destinations and live chat indicators. */
+#phone-screen .ph-head:not(.app-banner) {
+  padding: 8px 10px; border-radius: 16px; color: var(--paper-ink);
+  background: var(--paper-tile); box-shadow: 0 3px 10px #152c4012;
+  border-bottom: 3px solid var(--app-mid);
+}
+#phone-screen .ph-head:not(.app-banner) .ph-back { width: 40px; height: 40px; flex: none; }
+#phone-screen .player-chat [data-start] { background: var(--paper-tile); border-radius: 18px; padding: 14px; line-height: 1.5; }
+#phone-screen .player-chat [data-start] h3 { margin: 0; }
