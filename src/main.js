@@ -1,3 +1,5 @@
+import { familyAction, familyApp, memoryApp, syncBook } from './home-life.js';
+import './home-life.css';
 import { activity, following, toggleFollow, toggleFavourite, wallpaper, wallpapers, recordAlert, readAlerts, unreadAlerts } from './pocket.js';
 import './compat.js';
 import { campusDay, openVenue } from './campus-day.js';
@@ -213,7 +215,7 @@ const moveTraffic = campusTraffic(scene, npcs);
 const streetKekes = createStreetKekes(scene, world.locations.filter((L) => L.doorPoint.z < FENCE.maxZ - 2 && !['gate', 'keke'].includes(L.id)));
 let hailedKeke = null;
 const rainEffect = createRain(scene);
-let cachedDay, dayKey, phoneDay;
+let cachedDay, dayKey, phoneDay, familyDay;
 function campusNow() {
   const key = [state.day, state.minutes, state.deptCode, state.faculty, state.strike, state.attended].join('/');
   if (key !== dayKey) { cachedDay = campusDay(state); dayKey = key; }
@@ -847,6 +849,10 @@ function rewardDream() {
 
 function save() {
   if (!state) return;
+  const priorIncome = state.memoryBook?.earned;
+  const memories = syncBook(state, false, busy);
+  for (const title of memories) toast('📖 Memory Book · ' + title, 'good', 'memories');
+  if (phoneApp === 'memories' && (memories.length || priorIncome !== state.memoryBook.earned)) renderPhone();
   localStorage.setItem(SAVE_KEY, JSON.stringify({ state, pos: [player.position.x, player.position.z], rot: player.rotation.y }));
 }
 
@@ -875,20 +881,21 @@ let taskNagAt = 0;
 const taskActive = () => !!(state?.task && state.task.until > Date.now());
 const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
 const realDur = (mins) => { const s = taskSecs(mins); return s >= 60 ? `${Math.round(s / 60)} min` : `${s}s`; };
-function startTask(label, secs, { sleep = false, icon = '⏳', done = '', delta = null, attendedBefore } = {}) {
+function startTask(label, secs, { sleep = false, icon = '⏳', done = '', delta = null, paidWork = false, attendedBefore } = {}) {
   if (secs < 5) return;
   const until = Math.max(state.task?.until || 0, Date.now()) + secs * 1000;
-  state.task = { label, icon, until, start: until - secs * 1000, sleep, done, ...(delta ? { delta } : {}), ...(attendedBefore !== undefined ? { attendedBefore } : {}) };
+  state.task = { label, icon, until, start: until - secs * 1000, sleep, done, paidWork, ...(delta ? { delta } : {}), ...(attendedBefore !== undefined ? { attendedBefore } : {}) };
   paintTask(); save();
 }
 // Stop the current action early: keep the share of the benefit for the time spent.
 function cancelTask() {
   if (!taskActive()) return false;
+  const paidWork = state.task.paidWork;
   const r = stopTaskEarly(state);
   if (!r) return false;
   // You chose to stop: the auto-pilot leaves you alone for a few minutes instead of restarting it.
   pauseAuto(180000);
-  if (r.money) logTx(`${r.label} (stopped early)`, r.money);
+  if (r.money) logTx(`${r.label} (stopped early)`, r.money, paidWork ? 'hustle' : null);
   interior?.stopAction?.();
   paintTask(); renderHud(); renderPanel(true); save();
   toast(`Stopped ${r.label}. You kept ${r.kept}% of the benefit${r.money ? `, and ${fmtMoney(-r.money)} of the pay` : ''}${r.missed ? '. You left too early for it to count as attended.' : '.'}`, 'warn');
@@ -1339,7 +1346,8 @@ async function doAction(a, automatic = false) {
   if (state.money !== before) {
     // Pay and payouts that were logged on their own (shift pay, 18:00 payouts) are not counted twice.
     const logged = (state.tx || []).filter((e) => e.id > txBefore).reduce((s, e) => s + e.amt, 0);
-    logTx(a.label, state.money - before - logged);
+    const net = state.money - before - logged;
+    logTx(a.label, net, net > 0 && (a.earn || a.gig) ? 'hustle' : null);
     audio.sfx[state.money > before ? 'coin' : 'spend']();
   }
   if (res.kind === 'bad') audio.sfx.bad(); else audio.sfx.done();
@@ -1351,9 +1359,9 @@ async function doAction(a, automatic = false) {
   void t0;
   if (!res.fail) {
     const bonus = (a.gig || a.earn) ? certBonus(state, a.label, state.money - before) : 0;
-    if (bonus) { state.money += bonus; logTx('Certificate bonus', bonus); toast(`🎓 Your certificate earned you an extra ${fmtMoney(bonus)}.`, 'good'); }
+    if (bonus) { state.money += bonus; logTx('Certificate bonus', bonus, 'hustle'); toast(`🎓 Your certificate earned you an extra ${fmtMoney(bonus)}.`, 'good'); }
     if (a.party) setTimeout(() => trackAll({ type: 'party' }), 0);
-    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '', delta: taskDelta(snap, state), attendedBefore: a.lecture ? attendedBefore ?? null : undefined });
+    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '', delta: taskDelta(snap, state), paidWork: state.tx.some(t => t.id > txBefore && t.cat === 'hustle' && t.amt > 0), attendedBefore: a.lecture ? attendedBefore ?? null : undefined });
     if (room && !gesture && state.task) {
       station = null;
       setAllActions(false); $('panel').classList.remove('at-station');
@@ -1780,11 +1788,12 @@ for (const [id, , , icon] of LIFE_APPS) APP_ICONS[id] = icon;
 APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
 APPS.unshift(['room', 'My Room', '#f59e0b']);
+APPS.unshift(['family', 'Family', '#2dd4bf'], ['memories', 'Memory Book', '#fbbf24']);
 APPS.push(['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
 // The first page shows the apps you use most, under the clock. The rest follow on the next pages.
 const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'games', 'cases', 'events'];
 let avatarRotation = 0, wardrobeTab = 'clothes';
-const APPS_PER_PAGE = 16, NEW_APPS = ['games', 'cases', 'courses', 'events', 'health'];
+const APPS_PER_PAGE = 16, NEW_APPS = ['family', 'memories', 'games', 'cases', 'courses', 'events', 'health'];
 let phonePage = 0;
 // Phone home: keep the page you were on, light up the dots as you swipe, search apps as you type.
 function wirePhoneHome() {
@@ -1836,7 +1845,6 @@ function openPhone(app = 'home') {
   if (!state || busy) return;
   dismissChoices();
   if (mapMode) exitMap();
-  if (app !== 'home' && NEW_APPS.includes(app) && !(state.appsSeen || []).includes(app)) state.appsSeen = [...(state.appsSeen || []), app];
   phoneApp = app;
   setDock(app === 'room' ? 'home' : app === 'map' ? 'map' : 'phone');
   const phone = $('phone');
@@ -1881,6 +1889,7 @@ function drawFitting() {
 
 let lastAlert, lastChats, renderedAlerts = [];
 function renderPhone() {
+  if (NEW_APPS.includes(phoneApp) && !(state.appsSeen || []).includes(phoneApp)) (state.appsSeen ??= []).push(phoneApp);
   disconnectChat?.();
   disconnectChat = null;
   $('phone').dataset.wall = wallpaper(state);
@@ -1898,8 +1907,8 @@ function renderPhone() {
     phoneDay = campusNow();
     const { next } = phoneDay;
     const seen = state.appsSeen || [];
-    const badge = { messages: unreadAlerts(state), whatsapp: state.chatUnread || 0, chats: unreadChats(state), album: albumOf(state).last && state.albumSeen !== albumOf(state).last ? 1 : 0 };
-    const icon = ([id, n, c]) => `<button class="ph-app" data-app="${id}" data-name="${esc(n.toLowerCase())}"><i aria-hidden="true" style="--app-color:${c}"><img src="${iconSrc(id)}" alt="" draggable="false" onerror="this.replaceWith(document.createTextNode('${APP_ICONS[id] || '📱'}'))"></i>${NEW_APPS.includes(id) && !seen.includes(id) && !badge[id] ? '<em class="ph-new">NEW</em>' : ''}<span>${esc(n)}</span>${badge[id] ? `<b class="ph-badge">${Math.min(99, badge[id])}</b>` : ''}</button>`;
+    const badge = { family: seen.includes('family') && state.family?.answered !== state.day ? 1 : 0, messages: unreadAlerts(state), whatsapp: state.chatUnread || 0, chats: unreadChats(state), album: albumOf(state).last && state.albumSeen !== albumOf(state).last ? 1 : 0 };
+    const icon = ([id, n, c]) => `<button class="ph-app" data-app="${id}" data-name="${esc(n.toLowerCase())}"><i aria-hidden="true" style="--app-color:${c}"><img src="${iconSrc(id === 'family' ? 'house' : id === 'memories' ? 'books' : id)}" alt="" draggable="false" onerror="this.replaceWith(document.createTextNode('${APP_ICONS[id] || '📱'}'))"></i>${NEW_APPS.includes(id) && !seen.includes(id) && !badge[id] ? '<em class="ph-new">NEW</em>' : ''}<span>${esc(n)}</span>${badge[id] ? `<b class="ph-badge">${Math.min(99, badge[id])}</b>` : ''}</button>`;
     const favs = FAV_APPS.map((id) => APPS.find((a) => a[0] === id)).filter(Boolean), rest = APPS.filter((a) => !FAV_APPS.includes(a[0]));
     const pages = [];
     for (let i = 0; i < rest.length; i += APPS_PER_PAGE) pages.push(rest.slice(i, i + APPS_PER_PAGE));
@@ -2110,6 +2119,11 @@ function renderPhone() {
     h = eventsApp(state, head, contacts(state).filter((c) => !c.family && !c.rep).map((c) => c.name), locById(state.residence) ? state.residence : null);
   } else if (phoneApp === 'unigram') {
     h = gramApp(state, head, state.name, powerOn(state));
+  } else if (phoneApp === 'family') {
+    familyDay = state.day;
+    h = head('Family') + familyApp(state, esc);
+  } else if (phoneApp === 'memories') {
+    h = head('Memory Book') + memoryApp(state, esc);
   } else if (phoneApp === 'album') {
     h = albumApp(state, head);
   } else if (phoneApp === 'ladder') {
@@ -2683,6 +2697,12 @@ $('phone-screen').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.disabled || busy) return;
+  if (phoneApp === 'family' && b.dataset.family) {
+    if (familyAction(state, b.dataset.family)) { renderHud(); save(); }
+    renderPhone();
+    $('phone-screen').scrollTop = 0;
+    return;
+  }
   if (b.dataset.star) {
     toggleFavourite(state, b.dataset.star); save(); renderPhone();
     $('map-destinations').querySelector('[data-star="' + b.dataset.star + '"]')?.focus();
@@ -2845,7 +2865,7 @@ async function pingPresence() {
 }
 setInterval(() => state && pingPresence(), 20000);
 
-function startGame(s, pos, rot) {
+function startGame(s, pos, rot, fresh = false) {
   state = s;
   migrate(state);
   Object.defineProperty(state, 'gender', { value: state.gender, enumerable: true, writable: false, configurable: false });
@@ -2854,6 +2874,7 @@ function startGame(s, pos, rot) {
     if (state.day === 1 && state.minutes === 420 && !(state.tx || []).length) startRealtime(state);
     else migrateRealtime(state);
   }
+  if (!state.memoryBook) syncBook(state, !fresh);
   if (state.task) setTimeout(paintTask, 0);
   placeCrew();
   setTimeout(() => { applyRewards(checkIn(state)); ensureWants(state); renderMissionChip(); paintWants(); }, 1500);
@@ -3129,7 +3150,7 @@ $('start').onclick = () => {
   const home = locById(res);
   if (!home) s.away = res;
   const p = (home || locById('keke')).doorPoint;
-  showReveal(s, () => startGame(s, [p.x, p.z], Math.PI));
+  showReveal(s, () => { startGame(s, [p.x, p.z], Math.PI, true); save(); });
 };
 
 addEventListener('resize', () => {
@@ -3266,6 +3287,7 @@ function loop() {
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
     hudTimer = 0; updateActivityPins(); renderHud(); renderPanel(); if (mm.offsetWidth) drawMinimap();
+    if (phoneApp === 'family' && familyDay !== state.day) renderPhone();
     juiceTick(); coachTick(); paintNudges();
     autoTick(performance.now());
     mama.mesh.visible = !state || mamaStatus(state).here;
