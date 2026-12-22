@@ -567,7 +567,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   function followCamera(dt, walking) {
     if (walking && !down && !pinch) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
     headV.set(player.position.x, .94, player.position.z);
-    orbitPitch = positionFollowCamera(pcam, headV, wallRects[me.floor], camYaw, camPitch, camDist, orbitPitch, dt);
+    const distance = routine.frameBed(headV, camDist, pcam);
+    orbitPitch = positionFollowCamera(pcam, headV, wallRects[me.floor], camYaw, camPitch, distance, orbitPitch, dt);
     // Looking in through the front door, cut away the foreground facade so the
     // door frame doesn't fill the sides of the screen on portrait phones.
     const front = floors[0], cutaway = me.floor === 0 && pcam.position.z > D / 2;
@@ -905,6 +906,11 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       selected = { ...target, fixture: preferred?.fixture };
       const item = fixtureFor(plan.floors[target.floor], selected, routineKind(action));
       let approach = target.approach;
+      if (item?.[0] === 'sofa') {
+        // Approach from the aisle between the door and the coffee table.
+        const aisle = { x: item[1] + .55, z: item[2] - .72 };
+        if (floors[target.floor].nav.walkable(aisle)) approach = aisle;
+      }
       if (item && ['wc','shower'].includes(item[0])) {
         const front = { x: item[1], z: item[2] + 1.15 };
         if (floors[target.floor].nav.walkable(front)) approach = front;

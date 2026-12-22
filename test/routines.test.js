@@ -111,3 +111,63 @@ test('students approach from the side, sit facing the desk and recover their bag
     }
   }
 });
+
+test('nap camera keeps head and feet in frame across bed rotations and restores zoom', async () => {
+  const { cameraWalls, positionFollowCamera } = await import('../src/indoor-view.js');
+  const player = makeCharacter(), animation = makeRoutine(player,box);
+  player.scale.setScalar(.72);
+  for (const layout of ['cosy','open']) for (const bed of ['mattress','bedframe']) {
+    const plan = planFor('hostel',{room:{layout,equipped:{bed}}});
+    const floor = plan.floors[1], walls = cameraWalls(plan,2.3,2.7)[1];
+    const fixture = fixtureFor(floor,floor.stations.find(s => s.id === 'bed'),'sleep');
+    player.position.set(0,.04,0);
+    animation.start('sleep',Date.now()+30000,fixture);
+    animation.update(Date.now()+1000);
+    player.updateMatrixWorld(true);
+    const head = player.userData.appearanceParts.head.getWorldPosition(new THREE.Vector3());
+    for (const aspect of [320/850,375/812,16/9]) {
+      const camera = new THREE.PerspectiveCamera(55,aspect,.05,90);
+      const target = new THREE.Vector3(player.position.x,.94,player.position.z);
+      const distance = animation.frameBed(target,2.2,camera);
+      assert.ok(Math.abs(target.x-fixture[1]) < 1e-6 && Math.abs(target.z-fixture[2]) < 1e-6);
+      for (let yaw = 0; yaw < Math.PI*2; yaw += Math.PI/8) {
+        positionFollowCamera(camera,target,walls,yaw,.78,distance,.78,.1);
+        camera.updateMatrixWorld();
+        for (const point of [head,player.position]) {
+          const p = point.clone().project(camera);
+          assert.ok(Math.abs(p.x)<.95 && Math.abs(p.y)<.8,JSON.stringify({layout,bed,aspect,yaw,p}));
+        }
+      }
+    }
+    animation.finish();
+    const target = new THREE.Vector3(1,.94,1);
+    assert.equal(animation.frameBed(target,2.2,null),2.2);
+    assert.deepEqual(target.toArray(),[1,.94,1]);
+  }
+});
+
+test('common room phone and gist use a reachable free cushion and leave other activities alone', () => {
+  const plan = planFor('hostel'), floor = plan.floors[0], nav = buildNav(plan,0);
+  const st = floor.stations.find(s => s.id === 'gist');
+  assert.equal(fixtureFor(floor,st,'dance'),null);
+  for (const label of ['Watch Nollywood on your phone','Gist with roommates']) {
+    const kind = routineKind(ACTIONS.hostel.find(a => a.label === label));
+    const seat = fixtureFor(floor,st,kind);
+    assert.equal(seat[0],'sofa');
+    const aisle = {x:seat[1]+.55,z:seat[2]-.72};
+    assert.ok(nav.walkable(aisle));
+    assert.deepEqual(nav.path(entryPoint(plan),aisle).at(-1),aisle);
+    const player = makeCharacter(), animation = makeRoutine(player,box);
+    player.scale.setScalar(.72);
+    player.position.set(aisle.x,.04,aisle.z);
+    player.userData.body.bagG.visible = true;
+    animation.start(kind,Date.now()+10000,seat);
+    animation.update(Date.now()+1000);
+    assert.ok(floor.people.every(([x,z]) => Math.hypot(player.position.x-x,player.position.z-z) > .65));
+    assert.equal(player.userData.joints.kneeL.rotation.x,Math.PI/2);
+    assert.equal(player.userData.body.bagG.visible,false);
+    animation.finish();
+    assert.equal(player.userData.body.bagG.visible,true);
+    assert.equal(player.userData.joints.kneeL.rotation.x,0);
+  }
+});
