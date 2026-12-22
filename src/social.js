@@ -1,3 +1,4 @@
+import { hasPerk } from './perks.js';
 // Friendships that grow, dating, gestures, and running for SUG office.
 // Pure game logic (no DOM or 3D), testable in Node. People are keyed by name today; in a
 // multiplayer version the same records can be keyed by player id.
@@ -19,7 +20,7 @@ export function relOf(s, name) {
 export function addRel(s, name, pts, title) {
   if (!name) return null;
   const r = relOf(s, name), before = stageOf(r.pts);
-  r.pts = Math.max(0, Math.min(MAX_PTS, r.pts + Math.round(pts * (pts > 0 && butterfly(s) ? 1.4 : 1))));
+  r.pts = Math.max(0, Math.min(MAX_PTS, r.pts + (pts > 0 && hasPerk(s, 'friends') ? 1 : 0) + Math.round(pts * (pts > 0 && butterfly(s) ? 1.4 : 1))));
   r.seen = s.day; if (title) r.title = title;
   const after = stageOf(r.pts);
   if (after !== before && pts > 0) { addClout(s, 2); return `${name} is now your ${after.toLowerCase()}! 💛`; }

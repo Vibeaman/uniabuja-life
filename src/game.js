@@ -1,3 +1,4 @@
+import { hasPerk } from './perks.js';
 import { roomLesson, fullMessage } from './lecture-seats.js';
 import { campusDay, openVenue } from './campus-day.js';
 import { feelingsMoodBonus } from './feelings.js';
@@ -129,6 +130,9 @@ export function advance(s, mins, mode = {}, notify = () => {}) {
     }
     const before = s.minutes;
     s.minutes += step;
+    if (before < 360 && s.minutes >= 360 && hasPerk(s, 'morning')) {
+      s.energy = Math.min(sickCap(s), s.energy + 10);
+    }
     if (before < 1080 && s.minutes >= 1080) sixPm(s, notify);
     if (s.minutes >= 1440) {
       s.minutes -= 1440;
@@ -198,8 +202,8 @@ export const ACTIONS = {
     { label: 'Hang out with friends', mins: 60, hours: [7, 21], cost: 300, fx: { social: 15, fun: 10 }, msg: 'Good vibes at the cafeteria.' },
   ],
   library: [
-    { label: 'Study alone', mins: 120, hours: [8, 22], fx: { knowledge: 12, energy: -8 }, msg: 'Deep focus. You covered two topics.' },
-    { label: 'Group study', mins: 120, hours: [8, 22], fx: { knowledge: 8, social: 10, energy: -6 }, msg: 'Your study group carried you a bit.' },
+    { label: 'Study alone', study: true, mins: 120, hours: [8, 22], fx: { knowledge: 12, energy: -8 }, msg: 'Deep focus. You covered two topics.' },
+    { label: 'Group study', study: true, mins: 120, hours: [8, 22], fx: { knowledge: 8, social: 10, energy: -6 }, msg: 'Your study group carried you a bit.' },
     { label: 'Photocopy handouts', mins: 15, hours: [8, 22], cost: 300, fx: { knowledge: 4 }, msg: 'Handouts secured.' },
   ],
   senate: [
@@ -283,7 +287,7 @@ export const ACTIONS = {
   halls: [
     FACULTY[0],
     { gst: true, label: 'Attend a GST lecture in the big hall', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 8, energy: -5 }, msg: 'You found a seat in the GST hall and took notes.' },
-    { label: 'Read in an empty hall', mins: 90, hours: [7, 22], fx: { knowledge: 7, energy: -5 }, msg: 'A whole lecture theatre to yourself. You covered a lot.' },
+    { label: 'Read in an empty hall', study: true, mins: 90, hours: [7, 22], fx: { knowledge: 7, energy: -5 }, msg: 'A whole lecture theatre to yourself. You covered a lot.' },
     { label: 'Join an evening tutorial class', mins: 120, hours: [16, 21], cost: 1000, fx: { knowledge: 12, social: 6, energy: -8 }, msg: 'The tutor explained it better than the lecturer. Money well spent.' },
   ],
   press: [
@@ -405,6 +409,12 @@ export function powerOn(s) {
   return !(h >= start && h < end);
 }
 
+export function actionCost(s, a) {
+  if (!a.haggle) return a.cost;
+  const price = hasTrait(s, 'street') ? Math.round(a.cost * 0.85) : a.cost;
+  return a.marketStall && hasPerk(s, 'market') ? Math.round(price * 0.9) : price;
+}
+
 export function actionStatus(s, a) {
   if (a.gst) {
     const lesson = roomLesson(s, campusDay(s).session, s.here, true);
@@ -414,7 +424,7 @@ export function actionStatus(s, a) {
   if (a.marketStall && !openVenue('market', s.minutes)) return { ok: false, reason: 'Market open 06:40–23:30' };
   const h = s.minutes / 60;
   if (a.hours && (h < a.hours[0] || h >= a.hours[1])) return { ok: false, reason: `Open ${pad2(a.hours[0])}:00–${pad2(a.hours[1])}:00` };
-  if (a.cost && s.money < a.cost) return { ok: false, reason: `Not enough money (${fmtMoney(a.cost)})` };
+  if (a.cost && s.money < actionCost(s, a)) return { ok: false, reason: `Not enough money (${fmtMoney(actionCost(s, a))})` };
   if (a.pantry < 0 && s.pantry <= 0) return { ok: false, reason: 'No noodles left. Buy some first.' };
   if (a.home && s.residence !== s.here) return { ok: false, reason: "You don't live here" };
   if (a.home && rentLocked(s)) return { ok: false, reason: 'The landlord locked your room. Pay your rent.' };
@@ -456,7 +466,7 @@ export function perform(s, a, notify, opts = {}) {
     kind = 'warn';
   }
   for (const [k, v] of Object.entries(fx)) s[k] = clamp(s[k] + v, 0, 100);
-  if (a.cost) s.money -= a.haggle && hasTrait(s, 'street') ? Math.round(a.cost * 0.85) : a.cost;
+  if (a.cost) s.money -= actionCost(s, a);
   if (a.earn) s.money += Math.round(a.earn * earnMult(s));
   if (light === 'lamp') { useLamp(s, a.mins); msg += ' (by your rechargeable lamp)'; }
   if (a.clout) addClout(s, a.clout);

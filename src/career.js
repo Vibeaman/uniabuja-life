@@ -1,3 +1,4 @@
+import { hasPerk } from './perks.js';
 // Part-time campus careers with levels and promotions, the skills they need, your two
 // personality traits and your dream. Pure game logic (no DOM or 3D), testable in Node.
 import { netWorth, ownedBiz, backgroundOf } from './economy.js';
@@ -32,7 +33,7 @@ export function addSkill(s, id, xp) {
   if (!skillById(id) || !(xp > 0)) return 0;
   s.skills ??= {};
   const before = skillLevel(s, id);
-  s.skills[id] = (s.skills[id] || 0) + Math.round(xp * (backgroundOf(s).learn || 1));
+  s.skills[id] = (s.skills[id] || 0) + Math.round(xp * (backgroundOf(s).learn || 1) * (hasPerk(s, 'skill') ? 1.2 : 1));
   const after = skillLevel(s, id);
   return after > before ? after : 0;
 }
@@ -53,7 +54,7 @@ export const TRAITS = [
 // Things only some personalities do. `at` is 'home' (hostel or lodge) or a building's action list.
 const once = (id) => ({ cond: (s) => (s.traitDone || {})[id] !== s.day, condMsg: () => 'Once a day', mark: id });
 export const TRAIT_ACTIONS = {
-  bookworm: [{ at: 'library', label: '📖 Night class: reading marathon at the library', mins: 150, hours: [19, 22], fx: { knowledge: 18, energy: -14 }, msg: 'Three hours, two highlighters, zero distractions. Bookworm mode.', ...once('bw') }],
+  bookworm: [{ at: 'library', label: '📖 Night class: reading marathon at the library', study: true, mins: 150, hours: [19, 22], fx: { knowledge: 18, energy: -14 }, msg: 'Three hours, two highlighters, zero distractions. Bookworm mode.', ...once('bw') }],
   owl: [{ at: 'home', label: '🦉 Overnight reading till daybreak (TDB)', home: true, read: true, mins: 240, fx: { knowledge: 22, energy: -22 }, msg: 'You read till the cocks crowed. The night is your time.', cond: (s) => { const h = s.minutes / 60; return (h >= 22 || h < 3) && (s.traitDone || {}).owl !== s.day; }, condMsg: () => 'Only between 22:00 and 03:00, once a night', mark: 'owl' }],
   street: [{ at: 'gate', label: '🧠 Buy & resell phone accessories at the gate', mins: 120, hours: [9, 19], earn: 2500, skill: { business: 8 }, fx: { energy: -6, social: 4 }, msg: 'You bought chargers cheap in Gwags and sold them at the gate. +₦2,500', ...once('street') }],
   butterfly: [{ at: 'home', label: '🦋 Throw a hangout for your floor', mins: 120, hours: [17, 23], cost: 1000, fx: { social: 25, fun: 15 }, clout: 3, msg: 'Small chops, music and gist. Everybody on your floor now knows your name.', ...once('bf') }],

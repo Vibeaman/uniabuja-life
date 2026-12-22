@@ -27,3 +27,7 @@
 .home-contact > div { flex: 1 1 90px; }
 .home-contact progress { display: block; max-width: 110px; width: 100%; accent-color: var(--accent); }
 .ph-app[data-app="memories"] > span { white-space: normal; line-height: 1.1; }
+.home-life .perk-list { min-width: 0; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 0 12px; }
+.perk-list summary { min-height: 44px; box-sizing: border-box; cursor: pointer; padding: 14px 0; font-weight: 750; color: var(--accent); }
+.perk-list article { margin: 0 0 12px; }
+.perk-list progress { width: 100%; display: block; accent-color: var(--accent); }

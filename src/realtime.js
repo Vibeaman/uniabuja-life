@@ -1,3 +1,4 @@
+import { hasPerk } from './perks.js';
 import { notices } from './academics.js';
 // Real-time clock: the game runs on real Lagos time (UTC+1, no daylight saving).
 // Day 1 is the Monday of the week you started, so game weekdays match the real calendar.
@@ -48,14 +49,15 @@ export const taskSecs = (mins) => Math.round(clamp((mins || 0) * 6, 15, 900));
 
 // The game clock and offline simulation still use minutes. Only live actions
 // use these shorter timers, starting after the walk to the selected object.
-export function actionSecs(action) {
+export function actionSecs(action, s = {}) {
   if (action.bath) return 13;
   if (action.sleep) return action.mins <= 60 ? 30 : 90;
-  return action.seconds ?? taskSecs(action.mins);
+  const seconds = action.seconds ?? taskSecs(action.mins);
+  return (action.read || action.study) && hasPerk(s, 'book') ? Math.round(seconds * 0.75) : seconds;
 }
 
-export function actionDuration(action) {
-  const seconds = actionSecs(action);
+export function actionDuration(action, s) {
+  const seconds = actionSecs(action, s);
   if (seconds < 60) return seconds + 's';
   const rest = seconds % 60;
   return Math.floor(seconds / 60) + ' min' + (rest ? ' ' + rest + 's' : '');
