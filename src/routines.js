@@ -29,6 +29,11 @@ export function routineKind(a) {
 export function fixtureFor(floor, station, kind) {
   if (!station) return null;
   const objects = floor.items.filter(i => i[4] === station.id);
+  // One roommate uses the armchair, leaving the cushion nearest the door free.
+  if (station.id === 'gist' && (kind === 'phone' || kind === 'talk')) {
+    const sofa = objects.find(i => i[0] === 'sofa');
+    if (sofa) return ['sofa', sofa[1] + .45, sofa[2] - .08, sofa[3]];
+  }
   const wanted = { bath: /^shower$/, toilet: /^(wc|booth)$/, sleep: /^(own:|hbed|bed|bunk)/, study: /^own:(plasticchair|armchair)/ };
   const matches = objects.filter(i => wanted[kind]?.test(i[0]));
   if (matches.includes(station.fixture)) return station.fixture;
@@ -93,7 +98,7 @@ export function makeRoutine(player, box) {
     current = { kind, until, fixture, started: Date.now(), yaw: player.rotation.y,
       rotations: joints.map(j => j.rotation.clone()), position: rig.position.clone(), bag: bagG.visible };
     if (props[kind]) props[kind].visible = true;
-    if (['bath','sleep','toilet'].includes(kind) || (kind === 'study' && fixture)) bagG.visible = false;
+    if (['bath','sleep','toilet'].includes(kind) || (kind === 'study' && fixture) || fixture?.[0] === 'sofa') bagG.visible = false;
   }
   function update(now) {
     if (!current || now >= current.until) { finish(); return false; }
@@ -103,9 +108,11 @@ export function makeRoutine(player, box) {
     const origin = player.position.clone();
     for (const j of joints.slice(0,8)) j.rotation.set(0,0,0);
     rig.position.y = 0.009*breath;
+    const sofa = f?.[0] === 'sofa';
     if (f) {
       player.position.x = f[1]; player.position.z = f[2]; player.rotation.y = (f[3] || 0)*Math.PI/180;
     }
+    if (sofa) poseSit(player);
     if (kind === 'bath' || kind === 'toilet') {
       const sitting = kind === 'toilet';
       if (sitting) { poseSit(player); rig.position.y = 0.46/player.scale.y - h; head.rotation.x = 0.16+0.04*breath; }
@@ -139,7 +146,7 @@ export function makeRoutine(player, box) {
       poseSit(player); head.rotation.x = 0.52 + 0.04*breath;
       rig.position.y = -0.33;
     } else if (kind === 'study' || kind === 'phone') {
-      if (f) { poseSit(player); player.rotation.y += Math.PI; }
+      if (f && !sofa) { poseSit(player); player.rotation.y += Math.PI; }
       armL.rotation.x = armR.rotation.x = -0.65;
       elbowL.rotation.x = -1.52; elbowR.rotation.x = -1.43 + 0.12*wave;
       head.rotation.x = 0.31; head.rotation.y = 0.12*breath;
@@ -166,19 +173,33 @@ export function makeRoutine(player, box) {
     if (f) {
       const blend = THREE.MathUtils.smoothstep(Math.min(t, (current.until - now) / 1000), 0, 0.65);
       player.position.lerp(origin, 1 - blend);
-      if (kind === 'sleep') rig.rotation.x *= blend;
-      if (kind === 'study') {
-        // Turn toward the desk before lowering onto the seat. Reverse on completion.
+      if (kind === 'sleep') {
+        rig.rotation.x *= blend;
+        current.blend = blend;
+      }
+      if (kind === 'study' || sofa) {
+        // Turn toward the seat before lowering onto the seat. Reverse on completion.
         const turn = THREE.MathUtils.smoothstep(blend, 0, .75);
         const sit = THREE.MathUtils.smoothstep(blend, .25, 1);
         const delta = player.rotation.y - current.yaw;
         player.rotation.y = current.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn;
-        const seatedHip = (0.57 + 0.07) / player.scale.y; // Cushion top plus hip clearance.
+        const seatedHip = ((sofa ? 0.55 : 0.57) + 0.07) / player.scale.y; // Cushion top plus hip clearance.
         rig.position.y = THREE.MathUtils.lerp(current.position.y, seatedHip - h, sit);
         for (const joint of [legL,legR,kneeL,kneeR]) joint.rotation.x *= sit;
       }
     }
     return true;
   }
-  return { start, update, finish, active: () => !!current && Date.now() < current.until };
+  function frameBed(target, distance, camera) {
+    if (current?.kind !== 'sleep' || !current.fixture || !current.blend) return distance;
+    // The lying rig pivots at the feet. Undo its horizontal offset for the camera.
+    const offset = player.scale.y * rig.scale.y * current.blend;
+    target.x -= Math.sin(player.rotation.y) * offset;
+    target.z -= Math.cos(player.rotation.y) * offset;
+    // Keep the full mattress in a portrait view even when the user had zoomed in.
+    const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+    const fit = 1.2 / (Math.tan(halfFov) * Math.min(1, camera.aspect));
+    return THREE.MathUtils.lerp(distance, Math.max(distance, fit), current.blend);
+  }
+  return { start, update, finish, frameBed, active: () => !!current && Date.now() < current.until };
 }
