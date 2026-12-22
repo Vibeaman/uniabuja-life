@@ -22,7 +22,7 @@ export function titles(s) {
   else if ((s.sug?.history || []).some((h) => h.won)) t.push('Union Official');
   if (ownedBiz(s).length >= 2) t.push('Campus Entrepreneur');
   if ((s.clout || 0) >= 85) t.push('Campus Celebrity');
-  if (netWorth(s) >= 500000) t.push('Big Money');
+  if (netWorth(s) >= 20000000) t.push('Big Money');
   if ((s.topJobLevel || 0) >= 4) t.push('Top of the Ladder');
   if (friendsCount(s) >= 8) t.push('Everybody\'s Friend');
   if ((s.gate?.sneaked || 0) >= 5) t.push('Back Fence Specialist');

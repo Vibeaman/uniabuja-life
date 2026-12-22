@@ -17,7 +17,7 @@ const accomplished = {
   certified: { courses: records(3, { passed: true }) },
   ...Object.fromEntries(['tech', 'writing', 'fitness', 'business', 'cooking', 'creative'].map(k => [k, { skills: { [k]: 500 } }])),
   versatile: { skills: { tech: 170, fitness: 170, writing: 170, business: 170 } },
-  rich: { money: 500000 },
+  rich: { money: 20000000 },
   mogul: { biz: { charging: {}, pos: {}, food: {} } },
   boss: { topJobLevel: 4 },
   saver: { savings: 100000 },

@@ -1657,15 +1657,8 @@ function guideTo(L) {
 }
 function updateGuide() {
   if (!travelRoute.length) return;
-  const pos = player.position, geometry = routeLine.geometry;
-  // Reuse the planned line. Trim travelled segments and move its leading vertex.
-  const vertices = geometry.attributes.position;
-  const start = vertices.count - travelRoute.length - 1;
-  vertices.setXYZ(start, pos.x, 0.12, pos.z);
-  vertices.needsUpdate = true;
-  geometry.setDrawRange(start, travelRoute.length + 1);
-  routeLine.visible = true;
-
+  // No line on the ground and no distance readout: only the arrow that points to the next turn.
+  const pos = player.position;
   let metres = 0, previous = pos, next = null;
   for (const point of travelRoute) {
     const distance = Math.hypot(point.x - previous.x, point.z - previous.z);
@@ -1673,11 +1666,9 @@ function updateGuide() {
     metres += distance;
     previous = point;
   }
-  const distanceText = metres < 1 ? '<1 m' : Math.round(metres) + ' m';
-  const readout = $('travel-distance');
-  if (readout.textContent !== distanceText) readout.textContent = distanceText;
+  routeLine.visible = false;
   if (guide) {
-    const text = `To ${guide.name} · ${distanceText}`;
+    const text = `To ${guide.name}`;
     if (text !== guideText) $('guide').textContent = guideText = text;
   }
   guideArrow.visible = !!next && metres >= 1;
@@ -2065,7 +2056,7 @@ function renderPhone() {
   } else if (phoneApp === 'map') {
     h = head('Map') + `<div class="ph-tabs"><button data-tab="campus" class="${mapTab === 'campus' ? 'on' : ''}">Walk here</button><button data-tab="geographic" class="${mapTab === 'geographic' ? 'on' : ''}">Geographic map</button></div>` +
       (mapTab === 'campus'
-        ? '<canvas id="ph-map" width="600" height="492" aria-label="Tap the gameplay map to walk to a spot or building entrance"></canvas><p class="ph-sub">Tap a building to walk to its entrance, or tap an open spot. Yellow = entrances / route. Red = you. Laid out from the real campus on satellite maps, squeezed a little to fit.</p><div id="map-destinations"></div>'
+        ? '<canvas id="ph-map" width="600" height="492" aria-label="Tap the gameplay map to walk to a spot or building entrance"></canvas><p class="ph-sub">Tap a building to walk to its entrance, or tap an open spot. Yellow = entrances. Red = you. Names that do not fit show when you tap the building. Laid out from the real campus on satellite maps, squeezed a little to fit.</p><div id="map-destinations"></div>'
         : geoMap ? geoMap.mapPanel(geoView, geoPlace, state, AREAS) : (loadGeo(), '<p class="ph-sub">Loading the geographic map…</p>'));
   }
   if ((phoneApp === 'style' || phoneApp === 'wardrobe' && wardrobeTab === 'extras') && state.appearance.hat !== 'none') {
@@ -2557,6 +2548,12 @@ function shootMap() {
 }
 const mapProj = new THREE.Vector3();
 function toMap(x, y, z, W, H) { mapProj.set(x, y, z).project(mapCam); return [(mapProj.x + 1) / 2 * W, (1 - mapProj.y) / 2 * H]; }
+// Which place names the phone map tries first when space is short.
+const MAP_LANDMARKS = ['gate', 'senate', 'library', 'market', 'cafeteria', 'sug', 'sports', 'convocation', 'health', 'mosque', 'keke', 'hostel-og', 'hostel-ng', 'hostel-ob', 'hostel-int', 'hostel-pg'];
+function mapLabelOrder() {
+  const rank = (L) => (L === guide || L === travelLoc ? -3 : L.id === state?.residence ? -2 : L.id === state?.faculty ? -1 : MAP_LANDMARKS.includes(L.id) ? MAP_LANDMARKS.indexOf(L.id) : 100);
+  return [...world.locations].sort((a, b) => rank(a) - rank(b));
+}
 function drawPhoneMap(fresh = false) {
   const c = $('ph-map');
   if (!c) return;
@@ -2564,17 +2561,20 @@ function drawPhoneMap(fresh = false) {
   const g = c.getContext('2d'), W = c.width, H = c.height;
   g.drawImage(mapShot, 0, 0, W, H);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  for (const L of world.locations) {
-    const [x, y] = toMap(L.x, (L.top || L.h) + 1.5, L.z, W, H), name = shortName(L.name), hi = guide === L;
-    g.font = `700 ${hi ? 22 : 19}px ${MAP_FONT}`;
-    g.strokeStyle = hi ? '#7c5a00' : 'rgba(8,30,18,0.9)'; g.lineWidth = 5; g.strokeText(name, x, y);
-    g.fillStyle = hi ? '#fde047' : '#fff'; g.fillText(name, x, y);
-  }
-  if (travelRoute.length) {
-    const pts = [[player.position.x, player.position.z], ...travelRoute.map((p) => [p.x, p.z])].map(([x, z]) => toMap(x, 0.2, z, W, H));
-    g.lineCap = 'round';
-    g.strokeStyle = 'rgba(253,224,71,0.45)'; g.lineWidth = 10; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
-    g.strokeStyle = '#fde047'; g.lineWidth = 4; g.setLineDash([10, 8]); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.setLineDash([]);
+  // Names that fit: your destination, your home and the big landmarks first; any name that would overlap
+  // one already drawn is left off (tap the building to see it).
+  const placed = [];
+  for (const L of mapLabelOrder()) {
+    const [x, y] = toMap(L.x, (L.top || L.h) + 1.5, L.z, W, H), name = shortName(L.name), hi = guide === L || travelLoc === L;
+    g.font = `700 ${hi ? 21 : 17}px ${MAP_FONT}`;
+    const w = g.measureText(name).width + 8, h = hi ? 24 : 20;
+    const hits = (box) => placed.some((b) => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3]);
+    // Try the spot above the building, then nudged up or down a little, before leaving the name off.
+    const dy = [0, -h * 0.9, h * 0.9].find((o) => hi || !hits([x - w / 2, y + o - h / 2, x + w / 2, y + o + h / 2]));
+    if (dy === undefined) continue;
+    placed.push([x - w / 2, y + dy - h / 2, x + w / 2, y + dy + h / 2]);
+    g.strokeStyle = hi ? '#7c5a00' : 'rgba(8,30,18,0.9)'; g.lineWidth = 5; g.strokeText(name, x, y + dy);
+    g.fillStyle = hi ? '#fde047' : '#fff'; g.fillText(name, x, y + dy);
   }
   const [px, py] = toMap(player.position.x, 0.2, player.position.z, W, H), [hx, hy] = toMap(player.position.x, 5, player.position.z, W, H);
   g.strokeStyle = '#ef4444'; g.lineWidth = 3; g.beginPath(); g.moveTo(px, py); g.lineTo(hx, hy); g.stroke();
@@ -2591,7 +2591,7 @@ function drawPhoneMap(fresh = false) {
     if (raycaster.ray.intersectPlane(groundPlane, groundHit)) {
       const L = world.locations.find((l) => Math.abs(groundHit.x - l.x) < l.w / 2 + 3 && Math.abs(groundHit.z - l.z) < l.d / 2 + 3);
       if (L) return chooseTrip(L);
-      walkTo({ x: clamp(groundHit.x, -106, 106), z: clamp(groundHit.z, -106, 106) });
+      walkTo({ x: clamp(groundHit.x, FENCE.minX + 2, FENCE.maxX - 2), z: clamp(groundHit.z, FENCE.minZ + 2, FENCE.maxZ - 2) });
     }
   };
 }

@@ -100,7 +100,10 @@ function base(W, H, X, Z, world, labels) {
   cache.set(key, c);
   return c;
 }
-export const shortName = (n) => n.replace('Faculty of ', '').replace(' Hostel', '').replace('Old Girls', 'OG').replace('New Girls', 'NG').replace('Old Boys', 'OB').replace('International', 'Intl').replace('Postgraduate', 'PG').replace('Environmental Sciences', 'Env. Sci.').replace('Management Sciences', 'Mgt. Sci.').replace('University ', '').replace('Social Sciences', 'Soc. Sci.').replace(' Building', '').replace('Sports Complex', 'Sports').replace('Health Centre', 'Health');
+const SHORT = { 'Freshfoods247 & Mini Mart': 'Mini Mart', 'PEACE ICT Centre': 'PEACE ICT', 'TETFund Lecture Halls': 'TETFund', 'Faculty of Veterinary Medicine': 'Vet Med',
+  'Faculty of Health Sciences': 'Health Sci.', 'Cue & Play Spot': 'Cue & Play', 'Convocation Square': 'Convocation Sq.', 'Campus Keke Park': 'Keke Park', 'Outside Keke Park': 'Outside Park',
+  'Central Mosque': 'Mosque', 'University Medical Centre': 'Medical Centre', 'Adem Baba Hostel': 'Adem Baba' };
+export const shortName = (n) => SHORT[n] || n.replace('Faculty of ', '').replace(' Hostel', '').replace('Old Girls', 'OG').replace('New Girls', 'NG').replace('Old Boys', 'OB').replace('International', 'Intl').replace('Postgraduate', 'PG').replace('Environmental Sciences', 'Env. Sci.').replace('Management Sciences', 'Mgt. Sci.').replace('University ', '').replace('Social Sciences', 'Soc. Sci.').replace(' Building', '').replace('Sports Complex', 'Sports').replace('Health Centre', 'Health');
 
 // Doors, the highlighted building, your route, other people and you.
 export function paintMap(g, W, H, X, Z, world, { labels = false, highlight = null, route = [], npcs = [], player }) {

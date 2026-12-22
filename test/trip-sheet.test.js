@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('Map opens the 3D overview (dock, M key, Map button and Go to… all use it)', () => {
   assert.match(main, /\$\('dock-map'\)\.onclick = \(\) => toggleMap\(\)/);
@@ -129,36 +130,25 @@ test('destination search refreshes when the library opens and preserves the sear
   assert.equal(bigSheet.scrollTop, 82);
 });
 
-test('guidance follows bends and trims the line even when the door is close across a wall', () => {
+test('guidance points at the next bend without a line on the ground or a distance readout', () => {
   const src = main.slice(main.indexOf('function updateGuide('), main.indexOf('const NEWS_VERSION'));
   const travelRoute = [{ x: 0, z: 4 }, { x: 2, z: 4 }, { x: 2, z: 0 }];
-  const position = { x: 0, z: 0 }, ui = { guide: {}, 'travel-distance': {} };
-  let range, vertex;
-  const geometry = {
-    attributes: { position: { count: 4, setXYZ(...args) { vertex = args; } } },
-    setDrawRange(...args) { range = args; }
-  };
+  const position = { x: 0, z: 0 }, ui = { guide: {} };
   const guideArrow = { rotation: {}, position: { set() {} } };
-  const routeLine = { geometry, visible: false };
+  const routeLine = { visible: true };
   const tick = runInNewContext(src + '\nupdateGuide', {
     travelRoute, player: { position }, routeLine, guideArrow, guideText: '',
     guide: { name: 'Library', doorPoint: { x: 2, z: 0 } }, $: id => ui[id]
   });
   tick();
-  assert.equal(routeLine.visible, true);
+  assert.equal(routeLine.visible, false);
   assert.equal(guideArrow.rotation.y, 0);
-  assert.equal(ui.guide.textContent, 'To Library · 10 m');
-  assert.equal(ui['travel-distance'].textContent, '10 m');
-  assert.deepEqual(range, [0, 4]);
+  assert.equal(ui.guide.textContent, 'To Library');
   Object.assign(position, travelRoute.shift());
   tick();
   assert.equal(guideArrow.rotation.y, Math.PI / 2);
-  assert.deepEqual(range, [1, 3]);
-  assert.deepEqual(vertex, [1, 0, .12, 4]);
-  assert.equal(ui['travel-distance'].textContent, '6 m');
   Object.assign(position, travelRoute.shift(), { z: .2 });
   tick();
   assert.equal(guideArrow.visible, false);
-  assert.equal(ui['travel-distance'].textContent, '<1 m');
-  assert.match(css, /#travel-distance \{ display: block; flex: none;/);
+  assert.doesNotMatch(html, /travel-distance/);
 });

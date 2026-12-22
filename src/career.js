@@ -215,7 +215,7 @@ export const DREAM_GROUPS = {
     goal('versatile', 'All-Rounder', '🎯', 'Reach level 5 in 4 different skills.', 4, s => SKILLS.filter(k => skillLevel(s, k.id) >= 5).length, 'skills at level 5+'),
   ],
   'Money and careers': [
-    { id: 'rich', name: 'Big Money', icon: '💰', blurb: 'Build a net worth of ₦500,000 (cash, savings and businesses).' },
+    { id: 'rich', name: 'Big Money', icon: '💰', blurb: 'Build a net worth of ₦20,000,000 (cash, savings and businesses).' },
     { id: 'mogul', name: 'Business Mogul', icon: '🏪', blurb: 'Own 3 businesses at the same time.' },
     { id: 'boss', name: 'Top of the Ladder', icon: '👔', blurb: 'Reach the top level of any job.' },
     goal('saver', 'Rainy Day Fund', '🏦', 'Build up ₦100,000 in UniBank savings.', 100000, s => s.savings || 0, '₦'),
@@ -256,7 +256,7 @@ export function dreamProgress(s) {
   const g = s.grades?.length ? s.grades.reduce((a, x) => a + x.points, 0) / s.grades.length : 0;
   switch (id) {
     case 'firstclass': return { pct: Math.min(1, (s.grades?.length || 0) / 6) * Math.min(1, g / 4.5), text: `CGPA ${g ? g.toFixed(2) : '—'} · ${s.grades?.length || 0}/6 tests`, done: (s.grades?.length || 0) >= 6 && g >= 4.5 };
-    case 'rich': { const w = netWorth(s); return { pct: Math.min(1, w / 500000), text: `Net worth ${money(w)} / ₦500,000`, done: w >= 500000 }; }
+    case 'rich': { const w = netWorth(s); return { pct: Math.min(1, w / 20000000), text: `Net worth ${money(w)} / ₦20,000,000`, done: w >= 20000000 }; }
     case 'president': return { pct: s.sug?.wasPresident ? 1 : s.sug?.run?.office === 'president' ? 0.5 : 0, text: s.sug?.wasPresident ? 'You won!' : 'Declare for president at the SUG Building', done: !!s.sug?.wasPresident };
     case 'celeb': { const f = friendsCount(s); return { pct: Math.min(1, f / 8), text: `${f}/8 friends`, done: f >= 8 }; }
     case 'mogul': { const b = ownedBiz(s).length; return { pct: Math.min(1, b / 3), text: `${b}/3 businesses`, done: b >= 3 }; }
