@@ -218,8 +218,8 @@
 #intro.signing .intro-doors, #intro.signing .intro-keys { display: none; }
 .intro-side #studio-open.sg-studio { display: block; width: 100%; padding: 12px; text-align: center; background: #0f6b58; color: #fff; border: 0; border-radius: 16px; box-shadow: none; font-size: 16px; }
 /* The account step wears the same cream as the steps after it. */
-#account-dialog { background: var(--cr-surface); color: var(--cr-ink); border: var(--cr-edge); }
-#account-dialog > form button { color: var(--cr-ink); }
+dialog#account-dialog { background: var(--cr-surface); color: var(--cr-ink); border: var(--cr-edge); }
+dialog#account-dialog > form button { color: var(--cr-ink); }
 #account-dialog .campus-welcome:not(.campus-tour) { background: #fff; color: var(--cr-ink); border: 0; box-shadow: var(--cr-row-shadow); }
 #account-dialog .campus-welcome:not(.campus-tour) > span { color: #8a5a00; letter-spacing: .02em; font-size: 13px; }
 #account-dialog .campus-welcome:not(.campus-tour) :is(p, small, label, summary) { color: var(--cr-ink); }
