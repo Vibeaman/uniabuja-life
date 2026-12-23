@@ -51,8 +51,8 @@ export function createStreetKekes(scene, stops, { count = 3, rand = Math.random 
       r.scale.setScalar(0.72); r.position.set(x, 0.79 + poseSit(r) * 0.72, z);
       mesh.add(r); return r;
     });
-    const shout = makeLabel('🙅🏾 E don full o!', { size: 40, scale: 2.6, bg: 'rgba(185,28,28,0.92)' });
-    shout.position.y = 3.1; shout.visible = false; mesh.add(shout);
+    const shout = makeLabel('🙅🏾 E don full o!', { size: 40, scale: 0.5, bg: 'rgba(185,28,28,0.92)' });
+    shout.position.y = 2.9; shout.visible = false; mesh.add(shout);
     const start = stops[(i * 7) % stops.length].doorPoint, road = nearestRoad(start.x, start.z);
     const k = { id: i, mesh, riders, shout, shoutT: 0, pos: mesh.position, route: [], state: 'drive', wait: 0, passengers: 0, refusedAt: -1e9 };
     mesh.position.set(road.x, 0, road.z);
@@ -93,7 +93,7 @@ export function createStreetKekes(scene, stops, { count = 3, rand = Math.random 
         if (k.wait > 0) { k.wait -= dt; continue; }
         if (step(k, dt)) {
           if (k.state === 'called') { k.state = 'waiting'; k.wait = WAIT_SECS; arrived = k; }
-          else if (k.state === 'passing') { refuse(k); refused = k; k.state = 'drive'; wander(k); }
+          else if (k.state === 'passing') { refuse(k); refused = k; driveTo(k, randomStop(k).doorPoint); }
           else { k.wait = 2 + rand() * 4; wander(k); }
         }
       }

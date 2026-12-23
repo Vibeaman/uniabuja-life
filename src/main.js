@@ -37,7 +37,7 @@ import { mountPlayerChat, playerChatView } from './player-chat.js';
 import { writeCharacterMessage, ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
 import { dropCard, albumOf, ladderOf } from './collect.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
-import { buildWorld, makeLabel, makeKeke } from './world.js';
+import { buildWorld, makeLabel, makeKeke, capLabel } from './world.js';
 import { createCampusNpcs, campusTraffic, lerpAngle, LINES } from './campus-npcs.js';
 import { createStreetKekes, CURB_RANGE } from './street-kekes.js';
 import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './minimap.js';
@@ -504,6 +504,7 @@ function paintHail(force = false) {
 }
 function updateStreetKekes(dt, day) {
   const { arrived, refused } = streetKekes.update(dt, kekesRunning() || !!hailedKeke);
+  for (const k of streetKekes.kekes) if (k.shout.visible) capLabel(k.shout, camera);
   if (hailedKeke) {
     const k = hailedKeke, far = Math.hypot(k.pos.x - player.position.x, k.pos.z - player.position.z);
     if (refused === k) { hailedKeke = null; toast('🙅🏾 That keke is full. It can\'t take any more passengers. Flag the next one.', 'warn'); }
@@ -3502,10 +3503,12 @@ function loop() {
   if (tripPin.visible) tripPin.position.y = 6 + (pulse - 1) * 8;
   if (classPin.visible) classPin.position.y = 6 + (pulse - 1) * 8;
   if (mapMode) { youPin.position.set(player.position.x, 9, player.position.z); youPin.scale.copy(youPin.userData.base ??= youPin.scale.clone()).multiplyScalar(clamp(cam.dist / 110, 0.8, 2.2)); }
+  if (playerLabel) capLabel(playerLabel, camera, 0.24);
   for (const l of world.labels) {
     const d = camera.position.distanceTo(l.position);
     l.scale.copy(l.userData.base).multiplyScalar(mapMode ? clamp(d / 150, 0.55, 1.5) : clamp(d / 45, 0.3, 1) * (cam.aerial ? 0.6 : 1));
     l.visible = !mapMode || mapNames;
+    if (!mapMode) { const wide = 2 * d * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * 0.7; if (l.scale.x > wide) l.scale.multiplyScalar(wide / l.scale.x); }
   }
   updateLighting(state ? state.minutes / 60 : 9.5);
   if (mapMode) { scene.fog.near = 400; scene.fog.far = 900; } // a crisp overview, no haze

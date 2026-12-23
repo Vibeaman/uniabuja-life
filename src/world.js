@@ -237,6 +237,16 @@ export function makeLabel(text, { size = 48, color = '#fff', bg = 'rgba(0,0,0,0.
   return s;
 }
 
+// Tags are sized in metres, so one right beside the camera could cover the screen. Keeps a tag to
+// at most `share` of the screen's width, whatever the distance.
+export function capLabel(s, camera, share = 0.6) {
+  const base = s.userData.capBase ??= s.scale.clone();
+  s.getWorldPosition(capAt);
+  const visible = 2 * capAt.distanceTo(camera.position) * Math.tan(camera.fov * Math.PI / 360) / camera.zoom * camera.aspect;
+  s.scale.copy(base).multiplyScalar(Math.min(1, visible * share / base.x));
+}
+const capAt = new THREE.Vector3();
+
 const wallCanvasCache = new Map();
 function wallMaterials(color, w, d, h) {
   if (!wallCanvasCache.has(color)) {
