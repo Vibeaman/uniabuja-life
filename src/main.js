@@ -1166,7 +1166,7 @@ const hasInterior = (L) => !!PLANS[interiorType(L)];
 let interiorsModule = null;
 const loadInteriors = () => (interiorsModule ??= import('./interiors.js'));
 const SOUND = { sfx: audio.sfx, isMuted: audio.isMuted, setMuted: (m) => { audio.setMuted(m); renderSoundBtn(); } };
-const choiceIcons = { bath: '🚿', toilet: '🚽', sleep: '🌙', cook: '🍳', eat: '🍲', exercise: '⚽', dance: '🎵', phone: '📱', study: '📚', talk: '💬', interact: '✨' };
+const choiceIcons = { pray: '🤲🏾', bath: '🚿', toilet: '🚽', sleep: '🌙', cook: '🍳', eat: '🍲', exercise: '⚽', dance: '🎵', phone: '📱', study: '📚', talk: '💬', interact: '✨' };
 
 function setAllActions(open) {
   $('panel').classList.toggle('show-actions', open);
@@ -1231,7 +1231,7 @@ function renderPanel(force = false) {
     if (interior) {
       const icon = document.createElement('span');
       icon.className = 'choice-icon'; icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = a.storyOpt !== undefined ? '💭' : choiceIcons[routineKind(a)];
+      icon.textContent = a.storyOpt !== undefined ? '💭' : choiceIcons[routineKind(a)] || '✨';
       b.append(icon);
     }
     b.append(strong, small);
@@ -1766,8 +1766,17 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v26';
+const NEWS_VERSION = 'v27';
 const WHATS_NEW = [
+  ['🧑🏾‍🎨 Student studio', 'New students are designed in 3D before day one: body, face, hair, outfit and extras. Turn them around, zoom to the face, or tap Shuffle for ideas.'],
+  ['🎒 A playable first day', 'Orientation now walks you through campus and guides you to the right lecture venue, even when a class moves.'],
+  ['👩🏾‍🏫 Real lecture halls', 'Every lecturer has a name and each hall seats 100, so come early. If you leave your seat, the class carries on without you.'],
+  ['☎️ Family', 'Call home once a day, reply to news from home, and ask for support when you are broke. Open Family on your phone.'],
+  ['📖 Memory Book', 'Eight big moments of your student life are saved with the day and your mood. Seven achievements inside give rewards that last.'],
+  ['💞 Friends and crushes', 'Send gifts, celebrate birthdays, follow a crush and make up after a quarrel, all in Friends.'],
+  ['🏘️ Housing', 'Your roommate has something new for you to decide each day. Off campus, a housemate you get on with can split the light bill.'],
+  ['🗳️ Run for Course Rep', 'Stand for Course Rep or Assistant in Class Group. Give your speech at your faculty and win 51 of 100 votes.'],
+  ['💸 Player accounts', 'Create an account under Online, choose your @username and send game money to other players from OPay. You now stay signed in when you reload.'],
   ['🕌 Pray inside the mosque', 'Walk into the Central Mosque: shoes at the door, ablution taps, the prayer hall facing the mihrab and the women\'s section behind the lattice. Pray with the congregation behind the imam.'],
   ['✋ Flag a keke', 'Stand by any road and tap “Flag a keke” (or tap a passing keke). A keke with a free seat pulls over and asks where you are going. If it is full, the driver waves you off: flag the next one.'],
   ['🌗 Cream and dark phone', 'The phone and every sheet now use the cream look of the dock. Prefer dark? Tap 🌙 at the top of your phone.'],

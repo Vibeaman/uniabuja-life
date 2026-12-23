@@ -48,8 +48,51 @@ export function readCallback(current) {
   current.hash='';
   return {code,failed};
 }
+// Stay signed in across reloads. Only the renewal token is kept in this browser, never in the
+// game save; the short-lived access token stays in memory. Signing out removes it.
+const sessionKey='uniabuja:session';
+function store() { try { return globalThis.localStorage || null; } catch { return null; } }
+function remembered() {
+  try {
+    const kept=JSON.parse(store()?.getItem(sessionKey)||'null');
+    return kept?.refresh && kept.id ? kept : null;
+  } catch { return null; }
+}
+function forget() { try { store()?.removeItem(sessionKey); } catch { /* storage blocked */ } }
+export const signedIn = () => Boolean(session || remembered());
+let renewing;
+// Swap the renewal token for a fresh session. A lost connection keeps the player signed in to
+// retry; a token the server refuses signs them out.
+function renew(request) {
+  renewing ||= (async()=>{
+    const ended=()=>{ session=null; return Object.assign(Error('Session expired. Sign in again.'),{expired:true}); };
+    for (;;) {
+      const kept=remembered();
+      // Another tab signed out, or signed in as someone else.
+      if (!kept || (session && kept.id!==session.id)) throw ended();
+      let result;
+      try { result=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:kept.refresh}); }
+      catch(e) {
+        if (![400,401,403].includes(e.status)) throw e;
+        // Each token works once. If another tab has just renewed, use the one it saved.
+        const now=remembered();
+        if (now && now.refresh!==kept.refresh) continue;
+        forget();
+        throw ended();
+      }
+      if (remembered()?.id!==kept.id) throw ended();
+      signIn(result);
+      return;
+    }
+  })().finally(()=>{ renewing=null; });
+  return renewing;
+}
 function signIn(result) {
-  session={token:result.access_token,id:result.user.id};
+  session={token:result.access_token,id:result.user.id,
+    expires:result.expires_in ? Date.now()+result.expires_in*1000 : Infinity};
+  if (result.refresh_token) {
+    try { store()?.setItem(sessionKey,JSON.stringify({id:session.id,refresh:result.refresh_token})); } catch { /* storage blocked: this visit only */ }
+  }
   email=null;
   if (typeof window !== 'undefined') localStorage.removeItem(proofKey);
 }
@@ -69,6 +112,7 @@ async function post(path,data,token) {
   if (!res.ok) {
     const error = Error((Object.hasOwn(errors,body?.message) && errors[body.message]) || (res.status===429 ? 'Too many attempts. Try again later.' :
       res.status===401 ? 'Session expired. Sign in again.' : 'Could not complete this request. Check your connection or sign-in code.'));
+    error.status = res.status;
     error.expired = token && res.status===401;
     error.rejected = Object.hasOwn(errors,body?.message);
     throw error;
@@ -76,14 +120,24 @@ async function post(path,data,token) {
   return body;
 }
 export function walletEntry(account=false) {
-  if (account && walletReady) return `<button class="ph-row ph-btn" data-app="account"><span>${session?'My online account':'Sign in or create account'}<small>Player profile · Campus tour</small></span><b>›</b></button>`;
+  if (account && walletReady) return `<button class="ph-row ph-btn" data-app="account"><span>${signedIn()?'My online account':'Sign in or create account'}<small>Player profile · Campus tour</small></span><b>›</b></button>`;
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
 export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,finish=()=>{},finishLabel="Back to campus"}={}) {
   let google=false, teamEmail=!walletReady;
   const root=screen.querySelector('.pay-players');
   let closed=false, busy=false, snapshot, review, tour;
-  const rpc = (operation,params={})=>request('/rest/v1/rpc/campus_wallet_v1',{operation,...params},session.token);
+  const rpc = async (operation,params={})=>{
+    const call=()=>request('/rest/v1/rpc/campus_wallet_v1',{operation,...params},session.token);
+    if (!session || session.expires-Date.now()<60000) await renew(request);
+    try { return await call(); }
+    catch(e) {
+      // The server refused the token before doing anything, so asking again is safe.
+      if (!e.expired || !remembered()) throw e;
+      await renew(request);
+      return call();
+    }
+  };
   const pendingKey = ()=> 'uniabuja:pending:'+session.id;
   function draw(html) {
     if (closed) return;
@@ -160,6 +214,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
         const token=session?.token;
         tour=null;
         session=email=null;
+        forget();
         if (token || (!google && !teamEmail)) loadOptions(); else auth();
         if (token) void request('/auth/v1/logout?scope=local',{},token).catch(()=>{});
         return;
@@ -219,7 +274,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       if (e.expired) { session=null; loadOptions(); }
       else if (op==='send' && !e.rejected) confirmView(true);
       else if (op==='send') { sessionStorage.removeItem(pendingKey()); home(snapshot); }
-      else if (op==='refresh' || (op==='verify' && session)) draw('<button data-do="refresh">Try again</button>');
+      else if (op==='refresh' || (op==='verify' && session)) draw('<button data-do="refresh">Try again</button>'+(session?'':'<button data-do="logout">Sign out</button>'));
       root.querySelector('[role=status]').textContent=e.message;
     } finally {
       busy=false;
@@ -257,7 +312,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
         }).catch(()=>{ if (!closed && !busy) status.textContent='Sign-in unavailable. Reopen to retry or keep playing solo.'; });
     }
   }
-  if (session) { draw('<p>Loading your profile…</p>'); run('refresh'); }
+  if (signedIn()) { draw('<p>Loading your profile…</p>'); run('refresh'); }
   else loadOptions();
   return ()=>{closed=true;root.onclick=root.onsubmit=null;};
 }
@@ -284,7 +339,8 @@ export function connectIntro(accountButton,dialog,esc,createStudent) {
     });
   };
   accountButton.onclick=open;
-  dialog.onclose=()=>{dispose?.(); accountButton.textContent=session?'My online account':'Sign in or create account';};
+  if (signedIn()) accountButton.textContent='My online account';
+  dialog.onclose=()=>{dispose?.(); accountButton.textContent=signedIn()?'My online account':'Sign in or create account';};
   const current=new URL(location.href);
   const callback=readCallback(current);
   if (!callback) return;

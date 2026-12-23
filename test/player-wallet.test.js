@@ -237,3 +237,98 @@ test('campus tour supports all welcome cards, gentle retries and a clean replay'
     assert.doesNotMatch(card,/₦|wallet|money|transfer/i);
   }
 });
+
+// A browser's storage plus a server that swaps each renewal token once, like Supabase.
+async function player(t,name,shared=new Map()) {
+  const old=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:k=>shared.get(k)??null, setItem:(k,v)=>shared.set(k,v), removeItem:k=>shared.delete(k)
+  }});
+  t.after(()=>old ? Object.defineProperty(globalThis,'localStorage',old) : delete globalThis.localStorage);
+  const root={innerHTML:'',querySelector:()=>({}),querySelectorAll:()=>[]};
+  const wallet=await import('../src/player-wallet.js?'+name);
+  return {wallet,shared,root,
+    open:async request=>{
+      const close=wallet.mountWallet({querySelector:()=>root},String,request);
+      for (let i=0;i<8;i++) await new Promise(resolve=>setImmediate(resolve));
+      return close;
+    },
+    click:op=>root.onclick({target:{closest:()=>({dataset:{do:op}})}})};
+}
+const keep=(refresh,id='one')=>JSON.stringify({id,refresh});
+const refused=status=>Object.assign(Error('no'),{status,expired:status===401});
+const view={username:'ada',balance:5000,history:[]};
+
+test('a reload renews the saved sign-in, saves the next token and signing out removes it',async t=>{
+  const p=await player(t,'reload',new Map([['uniabuja:session',keep('r1')]]));
+  assert.ok(p.wallet.signedIn());
+  const tokens=[];
+  const close=await p.open(async(path,data,token)=>{
+    if (path.includes('logout')) return {};
+    if (path.includes('refresh_token')) {
+      assert.deepEqual(data,{refresh_token:'r1'});
+      return {access_token:'fresh',refresh_token:'r2',expires_in:3600,user:{id:'one'}};
+    }
+    tokens.push(token);
+    return view;
+  });
+  assert.match(p.root.innerHTML,/Welcome back, @ada/);
+  assert.deepEqual(tokens,['fresh']);
+  assert.equal(p.shared.get('uniabuja:session'),keep('r2'));
+  assert.ok(!JSON.stringify([...p.shared]).includes('\\"fresh\\"'));
+  await p.click('logout');
+  assert.equal(p.shared.size,0);
+  assert.ok(!p.wallet.signedIn());
+  close();
+});
+
+test('a lost connection keeps the sign-in, a refused token ends it',async t=>{
+  const p=await player(t,'offline',new Map([['uniabuja:session',keep('r1')]]));
+  (await p.open(async()=>{throw Error('No network');}))();
+  assert.match(p.root.innerHTML,/Try again/);
+  assert.ok(p.wallet.signedIn());
+  (await p.open(async()=>{throw refused(400);}))();
+  assert.match(p.root.innerHTML,/Welcome to campus/);
+  assert.equal(p.shared.size,0);
+});
+
+test('when another tab renewed first, its newer token is used instead of signing out',async t=>{
+  const p=await player(t,'tabs',new Map([['uniabuja:session',keep('r1')]]));
+  const used=[];
+  (await p.open(async(path,data)=>{
+    if (!path.includes('refresh_token')) return view;
+    used.push(data.refresh_token);
+    if (data.refresh_token==='r1') { p.shared.set('uniabuja:session',keep('r2')); throw refused(400); }
+    return {access_token:'fresh',refresh_token:'r3',expires_in:3600,user:{id:'one'}};
+  }))();
+  assert.deepEqual(used,['r1','r2']);
+  assert.match(p.root.innerHTML,/Welcome back, @ada/);
+});
+
+test('an expired session renews quietly, but never switches to an account from another tab',async t=>{
+  const p=await player(t,'expiry');
+  p.shared.set('uniabuja:link-proof',JSON.stringify({verifier:'mock',time:Date.now()}));
+  await p.wallet.completeLink('x',globalThis.localStorage,async()=>({access_token:'old',refresh_token:'r1',expires_in:3600,user:{id:'one'}}));
+  let renewals=0;
+  const request=async(path,data,token)=>{
+    if (path.includes('refresh_token')) { renewals++; return {access_token:'fresh',refresh_token:'r2',expires_in:1,user:{id:'one'}}; }
+    if (token==='old') throw refused(401);
+    return view;
+  };
+  (await p.open(request))();
+  assert.match(p.root.innerHTML,/Welcome back, @ada/);
+  assert.equal(renewals,1);
+  p.shared.set('uniabuja:session',keep('other','two'));
+  (await p.open(request))();
+  assert.match(p.root.innerHTML,/Welcome to campus/);
+  assert.equal(renewals,1);
+  assert.equal(p.shared.get('uniabuja:session'),keep('other','two'));
+});
+
+test('every kind of indoor action has an icon',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const read=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
+  const icons=read('main.js').match(/const choiceIcons = \{(.*?)\}/)[1];
+  const kinds=read('routines.js').split('export function routineKind')[1].split('\n}')[0].matchAll(/return '(\w+)'/g);
+  for (const [,kind] of kinds) assert.match(icons,new RegExp('\\b'+kind+':'),kind);
+});
