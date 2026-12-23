@@ -2,8 +2,12 @@
 let room = '', guest = '', draft = '', muted = new Set();
 const session = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
 const tag = id => 'Student ' + id.slice(0, 6).toUpperCase();
-export function playerChatView() {
+export function playerChatView(canPay=false) {
   return `<div class="ph-head"><button class="ph-back" data-app="chats" aria-label="Back to Chats">‹</button><b>Player chat</b></div>
+  ${canPay?`<section class="chat-payment">
+    <button type="button" data-quick-send aria-expanded="false" aria-controls="chat-send-panel">₦ Quick send</button>
+    <div id="chat-send-panel" hidden><section class="home-life pay-players"></section></div>
+  </section>`:''}
   <section class="player-chat">
     <div data-start>
       <h3>Chat with friends</h3>
@@ -22,7 +26,36 @@ export function playerChatView() {
   </section>`;
 }
 
-export function mountPlayerChat(screen) {
+// Keep chat mounted so polling, room identity and unsent text survive a transfer.
+export function bindQuickSend(screen, openPayment) {
+  const button=screen.querySelector('[data-quick-send]');
+  if (!button || !openPayment) return ()=>{};
+  const panel=screen.querySelector('#chat-send-panel');
+  const chat=screen.querySelector('.player-chat');
+  let dispose;
+  function close() {
+    dispose?.();
+    dispose=null;
+    panel.querySelector('.pay-players').replaceChildren();
+    panel.hidden=true;
+    chat.hidden=false;
+    button.textContent='₦ Quick send';
+    button.setAttribute('aria-expanded','false');
+    button.focus({preventScroll:true});
+  }
+  button.onclick=()=>{
+    if (!panel.hidden) return close();
+    chat.hidden=true;
+    panel.hidden=false;
+    button.textContent='‹ Back to chat';
+    button.setAttribute('aria-expanded','true');
+    dispose=openPayment(close);
+  };
+  return ()=>{button.onclick=null;dispose?.();};
+}
+
+export function mountPlayerChat(screen, openPayment) {
+  const stopPayment=bindQuickSend(screen,openPayment);
   const root = screen.querySelector('.player-chat');
   const find = selector => root.querySelector(selector);
   const feed = find('.player-log'), notice = find('[data-notice]');
@@ -134,5 +167,5 @@ export function mountPlayerChat(screen) {
   join.onsubmit = e => { e.preventDefault(); sync('join'); };
   send.onsubmit = e => { e.preventDefault(); sync('send'); };
   if (room) sync('poll');
-  return () => { stopped = true; stop(); };
+  return () => { stopped = true; stopPayment(); stop(); };
 }

@@ -67,3 +67,13 @@
   background: transparent; color: inherit; border: 1px solid #8bc8c378;
 }
 .pay-players .campus-welcome summary { padding: 12px 0; cursor: pointer; }
+
+#phone-screen .chat-payment > button {
+  width: 100%; margin: 6px 0 10px; padding: 10px; min-height: 44px; border: 0;
+  border-radius: 14px; background: #ffdb86; color: #153434; font: inherit; font-weight: 800;
+}
+#phone-screen .player-chat[hidden], #chat-send-panel[hidden] { display: none; }
+.pay-players .quick-card :is(form,label), .pay-players .quick-card { grid-template-columns: minmax(0,1fr); }
+.quick-amounts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.quick-amounts button { padding: 8px 2px; font-size: 13px; }
+#phone.ph-light:not(.app-home) #phone-screen .campus-welcome :is(small,label,p) { color: #edf9ff; }

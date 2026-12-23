@@ -156,3 +156,63 @@ test('game account registration opens a tour, returning players see a profile an
   await click('tour');check(/Meet your student/);
   await click('logout');close();
 });
+
+test('quick send uses a verified handle, requires confirmation and keeps the receipt private',async t=>{
+  const {mountWallet:mount,completeLink:login}=await import('../src/player-wallet.js?quick');
+  const values=new Map(),calls=[],amountField={},notice={};
+  const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const old=globalThis.sessionStorage;
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:storage});
+  t.after(()=>Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:old}));
+  t.mock.method(globalThis,'FormData',function(form){return new Map(Object.entries(form.fields));});
+  storage.setItem('uniabuja:link-proof',JSON.stringify({verifier:'mock',time:Date.now()}));
+  await login('test',storage,async()=>({access_token:'mock',user:{id:'daisy'}}));
+  const root={querySelector:q=>q==='input[name=amount]'?amountField:notice,querySelectorAll:()=>[]};
+  let finished=false;
+  const close=mount({querySelector:()=>root},String,async(path,data,token)=>{
+    assert.equal(path,'/rest/v1/rpc/campus_wallet_v1');
+    assert.equal(token,'mock');
+    calls.push(data);
+    if(data.operation==='lookup') return {username:data.username};
+    return {username:'daisy',balance:5000,history:[]};
+  },undefined,{quick:true,finish:()=>{finished=true;}});
+  await new Promise(resolve=>setImmediate(resolve));
+  const click=op=>root.onclick({target:{closest:()=>({dataset:{do:op}})}});
+  const review=username=>root.onsubmit({preventDefault(){},target:{dataset:{do:'review'},fields:{username,amount:'500'}}});
+  assert.match(root.innerHTML,/Review transfer/);
+  assert.doesNotMatch(root.innerHTML,/Recent transfers/);
+  root.onclick({target:{closest:()=>({dataset:{amount:'500'}})}});
+  assert.equal(amountField.value,'500');
+  await review('Student A12345');
+  await review('@daisy');
+  assert.deepEqual(calls.map(x=>x.operation),['view']);
+  await review('@Ada');
+  assert.match(root.innerHTML,/From @daisy to @ada/);
+  await click('cancel');
+  assert.equal(calls.some(x=>x.operation==='send'),false);
+  await review('@Ada');
+  await Promise.all([click('send'),click('send')]);
+  assert.equal(calls.filter(x=>x.operation==='send').length,1);
+  assert.match(root.innerHTML,/Sent ₦500 to @ada/);
+  await click('finish');
+  assert.ok(finished);
+  close();
+});
+
+test('chat keeps the draft mounted and clears private data when quick send closes',async()=>{
+  const {playerChatView,bindQuickSend}=await import('../src/player-chat.js');
+  assert.doesNotMatch(playerChatView(false),/data-quick-send/);
+  assert.match(playerChatView(true),/data-quick-send/);
+  const button={setAttribute(){},focus(){}},chat={draft:'Meet at the library'};
+  let disposed=false,cleared=false,finish;
+  const panel={hidden:true,querySelector:()=>({replaceChildren(){cleared=true;}})};
+  const stop=bindQuickSend({querySelector:q=>({'[data-quick-send]':button,'.player-chat':chat,'#chat-send-panel':panel})[q]},
+    done=>{finish=done;return ()=>{disposed=true;};});
+  button.onclick();
+  assert.ok(chat.hidden && !panel.hidden);
+  finish();
+  assert.ok(!chat.hidden && panel.hidden && disposed && cleared);
+  assert.equal(chat.draft,'Meet at the library');
+  stop();
+  assert.equal(button.onclick,null);
+});

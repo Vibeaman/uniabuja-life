@@ -78,7 +78,7 @@ export function walletEntry(account=false) {
   if (account && walletReady) return `<button class="ph-row ph-btn" data-app="account"><span>${session?'My online account':'Sign in or create account'}<small>Player profile · Campus tour</small></span><b>›</b></button>`;
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
-export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,finish=()=>{},finishLabel="Back to campus"}={}) {
+export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,finish=()=>{},finishLabel="Back to campus"}={}) {
   let google=false, teamEmail=!walletReady;
   const root=screen.querySelector('.pay-players');
   let closed=false, busy=false, snapshot, review, step=0;
@@ -86,7 +86,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
   const pendingKey = ()=> 'uniabuja:pending:'+session.id;
   function draw(html) {
     if (closed) return;
-    root.innerHTML = html + '<p role="status"></p>' + (session ? '<button type="button" data-do="logout">Sign out</button>' : '');
+    root.innerHTML = html + '<p role="status"></p>' + (session && (!quick || !snapshot?.username) ? '<button type="button" data-do="logout">Sign out</button>' : '');
     screen.scrollTop=0;
   }
   function auth() {
@@ -95,6 +95,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     }
     draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome to campus</strong>
       <p>Create your player account or sign in to continue. Your student and progress stay on this device.</p>
+      ${quick?'<small>Signing in leaves this chat. Copy your room invite first so you can rejoin.</small>':''}
       ${google && !email ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
       ${email ? `<form data-do="verify"><label>Check ${esc(email)}. Open the link in this browser, or enter the code if your email includes one.<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change sign-in method</button>`
         : teamEmail ? `<details ${google?'':'open'}><summary>Team email sign-in</summary><p>Sign-in emails are limited to project team members.</p><form data-do="email"><label>Email<input type="email" name="email" required autocomplete="email"></label><button>Email me a sign-in link</button></form></details>` : ''}
@@ -128,13 +129,27 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     snapshot=data;
     if (!data.username) return draw('<article class="campus-welcome"><span>🎓 PLAYER PROFILE</span><strong>Choose your username</strong><p>This is your permanent public name. You can give your student a different name.</p><form data-do="register"><label>Username<input name="username" placeholder="@yourname" autocapitalize="none" autocomplete="username" spellcheck="false" required maxlength="21"></label><small>Start with a letter. Use 3–20 letters, numbers or underscores.</small><button>Create my account</button></form></article>');
     if (registered) return showTour(0);
-    if (!opay) return draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome back, @${esc(data.username)}!</strong><p>Your student and progress are saved on this device.</p><button data-do="finish">${esc(finishLabel)}</button><button class="quiet" data-do="tour">Take the campus tour</button></article>`);
+    if (!opay && !quick) return draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome back, @${esc(data.username)}!</strong><p>Your student and progress are saved on this device.</p><button data-do="finish">${esc(finishLabel)}</button><button class="quiet" data-do="tour">Take the campus tour</button></article>`);
     const pending=sessionStorage.getItem(pendingKey());
     if (pending) {
       review=JSON.parse(pending);
       if (!data.history.some(t=>t.amount<0 && t.ticket===review.ticket)) return confirmView(true);
       sessionStorage.removeItem(pendingKey());
       message='Transfer confirmed.';
+    }
+    if (quick) {
+      if (message) return draw(`<article role="status"><strong>${esc(message)}</strong><p>Only you can see this receipt in chat.</p><button data-do="finish">Back to chat</button></article>`);
+      return draw(`<article class="quick-card">
+        <strong>Send game money</strong>
+        <small>Available · ${money(data.balance)}</small>
+        <form data-do="review">
+          <label>Player username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="21" required></label>
+          <small>Ask for their exact @username. Chat nicknames are temporary.</small>
+          <label>Amount in game naira<input name="amount" placeholder="Enter amount" inputmode="numeric" maxlength="7" required></label>
+          <div class="quick-amounts">${[100,500,1000].map(n=>`<button type="button" data-amount="${n}">${money(n)}</button>`).join('')}</div>
+          <button>Review transfer</button>
+        </form>
+      </article>`);
     }
     draw(`<header>ONLINE · @${esc(data.username)}<h2>${money(data.balance)}</h2>Game money only. Separate from your solo save.</header>
       ${message?'<strong>'+esc(message)+'</strong>':''}
@@ -223,7 +238,15 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     }
   }
   root.onsubmit=e=>{e.preventDefault();return run(e.target.dataset.do,new FormData(e.target));};
-  root.onclick=e=>{const button=e.target.closest('button[data-do]');if(button)return run(button.dataset.do);};
+  root.onclick=e=>{
+    const button=e.target.closest('button[data-do],button[data-amount]');
+    if (!button || closed || busy) return;
+    if (quick && button.dataset.amount) {
+      root.querySelector('input[name=amount]').value=button.dataset.amount;
+      return;
+    }
+    return run(button.dataset.do);
+  };
   function loadOptions() {
     google=false;
     teamEmail=!walletReady;
