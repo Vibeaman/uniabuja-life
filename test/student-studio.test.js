@@ -67,3 +67,25 @@ test('portrait presets preserve identity and clothing, can be undone and use the
   }
   assert.ok(heads.size>=4);
 });
+
+test('styled hair follows each head above the temples and does not cover the brows',async()=>{
+  const {makeCharacter,applyCharacterAppearance}=await import('../src/character.js');
+  const model=makeCharacter();
+  const {hairGroup,headMesh}=model.userData.appearanceParts;
+  for (const faceShape of ['oval','round','long','square']) for (const hair of ['short','boxbraids','fade','cornrows']){
+    applyCharacterAppearance(model,{faceShape,hair});
+    const roots=hairGroup.getObjectByName('scalp').geometry.attributes.position;
+    const head=headMesh.geometry.attributes.position;
+    const mid=24;
+    assert.ok(roots.getY(mid)>.09 && roots.getY(mid)<.125);
+    for(const j of [1,2,3,4,5,6]){
+      const pos=49*j+mid;
+      const y=roots.getY(pos);
+      let z=-1;
+      for(let i=mid;i<head.count;i+=49){
+        if(head.getY(i)>=y) {const t=(y-head.getY(i-49))/(head.getY(i)-head.getY(i-49)); z=head.getZ(i-49)*(1-t)+head.getZ(i)*t;break;}
+      }
+      assert.ok(roots.getZ(pos)>z,faceShape+' '+hair+' at '+y);
+    }
+  }
+});

@@ -1,4 +1,4 @@
-import { headForm, sculptFeatures } from './portrait-mesh.js';
+import { headForm, sculptFeatures, scalp } from './portrait-mesh.js';
 // Faces, hairstyles and headwear for characters. Everything is built relative to the
 // centre of the head (head sphere radius 0.17, stretched 0.95 x 1.12 x 1.0, facing +z).
 import * as THREE from 'three';
@@ -37,12 +37,14 @@ export function setFace(ch, a) {
   p.faceKey = key; p.faceG.clear(); p.hatG.clear();
   const M = mats(p), add = adder(p.faceG), hat = adder(p.hatG);
   p.headMesh.geometry=headForm(a.faceShape,a.nose);
+  const roots=p.hairGroup.getObjectByName('scalp');
+  if(roots) roots.geometry=scalp(a.faceShape,roots.userData.volume);
   const veil = a.hat === 'hijab' || a.hat === 'khimar';
   const covered = veil || a.hat === 'gele';
   M.iris.color.set(featureOption('eyeColor', a.eyeColor)?.color || '#2b1608');
   if (a.lips==='red') M.lip.color.set('#ac2944');
   else M.lip.color.copy(p.skinM.color).lerp(new THREE.Color(a.lips==='nude'?'#cc8373':'#9e4749'),.44);
-  M.lip.roughness = a.lips==='nude'||a.lips==='red'?.32:.6;
+  M.lip.roughness = (a.lips==='nude'||a.lips==='red') ? .32 : .6;
   sculptFeatures(p,a,M,add);
   // Facial marks on the cheeks (Pele, Abaja and Gombo are traditional Yoruba styles).
   if (a.marks && a.marks !== 'none') for (const s of [-1, 1]) {
@@ -161,28 +163,16 @@ export function setHair(ch, hairId) {
   const lengths = new THREE.Group();
   lengths.name = 'length';
   const length = adder(lengths);
-  const lowCap = () => {
-    const hairline=geo('crop',()=>{
-      const g=new THREE.SphereGeometry(1,36,18),pos=g.attributes.position;
-      for(let i=0;i<pos.count;i++){
-        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-        const theta=Math.atan2(x,z),front=Math.cos(theta);
-        const arc=1.83-.86*front+.15*Math.sin(theta*2)**2;
-        const t=Math.acos(y)/Math.PI*arc;
-        const curl=1+.014*Math.sin(36*theta)*Math.sin(39*t);
-        pos.setXYZ(i,.164*Math.sin(theta)*Math.sin(t)*curl,.21*Math.cos(t)*curl,.179*front*Math.sin(t)*curl-.004);
-      }
-      g.computeVertexNormals();return g;
-    });
-    add(hairline,H,0,0,0);
-  };
-  // Covers the top and back of the head, with the hairline above the brows.
-  const fullCap = (s = 1) => { const m = add(cap(0.52), H, 0, 0.012, -0.02, 0.99 * s, 1.13 * s, 1.03 * s); m.rotation.x = -.67; return m; };
+  function fullCap(volume=1) {
+    const base=add(scalp('oval',volume),H,0,0,0);
+    base.name='scalp';
+    base.userData.volume=volume;
+  }
   switch (hairId) {
     case 'bald': break;
-    case 'fade': lowCap(); add(geo('fade',()=>new THREE.LatheGeometry(
+    case 'fade': fullCap(); add(geo('fade',()=>new THREE.LatheGeometry(
       [[.1,.08],[.148,.113],[.159,.172],[.151,.211],[.125,.224],[.064,.231],[0,.234]].map(([x,y])=>new THREE.Vector2(x,y)),26)),H,0,0,-.009,1,1,.99); break;
-    case 'afro': add(geo('afro', () => {
+    case 'afro': fullCap(); add(geo('afro', () => {
       const g = new THREE.IcosahedronGeometry(.27, 9);
       const pos = g.attributes.position, v = new THREE.Vector3();
       for (let i=0;i<pos.count;i++) {
@@ -244,7 +234,7 @@ export function setHair(ch, hairId) {
     case 'ponytail': { fullCap(); add(sphere(0.03), p.bagM, 0, 0.08, -0.18); const tail = length(geo('tail', () => new THREE.CapsuleGeometry(0.05, 0.28, 4, 10)), H, 0, -0.08, -0.22); tail.rotation.x = 0.25; break; }
     case 'long': fullCap(1.02); length(cyl(0.19, 0.22, 0.5, 20, true, Math.PI * 0.32, Math.PI * 1.36), H, 0, -.17, -.066).rotation.x = .31; break;
     case 'bob': fullCap(1.02); length(cyl(0.19, 0.205, 0.22, 20, true, Math.PI * 0.28, Math.PI * 1.44), H, 0, -.04, -.025); add(box(0.2, 0.05, 0.05), H, 0, 0.13, 0.15); break;
-    default: lowCap();
+    default: fullCap();
   }
   if (lengths.children.length) p.hairGroup.add(lengths);
   p.faceKey = null; // re-check whether a hat hides this style

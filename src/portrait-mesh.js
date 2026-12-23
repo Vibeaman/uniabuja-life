@@ -67,8 +67,23 @@ export function headForm(shape='oval',nose='medium'){
   }));
 }
 
+// Follow the skull rather than burying a spherical cap in the forehead.
+export function scalp(shape='oval',volume=1) {
+  return shared('scalp:'+shape+volume,()=>mesh(48,18,(u,v)=>{
+    const t=(u-.5)*2*Math.PI, c=Math.cos(t);
+    const edge=.102+.009*Math.sin(3*t)**2-.093*THREE.MathUtils.smoothstep(Math.abs(t),.73,1.41)
+      -.086*THREE.MathUtils.smoothstep(Math.abs(t),1.58,2.62);
+    const y=edge+(.198-edge)*Math.sin(v*Math.PI/2);
+    const [radius,back,front]=section(shape,y);
+    const x=radius*Math.sin(t);
+    const z=c>=0?surface(shape,x,y):(front+back)/2+(front-back)/2*c;
+    const lift=(.009+.003*Math.sin(39*t+v*33)*Math.cos(28*t-v*17))*volume;
+    return [x+Math.sin(t)*lift*(1-v*v),y+lift*v,z+c*lift*(1-v*v)];
+  }));
+}
+
 // One almond-shaped patch per eye. Clip the iris and pupil to the open eyelids.
-const eyeSizes={round:[.036,.016],almond:[.038,.013],narrow:[.036,.0105],big:[.039,.019]};
+const eyeSizes={round:[.033,.0125],almond:[.034,.011],narrow:[.034,.0095],big:[.036,.0145]};
 export function sculptFeatures(p,a,M,add){
   const shape=a.faceShape, [w,h]=eyeSizes[a.eyes]||eyeSizes.almond;
   const patch=(id,mat,fn,rows=4,cols=18)=>add(shared(shape+':'+id,()=>mesh(cols,rows,fn)),mat,0,0,0);
@@ -85,7 +100,7 @@ export function sculptFeatures(p,a,M,add){
       const t=u*2-1;
       return eyePoint(center+t*w,THREE.MathUtils.lerp(lid(t,false),lid(t,true),v),0);
     });
-    for(const [radius,mat,d] of [[.014,M.iris,.001],[.007,M.pupil,.002]]){
+    for(const [radius,mat,d] of [[.0128,M.iris,.001],[.006,M.pupil,.002]]){
       patch(eye+radius,mat,(u,v)=>{
         const x=(u*2-1)*radius,dy=Math.sqrt(Math.max(0,radius*radius-x*x));
         return eyePoint(center+x,THREE.MathUtils.lerp(Math.max(.024-dy,lid(x/w,false)),Math.min(.024+dy,lid(x/w,true)),v),d);
@@ -97,7 +112,7 @@ export function sculptFeatures(p,a,M,add){
     },1);
     const glint=eyePoint(center-.004,.028,.003);
     add(shared('glint',()=>new THREE.SphereGeometry(.0027,7,5)),M.white,...glint);
-    const thick=({thin:.006,natural:.010,bold:.014,arched:.008})[a.brows]||.01;
+    const thick=({thin:.005,natural:.008,bold:.011,arched:.007})[a.brows]||.01;
     patch('brow'+side+a.brows,p.hairM,(u,v)=>{
       const t=side>0?u:1-u,x=side*(.023+.087*t);
       const y=.055+(a.brows==='arched'?.017:.01)*Math.sin(Math.PI*t)-.004*t+thick*(v-.5)*(1-t**3);
@@ -121,15 +136,15 @@ export function sculptFeatures(p,a,M,add){
   }
   if(['moustache','goatee','beard'].includes(a.beard)){
     patch('moustache',p.hairM,(u,v)=>{
-      const t=2*u-1,x=.051*t,y=-.065+.013*(1-t*t)*v-.01*t*t;
+      const t=2*u-1,x=.051*t,y=-.063+.009*(1-t*t)*v-.012*t*t;
       return [x,y,surface(shape,x,y)+.006];
     });
   }
   if(['goatee','beard','stubble'].includes(a.beard)){
     patch('beard'+a.beard,a.beard==='stubble'?M.stubble:p.hairM,(u,v)=>{
       const t=u*2-1, narrow=a.beard==='goatee';
-      const y=(1-v)*(-.18+.049*t*t)+v*(-.109+(narrow?0:.082*t*t));
-      const x=section(shape,y)[0]*t*(narrow?.43:.995);
+      const y=(1-v)*(-.18+.049*t*t)+v*(-.109+(narrow?-.017*t*t:.082*t*t));
+      const x=section(shape,y)[0]*t*(narrow?.33:.995);
       return [x,y,surface(shape,x,y)+(a.beard==='stubble'?.002:.007)];
     },14,32);
   }

@@ -34,12 +34,18 @@ export function drawAvatarPreview(container, appearance, rotation = 0, focus = '
   legL.rotation.z = -.044; legR.rotation.z = .022; legL.rotation.y = -.19; legR.rotation.y = .1;
   // Body view shows the whole character; face view is a close-up of the head.
   const h = avatar.userData.body?.rig.scale.y || 1;
-  if (focus === 'face') { avatarCamera.position.set(0, 1.848 * h, .865 * h); avatarCamera.lookAt(0, 1.815 * h, 0); }
+  const aspect = Math.max(80, container.clientWidth) / (opts.h || 190);
+  if (focus === 'face') {
+    const wide = appearance.hair === 'afro' || appearance.hat === 'gele';
+    const distance = Math.max(wide ? 1.06 : .89, (wide ? .74 : .56) / aspect);
+    avatarCamera.position.set(0, 1.85*h, distance*h);
+    avatarCamera.lookAt(0, (wide ? 1.89 : 1.825)*h, 0);
+  }
   else if (focus === 'id') { avatarCamera.position.set(0, 1.86 * h, 1.61*h); avatarCamera.lookAt(0, 1.74 * h, 0); } // passport photo
   else if (focus === 'accessories') {
     avatarCamera.position.set(0,1.54*h,2.07*h); avatarCamera.lookAt(0,1.48*h,0);
   } else { avatarCamera.position.set(0, 1.2*h, 3.38*h); avatarCamera.lookAt(0, 1.05*h, 0); }
-  avatarCamera.aspect = Math.max(80, container.clientWidth) / (opts.h || 190);
+  avatarCamera.aspect = aspect;
   avatarCamera.updateProjectionMatrix();
   renderPreview(container, avatarScene, avatarCamera, opts);
 }
