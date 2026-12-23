@@ -170,3 +170,61 @@
 .bs-miles span { background: var(--cr-soft); color: var(--cr-muted); opacity: .75; }
 .bs-miles span.on { background: #fff1c2; color: #8a5a00; opacity: 1; }
 #phone.ph-light:not(.app-home) #phone-screen .wa-msg.rep small { color: #3f6b5c; }
+
+/* ---------- Sign-up: account first, then the student one step at a time ---------- */
+.intro-doors { display: flex; flex-direction: column; align-items: stretch; gap: 14px; max-width: 360px; }
+.intro-doors .intro-continue { margin: 0; }
+.intro-doors .intro-start.second { background: transparent; color: #fff; border: 2px solid #ffffff59; border-radius: 999px; box-shadow: none; font-size: 16px; font-weight: 700; padding: 13px 20px; }
+.intro-doors .intro-continue:first-of-type:not(.hidden):not(#intro-account) { background: #f6b800; color: #0f2418; }
+.intro-legacy { font: inherit; font-size: 16px; padding: 12px; border-radius: 14px; }
+.intro-side[hidden], .sg-step[hidden], #sg-next[hidden] { display: none; }
+.intro-side { padding: 18px; border-radius: 28px; background: var(--cr-surface); color: var(--cr-ink); border: var(--cr-edge); box-shadow: var(--cr-shadow); box-sizing: border-box; }
+.sg-top { display: flex; align-items: center; gap: 12px; }
+#sg-back { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: var(--cr-ink); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; box-shadow: var(--cr-row-shadow); }
+#sg-bars { flex: 1; display: flex; gap: 5px; }
+#sg-bars i { flex: 1; height: 7px; border-radius: 7px; background: #cfe6df; }
+#sg-bars i.lit { background: #f2b318; }
+#sg-count { flex: none; font-size: 14px; font-weight: 700; color: var(--cr-muted); }
+.sg-step { display: flex; flex-direction: column; gap: 16px; }
+.sg-step h2 { margin: 6px 0 0; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; outline: none; }
+#intro .sg-step h2:focus-visible { outline: none; }
+.sg-field { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.sg-field > span, .sg-field legend { font-size: 15px; font-weight: 700; padding: 0; margin: 0 0 7px; }
+.sg-field > span { margin: 0; }
+.sg-field small, .sg-field legend small { font-size: 13px; font-weight: 500; color: var(--cr-muted); }
+.sg-field > small { display: block; margin-top: 7px; }
+.sg-field input, .sg-field select, .sg-field.intro-dream select { width: 100%; min-width: 0; min-height: 50px; box-sizing: border-box; font: inherit; font-size: 17px; font-weight: 600; padding: 10px 14px; border-radius: 16px; border: 1.5px solid #bcdcd2; background: #fff; color: var(--cr-ink); text-overflow: ellipsis; }
+.sg-pair { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.sg-step .id-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sg-step .id-seg button { min-height: 50px; border: 1.5px solid #bcdcd2; border-radius: 16px; background: #fff; color: var(--cr-ink); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.sg-step .id-seg button[aria-checked=true] { background: var(--cr-pick); color: var(--cr-pick-ink); border-color: #e0a010; }
+.sg-step .intro-chips button { min-height: 44px; background: #fff; color: var(--cr-ink); border-color: #bcdcd2; font-size: 14.5px; }
+.sg-step .intro-chips button.on { background: var(--cr-pick); color: var(--cr-pick-ink); border-color: #e0a010; }
+.sg-step #dream-hint { color: var(--cr-muted); }
+.sg-look { height: clamp(210px, 38dvh, 340px); border-radius: 22px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #fffbe6, #a9ddd2); }
+.sg-look canvas { display: block; width: 100% !important; height: 100% !important; }
+.sg-studio, .sg-quiet { min-height: 50px; border-radius: 16px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.sg-studio { border: 0; background: #0f6b58; color: #fff; }
+.sg-quiet { border: 1.5px solid #bcdcd2; background: #fff; color: var(--cr-ink); margin-top: -6px; }
+.sg-note { margin: 0; font-size: 14px; color: var(--cr-muted); }
+.intro-side .intro-start { background: var(--cr-pick); color: var(--cr-pick-ink); box-shadow: 0 4px 0 #c98b0e; }
+.intro-side .intro-start:disabled { background: #e2ebea; color: #52636b; box-shadow: none; cursor: default; }
+.id-body dl { margin: 0; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.id-body dt { font-size: 12px; color: #5b7465; }
+.id-body dd { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.id-body dl > div:first-child dd { font-size: 21px; font-weight: 800; }
+@media (max-width: 900px) { #intro.signing .intro-hero { display: none; } }
+@media (max-width: 380px) { .id-body { grid-template-columns: 100px minmax(0, 1fr); gap: 12px; padding-inline: 12px; } .id-photo { width: 100px; } }
+#intro.signing .intro-doors, #intro.signing .intro-keys { display: none; }
+.intro-side #studio-open.sg-studio { display: block; width: 100%; padding: 12px; text-align: center; background: #0f6b58; color: #fff; border: 0; border-radius: 16px; box-shadow: none; font-size: 16px; }
+/* The account step wears the same cream as the steps after it. */
+#account-dialog { background: var(--cr-surface); color: var(--cr-ink); border: var(--cr-edge); }
+#account-dialog > form button { color: var(--cr-ink); }
+#account-dialog .campus-welcome:not(.campus-tour) { background: #fff; color: var(--cr-ink); border: 0; box-shadow: var(--cr-row-shadow); }
+#account-dialog .campus-welcome:not(.campus-tour) > span { color: #8a5a00; letter-spacing: .02em; font-size: 13px; }
+#account-dialog .campus-welcome:not(.campus-tour) :is(p, small, label, summary) { color: var(--cr-ink); }
+#account-dialog .campus-welcome:not(.campus-tour) input { background: #fff; color: var(--cr-ink); border: 1.5px solid #bcdcd2; }
+#account-dialog .campus-welcome:not(.campus-tour) button:not(.quiet) { background: var(--cr-pick); color: var(--cr-pick-ink); box-shadow: 0 3px 0 #c98b0e; }
+#account-dialog .campus-welcome .quiet, #account-dialog .campus-welcome ~ button[data-do="logout"] { color: var(--cr-ink); border: 1.5px solid #bcdcd2; }
+#account-dialog .campus-tour .quiet { color: inherit; }
+#account-dialog > .pay-players > [role=status] { color: #b42318; }

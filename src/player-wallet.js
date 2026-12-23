@@ -5,7 +5,11 @@ const env = import.meta.env || {};
 const defaults = env.PROD && !env.VITE_SUPABASE_URL && !env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const url = defaults ? 'https://ydnmxtbbgbhoplbvpadv.supabase.co' : env.VITE_SUPABASE_URL?.replace(/\/$/,'');
 const key = defaults ? 'sb_publishable_6uC4U6I1KaoAnw8T34D5dQ_JV0UteTI' : env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const LIVE='https://uniabuja-life.vercel.app';
 export const walletReady = Boolean(url?.startsWith('https://') && key?.startsWith('sb_publishable_'));
+// New students need an account wherever sign-in can work. Preview links and local builds without
+// a test project cannot return from Google, so they skip straight to the student.
+export const accountRequired = () => walletReady && (!defaults || location.origin===LIVE);
 const money = n => '₦' + n.toLocaleString('en-NG');
 export function recipient(raw) {
   const name = raw.trim().replace(/^@/,'').toLowerCase();
@@ -123,7 +127,7 @@ export function walletEntry(account=false) {
   if (account && walletReady) return `<button class="ph-row ph-btn" data-app="account"><span>${signedIn()?'My online account':'Sign in or create account'}<small>Player profile · Campus tour</small></span><b>›</b></button>`;
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
-export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,finish=()=>{},finishLabel="Back to campus"}={}) {
+export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,signup=false,finish=()=>{},finishLabel="Back to campus"}={}) {
   let google=false, teamEmail=!walletReady;
   const root=screen.querySelector('.pay-players');
   let closed=false, busy=false, snapshot, review, tour;
@@ -146,11 +150,11 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     if (tour) root.querySelector('.campus-tour button')?.focus?.({preventScroll:true});
   }
   function auth() {
-    if (walletReady && defaults && location.origin!=='https://uniabuja-life.vercel.app') {
+    if (walletReady && defaults && location.origin!==LIVE) {
       return draw('<article><strong>Player accounts</strong><p>Use the live game for sign-in. Preview links cannot return to this browser address.</p></article>');
     }
-    draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome to campus</strong>
-      <p>Create your player account or sign in to continue. Your student and progress stay on this device.</p>
+    draw(`<article class="campus-welcome"><span>${signup?'STEP 1 OF 6':'🎓 UNIABUJA LIFE'}</span><strong>${signup?'First, your account':'Welcome to campus'}</strong>
+      <p>${signup?'Sign up or sign in, then you’ll create your student.':'Create your player account or sign in to continue.'} Your student and progress stay on this device.</p>
       ${quick?'<small>Signing in leaves this chat. Copy your room invite first so you can rejoin.</small>':''}
       ${google && !email ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
       ${email ? `<form data-do="verify"><label>Check ${esc(email)}. Open the link in this browser, or enter the code if your email includes one.<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change sign-in method</button>`
@@ -170,7 +174,8 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
   }
   function home(data,message='',registered=false) {
     snapshot=data;
-    if (!data.username) return draw('<article class="campus-welcome"><span>🎓 PLAYER PROFILE</span><strong>Choose your username</strong><p>This is your permanent public name. You can give your student a different name.</p><form data-do="register"><label>Username<input name="username" placeholder="@yourname" autocapitalize="none" autocomplete="username" spellcheck="false" required maxlength="21"></label><small>Start with a letter. Use 3–20 letters, numbers or underscores.</small><button>Create my account</button></form></article>');
+    if (!data.username) return draw('<article class="campus-welcome"><span>'+(signup?'STEP 1 OF 6':'🎓 PLAYER PROFILE')+'</span><strong>Choose your username</strong><p>This is your permanent public name. You can give your student a different name.</p><form data-do="register"><label>Username<input name="username" placeholder="@yourname" autocapitalize="none" autocomplete="username" spellcheck="false" required maxlength="21"></label><small>Start with a letter. Use 3–20 letters, numbers or underscores.</small><button>Create my account</button></form></article>');
+    if (signup) return finish();
     if (registered) return showTour();
     if (!opay && !quick) return draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome back, @${esc(data.username)}!</strong><p>Your student and progress are saved on this device.</p><button data-do="finish">${esc(finishLabel)}</button><button class="quiet" data-do="tour">Take the campus tour</button></article>`);
     const pending=sessionStorage.getItem(pendingKey());
@@ -295,7 +300,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     google=false;
     teamEmail=!walletReady;
     auth();
-    if (walletReady && (!defaults || location.origin==='https://uniabuja-life.vercel.app')) {
+    if (walletReady && (!defaults || location.origin===LIVE)) {
       const status=root.querySelector('[role=status]');
       status.textContent='Checking sign-in options…';
       fetch(url+'/auth/v1/settings',{headers:{apikey:key},signal:AbortSignal.timeout(10000)})
@@ -318,41 +323,50 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
 }
 
 // Do not start a second play session or overwrite the local character on link return.
-export function connectIntro(accountButton,dialog,esc,createStudent) {
-  if (!walletReady) return;
+// `createStudent` opens the student steps. Returns the way in for new players: account first.
+const signupKey='uniabuja:signup';
+export function connectIntro(accountButton,dialog,esc,createStudent,changed=()=>{}) {
+  if (!accountRequired()) return createStudent;
   accountButton.hidden=false;
+  const label=()=>{ accountButton.textContent=signedIn()?'My online account':'Sign in'; changed(signedIn()); };
+  label();
   let dispose;
-  const open = () => {
+  const resume=()=>{ const b=document.getElementById('continue'); return b && !b.classList.contains('hidden') ? b : null; };
+  const open = signup => {
     dispose?.();
     if (!dialog.open) dialog.showModal();
-    const resume=document.getElementById('continue');
-    const canResume=resume && !resume.classList.contains('hidden');
-    dispose=mountWallet(dialog,esc,post,undefined,{
-      finishLabel:canResume?'Return to start screen':'Set up my student',
+    dispose=mountWallet(dialog,esc,post,()=>{
+      // Come back from Google to the same place.
+      if (signup) sessionStorage.setItem(signupKey,'1'); else sessionStorage.removeItem(signupKey);
+    },{
+      signup,
+      finishLabel:resume()?'Return to start screen':'Create my student',
       finish:()=>{
         dialog.close();
-        if (!canResume && createStudent) return createStudent();
-        const target=canResume?resume:document.getElementById('intro-form');
-        target.scrollIntoView({block:'start'});
-        if (canResume) resume.focus();
+        if (signup || !resume()) return createStudent();
+        resume().focus();
       }
     });
   };
-  accountButton.onclick=open;
-  if (signedIn()) accountButton.textContent='My online account';
-  dialog.onclose=()=>{dispose?.(); accountButton.textContent=signedIn()?'My online account':'Sign in or create account';};
+  // Without a saved student there is only one thing to do next, so signing in leads straight there.
+  accountButton.onclick=()=>open(!signedIn() && !resume());
+  dialog.onclose=()=>{ dispose?.(); label(); };
   const current=new URL(location.href);
   const callback=readCallback(current);
-  if (!callback) return;
-  const {code,failed}=callback;
-  history.replaceState(null,'',current);
-  dialog.showModal();
-  const box=dialog.querySelector('.pay-players');
-  box.textContent='Verifying your account…';
-  const retry=()=>{
-    box.innerHTML='<p>Sign-in was cancelled or could not be completed. Try again in the same browser.</p><button>Return to sign-in</button>';
-    box.querySelector('button').onclick=open;
-  };
-  if (failed) return retry();
-  completeLink(code).then(()=>{ if(dialog.open) open(); else accountButton.textContent='My online account'; }).catch(retry);
+  if (callback) {
+    const {code,failed}=callback;
+    const signup=sessionStorage.getItem(signupKey)==='1' || !resume();
+    sessionStorage.removeItem(signupKey);
+    history.replaceState(null,'',current);
+    dialog.showModal();
+    const box=dialog.querySelector('.pay-players');
+    box.textContent='Verifying your account…';
+    const retry=()=>{
+      box.innerHTML='<p>Sign-in was cancelled or could not be completed. Try again in the same browser.</p><button>Return to sign-in</button>';
+      box.querySelector('button').onclick=()=>open(signup);
+    };
+    if (failed) retry();
+    else completeLink(code).then(()=>{ if (dialog.open) open(signup); else label(); }).catch(retry);
+  }
+  return ()=>open(true);
 }

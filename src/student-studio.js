@@ -62,7 +62,7 @@ export function studentDraft(initial) {
   };
 }
 
-export function openStudio({initial,preview,apply,restore,starting=false}) {
+export function openStudio({initial,preview,apply,restore}) {
   const draft=studentDraft(initial);
   const dialog=document.createElement('dialog');
   dialog.id='student-studio';
@@ -84,7 +84,7 @@ export function openStudio({initial,preview,apply,restore,starting=false}) {
       <div class="studio-fields"></div>
     </section>
     <footer><div><button data-cmd="random">Shuffle</button><button data-cmd="undo">Undo</button><button data-cmd="reset" title="Restore your original look">Reset</button></div>
-      <button class="studio-done" data-cmd="apply">${starting?'Use look &amp; start':'Use this look →'}</button></footer>
+      <button class="studio-done" data-cmd="apply">Use this look</button></footer>
   </div>`;
   const find=s=>dialog.querySelector(s);
   const model=find('.studio-model'), fields=find('.studio-fields');

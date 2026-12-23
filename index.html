@@ -84,38 +84,62 @@
       <div class="intro-hero">
         <h1 class="wordmark"><span>UniAbuja</span><span>Life</span></h1>
         <p class="intro-tag">Lectures at eight. Light gone by nine. Jollof, gist, school fees and a CGPA to protect. Your University of Abuja story starts here.</p>
-        <button id="continue" class="intro-continue hidden"></button>
-        <button type="button" id="intro-account" class="intro-continue" hidden>Sign in or create account</button>
+        <div class="intro-doors">
+          <button id="continue" class="intro-continue hidden"></button>
+          <button type="button" id="intro-begin" class="intro-start">Create account</button>
+          <button type="button" id="intro-account" class="intro-continue" hidden>Sign in or create account</button>
+        </div>
         <p class="intro-keys">Tap to walk · M map · E enter · P phone · drag to look around</p>
       </div>
-      <form class="intro-side" id="intro-form" onsubmit="return false">
-        <button type="button" id="studio-open" aria-haspopup="dialog"><span>Create your student</span><small>3D editor →</small></button>
-        <div class="id-card" id="id-card">
-          <div class="id-band"><b>UniAbuja Life</b><span>Student ID card</span></div>
-          <div class="id-body">
-            <div class="id-photo-col">
+      <form class="intro-side" id="intro-form" onsubmit="return false" aria-label="Create your student" hidden>
+        <header class="sg-top">
+          <button type="button" id="sg-back" aria-label="Back">‹</button>
+          <div id="sg-bars" aria-hidden="true"></div>
+          <span id="sg-count" aria-live="polite"></span>
+        </header>
+        <section class="sg-step" data-step="1">
+          <h2 tabindex="-1">What should we call you?</h2>
+          <label class="sg-field"><span>Student name</span><input id="name" maxlength="16" placeholder="Type your name" autocomplete="off" /></label>
+          <div class="sg-field"><span id="gender-label">Gender <small>Can’t be changed later</small></span><div class="id-seg" id="gender" role="radiogroup" aria-labelledby="gender-label"><button type="button" role="radio" data-gender="male" aria-checked="true">Male</button><button type="button" role="radio" data-gender="female" aria-checked="false">Female</button></div></div>
+          <fieldset class="sg-field"><legend>Birthday <small>Optional</small></legend>
+            <div class="sg-pair"><select id="birth-day" aria-label="Day"></select><select id="birth-month" aria-label="Month"></select></div>
+            <small>We’ll celebrate it on campus. No year needed.</small>
+          </fieldset>
+        </section>
+        <section class="sg-step" data-step="2" hidden>
+          <h2 tabindex="-1">Design your look</h2>
+          <div class="sg-look" id="look-photo" aria-label="Your character"></div>
+          <button type="button" id="studio-open" class="sg-studio" aria-haspopup="dialog">Open the 3D studio</button>
+          <button type="button" id="id-shuffle" class="sg-quiet">Surprise me</button>
+        </section>
+        <section class="sg-step" data-step="3" hidden>
+          <h2 tabindex="-1">Where will you study?</h2>
+          <label class="sg-field"><span>Faculty</span><select id="faculty"></select></label>
+          <label class="sg-field"><span>Department</span><select id="dept"></select></label>
+          <label class="sg-field"><span>Where you’ll live</span><select id="residence"></select></label>
+        </section>
+        <section class="sg-step" data-step="4" hidden>
+          <h2 tabindex="-1">What are you like?</h2>
+          <fieldset class="sg-field intro-pick">
+            <legend>Personality <small>Pick two</small></legend>
+            <div id="traits" class="intro-chips" role="group" aria-label="Personality traits, pick two"></div>
+          </fieldset>
+          <label class="sg-field intro-dream"><span>Your dream</span><select id="dream"></select></label>
+        </section>
+        <section class="sg-step" data-step="5" hidden>
+          <h2 tabindex="-1">Your ID card is ready</h2>
+          <div class="id-card" id="id-card">
+            <div class="id-band"><b>UniAbuja Life</b><span>Student ID card</span></div>
+            <div class="id-body">
               <div class="id-photo" id="id-photo" aria-label="Your character's photo"></div>
-              <button type="button" id="id-shuffle" class="id-shuffle">Edit look</button>
+              <dl id="id-details"></dl>
             </div>
-            <div class="id-fields">
-              <label class="id-field id-name"><span>Name</span><input id="name" maxlength="16" placeholder="Type your name" autocomplete="off" /></label>
-              <div class="id-field id-gender"><span id="gender-label">Gender · permanent</span><div class="id-seg" id="gender" role="radiogroup" aria-labelledby="gender-label"><button type="button" role="radio" data-gender="male" aria-checked="true">Male</button><button type="button" role="radio" data-gender="female" aria-checked="false">Female</button></div></div>
-              <label class="id-field"><span>Faculty</span><select id="faculty"></select></label>
-              <label class="id-field"><span>Department</span><select id="dept"></select></label>
-              <label class="id-field"><span>Lives at</span><select id="residence"></select></label>
-            </div>
+            <div class="id-foot"><span>Matric no.</span><b id="id-matric">UJ/2026/—</b><i class="id-holo" aria-hidden="true"></i></div>
           </div>
-          <div class="id-foot"><span>Matric no.</span><b id="id-matric">UJ/2026/—</b><i class="id-holo" aria-hidden="true"></i></div>
-        </div>
-        <div class="intro-panel">
-        <fieldset class="intro-pick">
-          <legend>Your personality <small>pick two</small></legend>
-          <div id="traits" class="intro-chips" role="group" aria-label="Personality traits, pick two"></div>
-        </fieldset>
-        <label class="intro-dream"><span>Your dream</span><select id="dream"></select></label>
-        <button id="start" class="intro-start">Start my first day</button>
-        <p class="intro-note">Your family background is rolled when you start. No rerolls.</p>
-        </div>
+          <p class="sg-note">Your family background is picked when you start, and there are no rerolls.</p>
+          <button type="button" id="start" class="intro-start">Start my first day</button>
+        </section>
+        <button type="button" id="sg-next" class="intro-start">Next</button>
       </form>
     </div>
     <script type="module">
