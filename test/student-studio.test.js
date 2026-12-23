@@ -39,3 +39,31 @@ test('studio edits are drafts and gender changes preserve the chosen look',()=>{
   assert.deepEqual(draft.value,original);
   assert.deepEqual(initial,original);
 });
+
+test('portrait presets preserve identity and clothing, can be undone and use the saved rig',async()=>{
+  const {portraits}=await import('../src/student-studio.js');
+  const {makeCharacter,applyCharacterAppearance}=await import('../src/character.js');
+  const original={gender:'female',look:lookFor('female')};
+  const draft=studentDraft(original);
+  const model=makeCharacter();
+  const heads=new Set();
+  for(const [i,face] of portraits.entries()){
+    draft.preset(i);
+    const {gender,look}=draft.value;
+    assert.equal(gender,original.gender);
+    for(const k of ['topColor','shoes','height','body','bag']) assert.equal(look[k],original.look[k]);
+    const player={appearance:look};
+    ensureWardrobe(player);
+    for(const [key,value] of Object.entries(face)) assert.equal(player.appearance[key],value);
+    applyCharacterAppearance(model,look);
+    const {headMesh,faceG}=model.userData.appearanceParts;
+    heads.add(headMesh.geometry);
+    for(const m of [headMesh,...faceG.children]){
+      assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+      assert.ok(m.geometry.attributes.normal.array.every(Number.isFinite));
+    }
+    draft.undo();
+    assert.deepEqual(draft.value,original);
+  }
+  assert.ok(heads.size>=4);
+});

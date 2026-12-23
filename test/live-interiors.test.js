@@ -28,9 +28,9 @@ test('sports complex runs a live five-a-side with goals, joggers and fans on the
 });
 
 test('the adult figure is between six and seven head lengths tall', () => {
-  const { head, headMesh, jaw } = makeCharacter().userData.appearanceParts;
-  const crown = headMesh.geometry.parameters.radius * headMesh.scale.y;
-  const chin = jaw.geometry.parameters.radius * jaw.scale.y - jaw.position.y;
-  const ratio = (head.position.y + crown * head.scale.y) / ((crown + chin) * head.scale.y);
+  const { head, headMesh } = makeCharacter().userData.appearanceParts;
+  headMesh.geometry.computeBoundingBox();
+  const {min,max}=headMesh.geometry.boundingBox;
+  const ratio=(head.position.y+max.y*head.scale.y)/((max.y-min.y)*head.scale.y);
   assert.ok(ratio > 6 && ratio < 7);
 });

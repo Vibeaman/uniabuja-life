@@ -1,3 +1,4 @@
+import { headForm, sculptFeatures } from './portrait-mesh.js';
 // Faces, hairstyles and headwear for characters. Everything is built relative to the
 // centre of the head (head sphere radius 0.17, stretched 0.95 x 1.12 x 1.0, facing +z).
 import * as THREE from 'three';
@@ -12,19 +13,14 @@ const cyl = (a, b, h, n = 10, open = false, t0 = 0, tl = Math.PI * 2) => geo(`c$
 const torus = (r, t, arc = Math.PI * 2) => geo(`t${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 8, 24, arc));
 const cap = (low, r = 0.182) => geo(`cap${low},${r}`, () => new THREE.SphereGeometry(r, 22, 12, 0, Math.PI * 2, 0, Math.PI * low));
 
-const FACE_SHAPES = { oval: [0.95, 1.12, 1.0, 0.92], round: [1.03, 1.04, 1.0, 1.0], long: [0.9, 1.22, 0.98, 0.86], square: [0.98, 1.1, 1.0, 1.12] };
-const EYES = { round: [1.1, 0.85], almond: [1.32, 0.6], narrow: [1.38, 0.42], big: [1.32, 1.08] };
-const BROWS = { thin: [0.058, 0.008, 0], natural: [0.065, 0.014, 0], bold: [0.075, 0.024, 0], arched: [0.066, 0.013, 0.3] };
-const NOSES = { small: [0.024, 0.85, 1], medium: [0.03, 0.95, 1], wide: [0.031, 1.45, 0.95], long: [0.028, 0.9, 1.45] };
-
 const mats = (p) => {
   if (!p.faceMats) {
     const m = (c, e = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...e });
     p.faceMats = {
-      white: m('#f8fafc', { roughness: 0.3 }), iris: m('#2b1608', { roughness: 0.25 }), pupil: m('#050505', { roughness: 0.2 }),
+      white: m('#f1e5d9', { roughness: 0.3 }), iris: m('#2b1608', { roughness: 0.25 }), pupil: m('#050505', { roughness: 0.2 }),
       lip: m('#5b2a2a'), coral: m('#f04a30'), gold: m('#ffcb63', { metalness: 0.28, roughness: 0.25 }), frame: m('#111827', { roughness: 0.4 }),
       lens: m('#0f172a', { transparent: true, opacity: 0.82, roughness: 0.1 }), clear: m('#e0f2fe', { transparent: true, opacity: 0.18, roughness: 0.05 }),
-      stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), mark: m('#2a1408', { transparent: true, opacity: 0.6 }), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'), hijab: m('#1e293b', { roughness: 0.85, side: THREE.DoubleSide }), hulaBand: m('#c9a227', { roughness: 0.5 }),
+      stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), mark: m('#371b14'), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'), hijab: m('#1e293b', { roughness: 0.85, side: THREE.DoubleSide }), hulaBand: m('#c9a227', { roughness: 0.5 }),
     };
   }
   return p.faceMats;
@@ -36,49 +32,21 @@ function adder(group) {
 // Eyes, brows, nose, lips, facial hair, glasses, earrings, headwear and face shape.
 export function setFace(ch, a) {
   const p = ch.userData.appearanceParts; if (!p?.faceG) return;
-  const key = ['faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'beard', 'glasses', 'earrings', 'hat', 'hair', 'marks', 'topColor', 'bagColor', 'full', 'fullColor', 'bag'].map((k) => a[k]).join('|');
+  const key = ['skin', 'faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'beard', 'glasses', 'earrings', 'hat', 'hair', 'marks', 'topColor', 'bagColor', 'full', 'fullColor', 'bag'].map((k) => a[k]).join('|');
   if (p.faceKey === key) return;
   p.faceKey = key; p.faceG.clear(); p.hatG.clear();
   const M = mats(p), add = adder(p.faceG), hat = adder(p.hatG);
-  const fs = FACE_SHAPES[a.faceShape] || FACE_SHAPES.oval;
-  p.headMesh.scale.set(fs[0], fs[1], fs[2]); p.jaw.scale.set(fs[3], 0.66, 0.85);
+  p.headMesh.geometry=headForm(a.faceShape,a.nose);
   const veil = a.hat === 'hijab' || a.hat === 'khimar';
   const covered = veil || a.hat === 'gele';
-  // Eyes: white, coloured iris and pupil.
-  const e = EYES[a.eyes] || EYES.round;
   M.iris.color.set(featureOption('eyeColor', a.eyeColor)?.color || '#2b1608');
-  for (const s of [-1, 1]) {
-    const x = s * .061;
-    const eye = add(sphere(.029), M.white, x, .027, .155, e[0], e[1] * .69, .43);
-    eye.rotation.y = s * .36;
-    add(sphere(.016), M.iris, x, .027, .166, 1, Math.min(1,e[1]*1.06), .39);
-    add(sphere(.009), M.pupil, x, .027, .172, 1, Math.min(1,e[1]*1.4), .28);
-    add(sphere(.0036), M.white, x-.004, .032, .175);
-    const lid = add(torus(.029,.0028,Math.PI),p.hairM,x,.027,.162,e[0],e[1]*.7,1);
-    lid.rotation.y = s*.36;
-    const b = BROWS[a.brows] || BROWS.natural;
-    const brow = add(sphere(.5), p.hairM, x, .071 + b[2]*.02, .149, b[0], b[1], .014);
-    brow.rotation.y = s * .4;
-    brow.rotation.z = s * b[2];
-  }
-  // Nose.
-  const n = NOSES[a.nose] || NOSES.medium;
-  add(sphere(n[0]), p.skinM, 0, -0.015 - (n[2] - 1) * 0.02, 0.165, 0.9 * n[1], n[2], 1.1);
-  if (a.nose === 'wide') for (const s of [-1, 1]) add(sphere(0.014), p.skinM, s * 0.026, -0.03, 0.158);
-  // Lips.
-  M.lip.color.set(a.lips === 'red' ? '#b91c1c' : a.lips === 'nude' ? '#8b5a4a' : '#5b2a2a');
-  M.lip.roughness = a.lips === 'nude' || a.lips === 'red' ? 0.25 : 0.6;
-  if (a.lips === 'smile') { const sm = add(torus(0.03, 0.007, Math.PI), M.lip, 0, -0.07, 0.15); sm.rotation.z = Math.PI; }
-  else if (a.lips === 'natural') add(sphere(.036), M.lip, 0, -.083, .15, 1, .18, .22);
-  else { add(sphere(.037), M.lip, 0, -.082, .15, 1, .24, .24); add(sphere(0.04), M.lip, 0, -0.097, 0.143, 0.95, 0.36, 0.42); }
-  // Facial hair (same colour as the hair).
-  if (a.beard === 'moustache' || a.beard === 'goatee' || a.beard === 'beard') add(box(0.09, 0.018, 0.02), p.hairM, 0, -0.058, 0.155);
-  if (a.beard === 'goatee') add(sphere(0.035), p.hairM, 0, -0.14, 0.12, 1, 1.25, 0.8);
-  if (a.beard === 'beard') add(sphere(0.13, 20, 14), p.hairM, 0, -0.105, 0.02, 0.98 * fs[3] / 0.92, 0.72, 0.92);
-  if (a.beard === 'stubble') add(sphere(0.125, 20, 14), M.stubble, 0, -0.1, 0.018, 0.96 * fs[3] / 0.92, 0.7, 0.92);
+  if (a.lips==='red') M.lip.color.set('#ac2944');
+  else M.lip.color.copy(p.skinM.color).lerp(new THREE.Color(a.lips==='nude'?'#cc8373':'#9e4749'),.44);
+  M.lip.roughness = a.lips==='nude'||a.lips==='red'?.32:.6;
+  sculptFeatures(p,a,M,add);
   // Facial marks on the cheeks (Pele, Abaja and Gombo are traditional Yoruba styles).
   if (a.marks && a.marks !== 'none') for (const s of [-1, 1]) {
-    const cheek = (x, y, len, rz) => { const m = add(box(len, 0.006, 0.006), M.mark, s * x, y, 0.13); m.rotation.y = s * 0.62; m.rotation.z = s * rz; return m; };
+    const cheek = (x, y, len, rz) => { const m = add(box(len, 0.005, 0.005), M.mark, s * x, y, 0.126); m.rotation.y = s * 0.62; m.rotation.z = s * rz; return m; };
     if (a.marks === 'pele') for (let i = 0; i < 3; i++) cheek(0.1, -0.025 - i * 0.017, 0.04, 0);
     if (a.marks === 'abaja') for (let i = 0; i < 4; i++) cheek(0.098, -0.015 - i * 0.015, 0.06, 0);
     if (a.marks === 'gombo') for (let i = 0; i < 5; i++) cheek(0.1, -0.04, 0.05, -0.7 + i * 0.35);
@@ -193,12 +161,27 @@ export function setHair(ch, hairId) {
   const lengths = new THREE.Group();
   lengths.name = 'length';
   const length = adder(lengths);
-  const lowCap = () => { add(cap(0.36), H, 0, 0.012, -0.012, 0.97, 1.12, 1.02).rotation.x = -.18; };
+  const lowCap = () => {
+    const hairline=geo('crop',()=>{
+      const g=new THREE.SphereGeometry(1,36,18),pos=g.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        const theta=Math.atan2(x,z),front=Math.cos(theta);
+        const arc=1.83-.86*front+.15*Math.sin(theta*2)**2;
+        const t=Math.acos(y)/Math.PI*arc;
+        const curl=1+.014*Math.sin(36*theta)*Math.sin(39*t);
+        pos.setXYZ(i,.164*Math.sin(theta)*Math.sin(t)*curl,.21*Math.cos(t)*curl,.179*front*Math.sin(t)*curl-.004);
+      }
+      g.computeVertexNormals();return g;
+    });
+    add(hairline,H,0,0,0);
+  };
   // Covers the top and back of the head, with the hairline above the brows.
   const fullCap = (s = 1) => { const m = add(cap(0.52), H, 0, 0.012, -0.02, 0.99 * s, 1.13 * s, 1.03 * s); m.rotation.x = -.67; return m; };
   switch (hairId) {
     case 'bald': break;
-    case 'fade': lowCap(); add(sphere(0.15, 18, 12), H, 0, 0.17, -0.02, 0.95, 1.15, 0.95); break;
+    case 'fade': lowCap(); add(geo('fade',()=>new THREE.LatheGeometry(
+      [[.1,.08],[.148,.113],[.159,.172],[.151,.211],[.125,.224],[.064,.231],[0,.234]].map(([x,y])=>new THREE.Vector2(x,y)),26)),H,0,0,-.009,1,1,.99); break;
     case 'afro': add(geo('afro', () => {
       const g = new THREE.IcosahedronGeometry(.27, 9);
       const pos = g.attributes.position, v = new THREE.Vector3();
