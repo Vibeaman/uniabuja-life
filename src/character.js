@@ -1,3 +1,4 @@
+import { complexion } from './surface-detail.js';
 import { headForm } from './portrait-mesh.js';
 import * as THREE from 'three';
 import { normaliseAppearance, SKIN_TONES, featureOption } from './wardrobe.js';
@@ -39,7 +40,9 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   const upperG = new THREE.Group(), lowerG = new THREE.Group(); rig.add(upperG, lowerG); // clothes on the torso / below the waist
   // Head and face.
   const head = new THREE.Group(); head.position.set(0, 1.81, 0.01); head.scale.setScalar(0.765); rig.add(head);
-  const headMesh = add(head,headForm(),skinM,0,0,0);
+  const facialSkin = mat(skin,{map:complexion(),roughness:.65});
+  facialSkin.color=skinM.color;
+  const headMesh = add(head,headForm(),facialSkin,0,0,0);
   for (const s of [-1,1]) {
     const ear=add(head,sphere(.04),skinM,s*.154,-.01,-.006,.52,1.18,.64);
     ear.rotation.z=-s*.21;

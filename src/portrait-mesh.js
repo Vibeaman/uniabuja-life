@@ -59,12 +59,18 @@ function mesh(cols,rows,point){
   g.setIndex(idx);g.computeVertexNormals();return g;
 }
 export function headForm(shape='oval',nose='medium'){
-  return shared('head:'+shape+nose,()=>mesh(48,profile.length-1,(u,_,i)=>{
-    const y=profile[i][0]*(profile[i][0]<0?(builds[shape]||builds.oval)[2]:1);
-    const [w,b,f]=section(shape,y),t=(u-.5)*2*Math.PI;
-    const x=w*Math.sin(t);
-    return [x,y,Math.abs(t)<=Math.PI/2?surface(shape,x,y,nose):(f+b)/2+(f-b)/2*Math.cos(t)];
-  }));
+  return shared('head:'+shape+nose,()=>{
+    const uv=[];
+    const geometry=mesh(48,profile.length-1,(u,_,i)=>{
+      const y=profile[i][0]*(profile[i][0]<0?(builds[shape]||builds.oval)[2]:1);
+      const [w,b,f]=section(shape,y),t=(u-.5)*2*Math.PI;
+      const x=w*Math.sin(t);
+      uv.push(u,(y+.21)/.42);
+      return [x,y,Math.abs(t)<=Math.PI/2?surface(shape,x,y,nose):(f+b)/2+(f-b)/2*Math.cos(t)];
+    });
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    return geometry;
+  });
 }
 
 // Follow the skull rather than burying a spherical cap in the forehead.
@@ -84,38 +90,55 @@ export function scalp(shape='oval',volume=1) {
 
 // One almond-shaped patch per eye. Clip the iris and pupil to the open eyelids.
 const eyeSizes={round:[.033,.0125],almond:[.034,.011],narrow:[.034,.0095],big:[.036,.0145]};
+export const expressions={
+  Calm:{eyes:1,brow:0,tilt:0,curve:.003,gap:0},
+  Smile:{eyes:.85,brow:.004,tilt:0,curve:.021,gap:.012},
+  Focus:{eyes:.75,brow:-.006,tilt:.012,curve:0,gap:0},
+  Worried:{eyes:1.06,brow:.004,tilt:-.018,curve:-.009,gap:.002},
+  Sleepy:{eyes:.36,brow:-.006,tilt:-.005,curve:-.004,gap:0},
+  Asleep:{eyes:0,brow:-.006,tilt:0,curve:.002,gap:0}
+};
+
 export function sculptFeatures(p,a,M,add){
+  const pose=p.expression || 'Calm', expression=expressions[pose];
   const shape=a.faceShape, [w,h]=eyeSizes[a.eyes]||eyeSizes.almond;
   const patch=(id,mat,fn,rows=4,cols=18)=>add(shared(shape+':'+id,()=>mesh(cols,rows,fn)),mat,0,0,0);
   for(const side of [-1,1]){
-    const eye='eye:'+side+a.eyes;
+    const eye='eye:'+side+a.eyes+pose;
     const center=.06*side;
     const eyePoint=(x,y,d)=>{
       const t=(x-center)/w;
       const z=surface(shape,x,y)+.004+.009*(1-t*t);
       return [x,y,z+d];
     };
-    const lid=(t,upper)=>.022+side*t*.004+(upper?1:-.74)*h*(1-t*t);
-    patch(eye,M.white,(u,v)=>{
-      const t=u*2-1;
-      return eyePoint(center+t*w,THREE.MathUtils.lerp(lid(t,false),lid(t,true),v),0);
-    });
-    for(const [radius,mat,d] of [[.0128,M.iris,.001],[.006,M.pupil,.002]]){
-      patch(eye+radius,mat,(u,v)=>{
-        const x=(u*2-1)*radius,dy=Math.sqrt(Math.max(0,radius*radius-x*x));
-        return eyePoint(center+x,THREE.MathUtils.lerp(Math.max(.024-dy,lid(x/w,false)),Math.min(.024+dy,lid(x/w,true)),v),d);
-      },5);
+    const lid=(t,upper)=>.022+side*t*.003+(1-t*t)*((upper?1:-.74)*h*expression.eyes-.004*(1-expression.eyes));
+    if(expression.eyes>0){
+      patch(eye,M.white,(u,v)=>{
+        const t=u*2-1;
+        return eyePoint(center+t*w,THREE.MathUtils.lerp(lid(t,false),lid(t,true),v),0);
+      });
+      for(const [radius,mat,d] of [[.0128,M.iris,.001],[.006,M.pupil,.002]]){
+        patch(eye+radius,mat,(u,v)=>{
+          const x=(u*2-1)*radius,dy=Math.sqrt(Math.max(0,radius*radius-x*x));
+          const lo=lid(x/w,false),hi=lid(x/w,true);
+          const bottom=THREE.MathUtils.clamp(.023-dy,lo,hi);
+          const top=THREE.MathUtils.clamp(.023+dy,lo,hi);
+          return eyePoint(center+x,THREE.MathUtils.lerp(bottom,top,v),d);
+        },5);
+      }
+      if(expression.eyes>.5){
+        const glint=eyePoint(center-.004,.027,.003);
+        add(shared('glint',()=>new THREE.SphereGeometry(.0024,7,5)),M.white,...glint);
+      }
     }
     patch(eye+'lash',M.pupil,(u,v)=>{
       const t=u*2-1;
       return eyePoint(center+w*t,lid(t,true)+(.0038*v-.001)*(1-t*t),.0028);
     },1);
-    const glint=eyePoint(center-.004,.028,.003);
-    add(shared('glint',()=>new THREE.SphereGeometry(.0027,7,5)),M.white,...glint);
     const thick=({thin:.005,natural:.008,bold:.011,arched:.007})[a.brows]||.01;
-    patch('brow'+side+a.brows,p.hairM,(u,v)=>{
+    patch('brow'+side+a.brows+pose,p.hairM,(u,v)=>{
       const t=side>0?u:1-u,x=side*(.023+.087*t);
-      const y=.055+(a.brows==='arched'?.017:.01)*Math.sin(Math.PI*t)-.004*t+thick*(v-.5)*(1-t**3);
+      const y=.055+expression.brow+expression.tilt*(t-.5)+(a.brows==='arched'?.017:.01)*Math.sin(Math.PI*t)-.004*t+thick*(v-.5)*(1-t**3);
       return [x,y,surface(shape,x,y)+.004];
     },2);
     const [nw,nh]=noses[a.nose]||noses.medium;
@@ -124,12 +147,14 @@ export function sculptFeatures(p,a,M,add){
       return [x,y,surface(shape,x,y,a.nose)+.002*nh];
     },2,8);
   }
-  const smile=a.lips==='smile', fullness=a.lips==='full'?1.24:1;
+  const smile=pose==='Smile'||(a.lips==='smile' && pose==='Calm'), fullness=a.lips==='full'?1.24:1;
   for(const part of ['upper','lower','line']){
-    patch('mouth'+part+a.lips,part==='line'?M.mark:M.lip,(u,v)=>{
+    patch('mouth'+part+a.lips+pose,part==='line'?(pose==='Smile'?M.white:M.mark):M.lip,(u,v)=>{
       const t=2*u-1,x=(smile?.057:.049)*t,m=1-t*t;
-      const mid=-.082+(smile?.017:.003)*t*t-.002*gauss(t/.21);
-      const y=mid+m*(part==='line'?.0028*(v-.5):part==='upper'?v*(.011+.005*gauss((Math.abs(t)-.28)/.2))*fullness:(v-1)*.015*fullness);
+      const mid=-.082+(smile && pose==='Calm' ? .017 : expression.curve)*t*t-.002*gauss(t/.21);
+      const gap=expression.gap;
+      const offset=part==='line'?gap*(v-.5):part==='upper'?gap/2:-gap/2;
+      const y=mid+m*offset+m*(part==='line'?.0028*(v-.5):part==='upper'?v*(.011+.005*gauss((Math.abs(t)-.28)/.2))*fullness:(v-1)*.015*fullness);
       const z=surface(shape,x,y)+.004+m*(part==='line'?.011:.009+.004*Math.sin(v*Math.PI));
       return [x,y,z];
     },4,24);

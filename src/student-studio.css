@@ -101,3 +101,4 @@
   position:absolute;content:'✓';background:#ffda72;color:#132f28;border-radius:50%;
   width:22px;line-height:22px;top:4px;right:4px;
 }
+#student-studio .studio-moods button { min-height:44px; padding-inline:10px; }

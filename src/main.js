@@ -1,3 +1,4 @@
+import { expressionForMood, setExpression } from './face.js';
 import { openStudio } from './student-studio.js';
 import './student-studio.css';
 import { connectIntro, mountWallet, walletEntry, walletReady } from './player-wallet.js';
@@ -1460,6 +1461,9 @@ function renderHud() {
     }
   }
   const currentMood = mood(state);
+  const expression = expressionForMood(currentMood.label, taskActive() && state.task.sleep);
+  setExpression(player, expression);
+  interior?.setExpression?.(expression);
   const moodScore = currentMood.score;
   const title = `My character · Mood ${moodScore}/100 · ${lowestNeed(state)}`;
   if (status.title !== title) {

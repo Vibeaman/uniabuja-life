@@ -88,12 +88,12 @@ export function openStudio({initial,preview,apply,restore,starting=false}) {
   </div>`;
   const find=s=>dialog.querySelector(s);
   const model=find('.studio-model'), fields=find('.studio-fields');
-  let tab=0, angle=.18, focus='body', frame=0, pointer=null, lastX;
+  let expression='Calm', tab=0, angle=.18, focus='body', frame=0, pointer=null, lastX;
   function render() {
     if(frame) return;
     frame=requestAnimationFrame(()=>{
       frame=0;
-      if(dialog.open && model.clientHeight) preview(model,draft.value.look,angle,focus,{h:model.clientHeight,transparent:true});
+      if(dialog.open && model.clientHeight) preview(model,draft.value.look,angle,focus,{h:model.clientHeight,transparent:true,expression});
     });
   }
   let thumbnailFrame;
@@ -114,6 +114,9 @@ export function openStudio({initial,preview,apply,restore,starting=false}) {
     if(cards.length) thumbnailFrame=requestAnimationFrame(next);
   }
   function refresh() {
+    for(const b of fields.querySelectorAll('[data-expression]')) {
+      b.setAttribute('aria-pressed',String(b.dataset.expression===expression));
+    }
     const {look,gender}=draft.value;
     for(const b of dialog.querySelectorAll('[data-key]')) {
       const key=b.dataset.key;
@@ -128,10 +131,13 @@ export function openStudio({initial,preview,apply,restore,starting=false}) {
     render();
   }
   function openTab(i) {
+    if(i!==1) expression='Calm';
     tab=i;focus=studioTabs[i].focus;angle=0;
     for(const b of dialog.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed',String(+b.dataset.tab===i));
     fields.innerHTML=(i===0?'<label class="studio-name">Student name<input maxlength="16" autocomplete="off" placeholder="Your first name"></label>':'')+
-      (i===1?`<fieldset class="face-gallery"><legend>Choose a look</legend><small>Pick a face and hairstyle, then make it yours.</small>
+      (i===1?`<fieldset class="studio-moods"><legend>Try an expression · Preview only</legend>
+      ${['Calm','Smile','Focus','Worried','Sleepy'].map(m=>`<button data-expression="${m}">${m}</button>`).join('')}</fieldset>
+      <fieldset class="face-gallery"><legend>Choose a look</legend><small>Pick a face and hairstyle, then make it yours.</small>
       <div>${portraits.map((p,j)=>`<button data-portrait="${j}" aria-label="${p.faceShape} face with ${p.hair}">${j+1}</button>`).join('')}</div></fieldset>`:'')+
       studioTabs[i].groups.map(({key,label,options})=>`<fieldset><legend>${label}</legend>
         ${options.map(o=>`<button data-key="${key}" data-id="${o.id}" aria-label="${o.name}" title="${o.name}" ${o.color?'class="studio-colour" style="--swatch:'+o.color+'"':''}>${o.color?'':o.name}</button>`).join('')}
@@ -157,6 +163,9 @@ export function openStudio({initial,preview,apply,restore,starting=false}) {
     if(!b) return;
     const {cmd,tab:index,key,id}=b.dataset;
     if(index!==undefined) return openTab(+index);
+    if(b.dataset.expression) {
+      expression=b.dataset.expression;focus='face';refresh();return;
+    }
     if(b.dataset.portrait!==undefined) {
       draft.preset(Number(b.dataset.portrait));focus='face';angle=0;
     }

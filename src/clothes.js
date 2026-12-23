@@ -1,3 +1,4 @@
+import { cloth } from './surface-detail.js';
 // Clothes, shoes, bags and tattoos drawn on a character. Coordinates follow character.js:
 // the body faces +z, the torso runs from y 0.98 to 1.645, hips at 1.0, knees 0.5 below the hips.
 import * as THREE from 'three';
@@ -60,7 +61,7 @@ export function setClothes(ch, a) {
   const tex = a.pattern && a.pattern !== 'plain' && hasDom ? fabricTexture(a.pattern) : null;
   const topHex = col(full ? a.fullColor : a.topColor);
   // Top / outfit fabric.
-  A.shirtM.color.set(tex ? '#ffffff' : topHex); A.shirtM.map = tex; A.shirtM.needsUpdate = true;
+  A.shirtM.color.set(tex ? '#ffffff' : topHex); A.shirtM.map = tex || cloth('cotton'); A.shirtM.needsUpdate = true;
   M.trim.color.set(shade(topHex, 0.72));
   const syncD = () => { for (const [d, src] of [[M.shirtD, A.shirtM], [M.pantsD, A.pantsM]]) { d.color.copy(src.color); d.map = src.map; d.needsUpdate = true; } };
   // Sleeves: what shows skin.
@@ -71,7 +72,7 @@ export function setClothes(ch, a) {
   const matching = full && ['senator', 'buba', 'suit', 'agbada'].includes(full);
   const bottom = full ? (matching ? 'trousers' : 'longskirt') : a.bottom;
   const pantsHex = matching ? topHex : col(a.bottomColor);
-  A.pantsM.color.set(matching && tex && full !== 'suit' ? '#ffffff' : pantsHex); A.pantsM.map = matching && full !== 'suit' ? tex : null; A.pantsM.needsUpdate = true;
+  A.pantsM.color.set(matching && tex && full !== 'suit' ? '#ffffff' : pantsHex); A.pantsM.map = matching && full !== 'suit' && tex ? tex : cloth(bottom === 'jeans' ? 'denim' : 'cotton'); A.pantsM.needsUpdate = true;
   const bare = (m) => { m.material = A.skinM; };
   P.thighs.forEach((m) => { m.material = A.pantsM; m.visible = true; }); P.shins.forEach((m) => { m.material = A.pantsM; m.visible = true; });
   if (bottom === 'shorts') P.shins.forEach(bare);
@@ -97,6 +98,12 @@ export function setClothes(ch, a) {
   const cuffs = (m = M.trim) => { for (const s of ['L', 'R']) put(P.acc['elbow' + s], tube(0.045, 0.042, 0.04, false), m, 0, -0.25, 0); };
   if (!full) {
     if (top.id === 'tee' || top.id === 'jersey') put(U, torus(0.078, 0.01), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
+    if (['tee','polo','jersey'].includes(top.id)) {
+      for (const side of ['L','R']) {
+        const hem=put(P.acc['shoulder'+side],tube(.057,.056,.018,false),M.trim,0,-.259,0);
+        hem.scale.z=1.09;
+      }
+    }
     if (top.id === 'polo') { collar(); buttons(2); }
     if (top.id === 'shirt') { collar(); buttons(5); cuffs(); }
     if (top.id === 'jersey' && hasDom) put(U, numberPlate(), numberMat(ch), 0, 1.36, -0.163).rotation.y = Math.PI;

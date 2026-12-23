@@ -1,3 +1,4 @@
+import { setExpression as setPlayerExpression } from './face.js';
 import { lectureRoom, lobbyClass } from './lecture-room.js';
 import { fullMessage, lecturerFor, studentSeat, aislePath } from './lecture-seats.js';
 // 3D cutaway interiors. Stylized game rooms, not surveyed university interiors.
@@ -1044,6 +1045,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
 
   return {
     canConverse, emote, hideRooms,
+    setExpression: expression => setPlayerExpression(player, expression),
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred) {
       if (me.aisle) returnToBuilding();

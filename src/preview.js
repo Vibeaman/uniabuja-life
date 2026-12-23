@@ -1,3 +1,4 @@
+import { setExpression } from './face.js';
 import * as THREE from 'three';
 import { makeCharacter, applyCharacterAppearance } from './character.js';
 
@@ -26,6 +27,7 @@ export function drawAvatarPreview(container, appearance, rotation = 0, focus = '
     avatarCamera.position.set(0, 1.4, 4.7); avatarCamera.lookAt(0, 1.2, 0);
   }
   applyCharacterAppearance(avatar, appearance);
+  setExpression(avatar,opts.expression);
   avatar.rotation.y = rotation;
   // Rest the weight on one foot in the fitting mirror.
   const { armL, armR, legL, legR } = avatar.userData.limbs;

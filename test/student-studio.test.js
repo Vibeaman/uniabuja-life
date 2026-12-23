@@ -89,3 +89,62 @@ test('styled hair follows each head above the temples and does not cover the bro
     }
   }
 });
+
+import { makeCharacter, applyCharacterAppearance } from '../src/character.js';
+import { setExpression, expressionForMood } from '../src/face.js';
+
+test('expressions stay local, reuse meshes and leave saved features alone',()=>{
+  const actor=makeCharacter(), other=makeCharacter();
+  const look=Object.freeze({...lookFor('female'),lips:'full'});
+  applyCharacterAppearance(actor,look);
+  applyCharacterAppearance(other,look);
+  const p=actor.userData.appearanceParts, q=other.userData.appearanceParts;
+  const neutral=p.faceKey;
+  const meshes=()=>p.faceG.children.map(child=>child.geometry);
+  const calm=meshes();
+  for(const pose of ['Smile','Worried','Focus','Sleepy','Asleep']){
+    setExpression(actor,pose);
+    assert.notEqual(p.faceKey,neutral);
+    assert.equal(q.faceKey,neutral);
+    const first=p.faceG.children[0];
+    setExpression(actor,pose);
+    assert.equal(p.faceG.children[0],first);
+    for(const g of meshes()) assert.ok(g.attributes.position.array.every(Number.isFinite));
+  }
+  assert.ok(meshes().length<calm.length);
+  setExpression(actor,'Calm');
+  assert.equal(p.faceKey,neutral);
+  assert.ok(meshes().every((g,i)=>g===calm[i]));
+  setExpression(actor,'Smile');
+  applyCharacterAppearance(actor,{...look,nose:'wide'});
+  assert.equal(p.expression,'Smile');
+  setExpression(actor);
+  assert.equal(p.faceAppearance.nose,'wide');
+  assert.equal(p.faceAppearance.lips,'full');
+  assert.equal(look.expression,undefined);
+});
+
+test('textures share storage while colours remain personal',()=>{
+  const parts=['deep','golden'].map(skin=>{
+    const ch=makeCharacter();
+    applyCharacterAppearance(ch,{...lookFor('male'),skin,top:'tee',bottom:'jeans',full:'none'});
+    return ch.userData.appearanceParts;
+  });
+  const [p,q]=parts;
+  assert.equal(p.headMesh.material.map.name,'complexion');
+  assert.equal(p.headMesh.material.map,q.headMesh.material.map);
+  assert.equal(p.headMesh.material.color,p.skinM.color);
+  assert.notEqual(p.skinM.color.getHex(),q.skinM.color.getHex());
+  assert.equal(p.headMesh.geometry.attributes.uv.count,p.headMesh.geometry.attributes.position.count);
+  assert.equal(p.shirtM.map.name,'cotton');
+  assert.equal(p.shirtM.map,q.shirtM.map);
+  assert.equal(p.pantsM.map.name,'denim');
+});
+
+test('sleep takes precedence over mood and waking restores it',()=>{
+  assert.equal(expressionForMood('Happy',true),'Asleep');
+  assert.equal(expressionForMood('Happy',false),'Smile');
+  assert.equal(expressionForMood('Tired'),'Sleepy');
+  assert.equal(expressionForMood('Stressed'),'Worried');
+  assert.equal(expressionForMood('Okay'),'Calm');
+});

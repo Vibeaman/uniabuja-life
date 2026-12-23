@@ -1,4 +1,4 @@
-import { headForm, sculptFeatures, scalp } from './portrait-mesh.js';
+import { expressions, headForm, sculptFeatures, scalp } from './portrait-mesh.js';
 // Faces, hairstyles and headwear for characters. Everything is built relative to the
 // centre of the head (head sphere radius 0.17, stretched 0.95 x 1.12 x 1.0, facing +z).
 import * as THREE from 'three';
@@ -30,10 +30,29 @@ function adder(group) {
 }
 
 // Eyes, brows, nose, lips, facial hair, glasses, earrings, headwear and face shape.
+export function expressionForMood(label, asleep=false) {
+  if (asleep) return 'Asleep';
+  if (['Happy','Very Happy'].includes(label)) return 'Smile';
+  if (['Tired','Bored'].includes(label)) return 'Sleepy';
+  if (['Stressed','Miserable','Lonely','Sapa','Uncomfortable','Pressed','Hungry'].includes(label)) return 'Worried';
+  return 'Calm';
+}
+
+// Expressions belong to the model, never the saved wardrobe.
+export function setExpression(ch, expression='Calm') {
+  const p=ch?.userData?.appearanceParts;
+  if (!p?.faceAppearance) return;
+  const pose=Object.hasOwn(expressions,expression)?expression:'Calm';
+  if ((p.expression || 'Calm')===pose) return;
+  p.expression=pose;
+  setFace(ch,p.faceAppearance);
+}
+
 export function setFace(ch, a) {
   const p = ch.userData.appearanceParts; if (!p?.faceG) return;
-  const key = ['skin', 'faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'beard', 'glasses', 'earrings', 'hat', 'hair', 'marks', 'topColor', 'bagColor', 'full', 'fullColor', 'bag'].map((k) => a[k]).join('|');
+  const key = (p.expression || 'Calm') + '|' + ['skin', 'faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'beard', 'glasses', 'earrings', 'hat', 'hair', 'marks', 'topColor', 'bagColor', 'full', 'fullColor', 'bag'].map((k) => a[k]).join('|');
   if (p.faceKey === key) return;
+  p.faceAppearance = a;
   p.faceKey = key; p.faceG.clear(); p.hatG.clear();
   const M = mats(p), add = adder(p.faceG), hat = adder(p.hatG);
   p.headMesh.geometry=headForm(a.faceShape,a.nose);
