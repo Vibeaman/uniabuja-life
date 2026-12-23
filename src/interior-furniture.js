@@ -55,7 +55,42 @@ function bookcase(k, w, d, z = 0, shelves = 5, colour = WOOD, faces = [1]) {
 }
 function person(k, x, z) { k.cyl(0.03, 0.02, x, 0.01, z, BLACK); }
 
+// A car body, nose towards +z: `c` paint, `stripe` for taxis.
+function carBody(k, c, stripe) {
+  k.box(1.6, 0.5, 3.6, 0, 0.55, 0, c); k.box(1.42, 0.5, 1.9, 0, 1.03, -0.2, c); k.box(1.46, 0.36, 1.6, 0, 1.05, -0.2, '#1f2f3a'); k.box(1.2, 0.36, 1.94, 0, 1.05, -0.2, '#1f2f3a'); k.box(1.4, 0.06, 1.7, 0, 1.3, -0.2, c);
+  if (stripe) { k.box(1.62, 0.12, 3.62, 0, 0.6, 0, stripe); k.box(0.5, 0.16, 0.22, 0, 1.41, -0.2, '#facc15'); }
+  for (const x of [-0.72, 0.72]) for (const z of [-1.1, 1.1]) { const w = k.cyl(0.32, 0.22, x, 0.32, z, BLACK, 0.32, 14); w.rotation.z = Math.PI / 2; }
+  for (const x of [-0.55, 0.55]) { k.box(0.3, 0.14, 0.03, x, 0.62, 1.81, '#fffbe0', { emissive: '#fff3b0', emissiveIntensity: 0.7 }); k.box(0.3, 0.14, 0.03, x, 0.62, -1.81, '#b91c1c'); }
+  k.box(0.6, 0.14, 0.02, 0, 0.45, 1.81, WHITE);
+}
+function busBody(k, c, stripe) {
+  k.box(1.8, 1.5, 4.6, 0, 1.1, 0, c); k.box(1.83, 0.5, 3.8, 0, 1.4, -0.15, '#1f2f3a'); k.box(1.5, 0.6, 0.03, 0, 1.38, 2.3, '#1f2f3a'); k.box(1.84, 0.16, 4.62, 0, 0.8, 0, stripe);
+  k.box(1.3, 0.25, 2.2, 0, 1.98, -0.4, '#8b5a2b');
+  for (const x of [-0.8, 0.8]) for (const z of [-1.5, 1.5]) { const w = k.cyl(0.36, 0.24, x, 0.36, z, BLACK, 0.36, 14); w.rotation.z = Math.PI / 2; }
+  for (const x of [-0.65, 0.65]) k.box(0.28, 0.16, 0.03, x, 0.7, 2.31, '#fffbe0', { emissive: '#fff3b0', emissiveIntensity: 0.7 });
+}
+const PAINTS = ['#b91c1c', '#1e40af', '#d4d4d8', '#111827', '#78716c', '#f5f5f4', '#0f766e'];
+
 const B = {
+  car(k) { carBody(k, PAINTS[Math.floor(rnd() * PAINTS.length)]); },
+  parkedcar(k) { carBody(k, PAINTS[Math.floor(rnd() * PAINTS.length)]); },
+  // Abuja's green taxis with the white stripe.
+  taxi(k) { carBody(k, '#15803d', WHITE); },
+  bus(k) { busBody(k, rnd() > 0.5 ? WHITE : '#e7b416', '#15803d'); },
+  parkedbus(k) { busBody(k, rnd() > 0.5 ? WHITE : '#e7b416', '#1d4ed8'); },
+  okada(k) {
+    k.box(0.22, 0.3, 0.9, 0, 0.6, 0, '#b91c1c'); k.box(0.28, 0.1, 0.8, 0, 0.8, -0.25, BLACK); k.box(0.7, 0.04, 0.04, 0, 1.05, 0.5, METAL); k.box(0.06, 0.6, 0.06, 0, 0.75, 0.55, METAL);
+    for (const z of [-0.6, 0.65]) { const w = k.cyl(0.3, 0.1, 0, 0.3, z, BLACK, 0.3, 14); w.rotation.z = Math.PI / 2; }
+    k.ball(0.09, 0, 0.92, 0.66, '#fffbe0', { emissive: '#fff3b0', emissiveIntensity: 0.7 });
+    // The rider.
+    const shirt = PAINTS[Math.floor(rnd() * PAINTS.length)];
+    k.box(0.36, 0.5, 0.24, 0, 1.12, -0.12, shirt); k.ball(0.14, 0, 1.52, -0.1, '#5c3a1e'); k.ball(0.17, 0, 1.58, -0.12, '#f59e0b');
+    for (const x of [-0.24, 0.24]) { k.box(0.09, 0.09, 0.62, x, 1.18, 0.2, shirt); k.box(0.13, 0.14, 0.5, x * 0.8, 0.84, 0.1, '#1f2937'); k.box(0.12, 0.5, 0.12, x * 0.8, 0.58, 0.32, '#1f2937'); }
+  },
+  pump(k) { k.box(0.8, 0.15, 0.6, 0, 0.08, 0, '#e5e7eb'); k.box(0.6, 1.4, 0.4, 0, 0.85, 0, '#dc2626'); k.box(0.45, 0.35, 0.02, 0, 1.25, 0.21, '#e0f2fe', { emissive: '#7dd3fc', emissiveIntensity: 0.4 }); k.box(0.62, 0.2, 0.42, 0, 1.6, 0, WHITE); k.cyl(0.03, 0.8, 0.36, 0.8, 0, BLACK); },
+  tyres(k) { for (const [x, z, n] of [[-0.25, -0.25, 4], [0.3, 0.2, 3], [-0.3, 0.32, 2]]) for (let i = 0; i < n; i++) { k.cyl(0.3, 0.18, x, 0.1 + i * 0.2, z, BLACK, 0.3, 14); k.cyl(0.15, 0.19, x, 0.1 + i * 0.2, z, METAL, 0.15, 10); } },
+  clothesrail(k) { for (const x of [-0.95, 0.95]) { k.box(0.05, 1.6, 0.05, x, 0.8, 0, METAL); k.box(0.05, 0.05, 0.6, x, 0.03, 0, METAL); } k.box(1.95, 0.04, 0.04, 0, 1.6, 0, METAL); for (let x = -0.8; x < 0.85; x += 0.16) k.box(0.09, 0.7 + rnd() * 0.3, 0.42, x, 1.15, 0, BOOKS[Math.floor(rnd() * BOOKS.length)]); },
+  streetlight(k) { k.cyl(0.05, 3.4, 0, 1.7, 0, METAL, 0.08); k.box(0.06, 0.06, 0.9, 0, 3.4, 0.4, METAL); k.box(0.2, 0.07, 0.4, 0, 3.36, 0.8, '#fff7d6', { emissive: '#ffe9a8', emissiveIntensity: 0.9 }); },
   bunk(k) {
     const c = '#4b5563';
     for (const x of [-0.47, 0.47]) for (const z of [-0.97, 0.97]) k.box(0.06, 1.9, 0.06, x, 0.95, z, c);

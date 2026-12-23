@@ -17,6 +17,7 @@ import { normaliseAppearance } from './wardrobe.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, posePrayer, animateEmote, resetEmote } from './character.js';
 import { npcLook } from './campus-npcs.js';
 import { genderFor, lookSeed } from './phone-social.js';
+import { makeTraffic, strollAt } from './town-traffic.js';
 import { defaultAct, extraPeople, standSeat, animate as animatePerson, football } from './interior-life.js';
 
 export { INTERIORS, interiorStations };
@@ -67,6 +68,13 @@ function floorTexture(kind) {
     for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.1})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1); }
     g.fillStyle = '#c9c1b1'; g.fillRect(0, 0, 128, 16); g.fillRect(0, 112, 128, 16); g.fillStyle = '#8d8676'; g.fillRect(0, 16, 128, 3); g.fillRect(0, 109, 128, 3);
     g.fillStyle = '#f8fafc'; g.fillRect(20, 62, 70, 4);
+  } else if (kind === 'highway') {
+    // Drawn from the shops (top) to the far verge: walkway, two lanes, sandy verge.
+    fill('#3f444b'); let s = 17; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.08})`; g.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1); }
+    g.fillStyle = '#c9c1b1'; g.fillRect(0, 0, 128, 25); g.fillStyle = '#8d8676'; g.fillRect(0, 24, 128, 3); for (let x = 0; x < 128; x += 32) g.fillRect(x, 0, 1, 24);
+    g.fillStyle = '#c8a979'; g.fillRect(0, 107, 128, 21);
+    g.fillStyle = '#f8fafc'; g.fillRect(0, 29, 128, 1.5); g.fillRect(0, 103, 128, 1.5); g.fillStyle = '#facc15'; g.fillRect(16, 65, 64, 2);
   } else if (kind === 'pitchgrass') {
     fill('#6fa55a'); let s = 5; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 500; i++) { g.fillStyle = r() > 0.8 ? 'rgba(190,150,95,.5)' : 'rgba(30,70,20,.2)'; g.fillRect(r() * 128, r() * 128, 2, 2 + r() * 3); }
@@ -272,11 +280,23 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     for (const room of floor.rooms) {
       const [x1, z1, x2, z2] = room.rect, w = x2 - x1, d = z2 - z1;
       const t = floorTexture(room.floor).clone(); t.needsUpdate = true; own.texs.push(t);
-      if (room.floor === 'road') t.repeat.set(w / 4, 1);
+      if (room.floor === 'road' || room.floor === 'highway') t.repeat.set(w / 4, 1);
       else if (room.floor !== 'pitch') t.repeat.set(room.floor === 'checker' ? w / 1.2 : w / 2, room.floor === 'checker' ? d / 1.2 : d / 2);
       const m = new THREE.MeshStandardMaterial({ map: t, roughness: room.floor === 'checker' || room.floor === 'blue' ? 0.45 : 0.85 }); own.mats.push(m);
       const slab = box(w, 0.08, d, m); slab.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); slab.castShadow = false; slab.userData.floorSlab = true; st.add(slab);
       if (!room.small) { const label = textSprite(room.name, { h: big ? 0.75 : 0.38 }); label.position.set((x1 + x2) / 2, INNER_H + 0.55, (z1 + z2) / 2 + (d > 6 ? 0 : -0.2)); label.userData.label = true; label.userData.station = roomStation(floor, label.position)?.id; g.add(label); }
+    }
+    for (const { rect: [x1, z1, x2, z2], floor: kind } of floor.outside || []) {
+      const t = floorTexture(kind).clone(); t.needsUpdate = true; t.repeat.set((x2 - x1) / 4, 1); own.texs.push(t);
+      const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }); own.mats.push(m);
+      const slab = box(x2 - x1, 0.08, z2 - z1, m); slab.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); slab.castShadow = false; st.add(slab);
+    }
+    // Houses on the edge of town.
+    if (floor.traffic) for (const [z, h0, n] of [[-D / 2 - 4, 2.6, 9], [D / 2 + 5, 2, 8]]) for (let i = 0; i < n; i++) {
+      const w = 4 + (i * 5) % 3, h = h0 + (z < 0 ? (i * 7) % 3 * 0.9 : 0), hx = (i + 0.5) * (W + 20) / n - W / 2 - 10;
+      const b = box(w, h, 3.4, ['#e8dcc6', '#d9c7a8', '#c9d6cf', '#e5c9a5'][i % 4]); b.position.set(hx, h / 2, z); st.add(b);
+      const roof = box(w + 0.5, 0.18, 3.9, ['#8b3a2b', '#475569', '#7c5a3a'][i % 3]); roof.position.set(hx, h + 0.09, z); st.add(roof);
+      for (const dx of [-w / 4, w / 4]) { const pane = box(0.7, 0.7, 3.46, '#33434f'); pane.position.set(hx + dx, h * 0.6, z); st.add(pane); }
     }
     // Walls, door lintels and open door leaves.
     for (const p of wallPieces(floor, fi === 0 ? plan.entrance : null)) {
@@ -343,7 +363,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const GUEST_SPOTS = type === 'lodge' ? [[2.0, 2.0], [3.2, 2.8], [1.4, 3.6], [4.2, 1.6], [2.6, 4.4], [3.8, 4.0]] : [[-1.0, 3.0], [0.6, 2.4], [1.8, 3.6], [-0.4, 4.6], [1.0, 4.9], [-1.8, 2.0]];
     const [gx, gz] = plan.shift || [0, 0];
     const guestRows = fi === 0 && (type === 'hostel' || type === 'lodge') ? guests.slice(0, 6).map((n, k) => [GUEST_SPOTS[k][0] + gx, GUEST_SPOTS[k][1] + gz, (k * 67) % 360, 'stand', 'student', k % 2 ? 'cheer' : 'chat', npcLook(genderFor(n), lookSeed(n))]) : [];
-    const rows = [...(floor.people || []), ...(fi === 0 ? extraPeople(type) : []), ...guestRows];
+    const rows = [...(floor.people || []), ...(fi === 0 ? extraPeople(type) : []), ...guestRows, ...(floor.strollers || []).map((w) => [strollAt(w, 0).x, w.z, 90, 'stand', 'student', 'stroll'])];
+    const firstStroller = rows.length - (floor.strollers || []).length;
     // A change of venue uses the existing hall, reading room or Senate lobby.
     const visitors = rows.length;
     if (!fi && type === 'sug') rows.push([-7.5, 0, 90, 'stand', 'lecturer']);
@@ -366,7 +387,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       if (r === 'mamagate') { applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance)); if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE; }
       ch.userData.npc = { id, gender, name: r === 'mamagate' ? MAMA.name : seededName(id, gender), role: r, title: ROLES[r].title, floor: fi, index: i };
       g.add(ch);
-      return { ch, x, z, rot, pose, visitor: i >= visitors, phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
+      return { ch, x, z, rot, pose, visitor: i >= visitors, stroll: floor.strollers?.[i - firstStroller], phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
     });
     mergeStatic(st, own); mergeStatic(headers, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
     freezeStatic(g);
@@ -376,6 +397,12 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const match = players.length >= 2 ? football(g, players, SCALE) : null;
     for (const m of markers.values()) m.traverse((c) => { c.matrixAutoUpdate = true; });
     // Ceiling lights for each room: dark at night and during power cuts.
+    // A street has more rooms than lights, so its lights move to the places nearest to you.
+    const spots = big ? [...floor.rooms.filter((r) => !r.small && r.lamp !== false).map(({ rect: [x1, z1, x2, z2] }) => ({ x: (x1 + x2) / 2, y: 2.15, z: (z1 + z2) / 2 })),
+      ...floor.items.filter((i) => i[0] === 'streetlight').map((i) => ({ x: i[1], y: 3.2, z: i[2] + 0.8 }))] : null;
+    // Cars, buses, okadas and kekes.
+    const traffic = floor.traffic ? makeTraffic(floor.traffic, W) : null;
+    const vehicles = traffic ? traffic.cars.map((c, i) => { const v = new THREE.Group(); v.add(buildItem(c.kind, i + 3)); mergeStatic(v, own); v.rotation.y = c.dir * Math.PI / 2; v.position.set(c.x, 0.04, c.z); g.add(v); return v; }) : [];
     const lamps = floor.rooms.filter((r) => !r.small && r.lamp !== false).slice(0, 7).map((r) => {
       const [x1, z1, x2, z2] = r.rect, light = new THREE.PointLight('#ffd59a', 0, 9, 1.4);
       light.position.set((x1 + x2) / 2, 2.15, (z1 + z2) / 2); g.add(light);
@@ -384,7 +411,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     });
     const ownG = new THREE.Group(); g.add(ownG);
     scene.add(g);
-    return { g, full, low, headers, markers, people, lamps, ownG, match, nav: buildNav(plan, fi) };
+    return { g, full, low, headers, markers, people, lamps, spots, traffic, vehicles, ownG, match, nav: buildNav(plan, fi) };
   });
 
   // ---------- the player's own room (rebuilt when they redecorate) ----------
@@ -728,6 +755,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   }
 
   // Hold the walking phase so people resume from the same spot after a chat.
+  const attendingStroll = (p) => me.after?.person === p || talkingTo?.(p.npc.id) || gesture?.P === p;
+  let lampAt = 0;
   function attending(p, dt) {
     const approaching = me.after?.person === p;
     const chatting = talkingTo?.(p.npc.id);
@@ -955,6 +984,14 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (type === 'sports' && !floors[me.floor].match?.ball.visible) return 'Track practice · Five-a-side runs 16:00–18:30 in dry weather.';
     return lines[lineN++ % lines.length];
   }
+  // Wait for a passing car instead of walking into its side.
+  let held4car = 0;
+  function carInTheWay(dt, dx, dz) {
+    const F = floors[me.floor], len = Math.hypot(dx, dz); if (!F.traffic || !len) return false;
+    const x = me.x + dx / len * 0.45, z = me.z + dz / len * 0.45;
+    if (held4car > 2.5 || F.traffic.at(me.x, me.z, 0.1) || !F.traffic.at(x, z)) { held4car = Math.max(0, held4car - dt * 2); return false; }
+    held4car += dt; return true;
+  }
   let interrupted = false;
   const interruptWalk = () => { interrupted = true; };
   document.addEventListener('visibilitychange', interruptWalk);
@@ -989,6 +1026,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       const distance = advancePath(aisle,routeSeconds(elapsed,paused)*2.6,player);
       walkFeedback(distance);
       if (!aisle.path.length) player.rotation.y = lerpAngle(player.rotation.y,Math.PI,Math.min(1,dt*6));
+    } else if (me.path.length && carInTheWay(dt, me.path[0].x - me.x, me.path[0].z - me.z)) {
+      animateWalk(player, me.phase, 0);
     } else if (me.path.length) {
       // Only a validated path may cross several corners in one slow frame.
       followPath(elapsed, paused);
@@ -1003,7 +1042,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       if (len > 0) {
         mx /= len; mz /= len; const step = dt * (me.pace || 2.6), nav = floors[me.floor].nav;
         if (blocked(x + mx * step)) { mx = 0; status.textContent = me.doorMessage; }
-        if (nav.walkable({ x: x + mx * step, z: z + mz * step })) { me.x += mx * step; me.z += mz * step; }
+        if (carInTheWay(dt, mx, mz)) { /* wait for it to pass */ }
+        else if (nav.walkable({ x: x + mx * step, z: z + mz * step })) { me.x += mx * step; me.z += mz * step; }
         else if (mx && nav.walkable({ x: x + mx * step, z })) me.x += mx * step;
         else if (mz && nav.walkable({ x, z: z + mz * step })) me.z += mz * step;
       }
@@ -1056,7 +1096,32 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     hype = Math.max(0, hype - dt);
     if (status.textContent !== lastNote) { lastNote = status.textContent; lineAt = t; }
     if (!me.path.length && !acting && !quiet && !currentLesson && lines.length && t - lineAt > 9) { status.textContent = lastNote = roomNote(); lineAt = t; }
+    if (f.traffic) {
+      f.traffic.update(dt, me);
+      f.traffic.cars.forEach((c, i) => {
+        const V = f.vehicles[i], ex = pcam.position.x - me.x, ez = pcam.position.z - me.z, el = ex * ex + ez * ez || 1;
+        V.position.x = c.x;
+        // Leave out a car passing between you and the camera, and cars far down the road.
+        const u = ((c.x - me.x) * ex + (c.z - me.z) * ez) / el, off = Math.hypot(c.x - me.x - ex * u, c.z - me.z - ez * u);
+        V.visible = Math.abs(c.x - me.x) < 34 && !(inside && u > 0.12 && u < 1.5 && off < c.len / 2 + 0.7);
+        if (c.honk) { sound?.sfx?.horn?.(); if (!acting) status.textContent = c.kind === 'okada' || c.kind === 'keke' ? 'Peep peep! “Abeg commot for road!”' : 'Peep! A driver is waiting for you to cross.'; }
+      });
+      if (t > lampAt) {
+        lampAt = t + 0.5;
+        const near = [...f.spots].sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+        f.lamps.forEach((L, i) => { if (near[i]) { L.light.position.set(near[i].x, near[i].y, near[i].z); L.bulb.position.copy(L.light.position); } });
+      }
+    }
     for (const p of f.people) {
+      if (p.stroll && !attendingStroll(p)) { const at = strollAt(p.stroll, t - (p.lost || 0)); p.ch.position.set(at.x, 0.04, p.z); p.ch.rotation.y = at.dir * Math.PI / 2; }
+      // People far down the street are not drawn, which keeps phones fast.
+      if (big) {
+        const away = Math.hypot(p.ch.position.x - me.x, p.ch.position.z - me.z), shade = away < 5;
+        if (p.shade !== shade) { p.shade = shade; p.ch.traverse((o) => { if (o.isMesh) { o.userData.cast ??= o.castShadow; o.castShadow = shade && o.userData.cast; } }); }
+        if (away > (inside ? 12 : 17)) { if (p.ch.visible) { p.ch.visible = false; p.culled = true; } continue; }
+        if (p.culled) { p.culled = false; p.ch.visible = true; }
+      }
+      if (p.stroll) { if (attending(p, dt)) p.lost = (p.lost || 0) + dt; else animateWalk(p.ch, (t + p.phase) * 8, 0.85); continue; }
       if (p.arrival) { fileIn(p, dt); continue; }
       if (!p.ch.visible || p.act === 'play') continue;
       if (attending(p, dt)) continue;

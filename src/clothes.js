@@ -242,8 +242,8 @@ export function setClothes(ch, a) {
       if (s === 'L' && a.tattoo !== 'sleeve') continue;
       const E = P.acc['elbow' + s];
       if (sleeves !== 'long' && a.tattoo === 'wrist') put(E, tube(0.044, 0.041, 0.05), M.ink, 0, -0.24, 0);
-      if (sleeves !== 'long' && (a.tattoo === 'forearm' || a.tattoo === 'sleeve')) put(E, figure.forearm, M.ink, 0, 0, 1.012, 1, 1.012);
-      if (sleeves === 'none' && a.tattoo === 'sleeve') put(P.acc['shoulder' + s], figure.arm, M.ink, 0, 0, 1.012, 1, 1.012);
+      if (sleeves !== 'long' && (a.tattoo === 'forearm' || a.tattoo === 'sleeve')) put(E, figure.forearm, M.ink, 0, 0, 0, 1.012, 1, 1.012);
+      if (sleeves === 'none' && a.tattoo === 'sleeve') put(P.acc['shoulder' + s], figure.arm, M.ink, 0, 0, 0, 1.012, 1, 1.012);
     }
     if (a.tattoo === 'neck') put(P.upperG, tube(0.071, 0.081, 0.1), M.ink, 0, 1.69, 0);
   }

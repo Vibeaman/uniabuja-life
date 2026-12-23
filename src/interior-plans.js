@@ -26,6 +26,7 @@ export const FOOTPRINTS = {
   turnstile: [0.8, 0.4, false], cylinder: [0.4, 0.4], studio: [2.0, 1.2], banner: [2.4, 0.1, false],
   stairs: [1.8, 3.6], stairsdown: [1.8, 3.6],
   // Lodge compound, sports complex, gate and keke park.
+  pump: [0.8, 0.6], parkedcar: [1.7, 3.6], parkedbus: [1.9, 4.6], tyres: [1.2, 1.2], clothesrail: [2.0, 0.6], streetlight: [0.3, 0.3], car: [1.6, 3.6, false], taxi: [1.6, 3.6, false], bus: [1.8, 4.6, false], okada: [0.7, 1.7, false],
   generator: [0.9, 0.6], blockpile: [1.8, 1.0], kerosene: [1.2, 0.6], drum: [0.7, 0.7], stall: [2.4, 1.4], kiosk: [2.4, 1.4], mstall: [2.2, 1.2], booth: [1.2, 1.2],
   keke: [1.4, 2.2], tree: [0.8, 0.8], goal: [2.6, 0.9], stands: [5.0, 1.8], ball: [0.3, 0.3, false], cone: [0.3, 0.3, false],
   snooker: [3.0, 1.6], stage: [5.0, 2.0], mat: [0.7, 1.2, false], mihrab: [2.0, 0.4], minbar: [0.9, 1.6], wudu: [2.4, 0.8], shoerack: [1.4, 0.35], lattice: [2.2, 0.12], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
@@ -77,7 +78,7 @@ function ownStations(x1, z1, room, ids, labels) {
   const L = OWN_LAYOUTS[room?.layout] || OWN_LAYOUTS.cosy;
   return [
     { id: ids.bed, label: labels.bed, pattern: labels.bedPattern, at: [x1 + L.bedAt[0], z1 + L.bedAt[1]], own: true },
-    { id: ids.read, label: 'Reading table', pattern: 'Read', at: [x1 + L.readAt[0], z1 + L.readAt[1]], own: true },
+    { id: ids.read, label: 'Reading table', pattern: '\\bRead', at: [x1 + L.readAt[0], z1 + L.readAt[1]], own: true },
   ];
 }
 function backBedroom(x1, x2) {
@@ -879,8 +880,9 @@ export function footprint([kind, x, z, rot = 0]) {
 // Wall segments split around their door openings.
 export function wallPieces(floor, entrance = null) {
   const W = floor.w || PLAN_W, D = floor.d || PLAN_D;
-  const segs = [[-W / 2, -D / 2, W / 2, -D / 2, [], true], [-W / 2, -D / 2, -W / 2, D / 2, [], true], [W / 2, -D / 2, W / 2, D / 2, [], true],
-    [-W / 2, D / 2, W / 2, D / 2, entrance === null ? [] : [[entrance, 1.6]], true], ...floor.walls.map((w) => [...w.slice(0, 4), w[4] || [], false, w[5]])];
+  const gaps = floor.gaps || {};
+  const segs = [[-W / 2, -D / 2, W / 2, -D / 2, [], true], [-W / 2, -D / 2, -W / 2, D / 2, gaps.left || [], true], [W / 2, -D / 2, W / 2, D / 2, gaps.right || [], true],
+    [-W / 2, D / 2, W / 2, D / 2, gaps.front || (entrance === null ? [] : [[entrance, 1.6]]), true], ...floor.walls.map((w) => [...w.slice(0, 4), w[4] || [], false, w[5]])];
   const pieces = [];
   for (const [x1, z1, x2, z2, doors, outer, h] of segs) {
     const horiz = z1 === z2, a = horiz ? x1 : z1, b = horiz ? x2 : z2;
@@ -895,7 +897,7 @@ export function wallPieces(floor, entrance = null) {
   return pieces;
 }
 
-export function entryPoint(plan) { return { x: plan.entrance, z: (plan.d || D) / 2 - 0.75 }; }
+export function entryPoint(plan) { return plan.start ? { ...plan.start } : { x: plan.entrance, z: (plan.d || D) / 2 - 0.75 }; }
 export const landing = () => ({ x: LANDING[0], z: LANDING[1] });
 
 export function buildNav(plan, floorIndex) {

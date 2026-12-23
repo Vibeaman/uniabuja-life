@@ -2,15 +2,16 @@ import { speechAction } from './class-office.js';
 import { hasPerk } from './perks.js';
 import { roomLesson, fullMessage } from './lecture-seats.js';
 import { campusDay, openVenue } from './campus-day.js';
+import { townPlaces } from './towns.js';
 import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
 import { FACULTIES, AREAS, lectureNow } from './campus.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
-import { sickDay, sickMult, sickCap } from './campus-life3.js';
+import { sickDay, sickMult, sickCap, cure } from './campus-life3.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
 import { SALON, restyle, hairOffence } from './gate.js';
 import { lectureStatus, testModifier, addCarryover, hasHandouts, buyHandouts, currentAssignment, printAssignment, submitAssignment, payCarryover, writeCarryover, openCarryovers, FACULTY_WEEK, isFacultyWeek, PRINT_COST, VENUE_NAMES } from './academics.js';
-import { GEAR, hasGear, lightSource, useLamp, tickPower, cooker, useCooker, refillGas, potMeals, runGenerator, payRent, payNepa, rentLocked, upkeepDay, offCampus, GEN_FUEL, homePower } from './upkeep.js';
+import { GEAR, buyGear, hasGear, lightSource, useLamp, tickPower, cooker, useCooker, refillGas, potMeals, runGenerator, payRent, payNepa, rentLocked, upkeepDay, offCampus, GEN_FUEL, homePower } from './upkeep.js';
 import { addClout, festivalsToday, festivalAction, fuelScarce } from './festivals.js';
 import { graduationDay } from './graduation.js';
 import { traitActions } from './career.js';
@@ -249,7 +250,7 @@ export const ACTIONS = {
     { label: 'Buka: amala, ewedu & gbegiri', seconds: 15, mins: 30, hours: [9, 21], cost: 1500, fx: { hunger: 52, fun: 6 }, msg: 'Soft amala and hot gbegiri. You may need a nap now.' },
     { label: 'Buka: catfish pepper soup', seconds: 15, mins: 30, hours: [17, 23], cost: 2500, fx: { hunger: 40, fun: 12, social: 4 }, msg: 'The pepper soup cleared your sinuses and your sorrows.' },
     // Phone repair
-    { label: 'Phone repair: charge your phone', mins: 30, hours: [8, 21], cost: 200, fx: { fun: 4, social: 4 }, msg: 'Phone at 100%. You can go back online.' },
+    { label: 'Phone repair: charge your phone', mins: 30, hours: [8, 21], cost: 200, fx: { fun: 4, social: 4 }, msg: 'Phone at 100%. You can go back online.', run: (s) => { s.battery = 100; } },
     { label: 'Phone repair: fix your cracked screen', mins: 60, hours: [8, 19], cost: 6000, haggle: true, fx: { fun: 10 }, msg: 'New screen, no more cracks. The repair guy even added a screen guard.' },
     { label: 'Phone repair: help the technician', mins: 120, hours: [9, 18], earn: 2000, skill: { tech: 5 }, fx: { energy: -8, knowledge: 1 }, msg: 'You learnt to change a charging port. +₦2,000' },
     // Cyber café
@@ -315,7 +316,7 @@ export const ACTIONS = {
   privatehostel: [
     { label: 'Visit a friend at Adem Baba', mins: 60, hours: [8, 22], fx: { social: 14, fun: 8 }, msg: 'Your friend has light, cold water and a fan. You are considering moving.' },
     { label: 'Ask about a bedspace', mins: 15, hours: [9, 18], fx: { social: 2 }, msg: 'The caretaker says bedspaces cost more than the school hostel, but there is light most nights.' },
-    { label: 'Charge your phone on their generator', mins: 30, hours: [18, 23], cost: 200, fx: { fun: 4 }, msg: 'Phone charged while you gisted with the caretaker.' },
+    { label: 'Charge your phone on their generator', mins: 30, hours: [18, 23], cost: 200, fx: { fun: 4 }, msg: 'Phone charged while you gisted with the caretaker.', run: (s) => { s.battery = 100; } },
   ],
   health: [
     { label: 'See the nurse', mins: 45, cost: 500, fx: { energy: 12 }, msg: 'Checked out. Rest well.' },
@@ -385,11 +386,74 @@ const TOWN_ONLY = {
     townJob('gwags-lounge', 'Wait tables at the Gwags lounge', 180, [18, 24], 3200, { business: 4 }, { energy: -18, social: 8 }, 'Big tables, good tips.'),
   ],
 };
+// Sports betting: three tickets a day, and the shop always has the edge.
+export const BET_LIMIT = 3;
+const betsToday = (s) => (s.bets?.day === s.day ? s.bets.n : 0);
+const ticket = (label, cost, chance, pays) => ({ label: `Betting shop: ${label}`, seconds: 20, mins: 30, hours: [8, 23], cost, cond: (s) => betsToday(s) < BET_LIMIT, condMsg: () => 'Three tickets a day is the limit. Come back tomorrow',
+  run: (s, { rng }) => {
+    s.bets = { day: s.day, n: betsToday(s) + 1 };
+    if (rng() < chance) { s.money += pays; s.fun = clamp(s.fun + 12, 0, 100); return { msg: `Ticket don land! You won ${fmtMoney(pays)}.`, kind: 'good' }; }
+    s.fun = clamp(s.fun - 5, 0, 100);
+    return { msg: `Ticket don cut. ${fmtMoney(cost)} gone. ${s.bets.n >= BET_LIMIT ? 'That is enough for today.' : 'Most tickets lose, so only stake what you can spare.'}`, kind: 'bad' };
+  } });
+const gearBuy = (shop, id, what, hours) => { const G = GEAR.find((g) => g.id === id);
+  return { label: `${shop}: buy ${what} (${fmtMoney(G.price)})`, seconds: 15, mins: 15, hours, cond: (s) => !hasGear(s, id) && s.money >= G.price, condMsg: (s) => (hasGear(s, id) ? 'You already have one' : `Not enough money (${fmtMoney(G.price)})`), run: (s) => { const r = buyGear(s, id); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } }; };
+const quick = (label, cost, hours, fx, msg, more = {}) => ({ label, seconds: 15, mins: 15, hours, cost, fx, msg, ...more });
+// What each kind of shop sells. A town gets the actions of the places it has (see towns.js).
+const SHOPS = {
+  bet: () => [ticket('2 odds ticket (₦500 pays ₦1,000)', 500, 0.42, 1000), ticket('10 odds accumulator (₦500 pays ₦5,000)', 500, 0.07, 5000), ticket('virtual match (₦200 pays ₦500)', 200, 0.3, 500)],
+  phones: (id) => [
+    quick('Phone shop: charge your phone', 100, [7, 22], { social: 2 }, 'Phone at 100%.', { run: (s) => { s.battery = 100; } }),
+    quick('Phone shop: airtime & data', 1000, [7, 22], { fun: 6, social: 6 }, 'Data loaded. Back online.'),
+    gearBuy('Phone shop', 'powerbank', 'a power bank', [8, 21]), gearBuy('Phone shop', 'lamp', 'a rechargeable lamp', [8, 21]), gearBuy('Phone shop', 'solarfan', 'a solar fan', [8, 21]),
+    townJob(`${id}-phones`, 'Phone shop: help repair phones', 120, [9, 19], 2000, { tech: 6 }, { energy: -8 }, 'You changed two screens and a charging port.'),
+  ],
+  market2: () => [
+    quick('Supermarket: carton of noodles (8 packs)', 4200, [8, 22], {}, 'A full carton. You are safe from sapa for a while.', { pantry: 8, haggle: true }),
+    quick('Supermarket: soap, toothpaste & sponge', 1500, [8, 22], { hygiene: 15 }, 'Fresh soap and a new sponge.'),
+    quick('Supermarket: cold drink & biscuits', 700, [8, 22], { hunger: 15, fun: 5 }, 'Cold and sweet.'),
+    gearBuy('Supermarket', 'hotplate', 'a hotplate', [8, 22]), gearBuy('Supermarket', 'gas', 'a gas cylinder & burner', [8, 22]), gearBuy('Supermarket', 'earplugs', 'earplugs', [8, 22]),
+  ],
+  boutique: () => [
+    quick('Boutique: pick okrika (thrift) clothes', 1500, [8, 20], { fun: 12 }, 'First grade okrika. Nobody will believe the price. +1 Clout', { clout: 1, haggle: true }),
+    quick('Boutique: new pair of sneakers', 9000, [8, 20], { fun: 20 }, 'Fresh kicks! Campus will notice. +3 Clout', { clout: 3, haggle: true }),
+  ],
+  books: () => [
+    quick('Bookshop: notebooks & biros', 900, [8, 19], { knowledge: 2 }, 'Five notebooks and a pack of biros.'),
+    quick('Bookshop: past questions booklet', 1500, [8, 19], { knowledge: 5 }, 'Ten years of past questions.'),
+  ],
+  pharmacy: () => [
+    { label: 'Chemist: buy drugs for your illness (₦1,200)', seconds: 15, mins: 15, hours: [7, 23], cond: (s) => !!s.sick && s.sick.stage !== 'serious' && s.money >= 1200, condMsg: (s) => (!s.sick ? 'You are not sick' : s.sick.stage === 'serious' ? 'Too serious for the chemist. Go to the Health Centre' : 'Not enough money (₦1,200)'), run: (s) => cure(s, 'chemist') },
+    quick('Chemist: plasters, pads & toiletries', 1200, [7, 23], { hygiene: 12 }, 'Sorted for the month.'),
+  ],
+  cyber: () => [
+    quick('Cyber café: browse & research', 500, [8, 22], { knowledge: 3, fun: 3 }, 'Research done, plus a small video break.', { seconds: 60, mins: 60 }),
+    PRINT,
+  ],
+  bakery: () => [
+    quick('Bakery: hot bread & butter', 600, [6, 21], { hunger: 28, fun: 3 }, 'Straight from the oven.'),
+    quick('Bakery: meat pie & cold drink', 900, [8, 21], { hunger: 26, fun: 6 }, 'The meat pie even had meat inside.'),
+  ],
+  laundry: () => [quick('Laundry: wash & iron your clothes', 800, [8, 20], { hygiene: 25 }, 'Crisp, clean and smelling fresh.')],
+  fuel: (id) => [
+    townJob(`${id}-fuel`, 'Filling station: attend the pumps', 150, [6, 21], 2600, { business: 4 }, { energy: -14, hygiene: -6 }, 'Long queue, short tempers, but you got paid.'),
+    quick('Filling station: ice cream at the mart', 1000, [8, 22], { hunger: 10, fun: 12 }, 'Vanilla and strawberry. Life is good.'),
+  ],
+  mechanic: (id) => [townJob(`${id}-mechanic`, 'Mechanic yard: help the vulcanizer', 120, [7, 18], 2200, { tech: 5 }, { energy: -15, hygiene: -15 }, 'You patched four tyres. Your hands are black, your pocket is full.')],
+  park: () => [quick('Motor park: day trip to Abuja city', 5000, [6, 14], { fun: 45, social: 12, energy: -15 }, 'City Gate, Jabi Lake and plenty of pictures. What a day.', { seconds: 90, mins: 300 })],
+};
+const ROADSIDE = (id) => [
+  quick('Roadside: boiled groundnut & corn', 300, [10, 23], { hunger: 16, fun: 3 }, 'Hot from the pot, wrapped in old newspaper.', { seconds: 10 }),
+  quick('Roadside: sausage roll & cold drink', 600, [6, 23], { hunger: 20, fun: 4 }, 'Bought through the window, traffic style.', { seconds: 10 }),
+  { label: 'Bus stop: sit and watch the road', seconds: 20, mins: 20, fx: { fun: 5, energy: 3 }, msg: 'Danfo, okada, convoy, goat. The road has everything.' },
+  townJob(`${id}-pos`, 'POS stand: run the stand', 120, [8, 20], 1900, { business: 5 }, { energy: -8, social: 4 }, 'No network for ten minutes, but you balanced the cash.'),
+];
+const townShops = (id) => [...townPlaces(id).flatMap((k) => SHOPS[k]?.(id) || []), ...ROADSIDE(id)];
 const townJobs = (id) => [
   townJob(`${id}-mamaput`, 'Serve customers at the mama put', 120, [7, 21], 1800, { business: 3 }, { energy: -12, social: 6 }, 'You served till the pot was empty. Mama added small meat for you.'),
   townJob(`${id}-game`, 'Attend to gamers at the game centre', 120, [10, 22], 1700, { tech: 3 }, { energy: -8, fun: 5 }, 'You collected the fees and settled two arguments.'),
 ];
-for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...TOWN_ONLY[A.id], ...townJobs(A.id), ...rideVariants('back to campus', A, 'keke'),
+for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...TOWN_ONLY[A.id], ...townShops(A.id), ...townJobs(A.id), ...rideVariants('back to campus', A, 'keke'),
   { label: '🚶 Trek back to campus (free)', mins: A.mins * 4, cost: 0, ride: 'keke', mode: 'foot', hours: [6, 19], cond: (s) => (s.money || 0) < A.fare, condMsg: () => 'Only when you cannot afford a ride' }];
 for (const A of AREAS) ACTIONS['area-' + A.id].splice(4, 0, ...HOME_LIFE, ...ROOMMATE_ACTIONS);
 

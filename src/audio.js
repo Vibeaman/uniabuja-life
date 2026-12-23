@@ -44,6 +44,8 @@ export const sfx = {
     if (surface === 'soft') burst(0.07, { freq: 500, q: 0.8, vol: 0.12, type: 'lowpass' });
     else burst(0.05, { freq: 1500 + Math.random() * 500, q: 1.5, vol: 0.14 });
   },
+  // A short double "peep peep" from a car or keke.
+  horn() { for (const at of [0, 0.22]) { tone(415, 0.14, { type: 'square', vol: 0.035, at }); tone(523, 0.14, { type: 'square', vol: 0.03, at }); } },
   click() { tone(880, 0.05, { vol: 0.05 }); },
   door() { tone(140, 0.35, { type: 'sawtooth', vol: 0.05, to: 90 }); burst(0.12, { freq: 180, vol: 0.25, at: 0.3, type: 'lowpass' }); },
   coin() { tone(988, 0.09, { type: 'square', vol: 0.05 }); tone(1319, 0.2, { type: 'square', vol: 0.05, at: 0.08 }); },

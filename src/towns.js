@@ -1,8 +1,9 @@
 // Off-campus towns: your lodge compound opens onto a street with shops, food and work.
 // Stylized game streets, not surveys of the real towns. Pure data (no DOM or 3D).
 // Coordinates are metres. The street runs along x at z 1..6: shops at the back (z -6..1) face it,
-// smaller places in front (z 6..11) face it too, and a lane or field runs behind (z -11..-6).
-export const TOWN_D = 22;
+// smaller places in front (z 6..11) face it too, and a lane or field runs behind (z -11..-6) with
+// a second row of shops on its far side (z -18..-11). The main road passes in front (z 11..18).
+export const TOWN_D = 36;
 const MOVED = new Set(['mamaput', 'kiosk', 'keke', 'publictoilet', 'hang']);
 
 // Each place is written from its own left edge and shifted into position.
@@ -28,7 +29,42 @@ const PLACES = {
     items: [['screen', 4, -5.9, 0, 'viewing'], ['seats', 2.2, -3.6, 180, 'viewing'], ['seats', 5.8, -3.6, 180, 'viewing'], ['seats', 2.2, -1.8, 180, 'viewing'], ['seats', 5.8, -1.8, 180, 'viewing']],
     stations: [['viewing', 'Viewing centre', 'viewing centre', 4, -2.7]],
     people: [[1.9, -3.6, 180, 'sit', 'student', 'cheer'], [5.5, -3.6, 180, 'sit', 'student', 'cheer'], [6.1, -1.8, 180, 'sit', 'student']] },
+  pharmacy: { w: 6, back: true, name: 'Chemist', floor: 'tile', door: 3, doorW: 2,
+    items: [['medshelf', 1.4, -5.6], ['medshelf', 4.4, -5.6], ['counter', 3, -3.6, 0, 'chemist'], ['seats', 1.7, -0.5, 180]],
+    stations: [['chemist', 'Chemist', '^Chemist', 3, -2.5]], people: [[3, -4.4, 0, 'stand', 'seller']] },
+  cyber: { w: 7, back: true, name: 'Cyber café', floor: 'tile', door: 3.5, doorW: 2,
+    items: [['pcdesk', 1.2, -5.2, 0, 'cyber'], ['pcdesk', 3.4, -5.2, 0, 'cyber'], ['pcdesk', 5.6, -5.2, 0, 'cyber'], ['pcdesk', 1.2, -2.4, 0, 'cyber'], ['copier', 6.2, -2.0, 270, 'cyber'], ['plant', 0.5, 0.4]],
+    stations: [['cyber', 'Cyber café', '^Cyber café|^Print your', 3.6, -3.4]], people: [[3.4, -4.4, 180, 'sit', 'student'], [6.2, -0.8, 270, 'stand', 'seller']] },
+  // ---- far row, across the lane (written like the back row, then moved behind it) ----
+  fuel: { w: 9, back: true, open: true, name: 'Filling station', floor: 'cement',
+    items: [['pump', 2.6, -3.0, 0, 'fuel'], ['pump', 6.0, -3.0, 0, 'fuel'], ['parkedcar', 4.3, -3.6], ['kiosk', 1.5, -5.1], ['generator', 7.8, -5.4]],
+    stations: [['fuel', 'Filling station', '^Filling station', 6.0, -1.8]], people: [[1.6, -2.2, 0, 'stand', 'seller'], [7.4, -1.4, 270, 'stand', 'driver']] },
+  mechanic: { w: 9, back: true, open: true, name: 'Mechanic & vulcanizer', floor: 'dirt',
+    items: [['parkedcar', 2.0, -3.6, 0, 'mechanic'], ['parkedcar', 5.0, -3.4, 0, 'mechanic'], ['tyres', 7.6, -4.6, 0, 'mechanic'], ['tyres', 7.6, -2.8], ['drum', 0.5, -5.4]],
+    stations: [['mechanic', 'Mechanic yard', '^Mechanic', 3.5, -1.2]], people: [[3.5, -4.4, 90, 'stand', 'driver'], [6.6, -1.0, 270, 'stand', 'driver', 'chat']] },
+  bet: { w: 7, back: true, name: 'Betting shop', floor: 'checker', door: 3.5, doorW: 2.4,
+    items: [['tv', 2.0, -5.65, 0, 'bet'], ['tv', 5.0, -5.65, 0, 'bet'], ['counter', 5.7, -3.4, 270, 'bet'], ['seats', 2.1, -3.0, 180, 'bet'], ['notice', 1.4, 0.9, 180]],
+    stations: [['bet', 'Betting shop', '^Betting shop', 3.9, -2.6]],
+    people: [[6.4, -3.4, 270, 'stand', 'seller'], [1.5, -3.0, 180, 'sit', 'student', 'cheer'], [2.7, -4.3, 180, 'stand', 'student', 'phone'], [1.0, -1.2, 90, 'stand', 'student', 'chat']] },
+  phones: { w: 7, back: true, name: 'Phones & accessories', floor: 'tile', door: 3.5, doorW: 2.4,
+    items: [['shelf2', 1.7, -5.45], ['shelf2', 5.2, -5.45], ['counter', 3.5, -3.2, 0, 'phones'], ['readtable', 0.9, -1.4, 90]],
+    stations: [['phones', 'Phone shop', '^Phone shop', 3.5, -2.1]], people: [[3.5, -4.1, 0, 'stand', 'seller'], [5.6, -1.2, 270, 'stand', 'student', 'phone']] },
+  market2: { w: 7, back: true, name: 'Supermarket', floor: 'tile', door: 3.5, doorW: 2.4,
+    items: [['shelf2', 1.7, -5.4, 0, 'super'], ['shelf2', 1.7, -3.2, 0, 'super'], ['fridge', 4.0, -5.5], ['drinks', 5.2, -5.5], ['counter', 5.7, -2.4, 270, 'super']],
+    stations: [['super', 'Supermarket', '^Supermarket', 4.2, -2.2]], people: [[6.4, -2.4, 270, 'stand', 'seller'], [1.4, -2.2, 180, 'stand', 'student', 'idle']] },
+  boutique: { w: 7, back: true, name: 'Okrika & boutique', floor: 'wood', door: 3.5, doorW: 2.4,
+    items: [['clothesrail', 1.4, -5.3, 0, 'boutique'], ['clothesrail', 3.9, -5.3, 0, 'boutique'], ['clothesrail', 0.7, -2.4, 90, 'boutique'], ['counter', 5.9, -3.0, 270], ['wardrobe', 6.2, -5.5]],
+    stations: [['boutique', 'Boutique', '^Boutique', 2.8, -3.4]], people: [[5.0, -1.4, 270, 'stand', 'seller'], [3.8, -4.4, 180, 'stand', 'student', 'chat']] },
+  books: { w: 5, back: true, name: 'Bookshop', floor: 'wood', door: 2.5, doorW: 2,
+    items: [['shelf', 1.4, -5.6, 0, 'books'], ['filing', 3.4, -5.6], ['filing', 4.2, -5.6], ['counter', 2.5, -3.4, 0, 'books']],
+    stations: [['books', 'Bookshop', '^Bookshop', 2.5, -2.3]], people: [[2.5, -4.3, 0, 'stand', 'seller']] },
   // ---- front row ----
+  bakery: { w: 6, name: 'Bakery', floor: 'checker', door: 3, doorW: 2,
+    items: [['counter', 3, 8.9, 180, 'bakery'], ['stove', 1.2, 10.4, 180], ['prep', 4.4, 10.4, 180]],
+    stations: [['bakery', 'Bakery', '^Bakery', 3, 7.8]], people: [[3, 9.6, 180, 'stand', 'seller']] },
+  laundry: { w: 6, name: 'Laundry', floor: 'blue', door: 3, doorW: 2,
+    items: [['clothesrail', 1.6, 10.3, 180, 'laundry'], ['clothesrail', 4.4, 10.3, 180, 'laundry'], ['drum', 0.6, 8.6], ['prep', 4.4, 8.6, 180]],
+    stations: [['laundry', 'Laundry', '^Laundry', 2.4, 8.4]], people: [[4.4, 9.4, 180, 'stand', 'seller']] },
   mini: { w: 10, name: 'Mini campus', floor: 'pavers', door: 5, doorW: 2.4,
     items: [['bench', 2.4, 10.3, 180, 'mini'], ['bench', 7.6, 10.3, 180, 'mini'], ['flag', 5, 10.4], ['tree', 0.8, 7.0], ['tree', 9.2, 7.0]],
     stations: [['mini', 'Mini campus', 'Visit friends', 5, 8.6]],
@@ -65,31 +101,36 @@ const PLACES = {
 
 const TOWNS = {
   gwagwalada: {
-    w: 48, name: 'Gwagwalada', back: ['game', 'shawarma', 'lounge'], front: ['mini', 'chapel', 'rank', 'mamaput', 'barber', 'provision', 'toilet'],
+    w: 60, name: 'Gwagwalada', back: ['game', 'shawarma', 'lounge', 'pharmacy', 'cyber'], front: ['mini', 'chapel', 'bakery', 'rank', 'mamaput', 'barber', 'laundry', 'provision', 'toilet'],
+    far: ['fuel', 'bet', 'phones', 'market2', 'boutique', 'books'], yard: 'park',
     lane: { name: 'Gwagwalada market', floor: 'dirt',
-      items: (x) => [...[2, 5, 8, 11].map((d) => ['mstall', x + d, -9.7, 0, 'market']), ...[14.5, 17.5, 20.5].map((d) => ['mstall', x + d, -9.7, 0, 'trade']), ['tree', x + 25, -9.4], ['tree', x + 28, -9.6]],
+      items: (x) => [...[2, 5, 8, 11].map((d) => ['mstall', x + d, -6.9, 180, 'market']), ...[14.5, 17.5, 20.5].map((d) => ['mstall', x + d, -6.9, 180, 'trade']), ...[24, 27, 30, 33].map((d) => ['mstall', x + d, -6.9, 180])],
       stations: (x) => [['market', 'Market stalls', 'Market run', x + 6.5, -8.3], ['trade', 'Market trader', 'market trader', x + 17.5, -8.3]],
-      people: (x) => [[x + 2, -10.55, 0, 'stand', 'seller'], [x + 8, -10.55, 0, 'stand', 'seller'], [x + 17.5, -10.55, 0, 'stand', 'seller'], [x + 11, -7.6, 90, 'walk', 'student']] },
-    street: { items: [['keke', -13.4, 5.0, 90]], people: [[-16, 2.4, 90, 'walk', 'student'], [6, 3.2, 90, 'walk', 'student'], [17, 4.4, 90, 'walk', 'student']] },
+      people: (x) => [2, 8, 17.5, 24, 30].map((d) => [x + d, -6.25, 180, 'stand', 'seller']) },
+    crowd: 5,
   },
   giri: {
-    w: 38, name: 'Giri', back: ['game', 'joint'], front: ['carwash', 'mamaput', 'rank', 'barber', 'provision', 'toilet'],
+    w: 44, name: 'Giri', back: ['game', 'joint', 'pharmacy'], front: ['carwash', 'mamaput', 'rank', 'barber', 'bakery', 'provision', 'toilet'],
+    far: ['mechanic', 'bet', 'phones'],
     lane: { name: 'Open field', floor: 'pitchgrass',
-      items: (x) => [['goal', x + 1.0, -8.5, 90, 'field'], ['goal', x + 16.0, -8.5, 270, 'field'], ['ball', x + 8, -8.6], ['tree', x + 18.8, -10]],
+      items: (x) => [['goal', x + 1.0, -8.5, 90, 'field'], ['goal', x + 16.0, -8.5, 270, 'field'], ['ball', x + 8, -8.6], ['tree', x + 20, -7]],
       stations: (x) => [['field', 'Open field', 'street football', x + 6.5, -8.0]],
       people: (x) => [[x + 4.5, -9.4, 90, 'stand', 'student', 'jog'], [x + 10, -7.8, 270, 'stand', 'student', 'jog']] },
-    street: { items: [], people: [[-12, 2.4, 90, 'walk', 'student'], [9, 3.6, 90, 'walk', 'student']] },
+    crowd: 4,
   },
   iddo: {
-    w: 38, name: 'Iddo', back: ['game', 'viewing'], front: ['blocks', 'mamaput', 'rank', 'barber', 'provision', 'toilet'],
+    w: 44, name: 'Iddo', back: ['game', 'viewing', 'cyber'], front: ['blocks', 'mamaput', 'rank', 'barber', 'laundry', 'provision', 'toilet'],
+    far: ['mechanic', 'bet', 'market2'],
     lane: { name: 'Vegetable farm', floor: 'dirt',
-      items: (x) => [...[3, 5, 7, 9, 11, 13].flatMap((d) => [['plant', x + d, -9.9, 0, 'farm'], ['plant', x + d, -9.0, 0, 'farm']]), ['drum', x + 16, -10.2], ['tree', x + 18.8, -10]],
-      stations: (x) => [['farm', 'Vegetable farm', 'vegetable farm', x + 8, -7.8]],
+      items: (x) => [...[3, 5, 7, 9, 11, 13].flatMap((d) => [['plant', x + d, -7.6, 0, 'farm'], ['plant', x + d, -6.7, 0, 'farm']]), ['drum', x + 16, -6.6], ['tree', x + 20, -7]],
+      stations: (x) => [['farm', 'Vegetable farm', 'vegetable farm', x + 8, -8.6]],
       people: (x) => [[x + 14.4, -8.4, 270, 'stand', 'neighbour']] },
-    street: { items: [], people: [[-12, 2.4, 90, 'walk', 'student'], [9, 3.6, 90, 'walk', 'student']] },
+    crowd: 4,
   },
 };
 export const townName = (area) => TOWNS[area]?.name || null;
+// Every shop and place in a town, so the game knows what you can do there.
+export const townPlaces = (area) => { const T = TOWNS[area]; return T ? [...T.back, ...T.front, ...T.far, ...(T.yard ? [T.yard] : [])] : []; };
 
 const cache = new Map();
 // The lodge compound plus the street outside it, as one plan.
@@ -112,14 +153,16 @@ export function townPlan(area, lodge) {
   signs.push([`${T.name} lodge`, ox + lodge.entrance, 1, 3, false, true]);
 
   let entrance = 0;
-  const place = (key, x) => {
-    const P = PLACES[key], z = P.back ? 1 : 6;
-    rooms.push({ name: P.name, rect: P.back ? [x, -6, x + P.w, 1] : [x, 6, x + P.w, 11], floor: P.floor, ...(P.open ? { lamp: false } : {}) });
-    if (P.back) walls.push([x, -6, x + P.w, -6]);
+  const place = (key, x, dz = 0) => {
+    const P = PLACES[key], z = (P.back ? 1 : 6) + dz;
+    rooms.push({ name: P.name, rect: P.back ? [x, -6 + dz, x + P.w, z] : [x, 6, x + P.w, 11], floor: P.floor, ...(P.open ? { lamp: false } : {}) });
+    if (P.back && !dz) walls.push([x, -6, x + P.w, -6]);
+    // Shops in front turn their backs to the main road; open places can be crossed.
+    if (!P.back && !P.open) walls.push([x, 11, x + P.w, 11, [], 1.6]);
     if (!P.open) walls.push([x, z, x + P.w, z, [[x + P.door, P.doorW]]]);
-    for (const [k, ix, iz, ...rest] of P.items) items.push([k, x + ix, iz, ...rest]);
-    for (const [id, label, pattern, sx, sz] of P.stations) stations.push({ id, label, pattern, at: [x + sx, sz] });
-    for (const [px, ...rest] of P.people) people.push([x + px, ...rest]);
+    for (const [k, ix, iz, ...rest] of P.items) items.push([k, x + ix, iz + dz, ...rest]);
+    for (const [id, label, pattern, sx, sz] of P.stations) stations.push({ id, label, pattern, at: [x + sx, sz + dz] });
+    for (const [px, pz, ...rest] of P.people) people.push([x + px, pz + dz, ...rest]);
     signs.push([P.name, x + P.w / 2, z, Math.min(P.w - 0.8, 5), !P.back, !!P.open]);
     if (P.entrance) entrance = x + P.entrance;
     return P.open;
@@ -134,12 +177,49 @@ export function townPlan(area, lodge) {
     if (x > -half && !(open && PLACES[k].open)) walls.push([x, 6, x, 11]);
     open = !!place(k, x); x += PLACES[k].w;
   }
-  rooms.push({ name: `${T.name} street`, rect: [-half, 1, half, 6], floor: 'road', lamp: false }, { name: T.lane.name, rect: [edge, -11, half, -6], floor: T.lane.floor, lamp: false });
-  items.push(...T.lane.items(edge), ...T.street.items);
+  // The far row: an open place first (it leads to the yard behind the lodge), then shops.
+  x = edge; open = true;
+  for (const k of T.far) {
+    if (!open) walls.push([x, -18, x, -11]);
+    open = !!place(k, x, -12); x += PLACES[k].w;
+    if (open) walls.push([x, -18, x, -11]);
+  }
+  if (x < half) { if (!open) walls.push([x, -18, x, -11]); rooms.push({ name: 'Open plot', rect: [x, -18, half, -11], floor: 'pitchgrass', small: true }); items.push(['tree', half - 1.2, -16.5]); }
+  walls.push([-half, -11, edge, -11, [], 1.8]);
+  if (T.yard === 'park') {
+    rooms.push({ name: 'Motor park', rect: [-half, -18, edge, -11], floor: 'asphalt', lamp: false });
+    items.push(['parkedbus', -half + 3, -15.0, 0, 'motorpark'], ['parkedbus', -half + 6.4, -15.0, 0, 'motorpark'], ['parkedbus', -half + 9.8, -15.0, 0, 'motorpark'], ['seats', edge - 3, -16.6, 0], ['booth', edge - 0.9, -16.9], ['tree', -half + 1, -11.9]);
+    stations.push({ id: 'motorpark', label: 'Motor park', pattern: '^Motor park', at: [-half + 8.1, -12.2] });
+    people.push([-half + 4.7, -13.0, 0, 'stand', 'driver', 'cheer'], [edge - 3.6, -16.6, 0, 'sit', 'student'], [-half + 11.6, -12.4, 270, 'stand', 'seller']);
+    signs.push(['Motor park', edge - 2, -11.4, 3, false, true]);
+  } else {
+    rooms.push({ name: 'Palm grove', rect: [-half, -18, edge, -11], floor: 'pitchgrass', small: true });
+    for (const d of [2, 5.5, 9, 12.5, 16]) items.push(['tree', -half + d, d % 2 ? -16 : -13]);
+  }
+  rooms.push({ name: `${T.name} street`, rect: [-half, 1, half, 6], floor: 'road', lamp: false }, { name: T.lane.name, rect: [edge, -11, half, -6], floor: T.lane.floor, lamp: false },
+    { name: 'Main road', rect: [-half, 11, half, 18], floor: 'highway', lamp: false });
+  items.push(...T.lane.items(edge));
   stations.push(...T.lane.stations(edge).map(([id, label, pattern, sx, sz]) => ({ id, label, pattern, at: [sx, sz] })));
-  people.push(...T.lane.people(edge), ...T.street.people);
+  people.push(...T.lane.people(edge));
+  // Across the main road: bus stop, POS stand and roadside food.
+  const stop = entrance;
+  items.push(['seats', stop + 5, 17.5, 180, 'busstop'], ['pos', stop - 3.6, 17.5, 180, 'posjob'], ['suya', stop - 7.4, 17.5, 180, 'roadside'], ['kiosk', stop + 9.4, 17.3, 180]);
+  stations.push({ id: 'busstop', label: 'Bus stop', pattern: '^Bus stop', at: [stop + 5, 16.95] }, { id: 'posjob', label: 'POS stand', pattern: '^POS stand', at: [stop - 3.6, 16.8] }, { id: 'roadside', label: 'Roadside food', pattern: '^Roadside', at: [stop - 7.4, 16.8] });
+  people.push([stop + 4.4, 17.5, 180, 'sit', 'student', 'phone'], [stop + 5.6, 17.5, 180, 'sit', 'student', 'chat'], [stop - 2.4, 17.5, 180, 'stand', 'seller'], [stop - 6.1, 17.5, 180, 'stand', 'seller', 'cook']);
+  for (let d = -half + 3; d < half - 2; d += 9) { if (Math.abs(d - stop) > 1.6) items.push(['streetlight', d, 11.3]); }
+  signs.push([`Welcome to ${T.name}`, -half + 5, 17.6, 5, true, true]);
+  // Pedestrians on the kerbs, in the lane and beside the main road.
+  const strollers = [];
+  for (const [z, x1, n] of [[1.42, -half + 1, T.crowd], [5.58, -half + 1, T.crowd], [-10.55, edge + 1, T.crowd - 1], [11.95, -half + 1, T.crowd - 1]]) for (let i = 0; i < n; i++)
+    strollers.push({ z, x1: x1 + i * 0.4, x2: half - 1 - i * 0.4, speed: 0.75 + ((i * 7 + Math.abs(z)) % 5) * 0.1, at: (i + 0.3) * 2 * (half - x1) / n });
+  const kinds = T.w > 50 ? [['car', 'bus', 'taxi', 'car', 'okada', 'car'], ['taxi', 'car', 'okada', 'bus', 'car', 'keke']] : [['car', 'bus', 'taxi', 'okada'], ['taxi', 'car', 'keke', 'car']];
+  const traffic = [{ z: 15.3, dir: 1, kinds: kinds[0], stop: stop + 5 }, { z: 13.5, dir: -1, kinds: kinds[1], stop: stop + 2 },
+    { z: 4.4, dir: 1, kinds: T.w > 50 ? ['keke', 'okada', 'keke'] : ['keke', 'okada'], slow: 0.75 }, { z: 2.7, dir: -1, kinds: T.w > 50 ? ['okada', 'keke', 'okada'] : ['okada', 'keke'], slow: 0.75 }];
+  const gaps = { front: [[0, T.w]], left: [[3.5, 5], [14.5, 7]], right: [[3.5, 5], [14.5, 7]] };
+  // Roads carry on past the edge of town so nothing appears out of thin air.
+  const outside = [-1, 1].flatMap((s) => [[4.4, 'road', 1, 6], [0, 'highway', 11, 18]].map(([, floor, z1, z2]) => ({ rect: s < 0 ? [-half - 28, z1, -half, z2] : [half, z1, half + 28, z2], floor })));
   signs.push([T.lane.name, edge + 1, -6, 2, false, true]);
-  const plan = { name: T.name, entrance, outdoor: true, town: T.name, w: T.w, d: TOWN_D, shift: [ox, oz], floors: [{ name: T.name, w: T.w, d: TOWN_D, rooms, walls, items, stations, people, signs }] };
+  const plan = { name: T.name, entrance, start: { x: entrance, z: 11.9 }, outdoor: true, town: T.name, w: T.w, d: TOWN_D, shift: [ox, oz], floors: [{ name: T.name, w: T.w, d: TOWN_D, rooms, walls, items, stations, people, signs, strollers, traffic, gaps, outside }] };
   cache.set(area, plan);
   return plan;
 }
