@@ -1904,10 +1904,37 @@ let lastMapKey = '', phoneApp = null, mapTab = 'campus', geoView = 'region', geo
 // ---------- A phone that can die ----------
 const townCharger = () => state.away && (ACTIONS[`area-${state.away}`] || []).find((a) => /charge your phone/i.test(a.label));
 const phoneOn = () => !phoneDead(state);
+const batteryNote = Object.assign(document.createElement('div'), { id: 'phone-battery-note', hidden: true });
+batteryNote.setAttribute('role', 'status');
+batteryNote.append(document.createElement('span'), Object.assign(document.createElement('button'), { type: 'button', textContent: 'Use power bank', onclick: () => deadPhoneChoice('bank') }));
+$('phone-screen').before(batteryNote);
 function paintBattery() {
   const b = $('dock-phone'), dead = phoneDead(state), pct = phonePercent(state), show = dead ? 'Off' : state.battery <= LOW ? `${pct}%` : '';
   if ((b.dataset.battery || '') !== show) { if (show) b.dataset.battery = show; else delete b.dataset.battery; }
   b.classList.toggle('phone-off', dead);
+  // Inside the open phone: the live percentage, and a strip that stays while the battery is low.
+  const chip = document.querySelector('.ph-battery');
+  if (chip && chip.nextElementSibling.textContent !== `${pct}%`) {
+    chip.nextElementSibling.textContent = `${pct}%`; chip.querySelector('i').style.width = `${pct}%`;
+    chip.classList.toggle('low', pct <= 15); chip.setAttribute('aria-label', `Phone battery ${pct}%`);
+  }
+  const low = !dead && state.battery <= LOW && !!phoneApp, note = low ? `Phone at ${pct}%. At 0% you lose every app.` : '';
+  batteryNote.hidden = !low;
+  if (low && batteryNote.firstChild.textContent !== note) batteryNote.firstChild.textContent = note;
+  batteryNote.lastChild.hidden = !canUseBank(state);
+}
+// The 20% card waits until you are free, so an action or another card never swallows it.
+let batteryCard = false;
+function showBatteryCard() {
+  if (!batteryCard || busy || taskActive() || document.getElementById('npc-dialog')) return;
+  batteryCard = false;
+  if (phoneDead(state) || state.battery > LOW) return;
+  showDialog({ title: 'Your phone is low', sub: `${phonePercent(state)}% battery left`, accent: '#b45309', closeLabel: 'Okay', closeSmall: 'I will charge it',
+    line: 'If it reaches 0% it goes off. You lose chats, OPay, Rides, food orders and your timetable until you charge it at home, at Adelabu or with a power bank. Using the phone drains it faster.',
+    options: [
+      ...(canUseBank(state) ? [{ label: '🔋 Use my power bank', small: `${Math.round(state.pbCharge)}% left in it`, run: () => { const u = usePowerBank(state); paintBattery(); return { msg: u.msg, kind: 'good' }; } }] : []),
+      { label: '🏠 Go home and charge', small: 'Free when there is light', run: () => { closePhone(); setTimeout(goHome, 0); return {}; } },
+    ] });
 }
 function warnBattery() {
   const w = batteryWarning(state); if (!w) return;
@@ -1915,16 +1942,10 @@ function warnBattery() {
     audio.sfx.powerOff(); toast('🪫 Your phone is off. Tap Phone to see how to bring it back.', 'bad');
     if (phoneApp) renderPhone();
   } else if (w === 'verylow') toast(`🪫 Phone at ${phonePercent(state)}%. It goes off soon: no chats, OPay or Rides until you charge it.`, 'bad');
-  else if (!state.batteryTaught && !busy && !taskActive() && !document.getElementById('npc-dialog')) {
-    // The first time, explain what happens.
-    state.batteryTaught = true;
-    showDialog({ title: 'Your phone is low', sub: `${phonePercent(state)}% battery left`, accent: '#b45309', closeLabel: 'Okay', closeSmall: 'I will charge it',
-      line: 'If it reaches 0% it goes off. You lose chats, OPay, Rides, food orders and your timetable until you charge it at home, at Adelabu or with a power bank. Using the phone drains it faster.',
-      options: [
-        ...(canUseBank(state) ? [{ label: '🔋 Use my power bank', small: `${Math.round(state.pbCharge)}% left in it`, run: () => { const u = usePowerBank(state); paintBattery(); return { msg: u.msg, kind: 'good' }; } }] : []),
-        { label: '🏠 Go home and charge', small: 'Free when there is light', run: () => { setTimeout(goHome, 0); return {}; } },
-      ] });
-  } else toast(`🔋 Phone at ${phonePercent(state)}%. If it dies you lose every app until you charge it.`, 'warn');
+  else {
+    batteryCard = true; showBatteryCard();
+    if (batteryCard) toast(`🔋 Phone at ${phonePercent(state)}%. If it dies you lose every app until you charge it.`, 'warn');
+  }
 }
 function askNearby() {
   closePhone();
@@ -1975,6 +1996,7 @@ function openPhone(app = 'home') {
   $('phone').classList.toggle('app-home', app === 'home');
   paintPhoneTheme();
   renderPhone();
+  paintBattery();
   $('phone-screen').scrollTop = 0;
 }
 let disconnectChat;
@@ -2055,8 +2077,7 @@ function renderPhone() {
       `<div class="ph-pills"><span>${campusNow().rain ? '🌧️ Rain' : hour >= 6 && hour < 19 ? '☀️ Day mode' : '🌙 Night mode'}</span><span>${light ? '💡 Light dey' : '🕯️ No light'}</span><button data-app="news" class="${state.newsSeen === NEWS_VERSION ? '' : 'has-new'}">✨ What's new</button></div>` +
       `<label class="ph-search"><span aria-hidden="true">🔍</span><input id="ph-search" type="search" placeholder="Search apps" autocomplete="off" aria-label="Search apps"></label><div class="ph-results" id="ph-results" hidden></div>` +
 
-      (bat <= LOW ?
-        `<button class="ph-wrap ph-lowbat" ${canUseBank(state) ? 'data-dead="bank"' : 'data-app="room"'}><small>BATTERY ${bat}%</small><b>${canUseBank(state) ? 'Use your power bank' : 'Charge your phone soon'}</b><span>At 0% it goes off and you lose every app.</span></button>` : next && next.until <= 90 ?
+      (next && next.until <= 90 ?
         `<button class="ph-wrap" data-app="timetable"><small>${next.moved ? 'VENUE CHANGED' : 'LECTURE REMINDER'} · ${p2(next.start)}:00</small><b>${esc(next.code)} · ${esc(next.place)}</b><span>Check timetable &amp; route ›</span></button>` :
         `<button class="ph-wrap" data-app="wrapped"><small>SEMESTER ${sem} WRAPPED</small><b>${state.day % 28 === 0 || state.day > sem * 28 - 3 ? 'Your semester is almost done.' : 'See your semester so far.'}</b><span>Open my Wrapped ›</span></button>`) +
       `<div class="ph-grid ph-favs">${favs.map(icon).join('')}</div><p class="ph-swipe" aria-hidden="true">Swipe for more apps ›</p></section>` +
@@ -3627,7 +3648,7 @@ function loop() {
       warnBattery();
       if (wasOff && phoneOn()) { audio.sfx.powerOn(); toast(`📱 Your phone is back on at ${phonePercent(state)}%.`, 'good'); if (phoneApp) renderPhone(); }
     }
-    paintBattery();
+    paintBattery(); showBatteryCard();
     lastAbs = nowAbs;
     // A new semester: show the Wrapped card for the one that just ended.
     const sem = semesterOf(state.day);

@@ -265,7 +265,10 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 }
 
 /* ---------- A phone with no battery ---------- */
-#phone .ph-lowbat { background: linear-gradient(135deg, #7c2d12, #b45309); }
+#phone-battery-note { display: flex; align-items: center; gap: 10px; flex: none; margin: 0 12px 2px; padding: 6px 12px; border-radius: 14px; font-size: 13px; line-height: 1.35; font-weight: 600; color: #fff; background: linear-gradient(#a3410b, #a3410b); }
+#phone-battery-note[hidden], #phone-battery-note button[hidden] { display: none; }
+#phone-battery-note span { flex: 1; }
+#phone-battery-note button { flex: none; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 12px; font: inherit; color: #7c2d12; background: linear-gradient(#fff, #fff); cursor: pointer; }
 .dead-phone { max-width: 420px; margin: 0 auto; padding: 14px 4px 8px; display: grid; gap: 10px; }
 .dead-top { text-align: center; padding: 6px 8px 8px; }
 .dead-top h2 { margin: 12px 0 6px; font-size: 22px; color: #17352e; }
@@ -290,3 +293,5 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 #phone:not(.ph-light).phone-dead #phone-screen { background: linear-gradient(#101418, #101418); }
 #phone:not(.ph-light) .dead-cell { border-color: #ef6a5e; }
 #phone:not(.ph-light) .dead-row:disabled { opacity: .75; }
+/* Make room for the low-battery strip on the phone's first page. */
+#phone-battery-note:not([hidden]) ~ #phone-screen .ph-lock .ph-pills { display: none; }
