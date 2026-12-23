@@ -75,26 +75,27 @@ async function post(path,data,token) {
   return body;
 }
 export function walletEntry(account=false) {
-  if (account && walletReady) return `<button class="ph-row ph-btn" data-app="money"><span>${session?'My online account':'Sign in or create account'}<small>Player username &amp; online wallet</small></span><b>›</b></button>`;
+  if (account && walletReady) return `<button class="ph-row ph-btn" data-app="account"><span>${session?'My online account':'Sign in or create account'}<small>Player profile · Campus tour</small></span><b>›</b></button>`;
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
-export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
+export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,finish=()=>{},finishLabel="Back to campus"}={}) {
   let google=false, teamEmail=!walletReady;
   const root=screen.querySelector('.pay-players');
-  let closed=false, busy=false, snapshot, review;
+  let closed=false, busy=false, snapshot, review, step=0;
   const rpc = (operation,params={})=>request('/rest/v1/rpc/campus_wallet_v1',{operation,...params},session.token);
   const pendingKey = ()=> 'uniabuja:pending:'+session.id;
   function draw(html) {
     if (closed) return;
-    root.innerHTML = html + '<p role="status"></p>' + (session ? '<button type="button" data-do="logout">Sign out</button>' : '');
+    root.innerHTML = html + '<p role="status"></p>' + (session && (!quick || !snapshot?.username) ? '<button type="button" data-do="logout">Sign out</button>' : '');
     screen.scrollTop=0;
   }
   function auth() {
     if (walletReady && defaults && location.origin!=='https://uniabuja-life.vercel.app') {
       return draw('<article><strong>Player accounts</strong><p>Use the live game for sign-in. Preview links cannot return to this browser address.</p></article>');
     }
-    draw(`<article><strong>Your UniAbuja Life account</strong>
-      <p>Sign in to claim a username and send game money. Your solo game stays on this device.</p>
+    draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome to campus</strong>
+      <p>Create your player account or sign in to continue. Your student and progress stay on this device.</p>
+      ${quick?'<small>Signing in leaves this chat. Copy your room invite first so you can rejoin.</small>':''}
       ${google && !email ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
       ${email ? `<form data-do="verify"><label>Check ${esc(email)}. Open the link in this browser, or enter the code if your email includes one.<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change sign-in method</button>`
         : teamEmail ? `<details ${google?'':'open'}><summary>Team email sign-in</summary><p>Sign-in emails are limited to project team members.</p><form data-do="email"><label>Email<input type="email" name="email" required autocomplete="email"></label><button>Email me a sign-in link</button></form></details>` : ''}
@@ -107,15 +108,48 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
       <button data-do="send">${retry?'Retry same transfer':'Send '+money(review.quantity)}</button>
       ${retry?'<button data-do="refresh">Check receipt</button>':'<button data-do="cancel">Cancel</button>'}</article>`);
   }
-  function home(data,message='') {
+  const tour = [
+    ['🎓','Meet your student','On the start screen, fill in your student ID, choose a department and pick a place to live. Already have a student? Tap Continue to keep playing.'],
+    ['🗺️','Find your way','Tap the ground to walk. Drag to look around. Open Map to find your faculty, then tap a building to see what you can do there.'],
+    ['📱','Make your first lecture','Open your phone and check your timetable. Walk to your faculty, go inside and choose Attend your lecture. Arrive early to get a seat.']
+  ];
+  function showTour(index) {
+    step=index;
+    const [icon,title,body]=tour[step];
+    draw(`<article class="campus-welcome" aria-live="polite">
+      <span>${icon} CAMPUS TOUR · ${step+1} / ${tour.length}</span>
+      <progress aria-label="Campus tour" value="${step+1}" max="${tour.length}"></progress>
+      <strong>${step===0?'Welcome, @'+esc(snapshot.username)+'! ':''}${title}</strong><p>${body}</p>
+      <button data-do="${step===tour.length-1?'finish':'next'}">${step===tour.length-1?esc(finishLabel):'Next →'}</button>
+      ${step?'<button class="quiet" data-do="back">Back</button>':''}
+      ${step<tour.length-1?'<button class="quiet" data-do="finish">Skip tour</button>':''}
+    </article>`);
+  }
+  function home(data,message='',registered=false) {
     snapshot=data;
-    if (!data.username) return draw('<article><strong>Choose a permanent username</strong><p>Other players will use this public name to send you game money. New accounts start with ₦5,000 online.</p><form data-do="register"><label>Username<input name="username" placeholder="@yourname" autocapitalize="none" required maxlength="21"></label><button>Claim username</button></form></article>');
+    if (!data.username) return draw('<article class="campus-welcome"><span>🎓 PLAYER PROFILE</span><strong>Choose your username</strong><p>This is your permanent public name. You can give your student a different name.</p><form data-do="register"><label>Username<input name="username" placeholder="@yourname" autocapitalize="none" autocomplete="username" spellcheck="false" required maxlength="21"></label><small>Start with a letter. Use 3–20 letters, numbers or underscores.</small><button>Create my account</button></form></article>');
+    if (registered) return showTour(0);
+    if (!opay && !quick) return draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome back, @${esc(data.username)}!</strong><p>Your student and progress are saved on this device.</p><button data-do="finish">${esc(finishLabel)}</button><button class="quiet" data-do="tour">Take the campus tour</button></article>`);
     const pending=sessionStorage.getItem(pendingKey());
     if (pending) {
       review=JSON.parse(pending);
       if (!data.history.some(t=>t.amount<0 && t.ticket===review.ticket)) return confirmView(true);
       sessionStorage.removeItem(pendingKey());
       message='Transfer confirmed.';
+    }
+    if (quick) {
+      if (message) return draw(`<article role="status"><strong>${esc(message)}</strong><p>Only you can see this receipt in chat.</p><button data-do="finish">Back to chat</button></article>`);
+      return draw(`<article class="quick-card">
+        <strong>Send game money</strong>
+        <small>Available · ${money(data.balance)}</small>
+        <form data-do="review">
+          <label>Player username<input name="username" placeholder="@username" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="21" required></label>
+          <small>Ask for their exact @username. Chat nicknames are temporary.</small>
+          <label>Amount in game naira<input name="amount" placeholder="Enter amount" inputmode="numeric" maxlength="7" required></label>
+          <div class="quick-amounts">${[100,500,1000].map(n=>`<button type="button" data-amount="${n}">${money(n)}</button>`).join('')}</div>
+          <button>Review transfer</button>
+        </form>
+      </article>`);
     }
     draw(`<header>ONLINE · @${esc(data.username)}<h2>${money(data.balance)}</h2>Game money only. Separate from your solo save.</header>
       ${message?'<strong>'+esc(message)+'</strong>':''}
@@ -130,6 +164,10 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
     const notice=root.querySelector('[role=status]');
     if (notice) notice.textContent='Please wait…';
     try {
+      if (op==='finish') return finish();
+      if (op==='tour') return showTour(0);
+      if (op==='next' && step<tour.length-1) return showTour(step+1);
+      if (op==='back' && step>0) return showTour(step-1);
       if (op==='logout' || op==='reset') {
         const token=session?.token;
         session=email=null;
@@ -160,7 +198,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
       }
       if (op==='register') {
         const data=await rpc('register',{username:recipient(fields.get('username'))});
-        if (!closed) home(data);
+        if (!closed) home(data,'',true);
         return;
       }
       if (op==='review') {
@@ -192,7 +230,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
       if (e.expired) { session=null; loadOptions(); }
       else if (op==='send' && !e.rejected) confirmView(true);
       else if (op==='send') { sessionStorage.removeItem(pendingKey()); home(snapshot); }
-      else if (op==='refresh' || (op==='verify' && session)) draw('<button data-do="refresh">Retry wallet</button>');
+      else if (op==='refresh' || (op==='verify' && session)) draw('<button data-do="refresh">Try again</button>');
       root.querySelector('[role=status]').textContent=e.message;
     } finally {
       busy=false;
@@ -200,7 +238,15 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
     }
   }
   root.onsubmit=e=>{e.preventDefault();return run(e.target.dataset.do,new FormData(e.target));};
-  root.onclick=e=>{const button=e.target.closest('button[data-do]');if(button)return run(button.dataset.do);};
+  root.onclick=e=>{
+    const button=e.target.closest('button[data-do],button[data-amount]');
+    if (!button || closed || busy) return;
+    if (quick && button.dataset.amount) {
+      root.querySelector('input[name=amount]').value=button.dataset.amount;
+      return;
+    }
+    return run(button.dataset.do);
+  };
   function loadOptions() {
     google=false;
     teamEmail=!walletReady;
@@ -222,7 +268,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}) {
         }).catch(()=>{ if (!closed && !busy) status.textContent='Sign-in unavailable. Reopen to retry or keep playing solo.'; });
     }
   }
-  if (session) { draw('<p>Checking balance…</p>'); run('refresh'); }
+  if (session) { draw('<p>Loading your profile…</p>'); run('refresh'); }
   else loadOptions();
   return ()=>{closed=true;root.onclick=root.onsubmit=null;};
 }
@@ -235,7 +281,17 @@ export function connectIntro(accountButton,dialog,esc) {
   const open = () => {
     dispose?.();
     if (!dialog.open) dialog.showModal();
-    dispose=mountWallet(dialog,esc);
+    const resume=document.getElementById('continue');
+    const canResume=resume && !resume.classList.contains('hidden');
+    dispose=mountWallet(dialog,esc,post,undefined,{
+      finishLabel:canResume?'Return to start screen':'Set up my student',
+      finish:()=>{
+        dialog.close();
+        const target=canResume?resume:document.getElementById('intro-form');
+        target.scrollIntoView({block:'start'});
+        if (canResume) resume.focus();
+      }
+    });
   };
   accountButton.onclick=open;
   dialog.onclose=()=>{dispose?.(); accountButton.textContent=session?'My online account':'Sign in or create account';};

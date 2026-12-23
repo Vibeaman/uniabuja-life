@@ -53,3 +53,27 @@
 #account-dialog .pay-players { text-align: left; }
 #intro-account[hidden] { display:none; }
 #intro-account { margin-top: 8px; }
+
+.pay-players .campus-welcome {
+  background: radial-gradient(circle at 95% 0%, #147869, transparent 50%), linear-gradient(150deg,#12494b,#102b3d);
+  color: #f4fffc; padding: clamp(14px,4vw,22px); gap: 12px;
+  grid-template-columns: minmax(0,1fr);
+}
+.pay-players .campus-welcome > span { font-weight: 800; font-size: 12px; letter-spacing: .08em; color: #ffdb86; }
+.pay-players .campus-welcome strong { font-size: clamp(20px,5vw,25px); line-height: 1.2; }
+.pay-players .campus-welcome progress { width: 100%; height: 8px; accent-color: #ffcf65; }
+.pay-players .campus-welcome :is(form,label) { grid-template-columns: minmax(0,1fr); }
+.pay-players .campus-welcome .quiet, .pay-players .campus-welcome ~ button[data-do="logout"] {
+  background: transparent; color: inherit; border: 1px solid #8bc8c378;
+}
+.pay-players .campus-welcome summary { padding: 12px 0; cursor: pointer; }
+
+#phone-screen .chat-payment > button {
+  width: 100%; margin: 6px 0 10px; padding: 10px; min-height: 44px; border: 0;
+  border-radius: 14px; background: #ffdb86; color: #153434; font: inherit; font-weight: 800;
+}
+#phone-screen .player-chat[hidden], #chat-send-panel[hidden] { display: none; }
+.pay-players .quick-card :is(form,label), .pay-players .quick-card { grid-template-columns: minmax(0,1fr); }
+.quick-amounts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.quick-amounts button { padding: 8px 2px; font-size: 13px; }
+#phone.ph-light:not(.app-home) #phone-screen .campus-welcome :is(small,label,p) { color: #edf9ff; }

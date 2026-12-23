@@ -1909,13 +1909,18 @@ function drawFitting() {
 
 let lastAlert, lastChats, renderedAlerts = [];
 function renderPhone() {
+  // Background rewards can repaint the phone while a player is typing or reviewing a transfer.
+  if (disconnectChat && phoneApp === renderedPhoneKey) {
+    $('phone-time').textContent = fmtTime(state.minutes);
+    return;
+  }
   if (NEW_APPS.includes(phoneApp) && !(state.appsSeen || []).includes(phoneApp)) (state.appsSeen ??= []).push(phoneApp);
   disconnectChat?.();
   disconnectChat = null;
   $('phone').dataset.wall = wallpaper(state);
   $('phone').classList.toggle('app-home', phoneApp === 'home');
   const scr = $('phone-screen');
-  const head = phoneHeader(scr, phoneApp, iconSrc);
+  const head = phoneHeader(scr, phoneApp === 'account' ? 'online' : phoneApp === 'money' ? 'wallet' : phoneApp, iconSrc);
   const fac = FACULTIES[state.faculty].name;
   $('phone-time').textContent = fmtTime(state.minutes);
   let h = '';
@@ -2123,7 +2128,7 @@ function renderPhone() {
   } else if (phoneApp === 'gist') {
     h = gistApp(state, head, gistFeed(state), gistHeader(state).replace(/<h3 class="ph-section">Latest gist<\/h3>$/, ''), state.name, powerOn(state));
   } else if (phoneApp === 'players') {
-    h = playerChatView();
+    h = playerChatView(walletReady);
   } else if (phoneApp === 'chats') {
     h = chatsApp(state, head);
   } else if (phoneApp === 'games') {
@@ -2155,8 +2160,8 @@ function renderPhone() {
       (state.registered ? '' : '<p class="ph-sub">Go to the Senate Building to sort out your course registration.</p>') +
       `<div class="ph-bal">${g === null ? '—' : g.toFixed(2)}<small>CGPA / 5.00 · ${g === null ? 'No results yet' : degreeClass(g)}</small></div>` +
       (state.grades.length ? state.grades.map((r) => `<div class="ph-row"><span>Test · Day ${r.day}</span><b>${r.score}% · ${r.grade}</b></div>`).join('') : '<p class="ph-sub">No results yet. Tests hold every 5th day at your faculty.</p>') + feesHtml(state);
-  } else if (phoneApp === 'money' && walletReady) {
-    h = head('Player account') + '<section class="home-life pay-players"></section>';
+  } else if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) {
+    h = head(phoneApp === 'money' ? 'OPay · Send' : 'Player account') + '<section class="home-life pay-players"></section>';
   } else if (phoneApp === 'online') {
     h = head('Online') + walletEntry(true) + `<button class="ph-row ph-btn" data-app="players">Player chat · Start or join a room ›</button><p class="ph-sub">Invite friends to chat. The campus world is still single-player.</p><div class="ph-bal">${online ?? '—'}<small>${online ? 'players online now' : 'Campus presence offline'}</small></div>`;
   } else if (LIFE_APPS.some(([id]) => id === phoneApp)) {
@@ -2174,8 +2179,9 @@ function renderPhone() {
     h = h.replace('<p class="ph-sub">', '<p class="ph-sub">' + note + ' ');
   }
   scr.innerHTML = h;
-  if (phoneApp === 'money' && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save);
-  if (phoneApp === 'players') disconnectChat = mountPlayerChat(scr);
+  if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone});
+  if (phoneApp === 'players') disconnectChat = mountPlayerChat(scr, finish =>
+    mountWallet(scr,esc,undefined,save,{quick:true,finish,finishLabel:'Back to chat'}));
   const compose = scr.querySelector('#npc-compose');
   if (compose) {
     compose.onsubmit = e => {
@@ -2714,7 +2720,7 @@ $('phone-screen').addEventListener('change', (e) => {
   save();
 });
 $('phone-screen').addEventListener('click', (e) => {
-  if (e.target.closest('.player-chat, .pay-players, #npc-compose')) return;
+  if (e.target.closest('.player-chat, .chat-payment, .pay-players, #npc-compose')) return;
   const marker = e.target.closest('g[data-geo-place]');
   if (marker && !busy) { geoPlace = marker.dataset.geoPlace; renderPhone(); return; }
   const b = e.target.closest('button');
