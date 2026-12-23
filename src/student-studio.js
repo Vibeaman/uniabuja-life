@@ -1,5 +1,16 @@
+import { portraitURL } from './preview.js';
 import { BODY_TYPES, HEIGHTS, GENDERS, SKIN_TONES, HAIRSTYLES, FACE_FEATURES,
   CLOTHES, COLOURS, ensureWardrobe, lookFor, normaliseAppearance } from './wardrobe.js';
+
+// Each preset is a starting point. Keep the player's identity, body and wardrobe.
+export const portraits = [
+  {hair:'fade', skin:'deep', faceShape:'square', eyes:'almond', brows:'bold', nose:'wide', lips:'natural', beard:'stubble'},
+  {hair:'puff', skin:'brown', faceShape:'round', eyes:'round', brows:'arched', nose:'small', lips:'smile', beard:'none'},
+  {hair:'cornrows', skin:'golden', faceShape:'long', eyes:'narrow', brows:'natural', nose:'long', lips:'full', beard:'none'},
+  {hair:'boxbraids', skin:'deep', faceShape:'oval', eyes:'big', brows:'arched', nose:'medium', lips:'nude', beard:'none'},
+  {hair:'short', skin:'warm', faceShape:'oval', eyes:'round', brows:'natural', nose:'medium', lips:'natural', beard:'goatee'},
+  {hair:'afro', skin:'brown', faceShape:'square', eyes:'almond', brows:'thin', nose:'wide', lips:'smile', beard:'none'}
+].map(face=>({...face,hat:'none',glasses:'none',marks:'none',hairColor:'black',eyeColor:'darkbrown'}));
 
 const starter = {};
 ensureWardrobe(starter);
@@ -34,6 +45,9 @@ export function studentDraft(initial) {
     undo(){current=history.pop() || current;},
     reset(){if(current!==original) replace(original);},
     randomise(){replace({...current,look:lookFor(current.gender)});},
+    preset(index){
+      if(Number.isInteger(index) && portraits[index]) replace({...current,look:{...current.look,...portraits[index]}});
+    },
     choose(key,id) {
       if(!choices.get(key)?.some(o=>o.id===id)) return;
       if(key==='gender') {
@@ -74,32 +88,62 @@ export function openStudio({initial,preview,apply,restore,starting=false}) {
   </div>`;
   const find=s=>dialog.querySelector(s);
   const model=find('.studio-model'), fields=find('.studio-fields');
-  let tab=0, angle=.18, focus='body', frame=0, pointer=null, lastX;
+  let expression='Calm', tab=0, angle=.18, focus='body', frame=0, pointer=null, lastX;
   function render() {
     if(frame) return;
     frame=requestAnimationFrame(()=>{
       frame=0;
-      if(dialog.open && model.clientHeight) preview(model,draft.value.look,angle,focus,{h:model.clientHeight,transparent:true});
+      if(dialog.open && model.clientHeight) preview(model,draft.value.look,angle,focus,{h:model.clientHeight,transparent:true,expression});
     });
   }
+  let thumbnailFrame;
+  function paintPortraits() {
+    cancelAnimationFrame(thumbnailFrame);
+    const cards=[...fields.querySelectorAll('[data-portrait]')];
+    function next(){
+      const card=cards.shift();
+      if(!card || !dialog.open || !card.isConnected) return;
+      const i=Number(card.dataset.portrait);
+      const src=portraitURL('studio-face-'+i,portraits[i],136);
+      if(src) {
+        const img=new Image();
+        img.src=src;img.alt='';card.replaceChildren(img);
+      }
+      if(cards.length) thumbnailFrame=requestAnimationFrame(next);
+    }
+    if(cards.length) thumbnailFrame=requestAnimationFrame(next);
+  }
   function refresh() {
+    for(const b of fields.querySelectorAll('[data-expression]')) {
+      b.setAttribute('aria-pressed',String(b.dataset.expression===expression));
+    }
     const {look,gender}=draft.value;
     for(const b of dialog.querySelectorAll('[data-key]')) {
       const key=b.dataset.key;
       b.setAttribute('aria-pressed',String(b.dataset.id===(key==='gender'?gender:look[key])));
+    }
+    for(const b of fields.querySelectorAll('[data-portrait]')){
+      const matches=Object.entries(portraits[b.dataset.portrait]).every(([key,id])=>look[key]===id);
+      b.setAttribute('aria-pressed',String(matches));
     }
     find('[data-cmd=undo]').disabled=!draft.canUndo;
     find('[data-cmd=zoom]').textContent=focus==='body'?'Face view':'Full body';
     render();
   }
   function openTab(i) {
+    if(i!==1) expression='Calm';
     tab=i;focus=studioTabs[i].focus;angle=0;
     for(const b of dialog.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed',String(+b.dataset.tab===i));
     fields.innerHTML=(i===0?'<label class="studio-name">Student name<input maxlength="16" autocomplete="off" placeholder="Your first name"></label>':'')+
+      (i===1?`<fieldset class="studio-moods"><legend>Try an expression · Preview only</legend>
+      ${['Calm','Smile','Focus','Worried','Sleepy'].map(m=>`<button data-expression="${m}">${m}</button>`).join('')}</fieldset>
+      <fieldset class="face-gallery"><legend>Choose a look</legend><small>Pick a face and hairstyle, then make it yours.</small>
+      <div>${portraits.map((p,j)=>`<button data-portrait="${j}" aria-label="${p.faceShape} face with ${p.hair}">${j+1}</button>`).join('')}</div></fieldset>`:'')+
       studioTabs[i].groups.map(({key,label,options})=>`<fieldset><legend>${label}</legend>
         ${options.map(o=>`<button data-key="${key}" data-id="${o.id}" aria-label="${o.name}" title="${o.name}" ${o.color?'class="studio-colour" style="--swatch:'+o.color+'"':''}>${o.color?'':o.name}</button>`).join('')}
       </fieldset>`).join('');
     if(i===0) find('input').value=name;
+    paintPortraits();
     fields.scrollTop=0;
     refresh();
   }
@@ -119,6 +163,12 @@ export function openStudio({initial,preview,apply,restore,starting=false}) {
     if(!b) return;
     const {cmd,tab:index,key,id}=b.dataset;
     if(index!==undefined) return openTab(+index);
+    if(b.dataset.expression) {
+      expression=b.dataset.expression;focus='face';refresh();return;
+    }
+    if(b.dataset.portrait!==undefined) {
+      draft.preset(Number(b.dataset.portrait));focus='face';angle=0;
+    }
     if(key) {
       draft.choose(key,id);
       if(tab===0 || tab===3) focus='body';
@@ -137,7 +187,7 @@ export function openStudio({initial,preview,apply,restore,starting=false}) {
   };
   const size=new ResizeObserver(render);
   dialog.onclose=()=>{
-    size.disconnect();cancelAnimationFrame(frame);dialog.remove();
+    size.disconnect();cancelAnimationFrame(thumbnailFrame);cancelAnimationFrame(frame);dialog.remove();
     if(dialog.returnValue==='apply') apply({...draft.value,name:name.trim() || initial.name});
     restore();
   };

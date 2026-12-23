@@ -1,3 +1,4 @@
+import { setExpression } from './face.js';
 import * as THREE from 'three';
 import { makeCharacter, applyCharacterAppearance } from './character.js';
 
@@ -16,9 +17,9 @@ export function renderPreview(container, scene, camera, { h = 190, bg = 0x0b1220
 export function drawAvatarPreview(container, appearance, rotation = 0, focus = 'body', opts = {}) {
   if (!avatarScene) {
     avatarScene = new THREE.Scene();
-    avatarScene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 2.5));
-    const light = new THREE.DirectionalLight(0xffffff, 2);
-    light.position.set(3, 4, 5); avatarScene.add(light);
+    avatarScene.add(new THREE.HemisphereLight(0xffffff, 0xada09a, 1.95));
+    const light = new THREE.DirectionalLight(0xfff0df, 2.3);
+    light.position.set(3, 4, 4); avatarScene.add(light);
     const rim = new THREE.DirectionalLight(0xffe3bc, 2.1);
     rim.position.set(-3, 3, -4); avatarScene.add(rim);
     avatar = makeCharacter(); avatarScene.add(avatar);
@@ -26,20 +27,27 @@ export function drawAvatarPreview(container, appearance, rotation = 0, focus = '
     avatarCamera.position.set(0, 1.4, 4.7); avatarCamera.lookAt(0, 1.2, 0);
   }
   applyCharacterAppearance(avatar, appearance);
+  setExpression(avatar,opts.expression);
   avatar.rotation.y = rotation;
   // Rest the weight on one foot in the fitting mirror.
   const { armL, armR, legL, legR } = avatar.userData.limbs;
-  armL.rotation.x = .12; armR.rotation.x = .19;
+  armL.rotation.x = .075; armR.rotation.x = .14;
   avatar.userData.joints.elbowR.rotation.x = -.38;
-  legL.rotation.z = -.058; legL.rotation.y = -.19; legR.rotation.y = .1;
+  legL.rotation.z = -.044; legR.rotation.z = .022; legL.rotation.y = -.19; legR.rotation.y = .1;
   // Body view shows the whole character; face view is a close-up of the head.
   const h = avatar.userData.body?.rig.scale.y || 1;
-  if (focus === 'face') { avatarCamera.position.set(0, 1.89 * h, 1.07 * h); avatarCamera.lookAt(0, 1.84 * h, 0); }
-  else if (focus === 'id') { avatarCamera.position.set(0, 1.86 * h, 2.05); avatarCamera.lookAt(0, 1.74 * h, 0); } // passport photo
+  const aspect = Math.max(80, container.clientWidth) / (opts.h || 190);
+  if (focus === 'face') {
+    const wide = appearance.hair === 'afro' || appearance.hat === 'gele';
+    const distance = Math.max(wide ? 1.06 : .89, (wide ? .74 : .56) / aspect);
+    avatarCamera.position.set(0, 1.85*h, distance*h);
+    avatarCamera.lookAt(0, (wide ? 1.89 : 1.825)*h, 0);
+  }
+  else if (focus === 'id') { avatarCamera.position.set(0, 1.86 * h, 1.61*h); avatarCamera.lookAt(0, 1.74 * h, 0); } // passport photo
   else if (focus === 'accessories') {
     avatarCamera.position.set(0,1.54*h,2.07*h); avatarCamera.lookAt(0,1.48*h,0);
   } else { avatarCamera.position.set(0, 1.2*h, 3.38*h); avatarCamera.lookAt(0, 1.05*h, 0); }
-  avatarCamera.aspect = Math.max(80, container.clientWidth) / (opts.h || 190);
+  avatarCamera.aspect = aspect;
   avatarCamera.updateProjectionMatrix();
   renderPreview(container, avatarScene, avatarCamera, opts);
 }
