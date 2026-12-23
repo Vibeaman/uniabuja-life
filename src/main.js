@@ -1216,6 +1216,7 @@ function renderPanel(force = false) {
     const b = document.createElement('button');
     b.className = 'action' + (a.storyOpt !== undefined ? ' story' : '');
     b.disabled = !st.ok;
+    if (a.lecture) b.dataset.lecture = 'true';
     const strong = document.createElement('b');
     strong.textContent = a.label;
     const small = document.createElement('small');
@@ -3004,24 +3005,28 @@ const coachEl = Object.assign(document.createElement('div'), { id: 'coach', clas
 const coachRing = Object.assign(document.createElement('div'), { id: 'coach-ring', className: 'hidden', ariaHidden: 'true' });
 document.body.append(coachRing, coachEl);
 let coachTarget = null, coachWait = null;
-const visible = (sel) => [...document.querySelectorAll(sel)].find((e) => e.offsetParent !== null && e.getBoundingClientRect().width > 0);
-function firstLecture() {
-  const l = campusNow().next;
-  return l ? `${l.code} at ${String(l.start).padStart(2, '0')}:00` : null;
-}
+const visible = sel => [...document.querySelectorAll(sel)].find(el => {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+});
+const coachVenue = () => campusNow().next?.venue || state.faculty;
 const COACH = [
-  { target: '#hud', text: () => { const l = firstLecture(), F = campusNow().next?.place || FACULTIES[state.faculty].name; return l ? `🎯 Your first goal: get to the ${F} for ${l}. The lecturer locks the door 30 minutes after it starts!` : `🎯 Your first goal: find your way to the ${F}. Your lectures hold there.`; },
-    button: '🚶 Show me the way', act: () => { const L = locById(state.faculty); walkTo(L.doorPoint, L); } },
-  { target: '#dock-phone, #phone-btn', text: () => '📱 Your phone buzzes all day: the class WhatsApp group, OPay credit alerts, missions and your timetable. Tap it any time.', button: 'Got it', wait: 'faculty' },
-  { target: '#prompt, #place-card .primary, #place-card button', text: () => 'You made it! Tap here to go inside, then choose "Attend your lecture".', wait: 'lecture' },
-  { target: null, text: () => '🎉 First lecture done! Your first test is on Day 5. Attend lectures, buy handouts, and keep your needs up. When you stop giving orders, your student looks after themselves (toilet, food, sleep).', button: "Let's go" },
+  { target: '#hud', text: () => {
+      const lesson = campusNow().next;
+      return lesson ? `${lesson.code} at ${fmtTime(lesson.start * 60)} · ${lesson.place}. ${lesson.moved ? 'Your class has moved! ' : ''}Let’s get you a seat.`
+        : `No more lectures today. Let’s explore ${FACULTIES[state.faculty].name} and find your way around.`;
+    },
+    button: 'Show me the way', act: () => { const L = locById(coachVenue()); if (L) walkTo(L.doorPoint, L); } },
+  { target: '#dock-phone, #phone-btn', text: () => 'Your phone is your campus guide. Open Timetable for room changes and check the class group for gist.', button: 'Got it', wait: 'faculty' },
+  { target: isTouch ? '#interact-btn' : '#prompt', text: () => isTouch ? 'You made it! Tap Enter, then open Actions to find your lecture.' : 'You made it! Press E to enter, then open Actions to find your lecture.', wait: 'lecture' },
+  { target: null, text: () => 'First lecture done! Your first test is on Day 5. Fancy a study session at the library or a plate of jollof?', button: 'Explore campus' },
 ];
 function coachStep(i) {
   if (!state || state.coachDone) return endCoach();
   state.coach = i; save();
   const C = COACH[i]; if (!C) return endCoach(true);
   coachWait = null;
-  coachEl.innerHTML = `<p>${C.text()}</p><div>${C.button ? `<button class="primary" data-coach="next">${C.button}</button>` : ''}<button data-coach="skip">Skip tips</button></div><small>${i + 1} of ${COACH.length}</small>`;
+  coachEl.innerHTML = `<small>${['First stop','Pocket guide','At the door','First lecture'][i]} · ${i + 1} / ${COACH.length}</small><p>${esc(C.text())}</p><div>${C.button ? `<button class="primary" data-coach="next">${C.button}</button>` : ''}<button data-coach="skip">Skip tips</button></div>`;
   coachEl.classList.remove('hidden'); coachEl.setAttribute('role', 'status');
   coachTarget = C.target;
   placeCoach();
@@ -3036,11 +3041,15 @@ function endCoach(done) {
 function placeCoach() {
   if (coachEl.classList.contains('hidden') && coachRing.classList.contains('hidden')) return;
   const el = coachTarget && visible(coachTarget);
-  if (!el) { coachRing.classList.add('hidden'); coachEl.style.left = '50%'; coachEl.style.top = '42%'; coachEl.style.transform = 'translate(-50%, -50%)'; coachEl.dataset.side = ''; return; }
+  if (!el) { coachRing.classList.add('hidden'); coachEl.style.maxHeight = ''; coachEl.style.left = '50%'; coachEl.style.top = '42%'; coachEl.style.transform = 'translate(-50%, -50%)'; coachEl.dataset.side = ''; return; }
   const r = el.getBoundingClientRect(), pad = 6;
   Object.assign(coachRing.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
   if (!coachEl.classList.contains('hidden')) coachRing.classList.remove('hidden');
-  const w = Math.min(340, innerWidth - 24), below = r.bottom + 16 + 170 < innerHeight;
+  const w = Math.min(340, innerWidth - 24);
+  coachEl.style.width = w + 'px';
+  const spaceBelow = innerHeight - r.bottom - 28, spaceAbove = r.top - 28;
+  const below = spaceBelow >= coachEl.offsetHeight || spaceBelow > spaceAbove;
+  coachEl.style.maxHeight = Math.max(96, below ? spaceBelow : spaceAbove) + 'px';
   const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
   Object.assign(coachEl.style, { width: w + 'px', left: left + 'px', transform: 'none', top: (below ? r.bottom + 16 : Math.max(12, r.top - 16 - coachEl.offsetHeight)) + 'px' });
   coachEl.dataset.side = below ? 'below' : 'above';
@@ -3052,10 +3061,29 @@ function coachTick() {
   if (state.coach === 1 && phoneApp && !coachEl.classList.contains('hidden')) { coachWait = 'faculty'; coachEl.classList.add('hidden'); coachRing.classList.add('hidden'); }
   const covered = !!(phoneApp || document.querySelector('.share-modal, #npc-dialog, #gate-stop, #reveal'));
   document.body.classList.toggle('coach-covered', covered);
-  if (coachWait === 'faculty' && nearby?.key === state.faculty) coachStep(2);
-  else if (coachWait === 'faculty' && panelOpen && panelLoc?.id === state.faculty) coachStep(2);
-  else if (coachWait === 'lecture' && String(state.attended || '').startsWith(state.day + '-')) coachStep(3);
-  else if (coachWait === 'lecture' && panelOpen && coachTarget) { coachEl.querySelector('p').textContent = 'Choose "Attend your lecture" in the list. If it is greyed out, it shows why (too early, or the doors are locked).'; coachTarget = '#panel-actions .action:not([disabled])'; }
+  if (coachWait && String(state.attended || '').startsWith(state.day + '-')) {
+    if (state.task?.attendedBefore !== undefined) {
+      coachEl.classList.add('hidden'); coachRing.classList.add('hidden');
+    } else coachStep(3);
+  } else if (coachWait === 'faculty' && (nearby?.key === coachVenue() || (panelOpen && panelLoc?.id === coachVenue()))) {
+    coachStep(2);
+  } else if (coachWait === 'lecture') {
+    if (panelOpen ? panelLoc?.id !== coachVenue() : nearby?.key !== coachVenue()) {
+      coachWait = 'faculty';
+      coachEl.classList.add('hidden');
+      coachRing.classList.add('hidden');
+      return;
+    }
+    const selector = '#panel-actions [data-lecture]:not(.hidden)';
+    const lecture = panelOpen && visible(selector);
+    const text = !panelOpen ? COACH[2].text() : lecture
+      ? (lecture.disabled ? lecture.querySelector('small').textContent : 'There’s your class! Tap Attend your lecture and stay until it finishes.')
+      : 'Open Actions to see your lecture and check the seats.';
+    coachTarget = !panelOpen ? COACH[2].target : lecture ? selector : '.interior-actions-btn';
+    const tip = coachEl.querySelector('p');
+    if (tip.textContent !== text) tip.textContent = text;
+    coachEl.classList.remove('hidden');
+  }
   placeCoach();
 }
 

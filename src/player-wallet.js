@@ -1,3 +1,4 @@
+import { campusTour } from './campus-tour.js';
 // Online game currency is independent of the editable single-player save.
 // Client publishable key only. Set both Vite overrides to use an isolated project.
 const env = import.meta.env || {};
@@ -81,13 +82,14 @@ export function walletEntry(account=false) {
 export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,finish=()=>{},finishLabel="Back to campus"}={}) {
   let google=false, teamEmail=!walletReady;
   const root=screen.querySelector('.pay-players');
-  let closed=false, busy=false, snapshot, review, step=0;
+  let closed=false, busy=false, snapshot, review, tour;
   const rpc = (operation,params={})=>request('/rest/v1/rpc/campus_wallet_v1',{operation,...params},session.token);
   const pendingKey = ()=> 'uniabuja:pending:'+session.id;
   function draw(html) {
     if (closed) return;
-    root.innerHTML = html + '<p role="status"></p>' + (session && (!quick || !snapshot?.username) ? '<button type="button" data-do="logout">Sign out</button>' : '');
+    root.innerHTML = html + '<p role="status"></p>' + (session && !tour && (!quick || !snapshot?.username) ? '<button type="button" data-do="logout">Sign out</button>' : '');
     screen.scrollTop=0;
+    if (tour) root.querySelector('.campus-tour button')?.focus?.({preventScroll:true});
   }
   function auth() {
     if (walletReady && defaults && location.origin!=='https://uniabuja-life.vercel.app') {
@@ -108,27 +110,14 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       <button data-do="send">${retry?'Retry same transfer':'Send '+money(review.quantity)}</button>
       ${retry?'<button data-do="refresh">Check receipt</button>':'<button data-do="cancel">Cancel</button>'}</article>`);
   }
-  const tour = [
-    ['🎓','Meet your student','On the start screen, fill in your student ID, choose a department and pick a place to live. Already have a student? Tap Continue to keep playing.'],
-    ['🗺️','Find your way','Tap the ground to walk. Drag to look around. Open Map to find your faculty, then tap a building to see what you can do there.'],
-    ['📱','Make your first lecture','Open your phone and check your timetable. Walk to your faculty, go inside and choose Attend your lecture. Arrive early to get a seat.']
-  ];
-  function showTour(index) {
-    step=index;
-    const [icon,title,body]=tour[step];
-    draw(`<article class="campus-welcome" aria-live="polite">
-      <span>${icon} CAMPUS TOUR · ${step+1} / ${tour.length}</span>
-      <progress aria-label="Campus tour" value="${step+1}" max="${tour.length}"></progress>
-      <strong>${step===0?'Welcome, @'+esc(snapshot.username)+'! ':''}${title}</strong><p>${body}</p>
-      <button data-do="${step===tour.length-1?'finish':'next'}">${step===tour.length-1?esc(finishLabel):'Next →'}</button>
-      ${step?'<button class="quiet" data-do="back">Back</button>':''}
-      ${step<tour.length-1?'<button class="quiet" data-do="finish">Skip tour</button>':''}
-    </article>`);
+  function showTour() {
+    tour=campusTour(esc(snapshot.username),esc(finishLabel));
+    draw(tour.view());
   }
   function home(data,message='',registered=false) {
     snapshot=data;
     if (!data.username) return draw('<article class="campus-welcome"><span>🎓 PLAYER PROFILE</span><strong>Choose your username</strong><p>This is your permanent public name. You can give your student a different name.</p><form data-do="register"><label>Username<input name="username" placeholder="@yourname" autocapitalize="none" autocomplete="username" spellcheck="false" required maxlength="21"></label><small>Start with a letter. Use 3–20 letters, numbers or underscores.</small><button>Create my account</button></form></article>');
-    if (registered) return showTour(0);
+    if (registered) return showTour();
     if (!opay && !quick) return draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome back, @${esc(data.username)}!</strong><p>Your student and progress are saved on this device.</p><button data-do="finish">${esc(finishLabel)}</button><button class="quiet" data-do="tour">Take the campus tour</button></article>`);
     const pending=sessionStorage.getItem(pendingKey());
     if (pending) {
@@ -165,11 +154,11 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     if (notice) notice.textContent='Please wait…';
     try {
       if (op==='finish') return finish();
-      if (op==='tour') return showTour(0);
-      if (op==='next' && step<tour.length-1) return showTour(step+1);
-      if (op==='back' && step>0) return showTour(step-1);
+      if (op==='tour') return showTour();
+      if (tour && op!=='logout') return draw(tour.choose(op));
       if (op==='logout' || op==='reset') {
         const token=session?.token;
+        tour=null;
         session=email=null;
         if (token || (!google && !teamEmail)) loadOptions(); else auth();
         if (token) void request('/auth/v1/logout?scope=local',{},token).catch(()=>{});
