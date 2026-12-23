@@ -263,3 +263,30 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
   #phone .ph-tabs button { flex: 1 1 auto; padding-inline: 7px; }
   body.inside #left-stack { max-width: calc(100vw - 130px); }
 }
+
+/* ---------- A phone with no battery ---------- */
+#phone .ph-lowbat { background: linear-gradient(135deg, #7c2d12, #b45309); }
+.dead-phone { max-width: 420px; margin: 0 auto; padding: 14px 4px 8px; display: grid; gap: 10px; }
+.dead-top { text-align: center; padding: 6px 8px 8px; }
+.dead-top h2 { margin: 12px 0 6px; font-size: 22px; color: #17352e; }
+.dead-top p, .dead-tip { margin: 0; font-size: 14px; line-height: 1.45; color: #4b625b; }
+.dead-tip { text-align: center; padding: 4px 8px; }
+.dead-cell { display: inline-block; position: relative; width: 74px; height: 36px; border: 3px solid #b42318; border-radius: 9px; }
+.dead-cell::before { content: ''; position: absolute; left: 4px; top: 4px; bottom: 4px; width: 7px; border-radius: 3px; background: linear-gradient(#b42318, #b42318); }
+.dead-cell::after { content: ''; position: absolute; right: -10px; top: 9px; width: 5px; height: 12px; border-radius: 0 3px 3px 0; background: linear-gradient(#b42318, #b42318); }
+#phone .dead-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 10px 14px; border: 0; border-radius: 18px; text-align: left; font: inherit; color: #17352e; background: linear-gradient(#ffffff, #ffffff); box-shadow: 0 3px 0 #b9ddd3; cursor: pointer; }
+#phone .dead-row i { font-style: normal; font-size: 24px; }
+#phone .dead-row b { display: block; font-size: 15px; }
+#phone .dead-row small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #4b625b; }
+#phone .dead-row:disabled { opacity: .6; cursor: default; box-shadow: none; }
+#phone .dead-row:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
+#phone.phone-dead #phone-screen { background: linear-gradient(#e9f6f1, #dcefe8); }
+#mobile-dock #dock-phone[data-battery]::after { content: attr(data-battery); position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); padding: 0 6px; border: 1px solid #fff; border-radius: 9px; background: linear-gradient(#b45309, #b45309); color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; }
+#mobile-dock #dock-phone.phone-off::after { background: linear-gradient(#b42318, #b42318); }
+#mobile-dock #dock-phone.phone-off .handset { filter: grayscale(1) brightness(.45); }
+#mobile-dock #dock-phone.phone-off #dock-unread { display: none; }
+#phone:not(.ph-light) .dead-top h2 { color: #f1f7f5; }
+#phone:not(.ph-light) :is(.dead-top p, .dead-tip) { color: #b8cbc5; }
+#phone:not(.ph-light).phone-dead #phone-screen { background: linear-gradient(#101418, #101418); }
+#phone:not(.ph-light) .dead-cell { border-color: #ef6a5e; }
+#phone:not(.ph-light) .dead-row:disabled { opacity: .75; }

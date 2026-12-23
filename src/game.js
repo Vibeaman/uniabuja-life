@@ -2,6 +2,7 @@ import { speechAction } from './class-office.js';
 import { hasPerk } from './perks.js';
 import { roomLesson, fullMessage } from './lecture-seats.js';
 import { campusDay, openVenue } from './campus-day.js';
+import { charge, chargeEverything } from './battery.js';
 import { townPlaces } from './towns.js';
 import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
@@ -250,7 +251,7 @@ export const ACTIONS = {
     { label: 'Buka: amala, ewedu & gbegiri', seconds: 15, mins: 30, hours: [9, 21], cost: 1500, fx: { hunger: 52, fun: 6 }, msg: 'Soft amala and hot gbegiri. You may need a nap now.' },
     { label: 'Buka: catfish pepper soup', seconds: 15, mins: 30, hours: [17, 23], cost: 2500, fx: { hunger: 40, fun: 12, social: 4 }, msg: 'The pepper soup cleared your sinuses and your sorrows.' },
     // Phone repair
-    { label: 'Phone repair: charge your phone', mins: 30, hours: [8, 21], cost: 200, fx: { fun: 4, social: 4 }, msg: 'Phone at 100%. You can go back online.', run: (s) => { s.battery = 100; } },
+    { label: 'Phone repair: charge your phone', seconds: 60, mins: 30, hours: [8, 21], cost: 200, fx: { fun: 4, social: 4 }, msg: 'Phone at 100%. You can go back online.', run: (s) => { chargeEverything(s); } },
     { label: 'Phone repair: fix your cracked screen', mins: 60, hours: [8, 19], cost: 6000, haggle: true, fx: { fun: 10 }, msg: 'New screen, no more cracks. The repair guy even added a screen guard.' },
     { label: 'Phone repair: help the technician', mins: 120, hours: [9, 18], earn: 2000, skill: { tech: 5 }, fx: { energy: -8, knowledge: 1 }, msg: 'You learnt to change a charging port. +₦2,000' },
     // Cyber café
@@ -316,7 +317,7 @@ export const ACTIONS = {
   privatehostel: [
     { label: 'Visit a friend at Adem Baba', mins: 60, hours: [8, 22], fx: { social: 14, fun: 8 }, msg: 'Your friend has light, cold water and a fan. You are considering moving.' },
     { label: 'Ask about a bedspace', mins: 15, hours: [9, 18], fx: { social: 2 }, msg: 'The caretaker says bedspaces cost more than the school hostel, but there is light most nights.' },
-    { label: 'Charge your phone on their generator', mins: 30, hours: [18, 23], cost: 200, fx: { fun: 4 }, msg: 'Phone charged while you gisted with the caretaker.', run: (s) => { s.battery = 100; } },
+    { label: 'Charge your phone on their generator', seconds: 60, mins: 30, hours: [18, 23], cost: 200, fx: { fun: 4 }, msg: 'Phone charged while you gisted with the caretaker.', run: (s) => { chargeEverything(s); } },
   ],
   health: [
     { label: 'See the nurse', mins: 45, cost: 500, fx: { energy: 12 }, msg: 'Checked out. Rest well.' },
@@ -332,6 +333,10 @@ const PRINT = { label: 'Print your assignment at the cybercafé', mins: 20, hour
 ACTIONS.library.push(PRINT); ACTIONS.gate.push(PRINT); ACTIONS.market.push(PRINT); ACTIONS.ict.push(PRINT); ACTIONS.cyber.push(PRINT); ACTIONS.press.push(PRINT);
 // Gear, cooking and cheap food at home (hostel and lodge).
 const HOME_LIFE = [
+  { label: 'Plug in your phone in your room', home: true, seconds: 45, mins: 30, cond: (s) => (homePower(s, powerOn(s)) || (s.genUntil || 0) > s.day * 1440 + s.minutes) && (s.battery ?? 100) < 95, condMsg: (s) => ((s.battery ?? 100) >= 95 ? 'Your phone is full' : 'No light in your room right now'),
+    run: (s) => ({ msg: `Phone is at ${charge(s, 50)}%. It keeps charging while you are home and there is light.`, kind: 'good' }) },
+  { label: "🔋 Borrow your roommate's power bank", home: true, seconds: 20, mins: 10, cond: (s) => (s.battery ?? 100) <= 30 && s.pbBorrowDay !== s.day, condMsg: (s) => (s.pbBorrowDay === s.day ? 'Once a day. They need it too' : 'Only when your phone is low (30% or less)'),
+    run: (s) => { s.pbBorrowDay = s.day; return { msg: `"Bring am back o!" Your phone is at ${charge(s, 40)}%.`, kind: 'good' }; } },
   { label: 'Soak garri with groundnut & sugar', home: true, seconds: 10, mins: 10, cost: 150, fx: { hunger: 25, fun: -2 }, msg: 'Sapa meal of champions. Cold, sweet and filling.' },
   { label: 'Cook indomie & egg in your room', home: true, seconds: 20, mins: 20, pantry: -1, cond: (s) => !!cooker(s, powerOn(s)), condMsg: (s) => (!hasGear(s, 'hotplate') && !hasGear(s, 'gas') ? 'Buy a hotplate or gas (My Room → Gear)' : hasGear(s, 'gas') ? 'Your gas is finished. Refill it.' : 'No light for your hotplate'), fx: { hunger: 35, fun: 3 }, run: (s) => ({ msg: 'Indomie, egg and pepper. Better than any bukka.' + useCooker(s, cooker(s, powerOn(s))), kind: 'good' }) },
   { label: 'Cook a pot of stew & rice (4 meals)', home: true, seconds: 40, mins: 90, cost: 3500, haggle: true, cond: (s) => !!cooker(s, powerOn(s)) && !potMeals(s), condMsg: (s) => (potMeals(s) ? 'You still have stew in the pot' : 'You need a working hotplate or gas'), fx: { hunger: 40, fun: 6, energy: -5 }, run: (s) => { const how = cooker(s, powerOn(s)); s.pot = { meals: 3, day: s.day }; return { msg: `Big pot of stew done. You ate and kept 3 plates${hasGear(s, 'fridge') ? ' in your fridge' : '. Without a fridge it spoils by tomorrow'}.` + useCooker(s, how), kind: 'good' }; } },
@@ -403,7 +408,7 @@ const quick = (label, cost, hours, fx, msg, more = {}) => ({ label, seconds: 15,
 const SHOPS = {
   bet: () => [ticket('2 odds ticket (₦500 pays ₦1,000)', 500, 0.42, 1000), ticket('10 odds accumulator (₦500 pays ₦5,000)', 500, 0.07, 5000), ticket('virtual match (₦200 pays ₦500)', 200, 0.3, 500)],
   phones: (id) => [
-    quick('Phone shop: charge your phone', 100, [7, 22], { social: 2 }, 'Phone at 100%.', { run: (s) => { s.battery = 100; } }),
+    quick('Phone shop: charge your phone', 100, [7, 22], { social: 2 }, 'Phone at 100%.', { run: (s) => { chargeEverything(s); } }),
     quick('Phone shop: airtime & data', 1000, [7, 22], { fun: 6, social: 6 }, 'Data loaded. Back online.'),
     gearBuy('Phone shop', 'powerbank', 'a power bank', [8, 21]), gearBuy('Phone shop', 'lamp', 'a rechargeable lamp', [8, 21]), gearBuy('Phone shop', 'solarfan', 'a solar fan', [8, 21]),
     townJob(`${id}-phones`, 'Phone shop: help repair phones', 120, [9, 19], 2000, { tech: 6 }, { energy: -8 }, 'You changed two screens and a charging port.'),
@@ -427,6 +432,7 @@ const SHOPS = {
     quick('Chemist: plasters, pads & toiletries', 1200, [7, 23], { hygiene: 12 }, 'Sorted for the month.'),
   ],
   cyber: () => [
+    quick('Cyber café: charge your phone', 100, [8, 22], { social: 2 }, 'Phone at 100%.', { run: (s) => { chargeEverything(s); } }),
     quick('Cyber café: browse & research', 500, [8, 22], { knowledge: 3, fun: 3 }, 'Research done, plus a small video break.', { seconds: 60, mins: 60 }),
     PRINT,
   ],

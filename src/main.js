@@ -25,7 +25,7 @@ import { createNavigator } from './navigation.js';
 import { PLANS } from './interior-plans.js';
 import * as audio from './audio.js';
 import { talkActions, lineFor, markDone, seededName, MALE_NAMES, FEMALE_NAMES } from './talk.js';
-import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery } from './life.js';
+import { semesterOf, wrapped, recordAction, recordFriend, recordRide } from './life.js';
 import { placeLines } from './place-lines.js';
 import { extraActions, certBonus, trackSeason, partyLive, seasonNow, seasonState, caseState, caseById, nextClue, placeName } from './campus-life3.js';
 import { casesApp, casesClick, coursesApp, coursesClick, healthApp, healthClick, eventsApp, eventsClick } from './phone-campus3.js';
@@ -62,7 +62,7 @@ import { CHARACTERS, characterName, characterOptions, roommateEvent } from './qu
 import { scorecard } from './graduation.js';
 import { pickPlan } from './autopilot.js';
 import { resultData, resultSlipImage, shareText } from './result-slip.js';
-import { powerBankTopUp } from './upkeep.js';
+import { NO_PHONE_NEEDED, ensureBattery, phoneDead, phonePercent, tickBattery, offlineBattery, batteryWarning, canUseBank, usePowerBank, askPowerBank, askedToday, powerActions, deadPhone, LOW } from './battery.js';
 import { indoorPower } from './indoor-view.js';
 import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
@@ -1149,6 +1149,15 @@ function chat(n) {
   rewardDream();
   if (up) toast(up, 'good');
   renderHud(); save();
+  // With a low or dead phone, you can ask them for a power bank.
+  if ((phoneDead(state) || state.battery <= LOW) && !askedToday(state, n.name)) {
+    showDialog({ title: n.name, sub: 'Student', accent: '#0f766e', line: n.line || 'How far? You good?', options: [
+      { label: '🔋 Ask for a power bank', small: phoneDead(state) ? 'Your phone is off' : `Your phone is at ${phonePercent(state)}%`, run: () => {
+        markDone(state, `power:${n.name}`);
+        const got = askPowerBank(state, n.name); paintBattery(); renderHud();
+        return { msg: got.msg, kind: got.kind };
+      } }] });
+  }
 }
 
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder', fun: 'Fun' };
@@ -1306,7 +1315,7 @@ function openPanel(L) {
           interior.hideRooms(); setAllActions(false);
           const line = lineFor(npc.role);
           drop(npc.role);
-          station = { line, label: `${npc.name} · ${npc.title}`, pattern: '(?!)', npcId: npc.id, extra: [...talkActions(npc, line), ...socialActions(state, npc)] };
+          station = { line, label: `${npc.name} · ${npc.title}`, pattern: '(?!)', npcId: npc.id, extra: [...powerActions(state, npc), ...talkActions(npc, line), ...socialActions(state, npc)] };
           renderPanel(true); $('panel-actions').scrollTop = 0;
         },
       });
@@ -1525,6 +1534,7 @@ const locById = (id) => world.locations.find((L) => L.id === id);
 
 function migrate(s) {
   s.faculty ??= 'science'; s.dept ??= 'Computer Science'; s.deptCode ??= 'CSC';
+  ensureBattery(s);
   if (!locById(s.residence) && !AREAS.some((A) => A.id === s.residence)) s.residence = 'hostel-ob';
   s.inbox ??= []; s.tx ??= []; s.away ??= null; s.hygiene ??= 80; s.bladder ??= 80; s.savings ??= 0; s.fun ??= 70;
   // Preserve the saved choice. Only legacy saves need a one-time choice at setup.
@@ -1788,8 +1798,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v31';
+const NEWS_VERSION = 'v32';
 const WHATS_NEW = [
+  ['🪫 Your phone can die', 'The battery runs down, and faster while you use it. At 0% you lose chats, OPay, Rides and every other app until you charge it at home, at Adelabu, or with a power bank. You can also beg somebody for theirs.'],
   ['🚕 Off-campus towns are alive', 'A main road with cars, green taxis and buses, okadas and kekes on the streets, and people walking everywhere. Drivers wait for you to cross.'],
   ['🛍️ More shops in town', 'Phone shop, supermarket, boutique, bookshop, chemist, cyber café, bakery, laundry, filling station, mechanic, betting shop, POS stand and a motor park for day trips.'],
   ['🏘️ Real streets off campus', 'Giri, Iddo and Gwagwalada now have streets to walk: game centres, salons, mama put, a market, a lounge, a football field, a farm and more. Your lodge opens onto the street.'],
@@ -1890,6 +1901,50 @@ function atOwnHome() {
 let geoMap = null, geoLoading = null;
 function loadGeo() { geoLoading ??= import('./geography.js').then((m) => { geoMap = m; if (phoneApp === 'map' && mapTab === 'geographic') renderPhone(); }); return geoLoading; }
 let lastMapKey = '', phoneApp = null, mapTab = 'campus', geoView = 'region', geoPlace = 'main', renderedPhoneKey = '';
+// ---------- A phone that can die ----------
+const townCharger = () => state.away && (ACTIONS[`area-${state.away}`] || []).find((a) => /charge your phone/i.test(a.label));
+const phoneOn = () => !phoneDead(state);
+function paintBattery() {
+  const b = $('dock-phone'), dead = phoneDead(state), pct = phonePercent(state), show = dead ? 'Off' : state.battery <= LOW ? `${pct}%` : '';
+  if ((b.dataset.battery || '') !== show) { if (show) b.dataset.battery = show; else delete b.dataset.battery; }
+  b.classList.toggle('phone-off', dead);
+}
+function warnBattery() {
+  const w = batteryWarning(state); if (!w) return;
+  if (w === 'dead') {
+    audio.sfx.powerOff(); toast('🪫 Your phone is off. Tap Phone to see how to bring it back.', 'bad');
+    if (phoneApp) renderPhone();
+  } else if (w === 'verylow') toast(`🪫 Phone at ${phonePercent(state)}%. It goes off soon: no chats, OPay or Rides until you charge it.`, 'bad');
+  else if (!state.batteryTaught && !busy && !taskActive() && !document.getElementById('npc-dialog')) {
+    // The first time, explain what happens.
+    state.batteryTaught = true;
+    showDialog({ title: 'Your phone is low', sub: `${phonePercent(state)}% battery left`, accent: '#b45309', closeLabel: 'Okay', closeSmall: 'I will charge it',
+      line: 'If it reaches 0% it goes off. You lose chats, OPay, Rides, food orders and your timetable until you charge it at home, at Adelabu or with a power bank. Using the phone drains it faster.',
+      options: [
+        ...(canUseBank(state) ? [{ label: '🔋 Use my power bank', small: `${Math.round(state.pbCharge)}% left in it`, run: () => { const u = usePowerBank(state); paintBattery(); return { msg: u.msg, kind: 'good' }; } }] : []),
+        { label: '🏠 Go home and charge', small: 'Free when there is light', run: () => { setTimeout(goHome, 0); return {}; } },
+      ] });
+  } else toast(`🔋 Phone at ${phonePercent(state)}%. If it dies you lose every app until you charge it.`, 'warn');
+}
+function askNearby() {
+  closePhone();
+  if (interior) return interior.talkNearest();
+  if (panelOpen || state.away) return toast('Nobody is close enough to ask.', 'warn');
+  const at = (n) => Math.hypot(n.mesh.position.x - player.position.x, n.mesh.position.z - player.position.z);
+  const near = npcs.filter((n) => n.mesh.visible && !n.aboard && !(n.chatCooldown > 0) && !askedToday(state, n.name)).sort((a, b) => at(a) - at(b))[0];
+  if (!near || at(near) > 60) return toast('Nobody is around right now. Try inside a building.', 'warn');
+  approachPerson(near);
+}
+function deadPhoneChoice(id) {
+  if (id === 'bank') { const u = usePowerBank(state); toast(u.msg, u.ok ? 'good' : 'bad'); if (u.ok) audio.sfx.powerOn(); paintBattery(); save(); return renderPhone(); }
+  if (taskActive()) return taskNag();
+  if (id === 'ask') return askNearby();
+  closePhone();
+  if (id === 'home') return goHome();
+  if (id === 'market') return panelOpen && panelLoc?.id === 'market' ? doAction(ACTIONS.market.find((x) => /charge your phone/.test(x.label))) : chooseTrip(locById('market'));
+  if (id === 'town') return doAction(townCharger());
+  if (id === 'plug') return doAction(ACTIONS[state.away ? `area-${state.away}` : 'hostel'].find((a) => /^Plug in/.test(a.label)));
+}
 function togglePhone() { phoneApp ? closePhone() : openPhone(); }
 // Light or dark phone. Your choice is saved with the game.
 const themeBtn = Object.assign(document.createElement('button'), { id: 'phone-theme', type: 'button' });
@@ -1960,6 +2015,15 @@ function renderPhone() {
     $('phone-time').textContent = fmtTime(state.minutes);
     return;
   }
+  const off = phoneDead(state) && !NO_PHONE_NEEDED.includes(phoneApp);
+  $('phone').classList.toggle('phone-dead', off);
+  if (off) {
+    disconnectChat?.(); disconnectChat = null; renderedPhoneKey = 'off';
+    $('phone').classList.remove('app-home'); $('phone-time').textContent = '';
+    const home = atOwnHome() || (panelOpen && panelLoc?.id === state.residence);
+    $('phone-screen').innerHTML = deadPhone(state, { home, light: home && indoorPower(state, powerOn(state), true).power, town: townCharger() });
+    return;
+  }
   if (NEW_APPS.includes(phoneApp) && !(state.appsSeen || []).includes(phoneApp)) (state.appsSeen ??= []).push(phoneApp);
   disconnectChat?.();
   disconnectChat = null;
@@ -1972,7 +2036,7 @@ function renderPhone() {
   let h = '';
   if (phoneApp === 'home') {
     // A real phone: page 1 is the lock screen (big clock, search, news, Wrapped); swipe for pages of app icons.
-    const hour = state.minutes / 60, light = powerOn(state), m = mood(state), bat = Math.round(state.battery ?? 100);
+    const hour = state.minutes / 60, light = powerOn(state), m = mood(state), bat = phonePercent(state);
     const place = state.away ? AREAS.find((x) => x.id === state.away)?.name : 'UniAbuja';
     const sem = semesterOf(state.day);
     phoneDay = campusNow();
@@ -1991,7 +2055,8 @@ function renderPhone() {
       `<div class="ph-pills"><span>${campusNow().rain ? '🌧️ Rain' : hour >= 6 && hour < 19 ? '☀️ Day mode' : '🌙 Night mode'}</span><span>${light ? '💡 Light dey' : '🕯️ No light'}</span><button data-app="news" class="${state.newsSeen === NEWS_VERSION ? '' : 'has-new'}">✨ What's new</button></div>` +
       `<label class="ph-search"><span aria-hidden="true">🔍</span><input id="ph-search" type="search" placeholder="Search apps" autocomplete="off" aria-label="Search apps"></label><div class="ph-results" id="ph-results" hidden></div>` +
 
-      (next && next.until <= 90 ?
+      (bat <= LOW ?
+        `<button class="ph-wrap ph-lowbat" ${canUseBank(state) ? 'data-dead="bank"' : 'data-app="room"'}><small>BATTERY ${bat}%</small><b>${canUseBank(state) ? 'Use your power bank' : 'Charge your phone soon'}</b><span>At 0% it goes off and you lose every app.</span></button>` : next && next.until <= 90 ?
         `<button class="ph-wrap" data-app="timetable"><small>${next.moved ? 'VENUE CHANGED' : 'LECTURE REMINDER'} · ${p2(next.start)}:00</small><b>${esc(next.code)} · ${esc(next.place)}</b><span>Check timetable &amp; route ›</span></button>` :
         `<button class="ph-wrap" data-app="wrapped"><small>SEMESTER ${sem} WRAPPED</small><b>${state.day % 28 === 0 || state.day > sem * 28 - 3 ? 'Your semester is almost done.' : 'See your semester so far.'}</b><span>Open my Wrapped ›</span></button>`) +
       `<div class="ph-grid ph-favs">${favs.map(icon).join('')}</div><p class="ph-swipe" aria-hidden="true">Swipe for more apps ›</p></section>` +
@@ -2774,6 +2839,8 @@ $('phone-screen').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.disabled || busy) return;
+  if (b.dataset.dead) return deadPhoneChoice(b.dataset.dead);
+  if (b.dataset.gear && phoneDead(state)) return toast('Your phone is off, so you cannot order. Buy it at a shop, or charge first.', 'warn');
   if (phoneApp === 'house' && b.dataset.house) {
     if (taskActive()) return taskNag();
     const msg = housingAction(state, b.dataset.house, panelOpen ? panelLoc?.id : null);
@@ -3393,7 +3460,7 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 let resumed = false;
 document.addEventListener('visibilitychange', () => { resumed = true; });
-let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null, lastAbs = null, lowBattery = false;
+let hudTimer = 0, saveTimer = 0, introSpin = 0, lastPower = null, lastAbs = null;
 
 // ---------- Screen and sound "juice" ----------
 // Blackout: when NEPA takes light at night the screen goes dark except for your phone torch,
@@ -3459,6 +3526,7 @@ updateCamera(true);
 let nextTaskPaint = 0;
 function awayCatchUp(gap) {
   const r = catchUp(state, gap, notify);
+  offlineBattery(state, gap); lastAbs = null;
   if (gap >= 60) notify(awayText(r), 'good');
   renderHud(); renderPanel(true); save();
 }
@@ -3529,7 +3597,7 @@ function loop() {
     for (const c of crew) c.mesh.visible = crewHere(c);
     if (state.graduated && !state.gradShown) { state.gradShown = true; save(); showScorecard(); }
     // Credit alerts and class group messages arrive like real phone notifications.
-    if ((state.txId || 0) > (state.alertSeen ?? state.txId ?? 0)) {
+    if (phoneOn() && (state.txId || 0) > (state.alertSeen ?? state.txId ?? 0)) {
       const fresh = (state.tx || []).filter((e) => e.id > (state.alertSeen || 0) && e.amt > 0).slice(0, 2);
       for (const e of fresh) toast(`🔔 OPay · Credit alert: +${fmtMoney(e.amt)} · ${e.label}`, 'good', 'wallet');
       if (fresh.length) audio.sfx.bankAlert();
@@ -3545,8 +3613,8 @@ function loop() {
         state.chat = [...(state.chat || []), ...msgs].slice(-80);
         if (phoneApp === 'whatsapp') renderPhone();
         else state.chatUnread = (state.chatUnread || 0) + msgs.length;
-        audio.sfx.waPop();
-        for (const m of msgs.filter((x) => x.rep).slice(-2)) toast(`💬 ${state.deptCode} class group · ${m.from}: ${m.text}`, m.kind === 'cancel' || m.kind === 'venue' ? 'warn' : '', 'whatsapp');
+        if (phoneOn()) audio.sfx.waPop();
+        if (phoneOn()) for (const m of msgs.filter((x) => x.rep).slice(-2)) toast(`💬 ${state.deptCode} class group · ${m.from}: ${m.text}`, m.kind === 'cancel' || m.kind === 'venue' ? 'warn' : '', 'whatsapp');
       }
     }
     updatePlaceCard();
@@ -3554,11 +3622,12 @@ function loop() {
     if (lastAbs !== null && nowAbs > lastAbs) {
       const home = panelOpen ? panelLoc?.id === state.residence : atOwnHome();
       const charging = home && indoorPower(state, powerOn(state), true).power;
-      let bat = tickBattery(state, nowAbs - lastAbs, charging);
-      if (powerBankTopUp(state)) { bat = Math.round(state.battery); toast('🔋 Your power bank topped up your phone.', 'good'); }
-      if (bat <= 10 && !lowBattery) { lowBattery = true; toast('Phone battery low. Charge it at home when there is light.', 'warn'); }
-      if (bat > 30) lowBattery = false;
+      const wasOff = phoneDead(state);
+      tickBattery(state, nowAbs - lastAbs, charging, !!phoneApp && !NO_PHONE_NEEDED.includes(phoneApp));
+      warnBattery();
+      if (wasOff && phoneOn()) { audio.sfx.powerOn(); toast(`📱 Your phone is back on at ${phonePercent(state)}%.`, 'good'); if (phoneApp) renderPhone(); }
     }
+    paintBattery();
     lastAbs = nowAbs;
     // A new semester: show the Wrapped card for the one that just ended.
     const sem = semesterOf(state.day);

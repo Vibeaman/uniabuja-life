@@ -78,7 +78,7 @@ function ownStations(x1, z1, room, ids, labels) {
   const L = OWN_LAYOUTS[room?.layout] || OWN_LAYOUTS.cosy;
   return [
     { id: ids.bed, label: labels.bed, pattern: labels.bedPattern, at: [x1 + L.bedAt[0], z1 + L.bedAt[1]], own: true },
-    { id: ids.read, label: 'Reading table', pattern: '\\bRead', at: [x1 + L.readAt[0], z1 + L.readAt[1]], own: true },
+    { id: ids.read, label: 'Reading table', pattern: '\\bRead|Plug in', at: [x1 + L.readAt[0], z1 + L.readAt[1]], own: true },
   ];
 }
 function backBedroom(x1, x2) {

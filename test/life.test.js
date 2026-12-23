@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newState, mood, perform, ACTIONS } from '../src/game.js';
-import { semesterOf, wrapped, recordAction, recordFriend, recordRide, tickBattery, SEMESTER_DAYS } from '../src/life.js';
+import { semesterOf, wrapped, recordAction, recordFriend, recordRide, SEMESTER_DAYS } from '../src/life.js';
 
 test('mood follows needs and names the worst one when it is very low', () => {
   const s = newState('Ada');
@@ -31,10 +31,4 @@ test('semester stats feed the Wrapped summary', () => {
   assert.equal(w.lectures, 1); assert.equal(w.favFood, 'Cafeteria'); assert.equal(w.bestFriend, 'Tunde');
   assert.equal(w.earned, 3500); assert.equal(w.spent, 3000); assert.equal(w.rides, 1); assert.ok(w.title);
   s.day = SEMESTER_DAYS + 2; assert.equal(wrapped(s).lectures, 0); assert.equal(wrapped(s, 1).lectures, 1); assert.ok(wrapped(s, 1).done);
-});
-test('phone battery drains through the day and charges at home', () => {
-  const s = newState('Ada');
-  assert.ok(tickBattery(s, 600, false) < 40);
-  assert.equal(tickBattery(s, 600, true), 100);
-  assert.equal(tickBattery(s, 99999, false), 1);
 });

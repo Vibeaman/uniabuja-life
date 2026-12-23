@@ -1,4 +1,4 @@
-// Semester stats for the end-of-semester "Wrapped" summary, and the in-game phone battery.
+// Semester stats for the end-of-semester "Wrapped" summary.
 // Pure game logic, testable in Node.
 import { clamp } from './game.js';
 
@@ -45,9 +45,3 @@ export function wrapped(s, n = semesterOf(s.day)) {
   };
 }
 
-// Phone battery: drains as the day goes on, charges at home when there is light.
-export function tickBattery(s, mins, charging) {
-  if (!Number.isFinite(s.battery)) s.battery = 100;
-  s.battery = clamp(s.battery + (charging ? mins * 0.6 : -mins / 9), 1, 100);
-  return Math.round(s.battery);
-}

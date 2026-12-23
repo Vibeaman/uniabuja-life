@@ -13,7 +13,7 @@ const abs = (s) => s.day * 1440 + (s.minutes || 0);
 // ---------- Gear ----------
 export const GEAR = [
   { id: 'lamp', name: 'Rechargeable lamp', icon: '🔦', price: 3500, blurb: 'Read at night when NEPA takes light. Charges whenever there is light.' },
-  { id: 'powerbank', name: 'Power bank (20,000 mAh)', icon: '🔋', price: 7000, blurb: 'Tops your phone up when the battery runs low.' },
+  { id: 'powerbank', name: 'Power bank (20,000 mAh)', icon: '🔋', price: 7000, blurb: 'Brings your phone back when the battery dies. Two charges, then recharge it at home.' },
   { id: 'solarfan', name: 'Solar fan', icon: '🌀', price: 12000, blurb: 'Sleep well on hot nights without light.' },
   { id: 'hotplate', name: 'Hotplate', icon: '♨️', price: 4500, blurb: 'Cook in your room when there is light. Hostel porters seize them sometimes!' },
   { id: 'gas', name: 'Gas cylinder & burner', icon: '🔥', price: 18000, blurb: 'Cook any time. Comes full; a refill (about 12 meals) costs ₦4,500.' },
@@ -57,12 +57,6 @@ export function tickPower(s, mins, powerOn) {
 }
 // After reading by lamp, it loses charge.
 export function useLamp(s, mins) { if (hasGear(s, 'lamp')) s.lampCharge = clamp((s.lampCharge || 0) - mins * 0.35, 0, 100); }
-// The power bank tops the phone up when it gets low. Returns true when it did.
-export function powerBankTopUp(s) {
-  if (!hasGear(s, 'powerbank') || (s.battery ?? 100) > 15 || (s.pbCharge || 0) < 40) return false;
-  s.battery = Math.min(100, (s.battery || 0) + 60); s.pbCharge -= 40;
-  return true;
-}
 export const GEN_FUEL = 1200, GEN_HOURS = 3;
 export function runGenerator(s) {
   if (!offCampus(s)) return { ok: false, msg: 'Hostels do not have personal generators.' };

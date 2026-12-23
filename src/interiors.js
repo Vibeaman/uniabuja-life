@@ -586,9 +586,10 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const b = document.createElement('button'); b.textContent = plan.floors.length > 1 && s.floor ? `${s.label} · ${plan.floors[s.floor].name.replace(' floor', '')}` : s.label;
     b.onclick = () => goStation(s); controls.append(b);
   }
+  let talkNearest = () => {};
   if (onTalk) {
     const talk = document.createElement('button'); talk.textContent = '💬 Talk to someone';
-    talk.onclick = () => {
+    talk.onclick = talkNearest = () => {
       const near = floors[me.floor].people.filter((p) => p.ch.visible && !p.arrival && p.pose !== 'lie').sort((a, b) => Math.hypot(a.ch.position.x - me.x, a.ch.position.z - me.z) - Math.hypot(b.ch.position.x - me.x, b.ch.position.z - me.z))[0];
       if (near) talkTo(near.npc); else status.textContent = 'Nobody else is on this floor right now.';
     };
@@ -1144,7 +1145,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
-    canConverse, emote, hideRooms,
+    canConverse, emote, hideRooms, talkNearest: () => talkNearest(),
     setExpression: expression => setPlayerExpression(player, expression),
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred) {
