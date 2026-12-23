@@ -17,7 +17,7 @@ import { traitActions } from './career.js';
 import { socialDay, addRel, markRel, campaignAction, officeHoursAction, dateAction, isElectionDay } from './social.js';
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-export const fmtMoney = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
+export const fmtMoney = (n) => { const v = Math.round(n) || 0; return (v < 0 ? '-₦' : '₦') + Math.abs(v).toLocaleString('en-NG'); };
 const pad2 = (n) => String(n).padStart(2, '0');
 export const fmtTime = (m) => `${pad2(Math.floor(m / 60) % 24)}:${pad2(Math.floor(m % 60))}`;
 export const fmtDur = (m) => (m >= 60 ? `${+(m / 60).toFixed(1)}h` : `${m}m`);
@@ -354,7 +354,7 @@ const AREA_ACTIONS = [
   { label: 'Pay your lodge rent', mins: 15, cond: (s) => offCampus(s) && s.rent && !s.rent.paid, condMsg: () => 'Your rent is paid', run: (s) => { const r = payRent(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   { label: 'Pay your NEPA bill', mins: 15, cond: (s) => offCampus(s) && s.nepaBill && !s.nepaBill.paid, condMsg: () => 'Your NEPA bill is paid', run: (s) => { const r = payNepa(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   { label: 'Buy fuel & run your generator (3h)', home: true, mins: 15, cond: (s) => offCampus(s) && !homePower(s, powerOn(s)), condMsg: () => 'You have light already', run: (s) => { const r = runGenerator(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
-  { label: 'Refill your gas cylinder', mins: 30, hours: [8, 19], cond: (s) => hasGear(s, 'gas') && (s.gasMeals || 0) < 12, condMsg: () => (hasGear(s, 'gas') ? 'Your gas is full' : 'You do not own a gas cylinder'), run: (s) => { const r = refillGas(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Refill your gas cylinder', mins: 30, hours: [8, 19], cond: (s) => hasGear(s, 'gas') && (s.gasMeals || 0) < 12, condMsg: (s) => (hasGear(s, 'gas') ? 'Your gas is full' : 'You do not own a gas cylinder'), run: (s) => { const r = refillGas(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
   ...SALON.map((S) => ({ ...S, restyle: true, cond: (s) => s.appearance?.hair !== S.hair || !!hairOffence(s.appearance, s.gender), condMsg: () => 'Your hair is already like that', run: (s) => { restyle(s, S.hair); return { msg: S.msg, kind: 'good' }; } })),
 ];
 const GWAGS = [

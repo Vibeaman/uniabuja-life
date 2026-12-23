@@ -510,7 +510,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     }
     if (me.aisle) returnToBuilding();
     // Leaving in the middle of an action (sleep, bath, class) stops it first, with partial reward.
-    if (routine.active()) { if (!onStopAction?.()) { status.textContent = 'Finish your current action first.'; return; } routine.finish(); }
+    if (routine.active()) { onStopAction?.(); routine.finish(); }
     if (!onExit) { status.textContent = 'Take the keke back to campus when you want to leave.'; const k = stations.find((x) => /keke/i.test(x.pattern)); if (k) goStation(k); return; }
     hideRooms();
     if (me.floor !== 0) return walkTo(null, 0, exitBuilding);

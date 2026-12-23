@@ -25,7 +25,7 @@ function opay(s, head) {
   const days = dailyTotals(s, 7), max = Math.max(1, ...days.map((d) => d.spent)), today = days[days.length - 1] || { spent: 0, got: 0 };
   const bg = backgroundOf(s);
   // The balance card and documents come from walletTop (phone-social.js); this is the rest.
-  let h = `<p class="ph-sub op-today">Today: −${fmtMoney(today.spent)} spent · +${fmtMoney(today.got)} received. ${bg.allowance ? `${esc(bg.from)} sends ${fmtMoney(bg.allowance)} every 7 days.` : 'No family allowance. Hustle, jobs, businesses and NELFUND upkeep.'}</p>`;
+  let h = `<p class="ph-sub op-today">Today: −${fmtMoney(today.spent)} spent · +${fmtMoney(today.got)} received. ${bg.allowance ? `${esc(bg.from)} ${/parents$/.test(bg.from) ? 'send' : 'sends'} ${fmtMoney(bg.allowance)} every 7 days.` : 'No family allowance. Hustle, jobs, businesses and NELFUND upkeep.'}</p>`;
   void head;
   if ((s.money || 0) < BROKE) {
     const who = SOS_FROM[s.background] || 'your family', amt = SOS_AMOUNT[s.background] || 2000;

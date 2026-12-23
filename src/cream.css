@@ -254,3 +254,12 @@ dialog#account-dialog > form button { color: var(--cr-ink); }
 body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-inset-bottom, 0px) + 160px); }
 /* Easier to tap: like and save under each post. */
 #phone-screen .gm-like, #phone-screen footer button[data-gist-like], #phone-screen footer button[data-gist-save], #phone-screen footer button:has(+ button), #phone-screen footer button + button { min-width: 44px; min-height: 40px; padding: 0 8px; margin: -9px -4px; }
+
+/* ---------- Very narrow phones (320–375 px wide) ---------- */
+@media (max-width: 375px) {
+  #phone-screen .wl-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  #phone-screen .wl-actions i { width: 46px; height: 46px; }
+  #phone-screen .ph-swatches { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+  #phone .ph-tabs button { flex: 1 1 auto; padding-inline: 7px; }
+  body.inside #left-stack { max-width: calc(100vw - 130px); }
+}
