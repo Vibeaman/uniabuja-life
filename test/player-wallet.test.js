@@ -35,7 +35,7 @@ test('mock verified account confirms first, retries one ticket, keeps solo save 
     }
     return view;
   }
-  const open=()=>mountWallet(screen,String,request);
+  const open=()=>mountWallet(screen,String,request,undefined,{opay:true});
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const submit=(op,fields)=>root.onsubmit({preventDefault(){},target:{dataset:{do:op},fields}});
   const click=op=>root.onclick({target:{closest:()=>({dataset:{do:op}})}});
@@ -118,4 +118,41 @@ test('callback removes sign-in codes and cancellation data but preserves ordinar
   assert.deepEqual(readCallback(url),{code:'test',failed:false});
   assert.equal(url.href,'https://game.example/');
   assert.equal(readCallback(url),null);
+});
+
+test('game account registration opens a tour, returning players see a profile and only OPay shows transfers',async t=>{
+  const root={innerHTML:'',querySelector:()=>({}),querySelectorAll:()=>[]};
+  const screen={querySelector:()=>root};
+  let done=false, username=null;
+  const request=async(path,data)=>{
+    if(path.includes('/verify')) return {access_token:'test',user:{id:'new'}};
+    if(data.operation==='register') username=data.username;
+    return {username,balance:5000,history:[]};
+  };
+  t.mock.method(globalThis,'FormData',function(form){return new Map(Object.entries(form.fields));});
+  const click=op=>root.onclick({target:{closest:()=>({dataset:{do:op}})}});
+  const submit=(op,fields)=>root.onsubmit({preventDefault(){},target:{dataset:{do:op},fields}});
+  const check=pattern=>{
+    assert.match(root.innerHTML,pattern);
+    assert.doesNotMatch(root.innerHTML,/₦|money|balance|wallet|transfer|recipient|amount/i);
+  };
+  const open=()=>mountWallet(screen,String,request,undefined,{finish:()=>{done=true;}});
+  let close=open();
+  await new Promise(resolve=>setImmediate(resolve));
+  // Earlier PKCE tests leave a mock session in memory.
+  if(root.innerHTML.includes('data-do="logout"')) await click('logout');
+  check(/Welcome to campus/);
+  await submit('email',{email:'test@example.invalid'});
+  await submit('verify',{code:'123456'});
+  check(/Choose your username/);
+  await submit('register',{username:'@Ada'});
+  check(/Welcome, @ada/);
+  await click('next');check(/Find your way/);
+  await click('back');check(/Meet your student/);
+  await click('next');await click('next');check(/first lecture/);
+  await click('finish');assert.ok(done);close();
+  close=open();await new Promise(resolve=>setImmediate(resolve));
+  check(/Welcome back, @ada/);
+  await click('tour');check(/Meet your student/);
+  await click('logout');close();
 });
