@@ -295,3 +295,4 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 #phone:not(.ph-light) .dead-row:disabled { opacity: .75; }
 /* Make room for the low-battery strip on the phone's first page. */
 #phone-battery-note:not([hidden]) ~ #phone-screen .ph-lock .ph-pills { display: none; }
+@media (max-height: 640px) { #phone-battery-note:not([hidden]) ~ #phone-screen .ph-lock .ph-wrap { display: none; } }

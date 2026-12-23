@@ -18,11 +18,15 @@ export function ensureBattery(s) {
 }
 export const phoneDead = (s) => !!s.phoneOff;
 export const phonePercent = (s) => (s.battery > 0 ? Math.max(1, Math.round(s.battery)) : 0);
+// Goes by the number players see, so the warning comes the moment the phone says 20%.
+export const batteryLow = (s) => phonePercent(s) <= LOW;
+const warnLevel = (s, slack = 0) => { const p = phonePercent(s) - slack; return s.phoneOff ? 3 : p <= VERY_LOW ? 2 : p <= LOW ? 1 : 0; };
 function settle(s) {
   s.battery = clamp(s.battery, 0, 100);
   if (s.battery <= 0) s.phoneOff = true;
   else if (s.phoneOff && s.battery >= BOOT) s.phoneOff = false;
-  if (s.battery > LOW + 10) s.batWarn = 0;
+  // Charging re-arms the warnings it climbs back over (2% of slack so they don't flicker).
+  s.batWarn = Math.min(s.batWarn || 0, warnLevel(s, 2));
 }
 export function tickBattery(s, mins, charging, using = false) {
   if (!Number.isFinite(s.battery)) s.battery = 100;
@@ -42,7 +46,7 @@ export function chargeEverything(s) { charge(s, 100); if (hasGear(s, 'powerbank'
 
 // Which warning to show now, each one once per discharge: 'low' (20%), 'verylow' (10%) or 'dead'.
 export function batteryWarning(s) {
-  const level = s.phoneOff ? 3 : s.battery <= VERY_LOW ? 2 : s.battery <= LOW ? 1 : 0;
+  const level = warnLevel(s);
   if (level <= (s.batWarn || 0)) return null;
   s.batWarn = level;
   return [null, 'low', 'verylow', 'dead'][level];
@@ -71,7 +75,7 @@ export function askPowerBank(s, name, rng = Math.random) {
 }
 // Offered first when you talk to someone with a low or dead phone.
 export function powerActions(s, npc) {
-  if (s.battery > LOW && !s.phoneOff) return [];
+  if (!batteryLow(s) && !s.phoneOff) return [];
   return [{ label: `🔋 Ask ${npc.name} for a power bank`, seconds: 20, mins: 10, onceId: `power:${npc.id}`, cond: (st) => !askedToday(st, npc.id), condMsg: () => `You already asked ${npc.name} today`,
     run: (st, { rng }) => askPowerBank(st, npc.name, rng) }];
 }

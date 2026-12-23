@@ -62,7 +62,7 @@ import { CHARACTERS, characterName, characterOptions, roommateEvent } from './qu
 import { scorecard } from './graduation.js';
 import { pickPlan } from './autopilot.js';
 import { resultData, resultSlipImage, shareText } from './result-slip.js';
-import { NO_PHONE_NEEDED, ensureBattery, phoneDead, phonePercent, tickBattery, offlineBattery, batteryWarning, canUseBank, usePowerBank, askPowerBank, askedToday, powerActions, deadPhone, LOW } from './battery.js';
+import { NO_PHONE_NEEDED, ensureBattery, phoneDead, phonePercent, tickBattery, offlineBattery, batteryWarning, canUseBank, usePowerBank, askPowerBank, askedToday, powerActions, deadPhone, batteryLow } from './battery.js';
 import { indoorPower } from './indoor-view.js';
 import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
@@ -1150,7 +1150,7 @@ function chat(n) {
   if (up) toast(up, 'good');
   renderHud(); save();
   // With a low or dead phone, you can ask them for a power bank.
-  if ((phoneDead(state) || state.battery <= LOW) && !askedToday(state, n.name)) {
+  if ((phoneDead(state) || batteryLow(state)) && !askedToday(state, n.name)) {
     showDialog({ title: n.name, sub: 'Student', accent: '#0f766e', line: n.line || 'How far? You good?', options: [
       { label: '🔋 Ask for a power bank', small: phoneDead(state) ? 'Your phone is off' : `Your phone is at ${phonePercent(state)}%`, run: () => {
         markDone(state, `power:${n.name}`);
@@ -1909,16 +1909,18 @@ batteryNote.setAttribute('role', 'status');
 batteryNote.append(document.createElement('span'), Object.assign(document.createElement('button'), { type: 'button', textContent: 'Use power bank', onclick: () => deadPhoneChoice('bank') }));
 $('phone-screen').before(batteryNote);
 function paintBattery() {
-  const b = $('dock-phone'), dead = phoneDead(state), pct = phonePercent(state), show = dead ? 'Off' : state.battery <= LOW ? `${pct}%` : '';
+  const b = $('dock-phone'), dead = phoneDead(state), pct = phonePercent(state), show = dead ? 'Off' : batteryLow(state) ? `${pct}%` : '';
   if ((b.dataset.battery || '') !== show) { if (show) b.dataset.battery = show; else delete b.dataset.battery; }
   b.classList.toggle('phone-off', dead);
+  // Whatever killed or revived it, the open phone always shows the right screen.
+  if (phoneApp && !NO_PHONE_NEEDED.includes(phoneApp) && $('phone').classList.contains('phone-dead') !== dead) renderPhone();
   // Inside the open phone: the live percentage, and a strip that stays while the battery is low.
   const chip = document.querySelector('.ph-battery');
   if (chip && chip.nextElementSibling.textContent !== `${pct}%`) {
     chip.nextElementSibling.textContent = `${pct}%`; chip.querySelector('i').style.width = `${pct}%`;
     chip.classList.toggle('low', pct <= 15); chip.setAttribute('aria-label', `Phone battery ${pct}%`);
   }
-  const low = !dead && state.battery <= LOW && !!phoneApp, note = low ? `Phone at ${pct}%. At 0% you lose every app.` : '';
+  const low = !dead && batteryLow(state) && !!phoneApp, note = low ? `Phone at ${pct}%. At 0% you lose every app.` : '';
   batteryNote.hidden = !low;
   if (low && batteryNote.firstChild.textContent !== note) batteryNote.firstChild.textContent = note;
   batteryNote.lastChild.hidden = !canUseBank(state);
@@ -1928,7 +1930,7 @@ let batteryCard = false;
 function showBatteryCard() {
   if (!batteryCard || busy || taskActive() || document.getElementById('npc-dialog')) return;
   batteryCard = false;
-  if (phoneDead(state) || state.battery > LOW) return;
+  if (phoneDead(state) || !batteryLow(state)) return;
   showDialog({ title: 'Your phone is low', sub: `${phonePercent(state)}% battery left`, accent: '#b45309', closeLabel: 'Okay', closeSmall: 'I will charge it',
     line: 'If it reaches 0% it goes off. You lose chats, OPay, Rides, food orders and your timetable until you charge it at home, at Adelabu or with a power bank. Using the phone drains it faster.',
     options: [

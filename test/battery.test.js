@@ -63,3 +63,13 @@ test('the switched-off screen offers only what is possible', () => {
   assert.match(deadPhone(s, { ...none, home: true }), /data-dead="plug" disabled/);
   s.away = 'giri'; assert.ok(deadPhone(s, { ...none, town: { cost: 100, hours: [8, 22] } }).includes('data-dead="town"'));
 });
+test('a borrowed or partial charge re-arms every warning it climbs over', () => {
+  const drain = (s) => { const seen = []; for (let i = 0; i < 1500; i++) { tickBattery(s, 1, false); const w = batteryWarning(s); if (w) seen.push(w); } return seen; };
+  const s = fresh({ battery: 40 }); assert.deepEqual(drain(s), ['low', 'verylow', 'dead']);
+  assert.equal(askPowerBank(s, 'Tunde', () => 0.1).ok, true); assert.equal(Math.round(s.battery), 30); assert.deepEqual(drain(s), ['low', 'verylow', 'dead'], 'after a stranger lends 30%');
+  tickBattery(s, 13, true); assert.ok(s.battery > 12 && s.battery < 20); assert.equal(batteryWarning(s), null); assert.deepEqual(drain(s), ['verylow', 'dead'], 'unplugged at 15%');
+  tickBattery(s, 5, true); assert.equal(phoneDead(s), false); assert.deepEqual(drain(s), ['dead'], 'unplugged as it boots');
+});
+test('the warning comes as soon as the phone shows 20%', () => {
+  const s = fresh({ battery: 20.6 }); assert.equal(batteryWarning(s), null); s.battery = 20.4; assert.equal(tickBattery(s, 0, false), 20); assert.equal(batteryWarning(s), 'low');
+});
