@@ -263,7 +263,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
 }
 
 // Do not start a second play session or overwrite the local character on link return.
-export function connectIntro(accountButton,dialog,esc) {
+export function connectIntro(accountButton,dialog,esc,createStudent) {
   if (!walletReady) return;
   accountButton.hidden=false;
   let dispose;
@@ -276,6 +276,7 @@ export function connectIntro(accountButton,dialog,esc) {
       finishLabel:canResume?'Return to start screen':'Set up my student',
       finish:()=>{
         dialog.close();
+        if (!canResume && createStudent) return createStudent();
         const target=canResume?resume:document.getElementById('intro-form');
         target.scrollIntoView({block:'start'});
         if (canResume) resume.focus();

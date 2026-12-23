@@ -1,3 +1,5 @@
+import { openStudio } from './student-studio.js';
+import './student-studio.css';
 import { connectIntro, mountWallet, walletEntry, walletReady } from './player-wallet.js';
 import { housingApp, housingAction } from './housing.js';
 import { syncPerks } from './perks.js';
@@ -251,7 +253,7 @@ let drag = null;
 addEventListener('keydown', (e) => {
   // A search or chat field owns its keystrokes, never the game shortcuts.
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) {
-    if (!state && e.target.id === 'name' && e.code === 'Enter') { e.preventDefault(); $('start').click(); }
+    if (!state && e.target.id === 'name' && e.code === 'Enter') { e.preventDefault(); editStudent(); }
     return;
   }
   if (e.code === 'KeyP' && state) { togglePhone(); return; }
@@ -3133,7 +3135,7 @@ $('gender').onclick = (e) => {
   const b = e.target.closest('button[data-gender]'); if (!b || b.dataset.gender === introGender) return;
   introGender = b.dataset.gender;
   for (const x of $('gender').querySelectorAll('button')) x.setAttribute('aria-checked', String(x.dataset.gender === introGender));
-  fillResidences(); shuffleLook(); rollName();
+  fillResidences(); if (!lookReady) shuffleLook(); rollName();
 };
 // Personality traits (pick two) and a dream on the start screen.
 const introTraits = [];
@@ -3172,7 +3174,7 @@ function shuffleLook() {
   introLook = lookFor(introGender);
   drawIdPhoto();
 }
-function drawIdPhoto() { if (!$('intro').classList.contains('hidden')) drawAvatarPreview($('id-photo'), introLook, 0.35, 'id', { h: 156, bg: 0xcfe3ea }); }
+function drawIdPhoto() { if (!$('intro').classList.contains('hidden') && !$('student-studio')) drawAvatarPreview($('id-photo'), introLook, 0.35, 'id', { h: 156, bg: 0xcfe3ea }); }
 function updateIdCard() { $('id-matric').textContent = matricNo({ name: $('name').value.trim() || 'Fresher', deptCode: deptSel.value }); }
 // A random Nigerian first name to match the gender, until you type your own.
 function rollName() {
@@ -3181,7 +3183,35 @@ function rollName() {
   let n; do n = list[Math.floor(Math.random() * list.length)]; while (n === $('name').value);
   $('name').value = n; updateIdCard();
 }
-$('id-shuffle').onclick = () => { shuffleLook(); rollName(); };
+let lookReady = false;
+function editStudent(starting=false) {
+  if (state || $('student-studio')) return;
+  openStudio({
+    initial:{name:$('name').value.trim() || 'Fresher',gender:introGender,look:introLook},
+    starting, preview:drawAvatarPreview,restore:drawIdPhoto,
+    apply:({name,gender,look})=>{
+      const changedGender = gender !== introGender;
+      introLook=look;
+      lookReady=true;
+      introGender=gender;
+      $('name').value=name;
+      $('name').dataset.typed='1';
+      for(const button of $('gender').querySelectorAll('button')) button.setAttribute('aria-checked',String(button.dataset.gender===gender));
+      const previousHome=resSel.value;
+      $('studio-open').querySelector('small').textContent='3D editor →';
+      fillResidences();
+      updateIdCard();
+      $('studio-open').firstElementChild.textContent='Edit your student';
+      if (changedGender && resSel.value!==previousHome) {
+        resSel.focus();
+        resSel.scrollIntoView({block:'center'});
+        $('studio-open').querySelector('small').textContent='Check your hostel ↓';
+      } else if (starting) $('start').click();
+      else $('intro-form').scrollIntoView({block:'start'});
+    }
+  });
+}
+$('studio-open').onclick=$('id-shuffle').onclick=()=>editStudent();
 $('name').addEventListener('input', () => { if ($('name').value.trim()) $('name').dataset.typed = '1'; else delete $('name').dataset.typed; updateIdCard(); });
 deptSel.addEventListener('change', updateIdCard);
 facSel.addEventListener('change', updateIdCard);
@@ -3206,6 +3236,9 @@ function showReveal(s, go) {
 }
 
 $('start').onclick = () => {
+  if (state || $('reveal') || $('student-studio')) return;
+  if (!lookReady) return editStudent(true);
+  if (saved?.state && !confirm('Starting a new student will replace ' + saved.state.name + ' on this device. Start a new life?')) return;
   const f = facSel.value, code = deptSel.value, res = resSel.value;
   const s = newState(($('name').value.trim() || 'Fresher').slice(0, 16), { faculty: f, dept: FACULTIES[f].depts.find((d) => d[1] === code)[0], deptCode: code, residence: res });
   s.gender = introGender; s.genderChecked = true;
@@ -3422,4 +3455,4 @@ requestAnimationFrame(() => $('campus-boot')?.remove());
 
 if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
-connectIntro($('intro-account'),$('account-dialog'),esc);
+connectIntro($('intro-account'),$('account-dialog'),esc,()=>editStudent());
