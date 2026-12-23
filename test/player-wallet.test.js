@@ -147,13 +147,15 @@ test('game account registration opens a tour, returning players see a profile an
   check(/Choose your username/);
   await submit('register',{username:'@Ada'});
   check(/Welcome, @ada/);
-  await click('next');check(/Find your way/);
-  await click('back');check(/Meet your student/);
-  await click('next');await click('next');check(/first lecture/);
+  await click('plan0');check(/Which app/);
+  await click('back');check(/Welcome, @ada/);
+  await click('plan1');await click('stories');check(/Plenty of gist/);
+  await click('schedule');await click('faculty');check(/room is empty/);
+  await click('hall');check(/Pitch regular/);
   await click('finish');assert.ok(done);close();
   close=open();await new Promise(resolve=>setImmediate(resolve));
   check(/Welcome back, @ada/);
-  await click('tour');check(/Meet your student/);
+  await click('tour');check(/Welcome, @ada/);
   await click('logout');close();
 });
 
@@ -215,4 +217,23 @@ test('chat keeps the draft mounted and clears private data when quick send close
   assert.equal(chat.draft,'Meet at the library');
   stop();
   assert.equal(button.onclick,null);
+});
+
+test('campus tour supports all welcome cards, gentle retries and a clean replay',async()=>{
+  const {campusTour}=await import('../src/campus-tour.js');
+  for (const [index,name] of ['Social butterfly','Pitch regular','Bookworm'].entries()){
+    const tour=campusTour('student123','Set up my student');
+    assert.match(tour.view(),/Skip tour/);
+    tour.choose('plan'+index);
+    assert.match(tour.choose('food'),/Breakfast/);
+    assert.match(tour.choose('schedule'),/Venue changed/);
+    assert.match(tour.choose('cafe'),/jollof/);
+    assert.doesNotMatch(tour.choose('back'),/jollof/);
+    tour.choose('schedule');
+    const card=tour.choose('hall');
+    assert.ok(card.includes(name));
+    assert.match(card,/@student123/);
+    assert.match(card,/Set up my student/);
+    assert.doesNotMatch(card,/₦|wallet|money|transfer/i);
+  }
 });
