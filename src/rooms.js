@@ -1,5 +1,5 @@
 // Furniture is cosmetic: purchases never change needs, grades or story rewards.
-export const RESIDENCE_IDS = ['hostel-ob', 'hostel-og', 'hostel-ng', 'hostel-int', 'hostel-pg', 'giri', 'iddo', 'gwagwalada'];
+export const RESIDENCE_IDS = ['hostel-ob', 'hostel-og', 'hostel-ng', 'hostel-int', 'hostel-pg', 'hostel-nb', 'hostel-ig', 'hostel-pgg', 'giri', 'iddo', 'gwagwalada'];
 export const ROOM_CATEGORIES = [
   ['bed', 'Bed'], ['desk', 'Desk'], ['seat', 'Seat'], ['rug', 'Rug'],
   ['light', 'Light'], ['plant', 'Plant'], ['shelf', 'Shelf'], ['decor', 'Wall art'],

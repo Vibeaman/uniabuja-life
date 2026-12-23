@@ -17,7 +17,7 @@ const mats = (p) => {
   if (!p.faceMats) {
     const m = (c, e = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...e });
     p.faceMats = {
-      white: m('#f1e5d9', { roughness: 0.3 }), iris: m('#2b1608', { roughness: 0.25 }), pupil: m('#050505', { roughness: 0.2 }),
+      white: m('#f6eee4', { roughness: 0.7 }), iris: m('#2b1608', { roughness: 0.75 }), pupil: m('#050505', { roughness: 0.8 }), glint: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
       lip: m('#5b2a2a'), coral: m('#f04a30'), gold: m('#ffcb63', { metalness: 0.28, roughness: 0.25 }), frame: m('#111827', { roughness: 0.4 }),
       lens: m('#0f172a', { transparent: true, opacity: 0.82, roughness: 0.1 }), clear: m('#e0f2fe', { transparent: true, opacity: 0.18, roughness: 0.05 }),
       stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), mark: m('#371b14'), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'), hijab: m('#1e293b', { roughness: 0.85, side: THREE.DoubleSide }), hulaBand: m('#c9a227', { roughness: 0.5 }),
@@ -63,6 +63,7 @@ export function setFace(ch, a) {
   M.iris.color.set(featureOption('eyeColor', a.eyeColor)?.color || '#2b1608');
   if (a.lips==='red') M.lip.color.set('#ac2944');
   else M.lip.color.copy(p.skinM.color).lerp(new THREE.Color(a.lips==='nude'?'#cc8373':'#9e4749'),.44);
+  (p.foldM ??= new THREE.MeshStandardMaterial({ roughness: .8 })).color.copy(p.skinM.color).multiplyScalar(.55);
   M.lip.roughness = (a.lips==='nude'||a.lips==='red') ? .32 : .6;
   sculptFeatures(p,a,M,add);
   // Facial marks on the cheeks (Pele, Abaja and Gombo are traditional Yoruba styles).

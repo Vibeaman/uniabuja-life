@@ -69,7 +69,7 @@ export function createCampusNpcs(scene, world, nav) {
     const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
     label.position.y = 2.7;
     mesh.add(label);
-    const home = ['hostel-ob', 'hostel-ng', 'hostel-int', 'hostel-og', 'hostel-pg', 'hostel-ob', 'hostel-ng', 'hostel-int'][pair];
+    const home = ['hostel-ob', 'hostel-ng', 'hostel-int', 'hostel-og', 'hostel-pg', 'hostel-nb', 'hostel-ig', 'hostel-pgg'][pair];
     const loc = locations.get(pair === 7 ? 'keke' : home);
     const p = loc.doorPoint;
     mesh.position.set(p.x + (i % 2 ? .6 : -.6), 0, p.z);

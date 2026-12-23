@@ -444,10 +444,13 @@ function hostelBlock(k, W, Dp, { wall, trim, floors = 4, windows = 'hostel', was
 }
 const HOSTELS = {
   'hostel-og': { wall: '#f3d6dd', trim: '#9d174d', label: 'OLD GIRLS HOSTEL' },
-  'hostel-ng': { wall: '#fff4f6', trim: '#db2777', label: 'NEW FEMALE HOSTEL', windows: 'punched', wash: false, tanks: 2, newer: true, acs: 3 },
+  'hostel-ng': { wall: '#fff4f6', trim: '#db2777', label: 'NEW GIRLS HOSTEL', windows: 'punched', wash: false, tanks: 2, newer: true, acs: 3 },
   'hostel-ob': { wall: '#ead8b6', trim: '#6b4226', label: 'OLD BOYS HOSTEL' },
-  'hostel-int': { wall: '#e3eefb', trim: '#1e3a8a', label: 'INTERNATIONAL HOSTEL', windows: 'ribbon', wash: false, tanks: 2, newer: true, acs: 4 },
-  'hostel-pg': { wall: '#ece7f6', trim: '#4a148c', label: 'POSTGRADUATE HOSTEL', windows: 'punched', wash: true, tanks: 2, acs: 5 },
+  'hostel-int': { wall: '#e3eefb', trim: '#1e3a8a', label: 'INTERNATIONAL BOYS HOSTEL', windows: 'ribbon', wash: false, tanks: 2, newer: true, acs: 4 },
+  'hostel-pg': { wall: '#ece7f6', trim: '#4a148c', label: 'POSTGRADUATE BOYS HOSTEL', windows: 'punched', wash: true, tanks: 2, acs: 5 },
+  'hostel-nb': { wall: '#eef5ee', trim: '#166534', label: 'NEW BOYS HOSTEL', windows: 'punched', wash: false, tanks: 2, newer: true, acs: 3 },
+  'hostel-ig': { wall: '#fdeef4', trim: '#9f1f56', label: 'INTERNATIONAL GIRLS HOSTEL', windows: 'ribbon', wash: false, tanks: 2, newer: true, acs: 4 },
+  'hostel-pgg': { wall: '#f8eaf3', trim: '#86195f', label: 'POSTGRADUATE GIRLS HOSTEL', windows: 'punched', wash: true, tanks: 2, acs: 5 },
 };
 for (const [id, o] of Object.entries(HOSTELS)) {
   D[id] = (k, W, Dp) => {

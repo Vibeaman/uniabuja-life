@@ -1,16 +1,8 @@
-import { portraitURL } from './preview.js';
+import { portraits, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { BODY_TYPES, HEIGHTS, GENDERS, SKIN_TONES, HAIRSTYLES, FACE_FEATURES,
   CLOTHES, COLOURS, ensureWardrobe, lookFor, normaliseAppearance } from './wardrobe.js';
 
-// Each preset is a starting point. Keep the player's identity, body and wardrobe.
-export const portraits = [
-  {hair:'fade', skin:'deep', faceShape:'square', eyes:'almond', brows:'bold', nose:'wide', lips:'natural', beard:'stubble'},
-  {hair:'puff', skin:'brown', faceShape:'round', eyes:'round', brows:'arched', nose:'small', lips:'smile', beard:'none'},
-  {hair:'cornrows', skin:'golden', faceShape:'long', eyes:'narrow', brows:'natural', nose:'long', lips:'full', beard:'none'},
-  {hair:'boxbraids', skin:'deep', faceShape:'oval', eyes:'big', brows:'arched', nose:'medium', lips:'nude', beard:'none'},
-  {hair:'short', skin:'warm', faceShape:'oval', eyes:'round', brows:'natural', nose:'medium', lips:'natural', beard:'goatee'},
-  {hair:'afro', skin:'brown', faceShape:'square', eyes:'almond', brows:'thin', nose:'wide', lips:'smile', beard:'none'}
-].map(face=>({...face,hat:'none',glasses:'none',marks:'none',hairColor:'black',eyeColor:'darkbrown'}));
+export { portraits };
 
 const starter = {};
 ensureWardrobe(starter);
@@ -96,23 +88,8 @@ export function openStudio({initial,preview,apply,restore}) {
       if(dialog.open && model.clientHeight) preview(model,draft.value.look,angle,focus,{h:model.clientHeight,transparent:true,expression});
     });
   }
-  let thumbnailFrame;
-  function paintPortraits() {
-    cancelAnimationFrame(thumbnailFrame);
-    const cards=[...fields.querySelectorAll('[data-portrait]')];
-    function next(){
-      const card=cards.shift();
-      if(!card || !dialog.open || !card.isConnected) return;
-      const i=Number(card.dataset.portrait);
-      const src=portraitURL('studio-face-'+i,portraits[i],136);
-      if(src) {
-        const img=new Image();
-        img.src=src;img.alt='';card.replaceChildren(img);
-      }
-      if(cards.length) thumbnailFrame=requestAnimationFrame(next);
-    }
-    if(cards.length) thumbnailFrame=requestAnimationFrame(next);
-  }
+  let stopPaint=()=>{};
+  function paintPortraits() { stopPaint(); stopPaint=paintPresets(fields); }
   function refresh() {
     for(const b of fields.querySelectorAll('[data-expression]')) {
       b.setAttribute('aria-pressed',String(b.dataset.expression===expression));
@@ -123,8 +100,7 @@ export function openStudio({initial,preview,apply,restore}) {
       b.setAttribute('aria-pressed',String(b.dataset.id===(key==='gender'?gender:look[key])));
     }
     for(const b of fields.querySelectorAll('[data-portrait]')){
-      const matches=Object.entries(portraits[b.dataset.portrait]).every(([key,id])=>look[key]===id);
-      b.setAttribute('aria-pressed',String(matches));
+      b.setAttribute('aria-pressed',String(wearing(look,b.dataset.portrait)));
     }
     find('[data-cmd=undo]').disabled=!draft.canUndo;
     find('[data-cmd=zoom]').textContent=focus==='body'?'Face view':'Full body';
@@ -138,7 +114,7 @@ export function openStudio({initial,preview,apply,restore}) {
       (i===1?`<fieldset class="studio-moods"><legend>Try an expression · Preview only</legend>
       ${['Calm','Smile','Focus','Worried','Sleepy'].map(m=>`<button data-expression="${m}">${m}</button>`).join('')}</fieldset>
       <fieldset class="face-gallery"><legend>Choose a look</legend><small>Pick a face and hairstyle, then make it yours.</small>
-      <div>${portraits.map((p,j)=>`<button data-portrait="${j}" aria-label="${p.faceShape} face with ${p.hair}">${j+1}</button>`).join('')}</div></fieldset>`:'')+
+      <div>${presetButtons(draft.value.gender,draft.value.look)}</div></fieldset>`:'')+
       studioTabs[i].groups.map(({key,label,options})=>`<fieldset><legend>${label}</legend>
         ${options.map(o=>`<button data-key="${key}" data-id="${o.id}" aria-label="${o.name}" title="${o.name}" ${o.color?'class="studio-colour" style="--swatch:'+o.color+'"':''}>${o.color?'':o.name}</button>`).join('')}
       </fieldset>`).join('');
@@ -187,7 +163,7 @@ export function openStudio({initial,preview,apply,restore}) {
   };
   const size=new ResizeObserver(render);
   dialog.onclose=()=>{
-    size.disconnect();cancelAnimationFrame(thumbnailFrame);cancelAnimationFrame(frame);dialog.remove();
+    size.disconnect();stopPaint();cancelAnimationFrame(frame);dialog.remove();
     if(dialog.returnValue==='apply') apply({...draft.value,name:name.trim() || initial.name});
     restore();
   };

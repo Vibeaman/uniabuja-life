@@ -1,6 +1,8 @@
 import { expressionForMood, setExpression } from './face.js';
 import { openStudio } from './student-studio.js';
 import './student-studio.css';
+import { portraits as FACES, presetButtons, paintPresets, wearing } from './face-presets.js';
+import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
 import { connectIntro, mountWallet, walletEntry, walletReady } from './player-wallet.js';
 import { housingApp, housingAction } from './housing.js';
@@ -42,7 +44,7 @@ import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './mi
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, lookFor, looksFemale } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, lookFor, looksFemale } from './wardrobe.js';
 import { drawAvatarPreview, portraitURL } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
@@ -299,7 +301,7 @@ cv.addEventListener('pointermove', (e) => {
   if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < (e.pointerType === 'touch' ? 14 : 8)) return;
   drag.moved = true;
   if (mapMode) { panMap(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; return; }
-  cam.yaw -= (e.clientX - drag.x) * 0.006;
+  cam.yaw -= (e.clientX - drag.x) * 0.006; camTouched = performance.now();
   cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.004, cam.free ? 0.12 : cam.aerial ? 0.7 : 0.08, cam.free ? 1.5 : 1.4);
   drag.x = e.clientX; drag.y = e.clientY;
 });
@@ -1488,6 +1490,24 @@ function updateLighting(h) {
 }
 
 const camTarget = new THREE.Vector3(), camDesired = new THREE.Vector3();
+// When a building comes between the camera and your character, swing round to a clear side.
+// Your own steering and camera moves come first.
+const sightBlocks = viewBlocks(world.locations);
+let camTouched = -1e9, sightTimer = 0, swingTo = null, wasInside = false;
+function clearTheView(dt) {
+  if (!state || cam.free || mapMode || state.away) { swingTo = null; return; }
+  const steering = Math.hypot(joy.x, joy.y) > 0.05 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => keys.has(k));
+  const out = wasInside && !interior; wasInside = !!interior;
+  if (interior || drag || steering || performance.now() - camTouched < 4000) { swingTo = null; return; }
+  if (out) { cam.yaw = clearYaw(player.position, cam.yaw, cam.pitch, cam.dist, sightBlocks); swingTo = null; return; }
+  if ((sightTimer -= dt) <= 0) {
+    sightTimer = 0.35;
+    if (swingTo === null) { const to = clearYaw(player.position, cam.yaw, cam.pitch, cam.dist, sightBlocks); if (to !== cam.yaw) swingTo = to; }
+  }
+  if (swingTo === null) return;
+  cam.yaw += (swingTo - cam.yaw) * (1 - 0.94 ** (60 * dt));
+  if (Math.abs(swingTo - cam.yaw) < 0.02) swingTo = null;
+}
 function updateCamera(snap = false, dt = 1 / 60) {
   camTarget.copy(cam.free ? freeTarget : player.position).y += 1.7;
   const cp = Math.cos(cam.pitch);
@@ -1513,7 +1533,7 @@ function migrate(s) {
   if (!s.genderChecked) { if (s.gender === 'male' && looksFemale(s.appearance)) s.gender = 'female'; s.genderChecked = true; }
   // Nobody lives in a hostel for the other gender: move them to the matching hostel.
   if (s.gender && HOSTEL_GENDER[s.residence] && !residenceAllowed(s.residence, s.gender)) {
-    const to = s.gender === 'female' ? 'hostel-og' : 'hostel-ob', from = locById(s.residence)?.name || 'your hostel';
+    const to = matchingHostel(s.residence), from = locById(s.residence)?.name || 'your hostel';
     s.residence = to;
     recordAlert(s, `Day ${s.day}`, `🛏️ Hostel corrected: you were listed in ${from}, but it is for ${s.gender === 'female' ? 'boys' : 'girls'}. Your bed space is now in ${locById(to)?.name}.`, 'info');
   }
@@ -1767,8 +1787,11 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v28';
+const NEWS_VERSION = 'v29';
 const WHATS_NEW = [
+  ['🙂 New faces', 'Twenty ready-made faces with bigger, livelier eyes, fuller features and two more skin tones. Find them in Face & Hair on your phone, or when you create a student.'],
+  ['🏠 Eight campus hostels', 'New Boys Hostel is open, and the International and Postgraduate hostels now have separate blocks for boys and girls.'],
+  ['🚶🏾 Walk anywhere indoors', 'Tap the floor in any building to walk to that spot. Tap furniture or people when you want to do something.'],
   ['🪪 A proper sign-up', 'New players create their account first, then their student, one step at a time. Add your birthday and campus will celebrate it with you.'],
   ['🧑🏾‍🎨 Student studio', 'New students are designed in 3D before day one: body, face, hair, outfit and extras. Turn them around, zoom to the face, or tap Shuffle for ideas.'],
   ['🎒 A playable first day', 'Orientation now walks you through campus and guides you to the right lecture venue, even when a class moves.'],
@@ -2050,6 +2073,7 @@ function renderPhone() {
     h = head('Face & Hair') + mirror +
       '<div class="ph-chips"><button data-style-random="1">🎲 Surprise me</button><button data-style-reset="1">Reset</button></div>' +
       '<p class="ph-sub">Everything here is free and saves automatically.</p>' +
+      `<h3 class="ph-section">Faces</h3><div class="face-strip">${presetButtons(state.gender, a)}</div>` +
       `<h3 class="ph-section">Hairstyle</h3><div class="ph-chips">${chips('hair', HAIRSTYLES)}</div>` +
       faceOptions.map((f) => `<h3 class="ph-section">${f.label}</h3><div class="ph-chips">${chips(f.key, f.options)}</div>`).join('');
   } else if (phoneApp === 'timetable') {
@@ -2197,6 +2221,7 @@ function renderPhone() {
     h = h.replace('<p class="ph-sub">', '<p class="ph-sub">' + note + ' ');
   }
   scr.innerHTML = h;
+  if (phoneApp === 'style') paintPresets(scr);
   if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone});
   if (phoneApp === 'players') disconnectChat = mountPlayerChat(scr, finish =>
     mountWallet(scr,esc,undefined,save,{quick:true,finish,finishLabel:'Back to chat'}));
@@ -2685,7 +2710,7 @@ function shootMap() {
 const mapProj = new THREE.Vector3();
 function toMap(x, y, z, W, H) { mapProj.set(x, y, z).project(mapCam); return [(mapProj.x + 1) / 2 * W, (1 - mapProj.y) / 2 * H]; }
 // Which place names the phone map tries first when space is short.
-const MAP_LANDMARKS = ['gate', 'senate', 'library', 'market', 'cafeteria', 'sug', 'sports', 'convocation', 'health', 'mosque', 'keke', 'hostel-og', 'hostel-ng', 'hostel-ob', 'hostel-int', 'hostel-pg'];
+const MAP_LANDMARKS = ['gate', 'senate', 'library', 'market', 'cafeteria', 'sug', 'sports', 'convocation', 'health', 'mosque', 'keke', 'hostel-og', 'hostel-ng', 'hostel-ob', 'hostel-int', 'hostel-pg', 'hostel-nb', 'hostel-ig', 'hostel-pgg'];
 function mapLabelOrder() {
   const rank = (L) => (L === guide || L === travelLoc ? -3 : L.id === state?.residence ? -2 : L.id === state?.faculty ? -1 : MAP_LANDMARKS.includes(L.id) ? MAP_LANDMARKS.indexOf(L.id) : 100);
   return [...world.locations].sort((a, b) => rank(a) - rank(b));
@@ -2833,10 +2858,10 @@ $('phone-screen').addEventListener('click', (e) => {
     renderHud(); renderPhone(); save();
     if (res.cost) toast(res.msg, 'good');
   }
-  else if (b.dataset.feature || b.dataset.styleRandom || b.dataset.styleReset) {
+  else if (b.dataset.feature || b.dataset.styleRandom || b.dataset.styleReset || b.dataset.portrait) {
     // Face & Hair: one feature, a random look, or back to the defaults. All free.
     const pick = (list) => list[Math.floor(Math.random() * list.length)].id;
-    const changes = b.dataset.feature ? [[b.dataset.feature, b.dataset.value]]
+    const changes = b.dataset.portrait ? Object.entries(FACES[b.dataset.portrait]) : b.dataset.feature ? [[b.dataset.feature, b.dataset.value]]
       : b.dataset.styleRandom ? [['hair', pick(HAIRSTYLES)], ...faceOptions.map((f) => [f.key, Math.random() < 0.6 && /^(glasses|hat|beard|earrings)$/.test(f.key) ? 'none' : pick(f.options)])]
       : [['hair', 'short'], ...faceOptions.map((f) => [f.key, f.def])];
     for (const [k, v] of changes) changeAppearance(state, k, v);
@@ -2950,6 +2975,7 @@ function startGame(s, pos, rot, fresh = false) {
   player.rotation.y = rot;
   cam.yaw = rot - Math.PI;
   cam.pitch = 1.05;
+  cam.yaw = clearYaw(player.position, cam.yaw, cam.pitch, cam.dist, sightBlocks);
   cam.dist = ABOVE_DISTANCE;
   cam.aerial = true;
   stopTravel();
@@ -2991,6 +3017,34 @@ function startGame(s, pos, rot, fresh = false) {
 const leftStack = Object.assign(document.createElement('div'), { id: 'left-stack' });
 const nudgesEl = Object.assign(document.createElement('div'), { id: 'nudges' });
 document.body.append(leftStack); leftStack.append(nudgesEl, $('toasts'));
+// Phones: keep the notices to the top half with whole cards only. The rest wait behind "2 more".
+const moreCards = Object.assign(document.createElement('button'), { id: 'more-cards', className: 'pill', type: 'button', hidden: true });
+leftStack.append(moreCards);
+let allCards = false;
+function fitStack() {
+  const small = innerWidth <= 700 || (innerHeight <= 500 && innerWidth <= 950);
+  const cards = [$('toasts').lastElementChild, ...[...leftStack.children].filter((el) => el !== $('toasts') && el !== nudgesEl && el !== moreCards), ...nudgesEl.children].filter(Boolean);
+  for (const el of cards) el.classList.remove('waiting');
+  moreCards.hidden = true;
+  if (!small) return;
+  const shown = cards.filter((el) => el.offsetHeight), top = leftStack.getBoundingClientRect().top;
+  if (!shown.length) { allCards = false; return; }
+  const room = innerHeight * 0.5 - 30 - top, gap = 7;
+  const total = shown.reduce((n, el) => n + el.offsetHeight + gap, 0);
+  if (total <= room) { allCards = false; return; }
+  let waiting = 0;
+  if (!allCards) {
+    let used = 48;
+    shown.forEach((el, i) => { used += el.offsetHeight + gap; if (i && used > room) { el.classList.add('waiting'); waiting++; } });
+    if (!waiting) return;
+  }
+  moreCards.hidden = false;
+  moreCards.textContent = allCards ? 'Show less' : waiting + ' more';
+}
+moreCards.onclick = () => { allCards = !allCards; fitStack(); };
+new MutationObserver(() => requestAnimationFrame(fitStack)).observe(leftStack, { childList: true, subtree: true });
+addEventListener('resize', fitStack);
+setInterval(fitStack, 1000);
 let nudgeSig = '';
 function nudgeList() {
   if (!state || state.away && false) return [];
@@ -3228,11 +3282,25 @@ function editStudent() {
       for(const button of $('gender').querySelectorAll('button')) button.setAttribute('aria-checked',String(button.dataset.gender===gender));
       fillResidences();
       updateIdCard();
+      showFaces();
     }
   });
 }
 $('studio-open').onclick=()=>editStudent();
-$('id-shuffle').onclick=()=>{ lookReady=true; shuffleLook(); };
+$('id-shuffle').onclick=()=>{ lookReady=true; shuffleLook(); markFaces(); };
+// Ready-made faces for the chosen gender, under the character.
+function markFaces() { for (const b of $('look-faces').children) b.setAttribute('aria-pressed', String(wearing(introLook, b.dataset.portrait))); }
+let facesFor = '';
+function showFaces() {
+  if (facesFor !== introGender) { facesFor = introGender; $('look-faces').innerHTML = presetButtons(introGender, introLook); paintPresets($('look-faces')); }
+  markFaces();
+}
+$('look-faces').onclick = (e) => {
+  const b = e.target.closest('[data-portrait]'); if (!b) return;
+  lookReady = true;
+  introLook = normaliseAppearance({ ...introLook, ...FACES[b.dataset.portrait] });
+  drawIdPhoto(); markFaces();
+};
 
 // Birthday: day and month only.
 const birthDay = $('birth-day'), birthMonth = $('birth-month');
@@ -3257,6 +3325,7 @@ const signup = createSteps($('intro-form'), {
   },
   enter: (step) => {
     drawIdPhoto();
+    if (step === 2) showFaces();
     if (step !== STEPS.length - 1) return;
     updateIdCard();
     const rows = [['Name', $('name').value.trim()], ['Faculty', FACULTIES[facSel.value].name], ['Department', deptSel.selectedOptions[0].text], ['Lives at', resSel.selectedOptions[0].text], ['Birthday', birthdayText(introBirthday())]];
@@ -3440,6 +3509,7 @@ function loop() {
   }
   updateLighting(state ? state.minutes / 60 : 9.5);
   if (mapMode) { scene.fog.near = 400; scene.fog.far = 900; } // a crisp overview, no haze
+  clearTheView(dt);
   updateCamera(false, dt);
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {

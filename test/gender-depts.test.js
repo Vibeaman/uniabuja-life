@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACULTIES, timetable } from '../src/campus.js';
-import { residenceAllowed, lookFor, HAIRSTYLES } from '../src/wardrobe.js';
+import { residenceAllowed, matchingHostel, HOSTEL_GENDER, lookFor, HAIRSTYLES } from '../src/wardrobe.js';
+import { HOSTEL_FEES } from '../src/economy.js';
+import { RESIDENCE_IDS } from '../src/rooms.js';
 
 test('the Faculty of Science has the new departments, each with a timetable', () => {
   const names = FACULTIES.science.depts.map(([n]) => n);
@@ -11,11 +13,18 @@ test('the Faculty of Science has the new departments, each with a timetable', ()
   for (const [, c] of FACULTIES.science.depts) assert.equal(timetable(c).length, 5);
 });
 
-test('hostels follow gender; shared hostels and lodges are open to everyone', () => {
+test('every hostel has a matching one for the other gender; lodges are open to everyone', () => {
   assert.equal(residenceAllowed('hostel-og', 'male'), false);
   assert.equal(residenceAllowed('hostel-ng', 'female'), true);
   assert.equal(residenceAllowed('hostel-ob', 'female'), false);
-  for (const id of ['hostel-int', 'hostel-pg', 'giri', 'iddo', 'gwagwalada']) for (const g of ['male', 'female']) assert.ok(residenceAllowed(id, g));
+  for (const [id, gender] of Object.entries(HOSTEL_GENDER)) {
+    const other = matchingHostel(id);
+    assert.notEqual(HOSTEL_GENDER[other], gender, id);
+    assert.equal(matchingHostel(other), id);
+    assert.ok(HOSTEL_FEES[id] && RESIDENCE_IDS.includes(id), id);
+  }
+  assert.equal(Object.keys(HOSTEL_GENDER).length, 8);
+  for (const id of ['giri', 'iddo', 'gwagwalada']) for (const g of ['male', 'female']) assert.ok(residenceAllowed(id, g));
 });
 
 test('starting looks fit the gender and are valid', () => {

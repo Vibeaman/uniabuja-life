@@ -67,6 +67,7 @@ export function portraitURL(key, appearance, size = 112) {
       pChar = makeCharacter(); pScene.add(pChar);
       pCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     }
+    if (pRenderer.domElement.width !== size) pRenderer.setSize(size, size);
     applyCharacterAppearance(pChar, appearance);
     const h = pChar.userData.body?.rig.scale.y || 1;
     pCam.position.set(0.14, 1.88 * h, 1.24); pCam.lookAt(0, 1.81 * h, 0);

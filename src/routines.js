@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { animateEmote, animateWalk, poseSit, posePrayer } from './character.js';
 
-// A room tap uses the closest station in that room, never one across a wall.
+// The station a room's name label leads to: the closest one inside that room, never across a wall.
+// Taps on the floor do not use this; they simply walk there.
 export function roomStation(floor, { x, z }) {
   const room = floor.rooms.find(({ rect: [a,b,c,d] }) => x >= a && x <= c && z >= b && z <= d);
   // Open spaces (corridors, yards, pitches, the plaza) are for walking around freely.

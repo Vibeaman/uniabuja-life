@@ -462,7 +462,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     floorTag.textContent = plan.floors[fi].name; mat3.visible = fi === 0 && !!onExit; envT = 0;
     for (const b of floorsBar.children) b.classList.toggle('active', +b.dataset.floor === fi);
   }
-  function walkTo(target, floor, after, label, continuing = false) {
+  function walkTo(target, floor, after, label, continuing = false, near = false) {
     if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
     if (!continuing) { onLeaveTalk?.(); cancelApproach(); }
     me.path = [];
@@ -476,7 +476,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       return;
     }
     if (!target) { after?.(); return; }
-    const p = floors[me.floor].nav.path(me, target);
+    const p = floors[me.floor].nav.path(me, target, near);
     if (!p) { status.textContent = 'Something is in the way. Try another spot.'; return cancelApproach(); }
     me.path = p; me.after = after || null;
     if (!p.length) { me.after = null; after?.(); return; }
@@ -666,9 +666,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const p = { x: h.point.x, z: h.point.z };
     if (me.floor === 0 && Math.abs(p.x - plan.entrance) < 1.2 && p.z > D / 2 - 0.2) return exitBuilding();
     if (Math.abs(p.x) > W / 2 || Math.abs(p.z) > D / 2) { status.textContent = 'Use the front door or “Exit to campus” to leave.'; return; }
-    const spot = roomStation(plan.floors[me.floor], p);
-    if (spot) return goStation(spot);
-    selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`);
+    // The floor is always for walking. Furniture, people and room names start activities.
+    selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`, false, true);
   }
   function talkTo(npc) {
     if (routine.active()) return;

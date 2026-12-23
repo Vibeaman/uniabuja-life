@@ -53,5 +53,5 @@ test('old saves: a clearly female look is a girl, and girls cannot live in Old B
   assert.equal(looksFemale({ hair: 'bun', beard: 'beard' }), false);
   assert.equal(residenceAllowed('hostel-ob', 'female'), false);
   assert.equal(residenceAllowed('hostel-og', 'female'), true);
-  assert.equal(residenceAllowed('hostel-int', 'female'), true);
+  assert.equal(residenceAllowed('hostel-ig', 'female'), true);
 });

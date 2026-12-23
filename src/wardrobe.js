@@ -18,7 +18,7 @@ export const FACE_FEATURES = [
     { id: 'black', name: 'Black', color: '#141414' }, { id: 'darkbrown', name: 'Dark brown', color: '#3b2314' }, { id: 'brown', name: 'Brown', color: '#6b4226' },
     { id: 'auburn', name: 'Auburn', color: '#8a3324' }, { id: 'blonde', name: 'Blonde dye', color: '#d9b25f' }, { id: 'burgundy', name: 'Burgundy', color: '#6d1a36' }, { id: 'grey', name: 'Grey', color: '#9ca3af' }] },
   { key: 'faceShape', label: 'Face shape', def: 'oval', options: [{ id: 'oval', name: 'Oval' }, { id: 'round', name: 'Round' }, { id: 'long', name: 'Long' }, { id: 'square', name: 'Square jaw' }] },
-  { key: 'eyes', label: 'Eye shape', def: 'round', options: [{ id: 'round', name: 'Round' }, { id: 'almond', name: 'Almond' }, { id: 'narrow', name: 'Narrow' }, { id: 'big', name: 'Big' }] },
+  { key: 'eyes', label: 'Eye shape', def: 'round', options: [{ id: 'round', name: 'Round' }, { id: 'almond', name: 'Almond' }, { id: 'narrow', name: 'Relaxed' }, { id: 'big', name: 'Big' }] },
   { key: 'eyeColor', label: 'Eye colour', def: 'darkbrown', options: [
     { id: 'darkbrown', name: 'Dark brown', color: '#2b1608' }, { id: 'brown', name: 'Brown', color: '#5c3317' }, { id: 'hazel', name: 'Hazel', color: '#8e7618' },
     { id: 'amber', name: 'Amber', color: '#b8860b' }, { id: 'grey', name: 'Grey', color: '#6b7280' }] },
@@ -40,8 +40,8 @@ export const FACE_FEATURES = [
 ];
 export const featureOption = (key, id) => FACE_FEATURES.find((f) => f.key === key)?.options.find((o) => o.id === id);
 export const SKIN_TONES = [
-  { id: 'deep', name: 'Deep', color: '#5a3418' }, { id: 'brown', name: 'Brown', color: '#8d5524' },
-  { id: 'warm', name: 'Warm', color: '#a0672f' }, { id: 'golden', name: 'Golden', color: '#c68642' },
+  { id: 'ebony', name: 'Ebony', color: '#432512' }, { id: 'deep', name: 'Deep', color: '#5a3418' }, { id: 'cocoa', name: 'Cocoa', color: '#734520' },
+  { id: 'brown', name: 'Brown', color: '#8d5524' }, { id: 'warm', name: 'Warm', color: '#a0672f' }, { id: 'golden', name: 'Golden', color: '#c68642' },
 ];
 // ---------- Clothing you mix and match ----------
 // Colours are free; each piece of clothing, shoe, bag and fabric pattern is bought once.
@@ -175,7 +175,11 @@ export function changeAppearance(s, category, id) {
 // Chosen on the ID card. It decides which hostels you can live in and the starting look;
 // every hairstyle, outfit and feature stays available to everyone in the wardrobe.
 export const GENDERS = [{ id: 'male', name: 'Male' }, { id: 'female', name: 'Female' }];
-export const HOSTEL_GENDER = { 'hostel-og': 'female', 'hostel-ng': 'female', 'hostel-ob': 'male' };
+export const HOSTEL_GENDER = { 'hostel-og': 'female', 'hostel-ng': 'female', 'hostel-ig': 'female', 'hostel-pgg': 'female',
+  'hostel-ob': 'male', 'hostel-nb': 'male', 'hostel-int': 'male', 'hostel-pg': 'male' };
+// The matching hostel for the other gender. The International and Postgraduate hostels used to be shared.
+const HOSTEL_PAIR = { 'hostel-og': 'hostel-ob', 'hostel-ng': 'hostel-nb', 'hostel-ig': 'hostel-int', 'hostel-pgg': 'hostel-pg' };
+export const matchingHostel = (id) => HOSTEL_PAIR[id] || Object.keys(HOSTEL_PAIR).find((k) => HOSTEL_PAIR[k] === id);
 // Older saves had no gender on the ID card: guess it from a look that is clearly a girl's.
 const GIRL_HAIR = ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob'];
 export function looksFemale(a = {}) {

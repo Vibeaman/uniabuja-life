@@ -939,10 +939,11 @@ export function buildNav(plan, floorIndex) {
     for (let r = 1; r < 6; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) if (free(i0 + di, j0 + dj)) return [i0 + di, j0 + dj];
     return null;
   }
-  function path(from, to) {
+  // `near`: when the exact spot is boxed in by furniture, go to the closest place you can reach.
+  function path(from, to, near = false) {
     const s = nearestFree(from), t = nearestFree(to);
     if (!s || !t) return null;
-    const prev = new Int32Array(cols * rows).fill(-1), start = s[1] * cols + s[0], goal = t[1] * cols + t[0];
+    const prev = new Int32Array(cols * rows).fill(-1), start = s[1] * cols + s[0]; let goal = t[1] * cols + t[0];
     const queue = [start]; prev[start] = start;
     while (queue.length) {
       const c = queue.shift(); if (c === goal) break;
@@ -954,7 +955,15 @@ export function buildNav(plan, floorIndex) {
         prev[n] = c; queue.push(n);
       }
     }
-    if (prev[goal] === -1) return null;
+    if (prev[goal] === -1) {
+      if (!near) return null;
+      let best = Infinity;
+      for (let c = 0; c < prev.length; c++) if (prev[c] !== -1) {
+        const d = Math.hypot(cx(c % cols) - to.x, cz(Math.floor(c / cols)) - to.z);
+        if (d < best) { best = d; goal = c; }
+      }
+      to = { x: cx(goal % cols), z: cz(Math.floor(goal / cols)) };
+    }
     const cells = [];
     for (let c = goal; c !== start; c = prev[c]) cells.push(c);
     const pts = cells.reverse().map((c) => ({ x: cx(c % cols), z: cz(Math.floor(c / cols)) }));

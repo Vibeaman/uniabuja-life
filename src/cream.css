@@ -228,3 +228,23 @@ dialog#account-dialog > form button { color: var(--cr-ink); }
 #account-dialog .campus-welcome .quiet, #account-dialog .campus-welcome ~ button[data-do="logout"] { color: var(--cr-ink); border: 1.5px solid #bcdcd2; }
 #account-dialog .campus-tour .quiet { color: inherit; }
 #account-dialog > .pay-players > [role=status] { color: #b42318; }
+
+/* ---------- Ready-made faces ---------- */
+.face-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 3px 10px; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.face-strip button { flex: none; width: 78px; height: 78px; padding: 0; border: 2px solid #bcdcd2; border-radius: 20px; overflow: hidden; background: #cfe9e3; cursor: pointer; scroll-snap-align: start; }
+.face-strip img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.face-strip button[aria-pressed=true] { border-color: #f2b318; box-shadow: 0 0 0 2px #f2b318; }
+.sg-step[data-step="2"] { gap: 12px; }
+.sg-step[data-step="2"] .sg-look { height: clamp(170px, 30dvh, 320px); }
+#student-studio .face-gallery button { aspect-ratio: 1; }
+
+/* ---------- Phone notices: whole cards only, never cut through ---------- */
+@media (max-width: 700px) {
+  #left-stack, body.inside #left-stack { max-height: none; overflow: visible; touch-action: auto; }
+  #left-stack > * { margin-bottom: 1px; }
+  .hustle-dots { display: none; }
+}
+.hustle-dots span { background: #cfe0da; } .hustle-dots .filled { background: #16a34a; }
+#left-stack .waiting { display: none !important; }
+#more-cards { order: 9; align-self: flex-start; min-height: 40px; padding: 6px 16px !important; font: inherit; font-weight: 700; cursor: pointer; }
+#more-cards[hidden] { display: none !important; }

@@ -109,7 +109,10 @@
         <section class="sg-step" data-step="2" hidden>
           <h2 tabindex="-1">Design your look</h2>
           <div class="sg-look" id="look-photo" aria-label="Your character"></div>
-          <button type="button" id="studio-open" class="sg-studio" aria-haspopup="dialog">Open the 3D studio</button>
+          <fieldset class="sg-field"><legend>Pick a face</legend>
+            <div id="look-faces" class="face-strip"></div>
+          </fieldset>
+          <button type="button" id="studio-open" class="sg-studio" aria-haspopup="dialog">Change details in the 3D studio</button>
           <button type="button" id="id-shuffle" class="sg-quiet">Surprise me</button>
         </section>
         <section class="sg-step" data-step="3" hidden>
