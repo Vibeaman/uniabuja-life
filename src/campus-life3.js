@@ -194,7 +194,7 @@ export const partyLive = (s) => !!(s.party && !s.party.done && s.party.day === s
 export function partyAction(s) {
   if (!partyLive(s)) return null;
   const planned = s.party, P = PARTIES.find((p) => p.id === planned.type);
-  return { party: true, label: s.party.surprise ? `🎂 Surprise ${s.party.surprise} in your room` : `${P.icon} Start your ${P.name.toLowerCase()} (${s.party.guests.length} guest${s.party.guests.length > 1 ? 's' : ''})`, home: true, mins: 120,
+  return { party: true, label: s.party.surprise ? `🎂 Surprise ${s.party.surprise} in your room` : `${P.icon} Start your ${P.name.toLowerCase()} (${s.party.guests.length} guest${s.party.guests.length > 1 ? 's' : ''})`, home: true, seconds: 120, mins: 120,
     cond: st => partyLive(st) && st.party === planned && st.party.type === P.id,
     condMsg: () => 'This party has ended.', fx: { fun: P.fun, social: P.social, energy: -10 },
     run: (st) => { st.party.done = true; st.clout = Math.min(100, (st.clout || 0) + P.clout + st.party.guests.length); xp(st, 40);

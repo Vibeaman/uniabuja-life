@@ -1788,8 +1788,10 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v29';
+const NEWS_VERSION = 'v30';
 const WHATS_NEW = [
+  ['🏘️ Real streets off campus', 'Giri, Iddo and Gwagwalada now have streets to walk: game centres, salons, mama put, a market, a lounge, a football field, a farm and more. Your lodge opens onto the street.'],
+  ['💼 Work off campus', 'Wash kekes, serve at the mama put, sell for a trader or wait tables. Each job pays once a day.'],
   ['🙂 New faces', 'Twenty ready-made faces with bigger, livelier eyes, fuller features and two more skin tones. Find them in Face & Hair on your phone, or when you create a student.'],
   ['🏠 Eight campus hostels', 'New Boys Hostel is open, and the International and Postgraduate hostels now have separate blocks for boys and girls.'],
   ['🚶🏾 Walk anywhere indoors', 'Tap the floor in any building to walk to that spot. Tap furniture or people when you want to do something.'],

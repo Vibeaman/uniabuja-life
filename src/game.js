@@ -193,7 +193,7 @@ export const ACTIONS = {
     { label: 'Play Ludo with roommates', mins: 45, fx: { fun: 20, social: 5 }, msg: 'You won two games and somebody accused you of cheating.' },
     { label: 'Watch Nollywood on your phone', home: true, mins: 60, fx: { fun: 15, energy: -2 }, msg: 'Another village people movie. The twist was wild.' },
     { label: 'Hostel jam session (Fri & Sat nights)', mins: 120, hours: [20, 24], cond: (s) => [4, 5].includes((s.day - 1) % 7), condMsg: () => 'Only on Friday and Saturday nights', fx: { fun: 35, social: 15, energy: -8 }, msg: 'Afrobeats, a speaker and the whole floor dancing in the corridor.' },
-    { label: 'Read at your reading table', home: true, read: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'Quiet hours at your reading table. A whole chapter done.' },
+    { label: 'Read at your reading table', home: true, read: true, seconds: 180, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'Quiet hours at your reading table. A whole chapter done.' },
   ],
   cafeteria: [
     { label: 'Jollof rice & chicken', seconds: 15, mins: 30, hours: [7, 21], cost: 1500, fx: { hunger: 50, social: 3 }, msg: 'That jollof hit different.' },
@@ -344,28 +344,52 @@ const AREA_ACTIONS = [
   { label: 'Use the toilet at your lodge', home: true, seconds: 8, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
   { label: 'Use a public toilet', seconds: 8, mins: 10, cost: 50, fx: { bladder: 100, hygiene: -3 }, msg: 'Paid ₦50 at the public convenience.' },
   { label: 'Sleep at your lodge', mins: 480, sleep: true, nepa: true, home: true, fx: { energy: 75 } },
-  { label: 'Cook noodles at your lodge', seconds: 20, mins: 30, home: true, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
-  { label: 'Read at your reading table', home: true, read: true, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
+  { label: 'Cook noodles on the shared stove', seconds: 20, mins: 30, home: true, cost: 200, pantry: -1, fx: { hunger: 30 }, msg: 'You put ₦200 kerosene in the compound stove and made noodles.' },
+  { label: 'Read at your reading table', home: true, read: true, seconds: 180, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
   { label: 'Eat at a mama put', seconds: 15, mins: 30, hours: [7, 22], cost: 700, fx: { hunger: 40, social: 3 }, msg: 'Cheap and filling.' },
-  { label: 'Buy foodstuff (3 packs of noodles)', mins: 30, hours: [7, 20], cost: 1800, haggle: true, pantry: 3, msg: 'Foodstuff secured.' },
-  { label: 'Hang out with friends', mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5, fun: 15 }, msg: 'Good vibes off campus.' },
-  { label: 'Play FIFA at the game centre', mins: 60, hours: [10, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'You scored a last-minute winner. The whole game centre shouted.' },
+  { label: 'Buy foodstuff (3 packs of noodles)', seconds: 30, mins: 30, hours: [7, 20], cost: 1800, haggle: true, pantry: 3, msg: 'Foodstuff secured.' },
+  { label: 'Hang out with friends', seconds: 60, mins: 120, hours: [10, 23], cost: 500, fx: { social: 20, energy: -5, fun: 15 }, msg: 'Good vibes off campus.' },
+  { label: 'Play FIFA at the game centre', seconds: 60, mins: 60, hours: [10, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'You scored a last-minute winner. The whole game centre shouted.' },
   { label: 'Bread & egg from the kiosk', seconds: 10, mins: 15, hours: [6, 22], cost: 500, haggle: true, fx: { hunger: 30 }, msg: 'Agege bread and fried egg. Sapa approved.' },
-  { label: 'Pay your lodge rent', mins: 15, cond: (s) => offCampus(s) && s.rent && !s.rent.paid, condMsg: () => 'Your rent is paid', run: (s) => { const r = payRent(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
-  { label: 'Pay your NEPA bill', mins: 15, cond: (s) => offCampus(s) && s.nepaBill && !s.nepaBill.paid, condMsg: () => 'Your NEPA bill is paid', run: (s) => { const r = payNepa(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
-  { label: 'Buy fuel & run your generator (3h)', home: true, mins: 15, cond: (s) => offCampus(s) && !homePower(s, powerOn(s)), condMsg: () => 'You have light already', run: (s) => { const r = runGenerator(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
-  { label: 'Refill your gas cylinder', mins: 30, hours: [8, 19], cond: (s) => hasGear(s, 'gas') && (s.gasMeals || 0) < 12, condMsg: (s) => (hasGear(s, 'gas') ? 'Your gas is full' : 'You do not own a gas cylinder'), run: (s) => { const r = refillGas(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
-  ...SALON.map((S) => ({ ...S, restyle: true, cond: (s) => s.appearance?.hair !== S.hair || !!hairOffence(s.appearance, s.gender), condMsg: () => 'Your hair is already like that', run: (s) => { restyle(s, S.hair); return { msg: S.msg, kind: 'good' }; } })),
+  { label: 'Pay your lodge rent', seconds: 15, mins: 15, cond: (s) => offCampus(s) && s.rent && !s.rent.paid, condMsg: () => 'Your rent is paid', run: (s) => { const r = payRent(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Pay your NEPA bill', seconds: 15, mins: 15, cond: (s) => offCampus(s) && s.nepaBill && !s.nepaBill.paid, condMsg: () => 'Your NEPA bill is paid', run: (s) => { const r = payNepa(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Buy fuel & run your generator (3h)', home: true, seconds: 15, mins: 15, cond: (s) => offCampus(s) && !homePower(s, powerOn(s)), condMsg: () => 'You have light already', run: (s) => { const r = runGenerator(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  { label: 'Refill your gas cylinder', seconds: 15, mins: 30, hours: [8, 19], cond: (s) => hasGear(s, 'gas') && (s.gasMeals || 0) < 12, condMsg: (s) => (hasGear(s, 'gas') ? 'Your gas is full' : 'You do not own a gas cylinder'), run: (s) => { const r = refillGas(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
+  ...SALON.map((S) => ({ ...S, seconds: Math.min(60, S.mins), restyle: true, cond: (s) => s.appearance?.hair !== S.hair || !!hairOffence(s.appearance, s.gender), condMsg: () => 'Your hair is already like that', run: (s) => { restyle(s, S.hair); return { msg: S.msg, kind: 'good' }; } })),
 ];
 const GWAGS = [
-  { label: 'Visit friends at the mini campus', mins: 90, hours: [8, 18], fx: { social: 15, energy: -4, fun: 10 }, msg: 'You linked up with your guys at the mini campus.' },
-  { label: 'Market run (4 packs of noodles)', mins: 90, hours: [6, 20], cost: 2400, haggle: true, pantry: 4, msg: 'Market run done.' },
+  { label: 'Visit friends at the mini campus', seconds: 60, mins: 90, hours: [8, 18], fx: { social: 15, energy: -4, fun: 10 }, msg: 'You linked up with your guys at the mini campus.' },
+  { label: 'Market run (4 packs of noodles)', seconds: 60, mins: 90, hours: [6, 20], cost: 2400, haggle: true, pantry: 4, msg: 'Market run done.' },
   { label: 'Shawarma & Chapman at a Gwags spot', seconds: 15, mins: 40, hours: [12, 24], cost: 3000, fx: { hunger: 40, fun: 15, social: 5 }, msg: 'Double sausage shawarma and a cold Chapman. Allowance well spent.' },
-  { label: 'Sunday service at the Chapel of Love (mini campus)', mins: 120, hours: [8, 13], cond: (s) => (s.day - 1) % 7 === 6, condMsg: () => 'Service is on Sundays, 8am to 1pm', fx: { social: 15, fun: 8 }, msg: 'Praise and worship was on fire at the Chapel of Love. You met coursemates after service.' },
-  { label: 'Midweek fellowship at the Chapel of Love', mins: 90, hours: [17, 20], cond: (s) => (s.day - 1) % 7 === 2, condMsg: () => 'Fellowship is on Wednesdays, 5pm to 8pm', fx: { social: 12, knowledge: 1 }, msg: 'Bible study and small chops at fellowship.' },
-  { label: 'Club night at a Gwags lounge', mins: 240, hours: [22, 24], cost: 3000, fx: { fun: 55, social: 20, energy: -25, hygiene: -10 }, msg: 'The DJ played your song three times. Your legs are finished.' },
+  { label: 'Sunday service at the Chapel of Love (mini campus)', seconds: 90, mins: 120, hours: [8, 13], cond: (s) => (s.day - 1) % 7 === 6, condMsg: () => 'Service is on Sundays, 8am to 1pm', fx: { social: 15, fun: 8 }, msg: 'Praise and worship was on fire at the Chapel of Love. You met coursemates after service.' },
+  { label: 'Midweek fellowship at the Chapel of Love', seconds: 90, mins: 90, hours: [17, 20], cond: (s) => (s.day - 1) % 7 === 2, condMsg: () => 'Fellowship is on Wednesdays, 5pm to 8pm', fx: { social: 12, knowledge: 1 }, msg: 'Bible study and small chops at fellowship.' },
+  { label: 'Club night at a Gwags lounge', seconds: 120, mins: 240, hours: [22, 24], cost: 3000, fx: { fun: 55, social: 20, energy: -25, hygiene: -10 }, msg: 'The DJ played your song three times. Your legs are finished.' },
 ];
-for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...(A.id === 'gwagwalada' ? GWAGS : []), ...rideVariants('back to campus', A, 'keke'),
+// Paid work off campus. Each job can be done once a day in each town.
+const townJob = (id, label, mins, hours, earn, skill, fx, msg) => ({ label, seconds: 120, mins, hours, earn, skill, fx, gig: `town:${id}`,
+  cond: (s) => !(s.gigsDay === s.day && s.gigsDone?.includes(`town:${id}`)), condMsg: () => 'Done for today. Come back tomorrow', msg });
+const TOWN_ONLY = {
+  giri: [
+    townJob('giri-wash', 'Wash kekes at the junction', 120, [7, 18], 1800, { business: 3 }, { energy: -15, hygiene: -12 }, 'Six kekes, all shining. The riders paid you on the spot.'),
+    { label: 'Suya & cold malt at the joint', seconds: 15, mins: 30, hours: [16, 24], cost: 1500, fx: { hunger: 30, fun: 10, social: 4 }, msg: 'Hot suya with plenty of onions and yaji. Giri nights!' },
+    { label: 'Play street football on the open field', seconds: 60, mins: 60, hours: [7, 19], fx: { fun: 22, social: 10, energy: -14, hygiene: -14 }, msg: 'You played till the dust covered your boots. Two goals!' },
+  ],
+  iddo: [
+    townJob('iddo-farm', 'Weed the vegetable farm', 120, [6, 18], 1800, { business: 2 }, { energy: -16, hygiene: -12 }, 'The farmer paid you and praised your ridges.'),
+    townJob('iddo-blocks', 'Load blocks at the block industry', 120, [7, 18], 2400, { business: 2 }, { energy: -22, hygiene: -15 }, 'Heavy work, honest money.'),
+    { label: 'Watch football at the viewing centre', seconds: 60, mins: 105, hours: [12, 24], cost: 300, fx: { fun: 24, social: 10, energy: -3 }, msg: 'The whole viewing centre jumped when the goal went in.' },
+  ],
+  gwagwalada: [
+    ...GWAGS,
+    townJob('gwags-trade', 'Sell goods for a market trader', 150, [7, 18], 2500, { business: 6 }, { energy: -14, social: 5 }, 'You sold out the tomatoes before evening.'),
+    townJob('gwags-lounge', 'Wait tables at the Gwags lounge', 180, [18, 24], 3200, { business: 4 }, { energy: -18, social: 8 }, 'Big tables, good tips.'),
+  ],
+};
+const townJobs = (id) => [
+  townJob(`${id}-mamaput`, 'Serve customers at the mama put', 120, [7, 21], 1800, { business: 3 }, { energy: -12, social: 6 }, 'You served till the pot was empty. Mama added small meat for you.'),
+  townJob(`${id}-game`, 'Attend to gamers at the game centre', 120, [10, 22], 1700, { tech: 3 }, { energy: -8, fun: 5 }, 'You collected the fees and settled two arguments.'),
+];
+for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...TOWN_ONLY[A.id], ...townJobs(A.id), ...rideVariants('back to campus', A, 'keke'),
   { label: '🚶 Trek back to campus (free)', mins: A.mins * 4, cost: 0, ride: 'keke', mode: 'foot', hours: [6, 19], cond: (s) => (s.money || 0) < A.fare, condMsg: () => 'Only when you cannot afford a ride' }];
 for (const A of AREAS) ACTIONS['area-' + A.id].splice(4, 0, ...HOME_LIFE, ...ROOMMATE_ACTIONS);
 

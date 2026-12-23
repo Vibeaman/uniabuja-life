@@ -6,7 +6,7 @@ import { animateEmote, animateWalk, poseSit, posePrayer } from './character.js';
 export function roomStation(floor, { x, z }) {
   const room = floor.rooms.find(({ rect: [a,b,c,d] }) => x >= a && x <= c && z >= b && z <= d);
   // Open spaces (corridors, yards, pitches, the plaza) are for walking around freely.
-  if (!room || room.small || /corridor|passage|stairs|yard|track|pitch|plaza|lawn|square/i.test(room.name)) return null;
+  if (!room || room.small || /corridor|passage|stairs|yard|track|pitch|plaza|lawn|square|street|alley/i.test(room.name)) return null;
   const [a,b,c,d] = room.rect;
   const distance = s => Math.hypot(s.at[0] - x, s.at[1] - z);
   return floor.stations.filter(({ at: [u,v] }) => u >= a && u <= c && v >= b && v <= d)

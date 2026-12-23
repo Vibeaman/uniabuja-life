@@ -108,7 +108,7 @@ export function dateAction(s, where, cost = 2500) {
   if (!s.partner) return null;
   const name = s.partner;
   return {
-    label: `❤️ Date with ${name} at ${where}`, mins: 120, cost, fx: { fun: 25, social: 15, hunger: 15 }, clout: 1, rel: { name, pts: 6 }, emote: 'dance',
+    label: `❤️ Date with ${name} at ${where}`, seconds: 90, mins: 120, cost, fx: { fun: 25, social: 15, hunger: 15 }, clout: 1, rel: { name, pts: 6 }, emote: 'dance',
     cond: (st) => st.partner === name && !relOf(st,name).conflict && relOf(st, name).done?.date !== st.day, condMsg: st => st.rel?.[name]?.conflict ? 'Talk things through in Friends first.' : 'One date a day is enough.', onceRel: 'date',
     msg: `You and ${name} had a lovely date at ${where}. ❤️`,
   };

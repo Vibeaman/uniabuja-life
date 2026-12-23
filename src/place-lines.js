@@ -5,7 +5,7 @@ const LINES = {
   library: ['Quiet: people are reading', 'All the good seats are taken', 'The librarian is shushing someone', 'Exam season vibes: everyone is serious', 'Someone fell asleep on a textbook'],
   faculty: ['A lecture is going on', 'The lecturer is writing on the board', 'Students are copying notes fast', 'Someone is selling handouts at the door', 'The class rep is taking attendance'],
   hostel: ['Roommates are gisting', 'Someone is ironing for tomorrow', 'Music is playing down the corridor', 'The porter is checking visitors', 'Light just came back, everyone is charging'],
-  lodge: ['The landlord is around today', 'Neighbours are gisting outside', 'The generator is humming'],
+  lodge: ['The landlord is around today', 'Neighbours are gisting outside', 'A generator is humming somewhere', 'Somebody is frying akara down the street', 'A keke driver is calling for passengers'],
   health: ['The nurse is calling the next person', 'A short queue at the clinic', 'Quiet in the waiting area'],
   senate: ['The queue for the registry is long', 'Someone is chasing a signature', 'Forms everywhere'],
   sug: ['A meeting is going on', 'Posters for the next election are up', 'Someone is making a speech'],

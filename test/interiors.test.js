@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTIONS } from '../src/game.js';
-import { PLANS, W, D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, OWN_LAYOUTS } from '../src/interior-plans.js';
+import { PLANS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, OWN_LAYOUTS } from '../src/interior-plans.js';
 import { FURNITURE, ROOM_CATEGORIES } from '../src/rooms.js';
 
 // Every room layout with every piece of furniture (biggest bed etc.) plus a bare room.
@@ -32,6 +32,7 @@ for (const [type, plan] of VARIANTS) {
       const solid = floor.items.filter((it) => footprint(it).blocks);
       for (const it of floor.items) {
         const f = footprint(it);
+        const W = floor.w || PLAN_W, D = floor.d || PLAN_D;
         assert.ok(f.x1 >= -W / 2 && f.x2 <= W / 2 && f.z1 >= -D / 2 && f.z2 <= D / 2, `${type} ${floor.name} ${it} outside`);
         if (!f.blocks) continue;
         for (const w of walls) assert.ok(!overlap(f, w), `${type} ${floor.name} ${it} hits wall ${JSON.stringify(w)}`);

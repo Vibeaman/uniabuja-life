@@ -5,8 +5,11 @@
 // Rotation 0 means the item faces +z (towards the entrance / camera).
 
 import { furnitureById, ROOM_CATEGORIES } from './rooms.js';
+import { townPlan } from './towns.js';
 
 export const W = 18, D = 12, WALL = 0.16, CELL = 0.5, RADIUS = 0.25;
+// A floor can be bigger than a normal building (the off-campus streets): set `w` and `d` on it.
+const PLAN_W = W, PLAN_D = D;
 
 // Footprint [width along x, depth along z] at rotation 0, and whether it blocks walking.
 export const FOOTPRINTS = {
@@ -23,7 +26,7 @@ export const FOOTPRINTS = {
   turnstile: [0.8, 0.4, false], cylinder: [0.4, 0.4], studio: [2.0, 1.2], banner: [2.4, 0.1, false],
   stairs: [1.8, 3.6], stairsdown: [1.8, 3.6],
   // Lodge compound, sports complex, gate and keke park.
-  kerosene: [1.2, 0.6], drum: [0.7, 0.7], stall: [2.4, 1.4], kiosk: [2.4, 1.4], mstall: [2.2, 1.2], booth: [1.2, 1.2],
+  generator: [0.9, 0.6], blockpile: [1.8, 1.0], kerosene: [1.2, 0.6], drum: [0.7, 0.7], stall: [2.4, 1.4], kiosk: [2.4, 1.4], mstall: [2.2, 1.2], booth: [1.2, 1.2],
   keke: [1.4, 2.2], tree: [0.8, 0.8], goal: [2.6, 0.9], stands: [5.0, 1.8], ball: [0.3, 0.3, false], cone: [0.3, 0.3, false],
   snooker: [3.0, 1.6], stage: [5.0, 2.0], mat: [0.7, 1.2, false], mihrab: [2.0, 0.4], minbar: [0.9, 1.6], wudu: [2.4, 0.8], shoerack: [1.4, 0.35], lattice: [2.2, 0.12], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
 };
@@ -522,8 +525,6 @@ PLANS.lodge = {
     ],
     people: [[0.45, 5.2, 270, 'stand', 'seller'], [8.45, 3.85, 270, 'stand', 'seller'], [5.75, 4.75, 270, 'stand', 'driver'], [-6.5, -3.2, 0, 'stand', 'neighbour'],
       [2.2, -4.95, 180, 'stand', 'cook'], [1.6, 3.4, 0, 'stand', 'student'], [0.6, 1.5, 180, 'sit', 'student']],
-    // Gwagwalada has the big market next door.
-    gwagwalada: { items: [['mstall', 6.8, 2.2, 0, 'market']], stations: [{ id: 'market', label: 'Market stall', pattern: 'Market run', at: [6.8, 3.4] }], people: [[6.8, 1.35, 0, 'stand', 'seller']] },
   }],
 };
 
@@ -877,6 +878,7 @@ export function footprint([kind, x, z, rot = 0]) {
 
 // Wall segments split around their door openings.
 export function wallPieces(floor, entrance = null) {
+  const W = floor.w || PLAN_W, D = floor.d || PLAN_D;
   const segs = [[-W / 2, -D / 2, W / 2, -D / 2, [], true], [-W / 2, -D / 2, -W / 2, D / 2, [], true], [W / 2, -D / 2, W / 2, D / 2, [], true],
     [-W / 2, D / 2, W / 2, D / 2, entrance === null ? [] : [[entrance, 1.6]], true], ...floor.walls.map((w) => [...w.slice(0, 4), w[4] || [], false, w[5]])];
   const pieces = [];
@@ -893,11 +895,12 @@ export function wallPieces(floor, entrance = null) {
   return pieces;
 }
 
-export function entryPoint(plan) { return { x: plan.entrance, z: D / 2 - 0.75 }; }
+export function entryPoint(plan) { return { x: plan.entrance, z: (plan.d || D) / 2 - 0.75 }; }
 export const landing = () => ({ x: LANDING[0], z: LANDING[1] });
 
 export function buildNav(plan, floorIndex) {
   const floor = plan.floors[floorIndex];
+  const W = floor.w || PLAN_W, D = floor.d || PLAN_D;
   const cols = W / CELL, rows = D / CELL;
   const blocked = new Uint8Array(cols * rows);
   const rects = [];
@@ -997,23 +1000,22 @@ export function buildNav(plan, floorIndex) {
 }
 
 // The plan as one player sees it: their own room's furniture and layout, and the
-// variant for an off-campus area (Gwagwalada has a market).
+// street outside the lodge for an off-campus area (see towns.js).
 export function planFor(type, { room = null, area = null } = {}) {
-  const base = PLANS[type];
+  const base = (type === 'lodge' && area && townPlan(area, PLANS.lodge)) || PLANS[type];
   if (!base) return null;
   return {
     ...base, type, area, home: !!room,
     floors: base.floors.map((f) => {
-      const extra = (area && f[area]) || { items: [], stations: [], people: [] };
       const ownRoom = f.rooms.find((r) => r.own);
-      let items = [...f.items, ...extra.items], stations = [...f.stations, ...extra.stations];
+      let items = [...f.items], stations = [...f.stations];
       if (ownRoom) {
         const [x1, z1] = ownRoom.rect, ids = { bed: 'bed', read: 'read' };
         if (room) items = [...items.filter((i) => i[5] !== 'own'), ...ownRoomItems(x1, z1, room, ids)];
         const fresh = ownStations(x1, z1, room, ids, { bed: 'Your bed', bedPattern: stations.find((st) => st.id === 'bed').pattern });
         stations = stations.map((st) => (st.own ? fresh.find((n) => n.id === st.id) : st));
       }
-      return { ...f, items, stations, people: [...(f.people || []), ...extra.people], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
+      return { ...f, items, stations, people: [...(f.people || [])], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
     }),
   };
 }

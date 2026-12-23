@@ -264,6 +264,8 @@ const B = {
     for (const x of [-0.6, 0.6]) { k.cyl(0.01, 0.4, x, 1.0, 0.1, BLACK); k.cyl(0.04, 0.12, x, 1.25, 0.1, '#475569'); chairAt(k, x, 0.55, 1, BLACK, BLACK); }
     k.box(0.5, 0.3, 0.04, 0, 1.1, -0.45, BLACK); k.box(0.3, 0.12, 0.02, 0, 1.6, -0.48, '#dc2626', { emissive: '#dc2626', emissiveIntensity: 0.8 });
   },
+  generator(k) { k.box(0.9, 0.5, 0.6, 0, 0.35, 0, '#b91c1c'); k.box(0.96, 0.05, 0.66, 0, 0.64, 0, BLACK); k.box(0.3, 0.3, 0.02, 0.2, 0.36, 0.31, '#facc15'); k.cyl(0.12, 0.3, -0.25, 0.4, 0.2, STEEL); for (const x of [-0.35, 0.35]) k.box(0.1, 0.1, 0.6, x, 0.05, 0, BLACK); },
+  blockpile(k) { for (let y = 0; y < 4; y++) for (let x = 0; x < 4 - (y === 3 ? 2 : 0); x++) for (const z of [-0.25, 0.25]) k.box(0.42, 0.2, 0.46, -0.66 + x * 0.44, 0.12 + y * 0.22, z, (x + y) % 2 ? '#a8a29e' : '#b8b2ab'); },
   kerosene(k) {
     k.box(1.2, 0.05, 0.6, 0, 0.7, 0, LIGHTWOOD); legs(k, 1.2, 0.6, 0.7, DARKWOOD);
     k.cyl(0.16, 0.14, -0.25, 0.79, 0, '#1d4ed8'); k.cyl(0.13, 0.05, -0.25, 0.9, 0, '#27272a'); k.cyl(0.17, 0.2, -0.25, 1.03, 0, '#a1a1aa', 0.15);
