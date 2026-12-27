@@ -35,9 +35,9 @@ Apply `supabase/migrations/202612270002_gifts.sql` once, after the player wallet
 
 The player sees the gift within about a minute of playing, taps Collect, and the cash goes into their solo spending money. Each run gives a new gift, up to ₦50,000,000. Only the SQL editor can give one. Players can only see and collect their own, once, with one student. `supabase/tests/gifts.sql` checks this and rolls back.
 
-## Rich List
+## Campus Ballers (rich list)
 
-Apply `supabase/migrations/202612270003_rich_list.sql` once, after gifts. The game sends each signed-in player's net worth (cash, savings, businesses, car) about every five minutes. Phone → Rich List shows the top 100, made again once an hour (`select campus_rich.refresh(true);` makes it now). Players can take themselves off, and drop off after 30 days away.
+Apply `supabase/migrations/202612270003_rich_list.sql` once, after gifts, then `202612270005_rich_list_refresh.sql`. The game sends each signed-in player's net worth (cash, savings, businesses, car) about every five minutes. Phone → Ballers shows the top 100, made again once an hour (`select campus_rich.refresh(true);` makes it now). Players can take themselves off, and drop off after 30 days away.
 
 Solo money lives in the player's own save, so it can be edited. A total above ₦2,000,000 + ₦200,000 for each day since the account was made + collected gifts is held back. In the SQL editor:
 

@@ -63,7 +63,7 @@ export function playersView({ esc, head, inbox, near, line, ready, canUse }) {
   const row = (name, text, unread = 0) => `<button class="pl-row" data-player="${esc(name)}"><span class="pl-dot" aria-hidden="true">${esc(name[0].toUpperCase())}</span><span><b>@${esc(name)}</b><small>${esc(text)}</small></span>${unread ? `<em class="ph-count">${unread}</em>` : '<i>›</i>'}</button>`;
   const people = inbox.people(), known = new Set(people.map((p) => p.name)), others = near.filter((n) => !known.has(n));
   if (others.length) h += '<h3 class="ph-section">Near you</h3>' + others.map((n) => row(n, 'Say hello')).join('');
-  h += '<h3 class="ph-section">Chats</h3>' + (people.length ? people.map((p) => row(p.name, p.text, p.unread)).join('') : '<p class="ph-sub">No chats yet. Find a real player on campus, or open the Rich List, and tap their name.</p>');
+  h += '<h3 class="ph-section">Chats</h3>' + (people.length ? people.map((p) => row(p.name, p.text, p.unread)).join('') : '<p class="ph-sub">No chats yet. Find a real player on campus, or open Campus Ballers, and tap their name.</p>');
   return h + '<form class="message-form" data-find><input aria-label="Player username" placeholder="Find @username" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="21" required><button>Open</button></form><p class="ph-sub">Real people. Keep phone numbers, addresses and passwords to yourself. You can block or report anyone from their chat.</p>';
 }
 export function threadView({ esc, name, blocked, paying }) {

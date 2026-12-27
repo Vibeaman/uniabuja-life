@@ -1853,7 +1853,7 @@ function updateGuide() {
 const NEWS_VERSION = 'v40';
 const WHATS_NEW = [
   ['💬 Talk to real players', 'Tap a student with a blue @username to wave, say hi, message them or send them cash. Your chats are on your phone, under Players.'],
-  ['👑 The Rich List', 'See the richest real students on campus and where you stand. Open Rich List on your phone. You can take yourself off it there.'],
+  ['👑 Campus Ballers', 'See the richest real students on campus and where you stand. Open Ballers on your phone. You can take yourself off it there.'],
   ['👥 Real players on campus', 'Other students now walk around with you. Look for a blue @username. See who is online, or hide yourself, under ••• and Players.'],
   ['☁️ Your student is in your account', 'Sign in with Google and your student is saved to your account every minute. Change phones, sign in, and carry on where you stopped.'],
   ['👋🏾 Come back to a living student', 'When you return, your student is in the middle of something: asleep, in class, eating, studying or gisting. Tap “Take over” to play.'],
@@ -1928,7 +1928,7 @@ APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
 APPS.unshift(['room', 'My Room', '#f59e0b'], ['house', 'Housing', '#087868']);
 APPS.unshift(['family', 'Family', '#2dd4bf'], ['memories', 'Memory Book', '#fbbf24']);
-APPS.push(['crown', 'Rich List', '#f6b800'], ['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
+APPS.push(['crown', 'Ballers', '#f6b800'], ['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
 // The first page shows the apps you use most, under the clock. The rest follow on the next pages.
 const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'games', 'cases', 'events'];
 let avatarRotation = 0, wardrobeTab = 'mine';
@@ -3130,7 +3130,7 @@ function askPlayers() {
       ? { label: 'Show me to others', small: 'They see your username, clothes and where you are', run: () => { state.unseen = false; save(); toast('Other players can see you now.', 'good'); return {}; } }
       : { label: 'Hide me', small: 'You still see everyone else', run: () => { state.unseen = true; save(); toast('You are hidden from other players.'); return {}; } }] });
 }
-// ---------- Rich List ----------
+// ---------- Campus Ballers (rich list) ----------
 let richBoard = null, richFailed = false, richAt = 0;
 // Sends what your student is worth and brings back the list. `show` changes whether you are on it.
 async function loadRich(show = null) {

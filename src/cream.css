@@ -336,7 +336,7 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 #intro-cloud { margin: 10px 0 0; font-size: 14px; } #intro-cloud:empty { display: none; }
 .move-box button { height: auto; padding: 10px 14px; line-height: 1.35; }
 .intro-continue:disabled { opacity: .7; cursor: progress; }
-/* Rich List */
+/* Campus Ballers (rich list) */
 .rl-me { margin: 8px 0 14px; padding: 16px 18px; border-radius: 20px; background: linear-gradient(135deg, #14532d, #0f3d2e); }
 #phone #phone-screen .rl-me :is(small, b, span) { display: block; color: #fff !important; } .rl-me small { font-size: 12.5px; } .rl-me b { font-size: 32px; letter-spacing: -.02em; line-height: 1.15; } .rl-me span { font-size: 14px; }
 .rl-podium, .rl-rows { list-style: none; margin: 0; padding: 0; }

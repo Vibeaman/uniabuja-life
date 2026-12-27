@@ -22,7 +22,7 @@ Tap a player (or walk up to one) to wave, say a set phrase, message, send cash, 
 - Waves and phrases are shown to everyone near. Only set phrases are public; typed messages go to one person.
 - Messages pass through the campus server and are not kept there. Each player's copy stays in their browser. Both must be online, and the sender is told when it was not delivered.
 - Blocking is enforced by the server: neither sees or can message the other, and the blocked player is not told. Limits: about one message every 1.5 seconds and ten new people in ten minutes.
-- Cash uses `campus_send_v1` (₦100 to ₦50,000 each, ₦100,000 a day) and arrives as a gift to collect. Apply `supabase/migrations/202612270004_players.sql` after the Rich List.
+- Cash uses `campus_send_v1` (₦100 to ₦50,000 each, ₦100,000 a day) and arrives as a gift to collect. Apply `supabase/migrations/202612270004_players.sql` after the rich list.
 - Reports: `select * from campus_reports.latest;` in the SQL editor. Look at it often.
 
 ## What is already multiplayer-friendly

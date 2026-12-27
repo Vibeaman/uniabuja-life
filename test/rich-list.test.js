@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { newState } from '../src/game.js';
 import { richApp, shortMoney, worthOf } from '../src/rich-list.js';
 
@@ -13,4 +14,11 @@ test('every state of the list says what to do next', () => {
   const me = { username: 'p5', place: 5, shown: true, held: false, worth: 1 }, h = show({ board: { top: who(9), me, players: 9 } });
   assert.match(h, /Number 5 of 9/); assert.equal(h.split('<li').length - 1, 9); assert.doesNotMatch(h, /🎁/); assert.match(h, /<li class="me"><strong>5/); assert.equal(h.split('data-player=').length - 1, 8); assert.match(show({ board: { top: who(2), me: { ...me, place: null }, players: 2 } }), /You join the list at/); assert.match(h, /data-rich="hide"/);
   assert.match(show({ board: { top: who(2), me: { ...me, place: null, held: true }, players: 2 } }), /Being checked/); assert.match(show({ board: { top: who(2), me: { ...me, place: null, shown: false }, players: 2 } }), /off the list[\s\S]*data-rich="show"/);
+});
+
+test('no database function deletes or updates without a WHERE, which Supabase refuses from the game', () => {
+  const dir = new URL('../supabase/migrations/', import.meta.url), live = new Map(); // the newest version of each function
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/create (?:or replace )?function ([\w.]+)[\s\S]*?\$\$([\s\S]*?)\$\$/gi)) live.set(m[1], m[2].replace(/--.*/g, ''));
+  assert.ok(live.has('campus_rich.refresh'));
+  for (const [name, body] of live) for (const line of body.split(';')) if (/\b(delete from|update [\w.]+( \w+)? set)\b/i.test(line) && !/do update set/i.test(line)) assert.match(line, /\bwhere\b/i, name + ':' + line);
 });

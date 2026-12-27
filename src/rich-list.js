@@ -1,4 +1,4 @@
-// The Rich List: real players ranked by what their student is worth (cash, savings, businesses, car).
+// Campus Ballers (the rich list): real players ranked by what their student is worth (cash, savings, businesses, car).
 import { netWorth } from './economy.js';
 import { ico } from './phone-social.js';
 
@@ -6,7 +6,7 @@ export const shortMoney = (n) => (n >= 1e9 ? `₦${+(n / 1e9).toFixed(1)}B` : n 
 export const worthOf = (s) => Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(netWorth(s)) || 0));
 
 export function richApp(s, head, esc, { signedIn, board, failed }) {
-  let h = head('Rich List');
+  let h = head('Campus Ballers');
   if (!signedIn) return h + '<div class="rl-note"><b>Sign in to see the richest students</b><p>Real players, ranked by what they are worth.</p><button data-app="account">Sign in</button></div>';
   if (!board) return h + `<p class="ph-sub" role="status">${failed ? 'Could not load the list. Check your connection.' : 'Counting everybody’s money…'}</p>${failed ? '<button class="ph-row ph-btn" data-rich="again"><span>Try again</span><b>›</b></button>' : ''}`;
   const { top, me, players } = board, hour = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), hidden = me && !me.shown;
