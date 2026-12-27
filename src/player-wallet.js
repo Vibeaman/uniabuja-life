@@ -25,9 +25,9 @@ const errors = {
   unknown_player:'No player has that username.', username_unavailable:'That username is taken.',
   same_player:'Choose another player.', insufficient_balance:'Your online balance is too low.',
   ticket_mismatch:'Transfer details changed. Check your activity.', invalid_transfer:'Check the amount.',
-  verified_account_required:'Verify your email to continue.'
+  verified_account_required:'Sign in with Google to continue.'
 };
-let session, email;
+let session;
 const proofKey='uniabuja:link-proof';
 const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 export async function linkProof() {
@@ -97,12 +97,11 @@ function signIn(result) {
   if (result.refresh_token) {
     try { store()?.setItem(sessionKey,JSON.stringify({id:session.id,refresh:result.refresh_token})); } catch { /* storage blocked: this visit only */ }
   }
-  email=null;
   if (typeof window !== 'undefined') localStorage.removeItem(proofKey);
 }
 export async function completeLink(code,storage=localStorage,request=post) {
   const pending=JSON.parse(storage.getItem(proofKey)||'null');
-  if (!pending || Date.now()-pending.time>3600000) throw Error('Open the link in the browser that requested it, or request a new link.');
+  if (!pending || Date.now()-pending.time>3600000) throw Error('Sign-in took too long or started in another browser. Try again.');
   const result=await request('/auth/v1/token?grant_type=pkce',{auth_code:code,code_verifier:pending.verifier});
   signIn(result);
   storage.removeItem(proofKey);
@@ -115,7 +114,7 @@ async function post(path,data,token) {
   const body = await res.json().catch(()=>null);
   if (!res.ok) {
     const error = Error((Object.hasOwn(errors,body?.message) && errors[body.message]) || (res.status===429 ? 'Too many attempts. Try again later.' :
-      res.status===401 ? 'Session expired. Sign in again.' : 'Could not complete this request. Check your connection or sign-in code.'));
+      res.status===401 ? 'Session expired. Sign in again.' : 'Could not complete this request. Check your connection and try again.'));
     error.status = res.status;
     error.expired = token && res.status===401;
     error.rejected = Object.hasOwn(errors,body?.message);
@@ -128,7 +127,7 @@ export function walletEntry(account=false) {
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
 export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,signup=false,finish=()=>{},finishLabel="Back to campus"}={}) {
-  let google=false, teamEmail=!walletReady;
+  let google=false;
   const root=screen.querySelector('.pay-players');
   let closed=false, busy=false, snapshot, review, tour;
   const rpc = async (operation,params={})=>{
@@ -156,9 +155,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     draw(`<article class="campus-welcome"><span>${signup?'STEP 1 OF 6':'🎓 UNIABUJA LIFE'}</span><strong>${signup?'First, your account':'Welcome to campus'}</strong>
       <p>${signup?'Sign up or sign in, then you’ll create your student.':'Create your player account or sign in to continue.'} Your student and progress stay on this device.</p>
       ${quick?'<small>Signing in leaves this chat. Copy your room invite first so you can rejoin.</small>':''}
-      ${google && !email ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
-      ${email ? `<form data-do="verify"><label>Check ${esc(email)}. Open the link in this browser, or enter the code if your email includes one.<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button>Verify code</button></form><button data-do="reset">Change sign-in method</button>`
-        : teamEmail ? `<details ${google?'':'open'}><summary>Team email sign-in</summary><p>Sign-in emails are limited to project team members.</p><form data-do="email"><label>Email<input type="email" name="email" required autocomplete="email"></label><button>Email me a sign-in link</button></form></details>` : ''}
+      ${google ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
       </article>`);
   }
   function confirmView(retry=false) {
@@ -215,12 +212,12 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       if (op==='finish') return finish();
       if (op==='tour') return showTour();
       if (tour && op!=='logout') return draw(tour.choose(op));
-      if (op==='logout' || op==='reset') {
+      if (op==='logout') {
         const token=session?.token;
         tour=null;
-        session=email=null;
+        session=null;
         forget();
-        if (token || (!google && !teamEmail)) loadOptions(); else auth();
+        if (token || !google) loadOptions(); else auth();
         if (token) void request('/auth/v1/logout?scope=local',{},token).catch(()=>{});
         return;
       }
@@ -230,20 +227,6 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
         beforeRedirect();
         location.assign(target);
         return;
-      }
-      if (op==='email') {
-        const address=fields.get('email').trim();
-        const {verifier,challenge}=await linkProof();
-        const pending=JSON.stringify({verifier,time:Date.now()});
-        if (typeof window !== 'undefined') localStorage.setItem(proofKey,pending);
-        await request('/auth/v1/otp',{email:address,create_user:true,code_challenge:challenge,code_challenge_method:'s256'});
-        if (!closed) { email=address; auth(); }
-        return;
-      }
-      if (op==='verify') {
-        const result=await request('/auth/v1/verify',{email,token:fields.get('code').trim(),type:'email'});
-        if (closed) return;
-        signIn(result);
       }
       if (op==='register') {
         const data=await rpc('register',{username:recipient(fields.get('username'))});
@@ -279,7 +262,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       if (e.expired) { session=null; loadOptions(); }
       else if (op==='send' && !e.rejected) confirmView(true);
       else if (op==='send') { sessionStorage.removeItem(pendingKey()); home(snapshot); }
-      else if (op==='refresh' || (op==='verify' && session)) draw('<button data-do="refresh">Try again</button>'+(session?'':'<button data-do="logout">Sign out</button>'));
+      else if (op==='refresh') draw('<button data-do="refresh">Try again</button>'+(session?'':'<button data-do="logout">Sign out</button>'));
       root.querySelector('[role=status]').textContent=e.message;
     } finally {
       busy=false;
@@ -298,7 +281,6 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
   };
   function loadOptions() {
     google=false;
-    teamEmail=!walletReady;
     auth();
     if (walletReady && (!defaults || location.origin===LIVE)) {
       const status=root.querySelector('[role=status]');
@@ -309,11 +291,9 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
           const {external}=await res.json();
           if (closed || session) return;
           google=external?.google===true;
-          teamEmail=external?.email===true;
           if (busy) return;
-          if (!google && !teamEmail) throw Error();
-          if (!email) auth();
-          else status.textContent='';
+          if (!google) throw Error();
+          auth();
         }).catch(()=>{ if (!closed && !busy) status.textContent='Sign-in unavailable. Reopen to retry or keep playing solo.'; });
     }
   }

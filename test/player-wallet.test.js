@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {amount,recipient,mountWallet,walletEntry} from '../src/player-wallet.js';
+import {amount,recipient,mountWallet,walletEntry,completeLink as login} from '../src/player-wallet.js';
+// Sign in the way Google's return does: swap the returned code for a session.
+const googleReturn = async (login, id) => {
+  const m = new Map([['uniabuja:link-proof', JSON.stringify({ verifier: 'mock', time: Date.now() })]]);
+  await login('code', { getItem: k => m.get(k) ?? null, removeItem: k => m.delete(k) }, async () => ({ access_token: 'test', user: { id } }));
+};
 
 test('recipient must be an exact handle and amounts are whole, positive and within funds',()=>{
   assert.equal(recipient('  @DaISy_123 '),'daisy_123');
@@ -24,8 +29,7 @@ test('mock verified account confirms first, retries one ticket, keeps solo save 
   const view={username:'daisy',balance:5000,history:[]};
   let timeout=true;
   async function request(path,data,token){
-    if(path.includes('/otp')) return {};
-    if(path.includes('/verify')) return {access_token:'test',user:{id:'one'}};
+    if(path.includes('/logout')) return {};
     assert.equal(token,'test');
     calls.push(data);
     if(data.operation==='lookup') return {username:data.username};
@@ -39,9 +43,8 @@ test('mock verified account confirms first, retries one ticket, keeps solo save 
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   const submit=(op,fields)=>root.onsubmit({preventDefault(){},target:{dataset:{do:op},fields}});
   const click=op=>root.onclick({target:{closest:()=>({dataset:{do:op}})}});
-  let close=open();
-  await submit('email',{email:'test@example.invalid'});
-  await submit('verify',{code:'123456'});
+  await googleReturn(login,'one');
+  let close=open();await flush();
   await submit('review',{username:'@Daisy',amount:'50'});
   assert.match(notice.textContent,/another player/);
   await submit('review',{username:'@Ada',amount:'700'});
@@ -66,7 +69,7 @@ test('mock verified account confirms first, retries one ticket, keeps solo save 
   await click('logout');close();
 });
 
-test('email link uses the requesting browser proof once and rejects missing or stale proofs',async()=>{
+test('sign-in return uses the requesting browser proof once and rejects missing or stale proofs',async()=>{
   const {linkProof,completeLink}=await import('../src/player-wallet.js');
   const {verifier,challenge}=await linkProof();
   assert.match(challenge,/^[\w-]{43}$/);
@@ -125,7 +128,6 @@ test('game account registration opens a tour, returning players see a profile an
   const screen={querySelector:()=>root};
   let done=false, username=null;
   const request=async(path,data)=>{
-    if(path.includes('/verify')) return {access_token:'test',user:{id:'new'}};
     if(data.operation==='register') username=data.username;
     return {username,balance:5000,history:[]};
   };
@@ -142,8 +144,9 @@ test('game account registration opens a tour, returning players see a profile an
   // Earlier PKCE tests leave a mock session in memory.
   if(root.innerHTML.includes('data-do="logout"')) await click('logout');
   check(/Welcome to campus/);
-  await submit('email',{email:'test@example.invalid'});
-  await submit('verify',{code:'123456'});
+  assert.doesNotMatch(root.innerHTML,/email|team|type="email"/i);
+  close();await googleReturn(login,'new');
+  close=open();await new Promise(resolve=>setImmediate(resolve));
   check(/Choose your username/);
   await submit('register',{username:'@Ada'});
   check(/Welcome, @ada/);

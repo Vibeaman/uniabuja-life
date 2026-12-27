@@ -34,20 +34,22 @@ test('the student form stays closed until the account step is done and has one s
 });
 
 test('signing up goes from username to the student, with no profile page in between', async t => {
-  const { mountWallet } = await import('../src/player-wallet.js?signup');
+  const { mountWallet, completeLink } = await import('../src/player-wallet.js?signup');
   t.mock.method(globalThis, 'FormData', function (form) { return new Map(Object.entries(form.fields)); });
   const root = { innerHTML: '', querySelector: () => ({}), querySelectorAll: () => [] };
   let username = null, created = 0;
-  const close = mountWallet({ querySelector: () => root }, String, async (path, data) => {
-    if (path.includes('/otp')) return {};
-    if (path.includes('/verify')) return { access_token: 'a', user: { id: 'one' } };
+  const open = () => mountWallet({ querySelector: () => root }, String, async (path, data) => {
     if (data.operation === 'register') username = data.username;
     return { username, balance: 5000, history: [] };
   }, undefined, { signup: true, finish: () => { created++; } });
+  let close = open();
   const submit = (op, fields) => root.onsubmit({ preventDefault() {}, target: { dataset: { do: op }, fields } });
   assert.match(root.innerHTML, /STEP 1 OF 6/);
-  await submit('email', { email: 'a@example.invalid' });
-  await submit('verify', { code: '1' });
+  assert.doesNotMatch(root.innerHTML, /email|team/i);
+  close();
+  const proof = new Map([['uniabuja:link-proof', JSON.stringify({ verifier: 'v', time: Date.now() })]]);
+  await completeLink('code', { getItem: k => proof.get(k) ?? null, removeItem: k => proof.delete(k) }, async () => ({ access_token: 'a', user: { id: 'one' } }));
+  close = open(); await new Promise(done => setImmediate(done));
   assert.match(root.innerHTML, /Choose your username/);
   assert.equal(created, 0);
   await submit('register', { username: '@ada' });
