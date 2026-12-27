@@ -1,5 +1,6 @@
 // The shared campus: tells signed-in players where the others near them are.
-// It holds usernames, clothes and positions in memory only. No saves, money, emails or messages.
+// It holds usernames, clothes and positions in memory only. Direct messages pass straight through to the
+// other player and are never kept. No saves, money or emails.
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +14,12 @@ export function cleanLook(look) {
   if (!look || typeof look !== 'object' || Array.isArray(look)) return {};
   return Object.fromEntries(Object.entries(look).filter(([k, v]) => /^[a-zA-Z]{1,20}$/.test(k) && typeof v === 'string' && /^[a-z0-9-]{1,24}$/i.test(v)).slice(0, 48));
 }
+// One line of plain text: no control or direction-changing characters.
+export const cleanText = (t) => (typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, 200) : '');
+const KINDS = ['wave', 'hi', 'howfar', 'morning', 'class', 'welldone', 'bye'];
+const cleanName = (n) => (typeof n === 'string' && /^[a-z][a-z0-9_]{2,19}$/.test(n) ? n : '');
+// so many at once, then one more each `every` milliseconds
+const limiter = (most, every) => { let left = most, at = Date.now(); return () => { const now = Date.now(); left = Math.min(most, left + (now - at) / every); at = now; return left >= 1 && !!left--; }; };
 const cleanPlace = (p) => (typeof p === 'string' && /^[a-z0-9:-]{1,40}$/.test(p) ? p : 'campus');
 
 // verify(token) answers the player's username, or null when they have none; it throws when the sign-in is not good.
@@ -62,14 +69,44 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
         clearTimeout(late);
         // The same player on another device: the newest one stays.
         players.get(name)?.ws.close(4009, 'elsewhere');
-        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map() };
+        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500) };
         players.set(name, me);
         return send(ws, { t: 'in', name, online: online() });
       }
       if (m.t === 'at' && num(m.x, 5000) && num(m.z, 5000) && num(m.r, 100)) {
         Object.assign(me, { x: round(m.x), z: round(m.z), r: round(m.r), ride: m.ride ? 1 : 0, place: cleanPlace(m.place), hidden: m.hidden === true }); me.seq++;
       } else if (m.t === 'look') { me.look = cleanLook(m.look); me.worn++; }
+      else if (m.t === 'block' && Array.isArray(m.names)) me.blocked = new Set(m.names.map(cleanName).filter(Boolean).slice(0, 200));
+      else if (m.t === 'act') act(me, m);
+      else if (m.t === 'dm') send(ws, { t: 'dm-back', n: Number(m.n) || 0, why: write(me, m) });
     });
+  }
+
+  const apart = (a, b) => a.blocked.has(b.name) || b.blocked.has(a.name);
+  // A wave or a set phrase. Everyone near sees it; the one it is for is told. `cash` only says that money was sent.
+  function act(me, m) {
+    const to = players.get(cleanName(m.to));
+    if (!me.mayAct()) return;
+    if (m.kind === 'cash') { if (to && to !== me && !apart(me, to)) send(to.ws, { t: 'hey', from: me.name, kind: 'cash' }); return; }
+    if (!KINDS.includes(m.kind) || me.hidden) return;
+    for (const p of players.values()) if (p.known.has(me.id) && !apart(me, p)) send(p.ws, { t: 'act', id: me.id, kind: m.kind });
+    if (to && to !== me && !apart(me, to) && to.place === me.place) send(to.ws, { t: 'hey', from: me.name, kind: m.kind });
+  }
+  // Passes a message on. Answers why it could not be delivered, or an empty string.
+  function write(me, m) {
+    const to = players.get(cleanName(m.to)), text = cleanText(m.text);
+    if (!text || to === me) return 'empty';
+    if (!me.mayWrite()) return 'slow';
+    // Someone who blocked you, or is hidden and has not written to you, looks the same as someone who is offline.
+    if (!to || apart(me, to) || (to.hidden && !to.talked.has(me.name))) return 'away';
+    if (!me.talked.has(to.name) && !to.talked.has(me.name)) {
+      const now = Date.now(); me.strangers = me.strangers.filter((t) => now - t < 600000);
+      if (me.strangers.length >= 10) return 'strangers'; // ten new people in ten minutes is plenty
+      me.strangers.push(now);
+    }
+    me.talked.add(to.name);
+    send(to.ws, { t: 'dm', from: me.name, text });
+    return '';
   }
 
   let beat = 0;
@@ -78,7 +115,7 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
     const all = [...players.values()], seen = all.filter((p) => !p.hidden), rooms = new Map();
     for (const p of seen) (rooms.get(p.place) || rooms.set(p.place, []).get(p.place)).push(p);
     for (const me of all) {
-      const around = (rooms.get(me.place) || []).filter((p) => p !== me).map((p) => [Math.hypot(p.x - me.x, p.z - me.z), p]).filter(([d]) => me.place !== 'campus' || d < NEAR).sort((a, b) => a[0] - b[0]).slice(0, SHOWN).map(([, p]) => p);
+      const around = (rooms.get(me.place) || []).filter((p) => p !== me && !apart(me, p)).map((p) => [Math.hypot(p.x - me.x, p.z - me.z), p]).filter(([d]) => me.place !== 'campus' || d < NEAR).sort((a, b) => a[0] - b[0]).slice(0, SHOWN).map(([, p]) => p);
       const m = { t: 's' }, here = new Set(around.map((p) => p.id));
       for (const p of around) {
         const k = me.known.get(p.id);

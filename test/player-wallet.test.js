@@ -204,24 +204,6 @@ test('quick send uses a verified handle, requires confirmation and keeps the rec
   close();
 });
 
-test('chat keeps the draft mounted and clears private data when quick send closes',async()=>{
-  const {playerChatView,bindQuickSend}=await import('../src/player-chat.js');
-  assert.doesNotMatch(playerChatView(false),/data-quick-send/);
-  assert.match(playerChatView(true),/data-quick-send/);
-  const button={setAttribute(){},focus(){}},chat={draft:'Meet at the library'};
-  let disposed=false,cleared=false,finish;
-  const panel={hidden:true,querySelector:()=>({replaceChildren(){cleared=true;}})};
-  const stop=bindQuickSend({querySelector:q=>({'[data-quick-send]':button,'.player-chat':chat,'#chat-send-panel':panel})[q]},
-    done=>{finish=done;return ()=>{disposed=true;};});
-  button.onclick();
-  assert.ok(chat.hidden && !panel.hidden);
-  finish();
-  assert.ok(!chat.hidden && panel.hidden && disposed && cleared);
-  assert.equal(chat.draft,'Meet at the library');
-  stop();
-  assert.equal(button.onclick,null);
-});
-
 test('campus tour supports all welcome cards, gentle retries and a clean replay',async()=>{
   const {campusTour}=await import('../src/campus-tour.js');
   for (const [index,name] of ['Social butterfly','Pitch regular','Bookworm'].entries()){

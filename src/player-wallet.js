@@ -149,6 +149,7 @@ async function post(path,data,token,leaving=false) {
     error.status = res.status;
     error.expired = token && res.status===401;
     error.rejected = Object.hasOwn(errors,body?.message);
+    error.code = /^[a-z_]{3,40}$/.test(body?.message) ? body.message : '';
     throw error;
   }
   return body;

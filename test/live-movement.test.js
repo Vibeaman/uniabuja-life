@@ -8,6 +8,7 @@ import { runInNewContext } from 'node:vm';
 const source = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 function handler(name, context) {
   context.occupied ??= () => context.taskActive?.() ?? false;
+  context.realPeople ??= () => [];
   const start = source.indexOf('function ' + name + '(');
   assert.notEqual(start, -1);
   const end = source.indexOf('\n}', start);

@@ -15,17 +15,15 @@ Host it (Railway or any Node host): root directory `server/campus`, start `npm s
 
 Try it locally: `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… ORIGINS=http://localhost:5173 npm run campus`, then `VITE_CAMPUS_URL=ws://localhost:8788 npm run dev`.
 
-## Invite-only player chat
+## Meeting real players
 
-Open **Phone → Chats → Players** or **Online → Player chat**. Start a room and copy its code to a trusted friend. The other player joins with that code. Check for two active guests and send a message in each direction. For a local test, run `npm run dev` and open two tabs on the same development server. The development store resets on restart.
+Tap a player (or walk up to one) to wave, say a set phrase, message, send cash, block or report. Phone → Players holds the chats.
 
-The Vercel function in `api/chat.js` requires a shared Redis REST database supporting pipelines. Connect an Upstash Redis integration or set server-only `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for the deployment. The equivalent `KV_REST_API_URL` and `KV_REST_API_TOKEN` pair also works. Use a separate database for preview, keep tokens out of client variables and redeploy. Without storage the API returns 503. The browser never displays a local echo as a delivered message.
-
-- Rooms last 24 hours from creation. Anyone with the code can read the latest 50 messages, including history before they joined. Access is by invitation, with no public directory. Leaving or muting does not revoke an invite.
-- Each tab generates a temporary guest secret. The server assigns a different display tag per room. These are guest labels without verified identity. Reloading the page loses the current room and guest secret. Rejoin using the code.
-- While the chat is open, the client checks for messages every 4.5 seconds. Presence expires after 20 seconds without a request. Leaving the room clears local drafts. Mute hides that person for the current visit.
-- The service handles plaintext messages up to 280 characters. Use HTTPS and keep personal information out of messages. The server rate-limits requests and expires room data. Before opening public channels, add account-based blocking, reporting, moderation and an abuse response process.
-- Run `node --test test/player-chat.test.js` to exercise the HTTP handler, isolation and local character replies.
+- Waves and phrases are shown to everyone near. Only set phrases are public; typed messages go to one person.
+- Messages pass through the campus server and are not kept there. Each player's copy stays in their browser. Both must be online, and the sender is told when it was not delivered.
+- Blocking is enforced by the server: neither sees or can message the other, and the blocked player is not told. Limits: about one message every 1.5 seconds and ten new people in ten minutes.
+- Cash uses `campus_send_v1` (₦100 to ₦50,000 each, ₦100,000 a day) and arrives as a gift to collect. Apply `supabase/migrations/202612270004_players.sql` after the Rich List.
+- Reports: `select * from campus_reports.latest;` in the SQL editor. Look at it often.
 
 ## What is already multiplayer-friendly
 
@@ -44,7 +42,7 @@ The Vercel function in `api/chat.js` requires a shared Redis REST database suppo
 | Gestures | Animate you and an NPC | Broadcast to players in the same room so both see it |
 | SUG elections | You against a computer score | Real candidates and real votes; keep the same office list, fees and CGPA rules |
 | Businesses | Your own payout | Could compete for customers in the same hostel |
-| Chat | Temporary invite rooms and local character replies | Verified accounts and moderated channels |
+| Chat | Direct messages between accounts, with block and report | Moderated channels |
 
 ## Suggested order
 

@@ -6,7 +6,7 @@ import './student-studio.css';
 import { portraits as FACES, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
-import { CAMPUS_URL, createCrowd, createLive } from './campus-live.js';
+import { CAMPUS_URL, createCrowd, createLive, PHRASES, showAct } from './campus-live.js';
 import { collectGift, giftsFor } from './gifts.js';
 import { richApp, worthOf } from './rich-list.js';
 import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
@@ -39,7 +39,7 @@ import { gamesHome, gameClick, startGame as startHostelGame, aiStep, checkOver, 
 import { contacts } from './phone-social.js';
 import { routeSeconds, startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
-import { mountPlayerChat, playerChatView } from './player-chat.js';
+import { createInbox, finishSend, forgetChats, linesHtml, playersView, startSend, threadView, WHY } from './players.js';
 import { writeCharacterMessage, ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
 import { dropCard, albumOf, ladderOf } from './collect.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
@@ -325,7 +325,7 @@ const endDrag = (e) => {
     const hit = raycaster.intersectObjects(world.buildings, true).find(h => !inCutaway(h.point, sightPlanes));
     const kekeHit = raycaster.intersectObjects(streetKekes.kekes.filter((k) => k.mesh.visible).map((k) => k.mesh), true)[0];
     if (kekeHit && (!hit || kekeHit.distance < hit.distance)) return flagKeke();
-    const person = tappedPerson(raycaster, campusPeople, hit?.distance);
+    const person = tappedPerson(raycaster, [...campusPeople, ...realPeople()], hit?.distance);
     if (person) return approachPerson(person);
     if (hit) { let obj = hit.object; while (obj && !obj.userData.location) obj = obj.parent; if (obj) { walkTo(obj.userData.location.doorPoint, obj.userData.location); return; } }
     if (raycaster.ray.intersectPlane(groundPlane, groundHit)) walkTo({ x: groundHit.x, z: groundHit.z });
@@ -758,6 +758,7 @@ function updateOutdoorChat(elapsed) {
 }
 
 function approachPerson(n) {
+  if (n.real) return meetPlayer(n.real);
   if (riding) return toast('Finish your ride before chatting.', 'warn');
   if (occupied()) return taskNag();
   if (n.chatCooldown > 0) return toast(`${n.name} is busy right now. Try again later.`, 'warn');
@@ -885,7 +886,7 @@ function askSignOut() {
   showDialog({ title: 'Sign out?', sub: 'Your player account', accent: '#0f766e', line: `${state.name} is waiting for you whenever you sign in again, on this phone or another.`, closeLabel: 'Stay signed in', closeSmall: 'Keep playing',
     options: [
       { label: 'Sign out', small: 'Keep a copy on this phone', run: () => { save(); wait(true); Promise.race([cloud.push(), sleep(6000)]).finally(go); return {}; } },
-      { label: 'Sign out and clear this phone', small: 'Best for a phone you share', run: () => { save(); wait(true); cloud.leave().catch(() => false).then((ok) => { if (ok) return go(); wait(false); toast('Could not reach your account, so nothing was removed. Check your connection and try again.', 'bad'); }); return {}; } },
+      { label: 'Sign out and clear this phone', small: 'Best for a phone you share', run: () => { save(); wait(true); cloud.leave().catch(() => false).then((ok) => { if (ok) { forgetChats(localStorage); return go(); } wait(false); toast('Could not reach your account, so nothing was removed. Check your connection and try again.', 'bad'); }); return {}; } },
     ] });
 }
 setInterval(() => { if (state && !document.hidden) cloud.push(); }, EVERY);
@@ -1091,9 +1092,9 @@ function updateNearby() {
     for (const L of world.locations) if (Math.hypot(p.x - L.doorPoint.x, p.z - L.doorPoint.z) < 3.2) { nearby = { type: 'loc', loc: L, key: L.id }; break; }
     if (!nearby && !riding && !travelPerson) {
       let best = Infinity;
-      for (const n of campusPeople) {
+      for (const n of [...campusPeople, ...realPeople()]) {
         if (!canGreet(n,p)) continue;
-        const score = n.mesh.position.distanceTo(p) + (n.chatCooldown > 0 ? 3 : 0);
+        const score = n.mesh.position.distanceTo(p) + (n.chatCooldown > 0 ? 3 : n.real ? -1 : 0);
         if (score < best) {
           best = score;
           nearby = { type: 'npc', npc: n, key: n.charId || n.name };
@@ -1105,7 +1106,7 @@ function updateNearby() {
   if (key === promptKey) return;
   promptKey = key;
   if (!nearby) { $('prompt').classList.add('hidden'); $('interact-btn').classList.add('hidden'); return; }
-  const text = nearby.type === 'loc' ? `Enter ${nearby.loc.name}` : `Chat with ${nearby.npc.name}`;
+  const text = nearby.type === 'loc' ? `Enter ${nearby.loc.name}` : `${nearby.npc.real ? 'Say hi to' : 'Chat with'} ${nearby.npc.name}`;
   $('prompt').innerHTML = isTouch ? text : `<kbd>E</kbd>${text}`;
   $('prompt').classList.remove('hidden');
   if (isTouch) { $('interact-btn').textContent = nearby.type === 'loc' ? 'Enter' : 'Chat'; $('interact-btn').classList.remove('hidden'); }
@@ -1495,7 +1496,7 @@ buildHud({ onSound: () => { audio.setMuted(!audio.isMuted()); renderSoundBtn?.()
 function renderHud() {
   paintHud(state);
   const alerts = unreadAlerts(state);
-  const unread = (state.chatUnread || 0) + unreadChats(state) + alerts;
+  const unread = (state.chatUnread || 0) + unreadChats(state) + inbox.unread + alerts;
   const bell = $('alert-count');
   if (bell) bell.textContent = alerts || '';
   if (phoneApp === 'messages' && (lastAlert !== state.inbox[0] || lastChats !== unread - alerts)) renderPhone();
@@ -1849,8 +1850,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v39';
+const NEWS_VERSION = 'v40';
 const WHATS_NEW = [
+  ['💬 Talk to real players', 'Tap a student with a blue @username to wave, say hi, message them or send them cash. Your chats are on your phone, under Players.'],
   ['👑 The Rich List', 'See the richest real students on campus and where you stand. Open Rich List on your phone. You can take yourself off it there.'],
   ['👥 Real players on campus', 'Other students now walk around with you. Look for a blue @username. See who is online, or hide yourself, under ••• and Players.'],
   ['☁️ Your student is in your account', 'Sign in with Google and your student is saved to your account every minute. Change phones, sign in, and carry on where you stopped.'],
@@ -2310,7 +2312,7 @@ function renderPhone() {
   } else if (phoneApp === 'gist') {
     h = gistApp(state, head, gistFeed(state), gistHeader(state).replace(/<h3 class="ph-section">Latest gist<\/h3>$/, ''), state.name, powerOn(state));
   } else if (phoneApp === 'players') {
-    h = playerChatView(walletReady);
+    h = playersHtml(head);
   } else if (phoneApp === 'chats') {
     h = chatsApp(state, head);
   } else if (phoneApp === 'games') {
@@ -2348,7 +2350,7 @@ function renderPhone() {
   } else if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) {
     h = head(phoneApp === 'money' ? 'OPay · Send' : 'Player account') + '<section class="home-life pay-players"></section>';
   } else if (phoneApp === 'online') {
-    h = head('Online') + walletEntry(true) + `<button class="ph-row ph-btn" data-app="players">Player chat · Start or join a room ›</button><p class="ph-sub">Invite friends to chat. Real players on campus have a blue @username.</p><div class="ph-bal">${live.online ?? '—'}<small>${live.joined ? 'online now' : 'Not connected to other players'}</small></div>`;
+    h = head('Online') + walletEntry(true) + `<button class="ph-row ph-btn" data-app="players">Players · Message, wave and send cash ›</button><p class="ph-sub">Real players on campus have a blue @username. Tap them to say hi.</p><div class="ph-bal">${live.online ?? '—'}<small>${live.joined ? 'online now' : 'Not connected to other players'}</small></div>`;
   } else if (LIFE_APPS.some(([id]) => id === phoneApp)) {
     state._muted = audio.isMuted();
     h = lifeApp(phoneApp, state, head);
@@ -2366,8 +2368,7 @@ function renderPhone() {
   scr.innerHTML = h;
   if (phoneApp === 'style') paintPresets(scr);
   if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone,leave:askSignOut});
-  if (phoneApp === 'players') disconnectChat = mountPlayerChat(scr, finish =>
-    mountWallet(scr,esc,undefined,save,{quick:true,finish,finishLabel:'Back to chat',leave:askSignOut}));
+  if (phoneApp === 'players') disconnectChat = mountPlayers(scr);
   const compose = scr.querySelector('#npc-compose');
   if (compose) {
     compose.onsubmit = e => {
@@ -2915,7 +2916,7 @@ $('phone-screen').addEventListener('change', (e) => {
   save();
 });
 $('phone-screen').addEventListener('click', (e) => {
-  if (e.target.closest('.player-chat, .chat-payment, .pay-players, #npc-compose')) return;
+  if (e.target.closest('.pay-players, #npc-compose, [data-pl], [data-player], [data-pay], [data-write], [data-find]')) return;
   const marker = e.target.closest('g[data-geo-place]');
   if (marker && !busy) { geoPlace = marker.dataset.geoPlace; renderPhone(); return; }
   const b = e.target.closest('button');
@@ -3100,6 +3101,7 @@ const crowd = createCrowd(scene), greeted = new Set();
 let greetedAt = '';
 const herePlace = () => (state.away ? 'away:' + state.away : panelOpen && panelLoc ? 'in:' + panelLoc.id : 'campus');
 const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOnline,
+  heard: hearPlayer, blocked: () => state?.blocked || [],
   self: () => (state && !document.hidden ? { x: player.position.x, z: player.position.z, r: player.rotation.y, ride: !!riding?.onboard, place: herePlace(), hidden: !!state.unseen, look: state.appearance } : null) });
 function liveLine() {
   if (live.joined) return state.unseen ? 'You are hidden from others' : live.online > 1 ? `${live.online} online now` : 'Only you right now';
@@ -3107,6 +3109,8 @@ function liveLine() {
 }
 function paintOnline() {
   if (!state) return;
+  if (live.name && live.joined) inbox.use(live.name);
+  if (phoneApp === 'players' && !talkTo && !$('phone-screen').contains(document.activeElement)) paintPlayers();
   $('online').textContent = live.joined ? `${live.online} online` : 'Single-player mode';
   $('online').classList.toggle('off', !live.joined);
   // Inside a building or off campus you hear who else is there.
@@ -3122,7 +3126,7 @@ function askPlayers() {
   if (!live.joined) live.retryNow();
   const near = [...live.peers.values()].map((p) => '@' + p.name);
   showDialog({ title: 'Players', sub: liveLine(), accent: '#1d4ed8', line: near.length ? `Near you: ${near.slice(0, 8).join(', ')}${near.length > 8 ? ` and ${near.length - 8} more` : ''}` : 'Nobody is near you right now. Real players have a blue @username over their head.', closeLabel: 'Close', closeSmall: 'Back to campus',
-    options: [state.unseen
+    options: [{ label: '💬 Messages', small: inbox.unread ? `${inbox.unread} unread` : 'Chat with real players', run: () => { setTimeout(() => { talkTo = null; openPhone('players'); }); return {}; } }, state.unseen
       ? { label: 'Show me to others', small: 'They see your username, clothes and where you are', run: () => { state.unseen = false; save(); toast('Other players can see you now.', 'good'); return {}; } }
       : { label: 'Hide me', small: 'You still see everyone else', run: () => { state.unseen = true; save(); toast('You are hidden from other players.'); return {}; } }] });
 }
@@ -3143,20 +3147,135 @@ const giftCall = (params) => accountCall('campus_gifts_v1', params);
 async function lookForGifts() {
   if (!state || giftOpen || busy || document.hidden || !accountRequired() || !signedIn() || cloud.frozen) return;
   let list; try { list = await giftCall({ operation: 'list', student_id: state.sid }); } catch { return; } // offline, or not set up yet
-  const gift = state && giftsFor(state, list)[0];
+  const gift = state && giftsFor(state, list).find((g) => !g.from || !isBlocked(g.from)), who = gift?.from && gift.player ? '@' + gift.from : '';
   if (!gift || giftOpen || busy || phoneApp || document.getElementById('npc-dialog')) return;
   giftOpen = true;
   const later = () => { giftOpen = false; };
-  showDialog({ title: '🎁 A gift for you', sub: 'From UniAbuja Life', accent: '#b45309', line: `${fmtMoney(gift.amount)} to spend on anything you like.${gift.note ? ` “${gift.note}”` : ''}`, closeLabel: 'Later', closeSmall: 'It will wait for you',
+  showDialog({ title: who ? '💸 Cash for you' : '🎁 A gift for you', sub: who ? `From ${who}` : 'From UniAbuja Life', accent: '#b45309', line: `${fmtMoney(gift.amount)} to spend on anything you like.${gift.note ? ` “${gift.note}”` : ''}`, closeLabel: 'Later', closeSmall: 'It will wait for you',
     options: [{ label: `Collect ${fmtMoney(gift.amount)}`, small: 'Goes into your spending cash', run: () => {
-      collectGift(gift, giftCall, () => state, (n) => { state.money += n; logTx('Gift from UniAbuja Life', n, 'gift'); }).then((n) => {
+      collectGift(gift, giftCall, () => state, (n) => { state.money += n; logTx(who ? `From ${who}` : 'Gift from UniAbuja Life', n, 'gift'); }).then((n) => {
         if (n) { save(); cloud.push(); renderHud(); audio.sfx.bankAlert(); toast(`🎁 ${fmtMoney(n)} added to your cash. Enjoy!`, 'good'); }
-      }, () => toast('The network dropped. Your gift is safe and will come up again.', 'warn')).finally(later);
+      }, () => toast('The network dropped. Your gift is safe and will come up again.', 'warn')).finally(() => { later(); setTimeout(lookForGifts, 2000); });
       return {};
     } }] });
   setTimeout(later, 600000); // after “Later”, leave them alone for ten minutes
 }
 setInterval(lookForGifts, 60000);
+// ---------- Meeting real players ----------
+const realPeople = () => [...crowd.bodies.values()].filter((b) => b.mesh.visible && b.name).map((b) => ({ mesh: b.mesh, name: '@' + b.name, real: b.name, chatCooldown: 0 }));
+const isBlocked = (name) => !!state.blocked?.includes(name);
+const HEARD = { wave: '👋 @ waved at you', hi: '@ says hi', howfar: '@ says: How far?', morning: '@ says good morning', class: '@ says: Let’s go to class', welldone: '@ says well done', bye: '@ says: See you later' };
+function playerToast(msg, name) { toast(msg); const el = $('toasts').lastElementChild; el.style.cursor = 'pointer'; el.addEventListener('click', (e) => { if (!e.target.closest('button')) { el.remove(); openThread(name); } }); }
+function hearPlayer(m) {
+  if (!state || isBlocked(m.from)) return;
+  if (m.t === 'hey') return m.kind === 'cash' ? lookForGifts() : HEARD[m.kind] && playerToast(HEARD[m.kind].replace('@', '@' + m.from) + (/[?!]$/.test(HEARD[m.kind]) ? ' ' : '. ') + 'Tap to reply.', m.from);
+  inbox.add(m.from, m.text, false);
+  const open = phoneApp === 'players' && talkTo === m.from;
+  if (open) { inbox.read(m.from); paintLines(); } else if (phoneApp === 'players' && !talkTo) paintPlayers();
+  if (phoneOn()) audio.sfx.waPop();
+  if (!open) playerToast(`💬 @${m.from} sent you a message. Tap to read.`, m.from);
+  renderHud();
+}
+function greet(kind, name) {
+  if (state.unseen) return 'You are hidden. Show yourself first, under ••• and Players.';
+  if (!live.act(kind, name)) return WHY.lost;
+  myAct = { kind, at: performance.now() }; // your own student does it too
+  return '';
+}
+let myAct = null;
+const mySelf = {};
+// The card you get by tapping a real player.
+function meetPlayer(name) {
+  if (occupied()) return taskNag();
+  pauseAuto(); stopTravel();
+  let more = false;
+  const say = (kind) => { const no = greet(kind, name); return no ? { keep: true, msg: no, kind: 'bad' } : { msg: kind === 'wave' ? `You waved at @${name}.` : `You said “${PHRASES[kind]}”` }; };
+  showDialog({ title: '@' + name, sub: 'A real player', accent: '#1d4ed8', line: 'What would you like to do?', closeLabel: 'Close', closeSmall: 'Keep walking',
+    options: () => (more ? Object.entries(PHRASES).map(([k, t]) => ({ label: t, small: 'Everyone nearby sees it', run: () => say(k) })) : [
+      { label: '👋 Wave', small: 'They see you wave', run: () => say('wave') },
+      { label: '🗣️ Say something', small: 'Hi, how far, good morning…', run: () => { more = true; return { keep: true, msg: 'Pick what to say.' }; } },
+      { label: '💬 Message', small: 'Only the two of you see it', run: () => { setTimeout(() => openThread(name)); return {}; } },
+      { label: '₦ Send cash', small: 'From your spending cash', run: () => { setTimeout(() => openThread(name, true)); return {}; } },
+      { label: 'Block or report', small: 'If they are bothering you', run: () => { setTimeout(() => keepSafe(name)); return {}; } },
+    ]) });
+}
+function setBlocked(name, on) {
+  state.blocked = [...(state.blocked || []).filter((n) => n !== name), ...(on ? [name] : [])].slice(-200);
+  live.reblock(); save();
+}
+function keepSafe(name) {
+  let reporting = false;
+  const report = (reason) => {
+    const messages = inbox.log(name).slice(-20).map((m) => `${m.mine ? 'Me' : '@' + name}: ${m.text}`).join('\n');
+    setBlocked(name, true);
+    accountCall('campus_report_v1', { username: name, reason, messages }).then(() => toast(`Thank you. @${name} has been reported and blocked.`, 'good'), () => toast(`@${name} is blocked, but the report did not go through. Try reporting again later.`, 'warn'));
+    talkTo = null; if (phoneApp === 'players') paintPlayers();
+    return {};
+  };
+  showDialog({ title: 'Block or report', sub: '@' + name, accent: '#b91c1c', line: 'Blocking hides you from each other, and they cannot message you. They are not told.', closeLabel: 'Cancel', closeSmall: 'Change nothing',
+    options: () => (reporting ? [['harassment', 'Insults or harassment'], ['sexual', 'Sexual messages'], ['scam', 'Scam or asking for real money'], ['other', 'Something else']].map(([k, t]) => ({ label: t, small: 'Reports and blocks them', run: () => report(k) })) : [
+      { label: `Block @${name}`, small: 'You can unblock them later', run: () => { setBlocked(name, true); talkTo = null; if (phoneApp === 'players') paintPlayers(); toast(`@${name} is blocked.`); return {}; } },
+      { label: 'Report and block', small: 'Sends your last 20 messages with them to the game’s owner', run: () => { reporting = true; return { keep: true, msg: 'What happened?' }; } },
+    ]) });
+}
+// ---------- Messages with real players ----------
+const inbox = createInbox(localStorage);
+let talkTo = null, paying = false;
+function openThread(name, pay = false) { talkTo = name; paying = pay; disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players') renderPhone(); else openPhone('players'); }
+const paintPlayers = () => { disconnectChat?.(); disconnectChat = null; renderPhone(); };
+function playersHtml(head) {
+  if (talkTo) { inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying }); }
+  return playersView({ esc, head, inbox, near: [...live.peers.values()].map((p) => p.name), line: liveLine(), ready: walletReady, canUse: signedIn() && !!live.name });
+}
+function paintLines() { const log = $('phone-screen').querySelector('.pl-log'); if (log) { log.innerHTML = linesHtml(esc, inbox.log(talkTo), talkTo); log.lastElementChild?.scrollIntoView({ block: 'nearest' }); } }
+function mountPlayers(scr) {
+  const note = (t) => { const n = scr.querySelector('[data-note]'); if (n) n.textContent = t; };
+  paintLines();
+  const write = scr.querySelector('[data-write]'), pay = scr.querySelector('[data-pay]'), find = scr.querySelector('[data-find]');
+  if (find) find.onsubmit = (e) => { e.preventDefault(); const n = find.querySelector('input').value.trim().replace(/^@/, '').toLowerCase(); if (!/^[a-z][a-z0-9_]{2,19}$/.test(n)) return toast('Usernames have 3 to 20 letters, numbers or underscores.', 'warn'); if (n === live.name) return toast('That is you.', 'warn'); openThread(n); };
+  if (write) write.onsubmit = async (e) => {
+    e.preventDefault();
+    const field = write.querySelector('input'), text = field.value.trim(), to = talkTo; if (!text) return;
+    field.value = ''; note('');
+    const line = inbox.add(to, text, true); paintLines();
+    const why = await live.write(to, text);
+    if (why) { line.failed = why; inbox.save(); if (talkTo === to) { paintLines(); if ($('phone-screen').contains(write)) note(WHY[why] || WHY.lost); } }
+  };
+  if (pay) {
+    const field = pay.querySelector('input');
+    pay.onclick = (e) => { const b = e.target.closest('[data-amount]'); if (b) field.value = b.dataset.amount; };
+    pay.onsubmit = (e) => {
+      e.preventDefault(); const to = talkTo, no = startSend(state, to, Number(field.value), crypto.randomUUID());
+      if (no) return note(no);
+      paying = false; save(); renderHud(); paintPlayers(); sendCash();
+    };
+  }
+  return () => {};
+}
+let sendingCash = false;
+async function sendCash() {
+  if (!state?.sending || sendingCash || !signedIn()) return;
+  sendingCash = true;
+  const r = await finishSend(() => state, (p) => accountCall('campus_send_v1', p)).finally(() => { sendingCash = false; });
+  if (r.state === 'waiting') return toast('The network is slow. Your cash will go through when it is back.', 'warn');
+  if (r.state === 'refused') { save(); renderHud(); return toast(`${r.msg} Your ${fmtMoney(r.amount)} is back in your cash.`, 'warn'); }
+  if (r.state !== 'sent') return;
+  logTx(`Sent to @${r.to}`, -r.amount, 'gift'); save(); cloud.push(); renderHud();
+  inbox.add(r.to, `You sent ${fmtMoney(r.amount)}`, true); live.act('cash', r.to);
+  if (phoneApp === 'players' && talkTo === r.to) paintLines();
+  audio.sfx.spend(); toast(`💸 ${fmtMoney(r.amount)} sent to @${r.to}.`, 'good');
+}
+setInterval(sendCash, 45000);
+$('phone-screen').addEventListener('click', (e) => {
+  if (phoneApp === 'players' && e.target.closest('.ph-back') && talkTo) { e.stopPropagation(); talkTo = null; paying = false; return paintPlayers(); }
+  const who = e.target.closest('[data-player]'), b = e.target.closest('[data-pl]');
+  if (who) return openThread(who.dataset.player);
+  if (!b) return;
+  if (b.dataset.pl === 'wave') { const no = greet('wave', talkTo), n = $('phone-screen').querySelector('[data-note]'); if (n) n.textContent = no || (([...live.peers.values()].some((p) => p.name === talkTo)) ? 'You waved.' : 'You waved, but they are not near you.'); }
+  if (b.dataset.pl === 'pay') { paying = !paying; paintPlayers(); }
+  if (b.dataset.pl === 'safety') { const n = talkTo; closePhone(); keepSafe(n); }
+  if (b.dataset.pl === 'unblock') { setBlocked(talkTo, false); paintPlayers(); }
+}, true);
 let offCampus = 0;
 document.addEventListener('visibilitychange', () => {
   clearTimeout(offCampus);
@@ -3227,6 +3346,7 @@ function startGame(s, pos, rot, fresh = false) {
   live.retryNow();
   setTimeout(lookForGifts, 6000);
   setTimeout(() => loadRich(), 9000);
+  setTimeout(sendCash, 5000);
   player.visible = !state.away;
   if (state.away) openArea(state.away);
   toast(`Welcome to UniAbuja, ${state.name}!`, 'good');
@@ -3778,6 +3898,7 @@ function loop() {
     updateStreetKekes(dt, day);
     updateOutdoorChat(elapsed);
     live.tell();
+    showAct(mySelf, player, myAct, performance.now(), camera);
     crowd.update(live, elapsed, camera, player.position, !interior && !state.away);
     rainEffect(dt, player.position, day.rain && !mapMode && !state.away);
     if ((phoneApp === 'timetable' || phoneApp === 'map' && mapTab === 'campus') && phoneDay !== day) renderPhone();

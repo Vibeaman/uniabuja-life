@@ -89,5 +89,3 @@
   border-bottom: 3px solid var(--app-mid);
 }
 #phone-screen .ph-head:not(.app-banner) .ph-back { width: 40px; height: 40px; flex: none; }
-#phone-screen .player-chat [data-start] { background: var(--paper-tile); border-radius: 18px; padding: 14px; line-height: 1.5; }
-#phone-screen .player-chat [data-start] h3 { margin: 0; }

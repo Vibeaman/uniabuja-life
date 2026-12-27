@@ -1,6 +1,6 @@
 // Real players on campus. Talks to server/campus and draws the others near you. With no server, no
 // connection or no sign-in the game simply carries on by itself.
-import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
+import { makeCharacter, animateEmote, animateWalk, applyCharacterAppearance, resetEmote } from './character.js';
 import { makeKeke, makeLabel, capLabel } from './world.js';
 import { normaliseAppearance } from './wardrobe.js';
 import { LIVE } from './move-home.js';
@@ -32,11 +32,12 @@ export function follow(trail, at) {
 }
 
 // token() → sign-in token. self() → { x, z, r, ride, place, hidden, look } or null when there is nobody to show.
-export function createLive({ url, token, self, changed = () => {}, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, patience = 8000 }) {
+export function createLive({ url, token, self, changed = () => {}, heard = () => {}, blocked = () => [], Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, patience = 8000 }) {
   const peers = new Map();
   let place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
   const lookOf = (s) => { const look = {}; for (const [k, v] of Object.entries(normaliseAppearance(s.look))) if (typeof v === 'string') look[k] = v; return look; };
-  const clear = () => { peers.clear(); joined = false; online = null; changed(); };
+  const waiting = new Map(); let letter = 0;
+  const clear = () => { for (const f of waiting.values()) f('lost'); waiting.clear(); peers.clear(); joined = false; online = null; changed(); };
   async function open() {
     const s = self();
     if (stopped || ws || opening || !s) return;
@@ -59,7 +60,10 @@ export function createLive({ url, token, self, changed = () => {}, Socket = glob
   }
   function again() { if (stopped || retry) return; retry = later(() => { retry = 0; open(); }, wait * (.7 + Math.random() * .6)); wait = Math.min(60000, wait * 1.8); }
   function hear(m) {
-    if (m.t === 'in') { joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; return changed(); }
+    if (m.t === 'in') { joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
+    if (m.t === 'dm-back') { waiting.get(m.n)?.(m.why); return waiting.delete(m.n); }
+    if (m.t === 'dm' || m.t === 'hey') return heard(m);
+    if (m.t === 'act') { const p = peers.get(m.id); if (p) p.act = { kind: m.kind, at: now() }; return; }
     const t = now();
     for (const id of m.gone || []) peers.delete(id);
     for (const w of m.who || []) { const p = peers.get(w.id) || { id: w.id, trail: [] }; peers.set(w.id, Object.assign(p, { name: w.name, look: w.look, worn: (p.worn || 0) + 1 })); }
@@ -79,16 +83,40 @@ export function createLive({ url, token, self, changed = () => {}, Socket = glob
       if (key !== sentKey) { sentKey = key; ws.send(key); }
     },
     dressed() { const s = self(); if (!joined || !s) return; const look = lookOf(s), key = JSON.stringify(look); if (key !== sentLook) { sentLook = key; ws.send(JSON.stringify({ t: 'look', look })); } },
+    act(kind, to) { if (joined) ws.send(JSON.stringify({ t: 'act', kind, to })); return joined; },
+    // Answers '' once the server has passed it on, or why not.
+    write(to, text) {
+      if (!joined) return Promise.resolve('lost');
+      return new Promise((done) => { const n = ++letter; waiting.set(n, done); ws.send(JSON.stringify({ t: 'dm', to, text, n })); later(() => { if (waiting.delete(n)) done('lost'); }, 10000); });
+    },
+    reblock() { if (joined) ws.send(JSON.stringify({ t: 'block', names: blocked() })); },
     close() { const w = ws; ws = null; clear(); if (retry) { clearTimeout(retry); retry = 0; } w?.close(); },
     get joined() { return joined; }, get online() { return online; }, get why() { return why; }, get name() { return name; }, get place() { return place; }, get ready() { return !!url; },
     retryNow() { if (!url) return; stopped = false; wait = 2000; if (retry) { clearTimeout(retry); retry = 0; } open(); },
   };
 }
 
+export const PHRASES = { hi: 'Hi! 👋', howfar: 'How far? 😄', morning: 'Good morning! ☀️', class: 'Let’s go to class 📚', welldone: 'Well done! 👏', bye: 'See you later! ✌️' };
+export const ACT_FOR = 4500;
+// Shows a wave or a phrase on a body: `b` keeps the bubble and pose, `a` is { kind, at }.
+export function showAct(b, mesh, a, now, camera) {
+  const t = a ? now - a.at : Infinity;
+  if (b.saying !== a) {
+    if (b.bubble) { mesh.remove(b.bubble); b.bubble.material.map.dispose(); b.bubble.material.dispose(); b.bubble = null; }
+    b.saying = a;
+    const says = a && (a.kind === 'wave' ? '👋' : PHRASES[a.kind]);
+    if (says && t < ACT_FOR) { b.bubble = makeLabel(says, { size: 40, scale: .44, depthTest: true, bg: 'rgba(255,255,255,.96)', color: '#0f3d2e' }); b.bubble.position.y = 3.15; mesh.add(b.bubble); }
+  }
+  if (b.bubble) { b.bubble.visible = t < ACT_FOR; if (camera) capLabel(b.bubble, camera, .4); }
+  const posing = t < 3200;
+  if (posing) animateEmote(mesh, 'wave', t / 1000); else if (b.posing) resetEmote(mesh);
+  b.posing = posing;
+}
+
 // Draws the players around you. Bodies are reused as people come and go.
 export function createCrowd(scene) {
   const bodies = new Map(), spare = [];
-  const undress = (b) => { b.mesh.visible = false; if (b.label) { b.mesh.remove(b.label); b.label.material.map.dispose(); b.label.material.dispose(); b.label = null; } };
+  const undress = (b) => { b.mesh.visible = false; showAct(b, b.mesh, null, 0); if (b.label) { b.mesh.remove(b.label); b.label.material.map.dispose(); b.label.material.dispose(); b.label = null; } };
   return {
     bodies,
     update(live, dt, camera, you, show, now = performance.now()) {
@@ -106,7 +134,7 @@ export function createCrowd(scene) {
             if (!b.label) { b.label = makeLabel('@' + p.name, { size: 40, scale: .34, depthTest: true, bg: 'rgba(29,78,216,.88)' }); b.label.position.y = 2.6; b.mesh.add(b.label); }
           }
         }
-        const at = placeAt(p.trail, now - LATE), m = b.mesh;
+        const at = placeAt(p.trail, now - LATE), m = b.mesh; b.name = p.name;
         const speed = b.last && dt > 0 ? Math.min(12, Math.hypot(at.x - b.last.x, at.z - b.last.z) / dt) : 0;
         b.last = at; b.pace += (speed - b.pace) * Math.min(1, dt * 8);
         m.position.x = at.x; m.position.z = at.z; m.rotation.y = at.r;
@@ -114,6 +142,7 @@ export function createCrowd(scene) {
         if (b.keke) b.keke.visible = !!p.ride;
         b.phase += dt * (2 + b.pace * 1.9);
         animateWalk(m, b.phase, p.ride || b.pace < .15 ? 0 : Math.min(1, b.pace / 4 + .35));
+        showAct(b, m, p.act, now, camera);
         b.far = Math.hypot(at.x - you.x, at.z - you.z);
       }
       [...bodies.values()].sort((a, b) => a.far - b.far).forEach((b, i) => { if (!b.label) return; b.label.visible = i < NAMES && b.far < NAMES_WITHIN; if (b.label.visible) capLabel(b.label, camera, .17); });

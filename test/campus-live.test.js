@@ -11,7 +11,7 @@ async function campus(t, extra = {}) {
   c.server.listen(0, '127.0.0.1'); await once(c.server, 'listening'); t.after(() => c.close());
   const url = 'ws://127.0.0.1:' + c.server.address().port;
   class Socket extends WebSocket { constructor(u) { super(u, { origin: O }); } }
-  const player = (name, at = {}) => { const me = { x: 0, z: 0, r: 0, place: 'campus', look: { top: 'jersey', hat: 'hijab' }, ...at }; const l = createLive({ url, token: async () => name, self: () => me, Socket }); l.me = me; l.open(); const i = setInterval(() => l.tell(), 20); t.after(() => { clearInterval(i); l.close(); }); return l; };
+  const player = (name, at = {}) => { const me = { x: 0, z: 0, r: 0, place: 'campus', look: { top: 'jersey', hat: 'hijab' }, ...at }, got = [], no = []; const l = createLive({ url, token: async () => name, self: () => me, Socket, heard: (m) => got.push(m), blocked: () => no }); l.me = me; l.got = got; l.no = no; l.open(); const i = setInterval(() => l.tell(), 20); t.after(() => { clearInterval(i); l.close(); }); return l; };
   const raw = (origin = O) => new WebSocket(url, { origin });
   return { c, url, player, raw };
 }
@@ -71,4 +71,30 @@ test('a connection that hangs is dropped and tried again', async (t) => {
   class Socket extends WebSocket { constructor(u) { super(++tries < 3 ? 'ws://10.255.255.1:9' : u, { origin: O }); this.on('error', () => {}); } }
   const quick = (f, ms) => setTimeout(f, Math.min(ms, 60)), l = createLive({ url, token: async () => 'ada', self: () => ({ x: 0, z: 0, r: 0, place: 'campus', look: {} }), Socket, later: quick, patience: 50 }); t.after(() => l.close());
   l.open(); await nap(1200); assert.ok(tries >= 3); assert.equal(l.joined, true);
+});
+test('a wave is seen by everyone near and felt by the one it is for', async (t) => {
+  const { player } = await campus(t), a = player('ada'), b = player('bola'), c = player('chidi'), far = player('far', { x: 500 }); await nap(400);
+  a.act('wave', 'bola'); a.act('nonsense', 'bola'); await nap(80); assert.deepEqual(b.got, [{ t: 'hey', from: 'ada', kind: 'wave' }]); assert.equal(c.got.length + far.got.length, 0);
+  assert.equal([...c.peers.values()].find((p) => p.name === 'ada').act.kind, 'wave'); assert.equal([...far.peers.values()].length, 0);
+});
+test('messages reach only the right player, as plain text, and say when they did not arrive', async (t) => {
+  const { player } = await campus(t), a = player('ada'), b = player('bola', { x: 400 }), c = player('chidi'); await nap(300);
+  assert.equal(await a.write('bola', '  Hi\u202e there\n<b>  '), ''); assert.deepEqual(b.got, [{ t: 'dm', from: 'ada', text: 'Hi  there <b>' }]); assert.equal(c.got.length, 0);
+  assert.equal(await a.write('nobody', 'x'), 'away'); assert.equal(await a.write('ada', 'x'), 'empty'); assert.equal(await a.write('bola', 'y'.repeat(300)), ''); assert.equal(b.got[1].text.length, 200);
+  b.close(); await nap(80); assert.equal(await a.write('bola', 'x'), 'away'); assert.equal(await b.write('ada', 'x'), 'lost');
+});
+test('blocking works both ways and looks like being offline', async (t) => {
+  const { player } = await campus(t), a = player('ada'), b = player('bola'); await nap(350); assert.equal(names(a), 'bola');
+  a.no.push('bola'); a.reblock(); await nap(120); assert.equal(names(a), ''); assert.equal(names(b), '');
+  assert.equal(await b.write('ada', 'hello?'), 'away'); assert.equal(await a.write('bola', 'x'), 'away'); b.act('wave', 'ada'); b.act('cash', 'ada'); await nap(60); assert.equal(a.got.length, 0);
+  a.close(); a.retryNow(); await nap(400); assert.equal(await b.write('ada', 'again'), 'away');
+  a.no.length = 0; a.reblock(); await nap(400); assert.equal(await b.write('ada', 'friends'), '');
+});
+test('flooding is slowed, strangers are limited, and hidden players are left alone unless they write first', async (t) => {
+  const { player } = await campus(t), a = player('ada'), b = player('bola'), shy = player('shy', { hidden: true }); await nap(350);
+  const r = []; for (let i = 0; i < 9; i++) r.push(await a.write('bola', 'm' + i)); assert.deepEqual([r[0], r.at(-1)], ['', 'slow']); assert.ok(b.got.length <= 7);
+  assert.equal(await b.write('shy', 'hey'), 'away'); assert.equal(await shy.write('bola', 'hi'), ''); assert.equal(await b.write('shy', 'oh hi'), '');
+  for (let i = 0; i < 12; i++) player('friend' + i); const s = player('spam'); await nap(500); const out = [];
+  for (let i = 0; i < 12; i++) { let w; do { w = await s.write('friend' + i, 'buy'); if (w === 'slow') await nap(400); } while (w === 'slow'); out.push(w); }
+  assert.equal(out.filter((w) => w === '').length, 10); assert.equal(out.at(-1), 'strangers');
 });
