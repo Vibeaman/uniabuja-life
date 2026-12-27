@@ -17,3 +17,12 @@ A pending transfer request ID is kept in session storage for retries in the same
 Create a Google OAuth web client with the live game origin and the exact callback shown in Supabase Auth → Providers → Google (https://ydnmxtbbgbhoplbvpadv.supabase.co/auth/v1/callback for production). Enter the client ID and secret only in Supabase. Use basic identity scopes and add beta testers while the Google app is in testing. Allow the game root as the Supabase return URL. No game email sender is needed for Google sign-in.
 
 Check the account dialog on mobile and desktop. With Google disabled it should offer only enabled alternatives. With Google enabled, try cancelling and retrying, then sign in twice with the same account to verify the same username and balance. From the phone, verify that Continue restores the local character after the redirect.
+
+## Student saves
+
+Apply `supabase/migrations/202612270001_student_save.sql` once. It adds the private schema `campus_save` and one function, `campus_save_v1`, that signed-in players can call for their own student only. Until it is applied the game plays as before and saves in the browser. `supabase/tests/student_save.sql` checks it and rolls back.
+
+- The browser copy is written first. `src/cloud-save.js` sends it about once a minute when it changed, and when the page is hidden.
+- Each save has a revision. A device can only replace the revision it last saw, so an old phone cannot overwrite newer progress. When two copies both moved on, the player chooses.
+- An account keeps one student, plus one spare copy (from a day or more ago, or the previous student) in `spare_body` for support.
+- Campus wallet balances are separate and are never read from a save. UniGram photos stay in the browser.

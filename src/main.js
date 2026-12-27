@@ -1,11 +1,12 @@
-import { arrivalNote } from './move-home.js';
+import { arrivalNote, ask } from './move-home.js';
+import { createCloud, newStudentId, EVERY } from './cloud-save.js';
 import { expressionForMood, setExpression } from './face.js';
 import { openStudio } from './student-studio.js';
 import './student-studio.css';
 import { portraits as FACES, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
-import { accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
+import { accountCall, accountId, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
 import { syncPerks } from './perks.js';
@@ -868,8 +869,15 @@ function rewardDream() {
   if (message) notify(message, 'good');
 }
 
+// Your student also lives in your player account.
+const cloud = createCloud({ call: (params, options) => accountCall('campus_save_v1', params, options), player: () => (accountRequired() ? accountId() : null),
+  storage: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: (k) => localStorage.removeItem(k) }, ask, reload: () => location.reload(), changed: () => paintCloud() });
+function paintCloud() { const el = $('intro-cloud'); if (el) el.textContent = signedIn() && !state ? cloud.line() : ''; }
+setInterval(() => { if (state && !document.hidden) cloud.push(); }, EVERY);
+document.addEventListener('visibilitychange', () => { if (!state) return; if (document.hidden) { save(); cloud.hide(); } else cloud.show(); });
+addEventListener('pagehide', () => { if (state) { save(); cloud.hide(); } });
 function save() {
-  if (!state) return;
+  if (!state || cloud.frozen) return;
   const priorIncome = state.memoryBook?.earned;
   const memories = syncBook(state, false, busy);
   const perks = busy ? [] : syncPerks(state, !document.hidden && gameAbs(state) === realAbs(state));
@@ -881,7 +889,7 @@ function save() {
     const list = document.querySelector('.perk-list');
     if (expanded && list) list.open = true;
   }
-  localStorage.setItem(SAVE_KEY, JSON.stringify({ state, pos: [player.position.x, player.position.z], rot: player.rotation.y }));
+  localStorage.setItem(SAVE_KEY, JSON.stringify({ state, pos: [player.position.x, player.position.z], rot: player.rotation.y, at: Date.now() }));
 }
 
 function resolve(p) {
@@ -1826,8 +1834,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v36';
+const NEWS_VERSION = 'v37';
 const WHATS_NEW = [
+  ['☁️ Your student is in your account', 'Sign in with Google and your student is saved to your account every minute. Change phones, sign in, and carry on where you stopped.'],
   ['👋🏾 Come back to a living student', 'When you return, your student is in the middle of something: asleep, in class, eating, studying or gisting. Tap “Take over” to play.'],
   ['🚪 Sign out', 'It’s now on the start screen, and under the ••• button while you play.'],
   ['📱 Steadier campus', 'The game now fills your whole phone screen, and buildings, roads and shadows stay still as you move around.'],
@@ -2765,7 +2774,7 @@ function paintMore() {
     `<div class="mm-info"><span aria-hidden="true">🗓️</span><b>Next class</b><small>${next ? `${next.code} at ${p2(next.start)}:00` : 'No more classes today'}</small></div>` +
     `<p class="bs-sec">View</p><div class="mm-views">${[['above', '🏙️', 'Above'], ['close', '👤', 'Close'], ['free', '🎥', 'Free look']].map(([id, i, n]) => `<button data-more="view" data-v="${id}" class="${view === id ? 'on' : ''}" aria-pressed="${view === id}"><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>` +
     `<button data-more="photo"><span aria-hidden="true">📸</span><b>Take a photo</b><small>Snap and share</small></button>` +
-    (accountRequired() ? signedIn() ? `<button data-more="signout"><span aria-hidden="true">🚪</span><b>Sign out</b><small>Back to the start screen</small></button>` : `<button data-more="signin"><span aria-hidden="true">👤</span><b>Sign in</b><small>Online wallet and profile</small></button>` : '');
+    (accountRequired() ? signedIn() ? `<button data-more="signout"><span aria-hidden="true">🚪</span><b>Sign out</b><small>${cloud.line()}</small></button>` : `<button data-more="signin"><span aria-hidden="true">👤</span><b>Sign in</b><small>Keep your student on any phone</small></button>` : '');
 }
 function toggleMore(on = moreMenu.classList.contains('hidden')) {
   if (on && state) paintMore();
@@ -2783,8 +2792,12 @@ moreMenu.onclick = (e) => {
   if (k === 'signin') { toggleMore(false); return openPhone('account'); }
   if (k === 'signout') {
     toggleMore(false);
-    return showDialog({ title: 'Sign out?', sub: 'Your player account', accent: '#0f766e', line: `${state.name} stays saved in this browser. You will need to sign in again to use your online wallet.`, closeLabel: 'Stay signed in', closeSmall: 'Keep playing',
-      options: [{ label: 'Sign out', small: 'Save and go to the start screen', run: () => { save(); signOut().finally(() => location.reload()); return {}; } }] });
+    const go = () => signOut().finally(() => location.reload());
+    return showDialog({ title: 'Sign out?', sub: 'Your player account', accent: '#0f766e', line: `${state.name} is waiting for you whenever you sign in again, on this phone or another.`, closeLabel: 'Stay signed in', closeSmall: 'Keep playing',
+      options: [
+        { label: 'Sign out', small: 'Keep a copy on this phone', run: () => { save(); cloud.push().finally(go); return {}; } },
+        { label: 'Sign out and clear this phone', small: 'Best for a phone you share', run: () => { save(); cloud.leave().then((ok) => (ok ? go() : toast('Could not reach your account, so nothing was removed. Check your connection and try again.', 'bad'))); return {}; } },
+      ] });
   }
   if (k === 'photo') { toggleMore(false); return setTimeout(() => screenTools.photo(), 200); }
   if (k === 'view') {
@@ -3091,6 +3104,7 @@ function birthdayCheck() {
 }
 function startGame(s, pos, rot, fresh = false) {
   state = s;
+  if (fresh || !state.sid) state.sid = newStudentId();
   migrate(state);
   // Men and women have different bodies, so the look carries the gender too.
   if (state.gender) state.appearance.gender = state.gender;
@@ -3323,6 +3337,9 @@ soundBtn.onclick = () => { audio.setMuted(!audio.isMuted()); renderSoundBtn(); }
 renderSoundBtn(); $('navigation-controls').append(soundBtn);
 
 const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+// Saves from before accounts kept students get their id here, before the game or the account reads them.
+if (saved?.state && !saved.state.sid) { saved.state.sid = newStudentId(); localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); }
+const cloudReady = accountRequired() && signedIn() && !/[?&#](code|error)=/.test(location.href) ? cloud.start() : Promise.resolve('signed-out');
 if (saved?.state) {
   $('continue').textContent = `Continue as ${saved.state.name} · Day ${saved.state.day}`;
   $('continue').classList.remove('hidden');
@@ -3337,7 +3354,12 @@ if (saved?.state) {
     legacyGender.append(new Option(saved.state.name + ' is male', 'male'), new Option(saved.state.name + ' is female', 'female'));
     $('continue').before(legacyGender);
   }
-  $('continue').onclick = () => {
+  $('continue').onclick = async () => {
+    // Give the account a moment to say whether another phone has newer progress.
+    $('continue').disabled = true;
+    const found = await Promise.race([cloudReady, sleep(5000)]);
+    $('continue').disabled = false;
+    if (cloud.frozen || found === 'restored') return;
     if (legacy && !saved.state.gender) saved.state.gender = legacyGender.value;
     startGame(saved.state, saved.pos, saved.rot);
     save();
@@ -3785,7 +3807,9 @@ requestAnimationFrame(() => $('campus-boot')?.remove());
 
 if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
+// A new student takes the place of the one here, so say so first.
+const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));
 const paintBegin = (signedIn) => { $('intro-begin').textContent = saved?.state ? 'Start a new student' : signedIn ? 'Create my student' : 'Create account'; };
 if (saved?.state) $('intro-begin').classList.add('second');
 paintBegin(true);
-$('intro-begin').onclick = connectIntro($('intro-account'),$('account-dialog'),esc,()=>showSteps(true),paintBegin);
+$('intro-begin').onclick = connectIntro($('intro-account'),$('account-dialog'),esc,beginNew,paintBegin,async()=>['restored','asking'].includes(await cloud.start()));

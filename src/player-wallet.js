@@ -73,6 +73,22 @@ export async function signOut(request=post) {
   } catch { /* already signed out on this device */ }
 }
 export const signedIn = () => Boolean(session || remembered());
+export const accountId = () => session?.id || remembered()?.id || null;
+// Call a database function as the signed-in player, renewing the session when it is due.
+export async function accountCall(name,params,{leaving=false}={}) {
+  const due=!session || session.expires-Date.now()<60000;
+  if (due && leaving) throw Error('No time to renew'); // the page is closing
+  if (due) await renew(post);
+  const once=()=>post('/rest/v1/rpc/'+name,params,session.token,leaving);
+  try { return await once(); }
+  catch(e) {
+    // The database has not been given this function yet.
+    if (e.status===404) throw Object.assign(e,{missing:true});
+    if (!e.expired || leaving) throw e;
+    await renew(post);
+    return once();
+  }
+}
 let renewing;
 // Swap the renewal token for a fresh session. A lost connection keeps the player signed in to
 // retry; a token the server refuses signs them out.
@@ -116,10 +132,10 @@ export async function completeLink(code,storage=localStorage,request=post) {
   storage.removeItem(proofKey);
 }
 
-async function post(path,data,token) {
+async function post(path,data,token,leaving=false) {
   const headers = {apikey:key,'Content-Type':'application/json'};
   if (token) headers.Authorization='Bearer '+token;
-  const res = await fetch(url+path,{method:'POST',headers,body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
+  const res = await fetch(url+path,{method:'POST',headers,body:JSON.stringify(data),signal:AbortSignal.timeout(15000),keepalive:leaving && JSON.stringify(data).length<60000});
   const body = await res.json().catch(()=>null);
   if (!res.ok) {
     const error = Error((Object.hasOwn(errors,body?.message) && errors[body.message]) || (res.status===429 ? 'Too many attempts. Try again later.' :
@@ -162,7 +178,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       return draw('<article><strong>Player accounts</strong><p>Use the live game for sign-in. Preview links cannot return to this browser address.</p></article>');
     }
     draw(`<article class="campus-welcome"><span>${signup?'STEP 1 OF 6':'🎓 UNIABUJA LIFE'}</span><strong>${signup?'First, your account':'Welcome to campus'}</strong>
-      <p>${signup?'Sign up or sign in, then you’ll create your student.':'Create your player account or sign in to continue.'} Your student and progress stay on this device.</p>
+      <p>${signup?'Sign up or sign in, then you’ll create your student.':'Create your player account or sign in to continue.'} Your student is saved to your account, so you can play on any phone.</p>
       ${quick?'<small>Signing in leaves this chat. Copy your room invite first so you can rejoin.</small>':''}
       ${google ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
       </article>`);
@@ -183,7 +199,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     if (!data.username) return draw('<article class="campus-welcome"><span>'+(signup?'STEP 1 OF 6':'🎓 PLAYER PROFILE')+'</span><strong>Choose your username</strong><p>This is your permanent public name. You can give your student a different name.</p><form data-do="register"><label>Username<input name="username" placeholder="@yourname" autocapitalize="none" autocomplete="username" spellcheck="false" required maxlength="21"></label><small>Start with a letter. Use 3–20 letters, numbers or underscores.</small><button>Create my account</button></form></article>');
     if (signup) return finish();
     if (registered) return showTour();
-    if (!opay && !quick) return draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome back, @${esc(data.username)}!</strong><p>Your student and progress are saved on this device.</p><button data-do="finish">${esc(finishLabel)}</button><button class="quiet" data-do="tour">Take the campus tour</button></article>`);
+    if (!opay && !quick) return draw(`<article class="campus-welcome"><span>🎓 UNIABUJA LIFE</span><strong>Welcome back, @${esc(data.username)}!</strong><p>Your student is saved to your account.</p><button data-do="finish">${esc(finishLabel)}</button><button class="quiet" data-do="tour">Take the campus tour</button></article>`);
     const pending=sessionStorage.getItem(pendingKey());
     if (pending) {
       review=JSON.parse(pending);
@@ -314,7 +330,8 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
 // Do not start a second play session or overwrite the local character on link return.
 // `createStudent` opens the student steps. Returns the way in for new players: account first.
 const signupKey='uniabuja:signup';
-export function connectIntro(accountButton,dialog,esc,createStudent,changed=()=>{}) {
+// `restore` looks for a student already in the account; it answers true when it brings one in.
+export function connectIntro(accountButton,dialog,esc,createStudent,changed=()=>{},restore=async()=>false) {
   if (!accountRequired()) return createStudent;
   accountButton.hidden=false;
   const out=Object.assign(document.createElement('button'),{type:'button',id:'intro-signout',className:'intro-quiet',textContent:'Sign out'});
@@ -333,7 +350,10 @@ export function connectIntro(accountButton,dialog,esc,createStudent,changed=()=>
     },{
       signup,
       finishLabel:resume()?'Return to start screen':'Create my student',
-      finish:()=>{
+      finish:async()=>{
+        const box=dialog.querySelector('.pay-players');
+        box.innerHTML='<p role="status">Looking for your student…</p>';
+        if (await restore()) return;
         dialog.close();
         if (signup || !resume()) return createStudent();
         resume().focus();

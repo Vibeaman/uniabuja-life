@@ -333,3 +333,6 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 .intro-quiet { align-self: center; min-height: 44px; padding: 0 18px; border: 0; background: none; color: #fff; font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .intro-quiet[hidden] { display: none; }
 #task-pill .tp-time:empty { display: none; }
+#intro-cloud { margin: 10px 0 0; font-size: 14px; } #intro-cloud:empty { display: none; }
+.move-box button { height: auto; padding: 10px 14px; line-height: 1.35; }
+.intro-continue:disabled { opacity: .7; cursor: progress; }

@@ -9,8 +9,8 @@ export const LIVE = [OLD_HOME, NEW_HOME];
 const SAVE = 'uniabuja-life-v1', PHOTOS = 'uniabuja-life-gram', SOUND = 'uniabuja-sound', MOVED = 'uniabuja-moved', SPARE = 'uniabuja-life-v1:before-move';
 const LONGEST = 60000; // characters a link can safely hold in every phone browser
 
-const toText = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
-const toBytes = (text) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+export const toText = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
+export const toBytes = (text) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 const zip = (o) => toText(deflateSync(strToU8(JSON.stringify(o)), { level: 9 }));
 
 export function readSave(raw) {
@@ -55,11 +55,12 @@ export const fromOldHome = (referrer) => { try { return new URL(referrer).origin
 
 // ---------- On the new address ----------
 const who = (raw) => { const s = readSave(raw).state; return `${s.name} · Day ${s.day}`; };
-function ask(title, text, choices) {
+export function ask(title, text, choices) {
   const box = document.createElement('dialog'); box.className = 'move-box';
   const h = document.createElement('h2'), p = document.createElement('p'); h.textContent = title; p.textContent = text; box.append(h, p);
   for (const [label, run] of choices) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => { box.close(); box.remove(); run?.(); }; box.append(b); }
   document.body.append(box); box.showModal();
+  box.onclose = () => { if (box.isConnected) box.showModal(); }; // Escape is not an answer
 }
 function arrive() {
   const m = /^#move=([\w-]+)$/.exec(location.hash);
@@ -97,7 +98,7 @@ async function offer() {
     localStorage.setItem(MOVED, '1');
     location.assign(NEW_HOME + '/#move=' + box.packed);
   };
-  if (mine && !moved) { p.textContent = 'Take your student with you. Everything you own moves too, and a copy stays here. Then sign in again there with the same Google account.'; go.textContent = `Move ${mine.state.name} · Day ${mine.state.day}`; go.onclick = start; }
+  if (mine && !moved) { p.textContent = 'Take your student with you. Everything you own moves too, and a copy stays here. Then sign in there with the same Google account.'; go.textContent = `Move ${mine.state.name} · Day ${mine.state.day}`; go.onclick = start; }
   else { p.textContent = mine ? 'You have already moved your student. Carry on over there.' : 'Start your student there. It’s the same game.'; go.textContent = 'Open uniabujalife.xyz'; go.onclick = () => location.assign(NEW_HOME); }
   card.append(b, p, go);
   if (mine && moved) { const again = document.createElement('button'); again.type = 'button'; again.className = 'quiet'; again.textContent = 'Move this student again'; again.onclick = () => { again.remove(); start(); go.onclick = start; }; card.append(again); }
