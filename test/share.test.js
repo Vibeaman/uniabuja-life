@@ -19,3 +19,7 @@ test('the builder is credited on the page and to search engines', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), who = JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]).author;
   for (const link of ['https://www.instagram.com/vibeamann/', 'https://x.com/0xvibeaman']) { assert.ok(who.sameAs.includes(link)); assert.ok(html.includes(`<a href="${link}" target="_blank" rel="me noopener">`)); }
 });
+test('the about page is light, names the game and links to privacy, as Google asks', () => {
+  const html = readFileSync(new URL('../public/about.html', import.meta.url), 'utf8');
+  assert.match(html, /<h1>UniAbuja Life<\/h1>/); assert.match(html, /href="\/privacy\.html"/); assert.doesNotMatch(html, /<script/); assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /href="\/about\.html"/);
+});

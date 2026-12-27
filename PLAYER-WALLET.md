@@ -51,4 +51,4 @@ This stops silly totals, not careful cheating. Do not give real prizes from this
 
 On the live addresses the game uses `directLoginUrl`: Google returns an ID token straight to the game (`https://uniabujalife.xyz/`), and the game hands it to Supabase with a one-use nonce. Google's screen then names our own address. Test projects still go through Supabase.
 
-The Google client "UniAbuja Life Web" must list `https://uniabujalife.xyz/` and `https://uniabuja-life.vercel.app/` (with the final slash) as authorised redirect URIs. Google shows the app's name and logo only after brand verification, which needs the start page to link to `privacy.html`.
+The Google client "UniAbuja Life Web" must list `https://uniabujalife.xyz/` and `https://uniabuja-life.vercel.app/` (with the final slash) as authorised redirect URIs. Google shows the app's name and logo only after brand verification, which needs the start page to link to `privacy.html`. Its home page there is `about.html`: the start page draws the 3D campus, which freezes Google's checker because it has no graphics card.
