@@ -9,3 +9,9 @@ test('a shared link shows a picture that exists, at the size it promises', () =>
   let i = 2; while (![0xc0, 0xc2].includes(j[i + 1])) i += 2 + j.readUInt16BE(i + 2);
   assert.deepEqual([j.readUInt16BE(i + 7), j.readUInt16BE(i + 5)], [+tag('image:width'), +tag('image:height')]);
 });
+test('Google can find the game, and only at its new address', () => {
+  const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), html = read('index.html');
+  assert.match(html, /<link rel="canonical" href="https:\/\/uniabujalife\.xyz\/" \/>/); assert.match(read('public/robots.txt'), /Allow: \/\n[\s\S]*Sitemap: https:\/\/uniabujalife\.xyz\/sitemap\.xml/); assert.match(read('public/sitemap.xml'), /<loc>https:\/\/uniabujalife\.xyz\/<\/loc>/);
+  assert.equal(JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]).name, 'UniAbuja Life'); assert.ok(/name="description" content="([^"]+)"/.exec(html)[1].length <= 160); assert.doesNotMatch(html, /noindex/);
+  assert.equal(read('public/googlebf80e4c4ce9e7927.html'), 'google-site-verification: googlebf80e4c4ce9e7927.html'); // stays, or Google forgets who owns the site
+});
