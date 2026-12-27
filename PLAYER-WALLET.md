@@ -12,6 +12,14 @@ Only virtual naira moves between verified Supabase accounts. Solo cash, savings,
 
 A pending transfer request ID is kept in session storage for retries in the same tab. After closing the tab check recent activity before initiating a new transfer. Wallet history shows the last 20 transfers. Usernames are permanent and searchable by exact handle. Account deletion requires a ledger retention workflow because transfers reference both accounts.
 
+## Blocked usernames
+
+`supabase/migrations/202612270006_reserved_names.sql` stops players picking official-sounding names (admin, support, vibeaman and so on). They see "That username is taken." To take one yourself, first pick any normal username in the game, then run this in the SQL editor:
+
+    select campus_wallet.give_name('your_username', 'vibeaman');
+
+Block another name with `insert into campus_wallet.reserved values ('name');`.
+
 ## Google sign-in
 
 Create a Google OAuth web client with the live game origin and the exact callback shown in Supabase Auth → Providers → Google (https://ydnmxtbbgbhoplbvpadv.supabase.co/auth/v1/callback for production). Enter the client ID and secret only in Supabase. Use basic identity scopes and add beta testers while the Google app is in testing. Allow the game root as the Supabase return URL. No game email sender is needed for Google sign-in.
