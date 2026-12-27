@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm';
 // Exercise the actual frame handlers with a small scene instead of a WebGL canvas.
 const source = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 function handler(name, context) {
+  context.occupied ??= () => context.taskActive?.() ?? false;
   const start = source.indexOf('function ' + name + '(');
   assert.notEqual(start, -1);
   const end = source.indexOf('\n}', start);
@@ -150,6 +151,7 @@ test('camera eases equally at 30 and 60 fps, and never shakes when frames are un
 
 const indoorSource = readFileSync(new URL('../src/interiors.js', import.meta.url), 'utf8');
 function indoorHandler(name, context) {
+  context.occupied ??= () => context.routine?.active() ?? false;
   const start = indoorSource.indexOf('  function ' + name + '(');
   assert.notEqual(start, -1);
   return runInNewContext('(' + indoorSource.slice(start, indoorSource.indexOf('\n  }', start) + 4) + ')', context);

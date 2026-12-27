@@ -509,6 +509,14 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     status.textContent = 'Walk cancelled.';
     queueMicrotask(() => { if (!disposed) next(); });
   }
+  // Something you did not start yourself gives way as soon as you want to do something else.
+  let yields = false;
+  function occupied() {
+    if (!routine.active()) return false;
+    if (!yields) return true;
+    yields = false; onStopAction?.();
+    return routine.active();
+  }
   function setFloor(fi) {
     me.floor = fi;
     floors.forEach((f, i) => { f.g.visible = i === fi; });
@@ -518,7 +526,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   }
   const STOP = 'Porter: “Visitors stop at the lobby. I will call your friend down.”';
   function walkTo(target, floor, after, label, continuing = false, near = false) {
-    if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
+    if (occupied()) { status.textContent = 'Finish your current action first.'; return; }
     if (!continuing) { onLeaveTalk?.(); cancelApproach(); }
     me.path = [];
     me.after = null;
@@ -539,7 +547,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   }
   function goStation(s, fixture) {
     if (pending) return redirectApproach(() => goStation(s, fixture));
-    if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
+    if (occupied()) { status.textContent = 'Finish your current action first.'; return; }
     // The women's section is for sisters; brothers pray in the main hall (and the other way round).
     const own = s.for && gender && s.for !== gender ? stations.find((x) => x.pattern === s.pattern && x.for === gender) : null;
     if (own) { status.textContent = s.for === 'female' ? "That's the women's section. Brothers pray in the main hall." : 'Sisters pray in the women\'s section.'; s = own; fixture = undefined; }
@@ -637,7 +645,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     const k = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' }[e.code];
     if (!k) return;
     if (e.type === 'keydown') {
-      if (routine.active()) return;
+      if (occupied()) return;
       onLeaveTalk?.(); cancelApproach(); held.add(k); me.path = []; me.after = null; e.preventDefault();
     } else held.delete(k);
   };
@@ -702,7 +710,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   }
   function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
-    if (routine.active()) return;
+    if (occupied()) return;
     const hits = cast(e);
     if (me.aisle) {
       const point = ray.ray.intersectPlane(aislePlane,new THREE.Vector3());
@@ -727,7 +735,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`, false, true);
   }
   function talkTo(npc) {
-    if (routine.active()) return;
+    if (occupied()) return;
     const P = floors[me.floor].people.find((x) => x.npc === npc); if (!P || !P.ch.visible) return;
     if (P.arrival) { status.textContent = 'Let them get to their seat first.'; return; }
     if (P.pose === 'pray') { status.textContent = `${npc.name} is praying. Greet them after the prayer.`; return; }
@@ -1150,7 +1158,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     canConverse, emote, hideRooms, talkNearest: () => talkNearest(),
     setExpression: expression => setPlayerExpression(player, expression),
     // The selected object wins over other rooms offering the same action.
-    walkToAction(action, preferred) {
+    walkToAction(action, preferred, instantly = false) {
       if (me.aisle) returnToBuilding();
       const label = action.label;
       const fits = (x) => !x.for || !gender || x.for === gender;
@@ -1181,6 +1189,13 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
         const front = { x: item[1], z: item[2] + 1.15 };
         if (floors[target.floor].nav.walkable(front)) approach = front;
       }
+      // Coming back to the game: they are already there.
+      if (instantly) {
+        if (target.floor !== me.floor) setFloor(target.floor);
+        me.path = []; me.after = null; me.x = approach.x; me.z = approach.z;
+        player.rotation.y = selected.seat ? Math.atan2(item[1]-me.x,item[2]-me.z) : faceToward(target, item);
+        return Promise.resolve(true);
+      }
       return new Promise(resolve => {
         pending = resolve;
         walkTo(approach, target.floor, () => {
@@ -1193,8 +1208,9 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       if (attendingClass) return leaveClass();
       wasPerforming = false; routine.finish(); status.textContent = 'Stopped.';
     },
-    performAction(action, until, lesson) {
+    performAction(action, until, lesson, idle = false) {
       if (disposed) return;
+      yields = idle && !lesson;
       held.clear(); me.path = []; me.after = null; endGesture();
       const kind = routineKind(action);
       const fixture = selected?.seat?.fixture || fixtureFor(plan.floors[me.floor], selected, kind);

@@ -63,6 +63,15 @@ function remembered() {
   } catch { return null; }
 }
 function forget() { try { store()?.removeItem(sessionKey); } catch { /* storage blocked */ } }
+// Ends the session here first, so it works offline too, then tells the server to drop the renewal token.
+export async function signOut(request=post) {
+  const kept=remembered(), token=session?.token;
+  session=null; forget();
+  try {
+    const live=token || (kept && (await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:kept.refresh})).access_token);
+    if (live) await request('/auth/v1/logout?scope=local',{},live);
+  } catch { /* already signed out on this device */ }
+}
 export const signedIn = () => Boolean(session || remembered());
 let renewing;
 // Swap the renewal token for a fresh session. A lost connection keeps the player signed in to
@@ -308,7 +317,10 @@ const signupKey='uniabuja:signup';
 export function connectIntro(accountButton,dialog,esc,createStudent,changed=()=>{}) {
   if (!accountRequired()) return createStudent;
   accountButton.hidden=false;
-  const label=()=>{ accountButton.textContent=signedIn()?'My online account':'Sign in'; changed(signedIn()); };
+  const out=Object.assign(document.createElement('button'),{type:'button',id:'intro-signout',className:'intro-quiet',textContent:'Sign out'});
+  accountButton.after(out);
+  out.onclick=async()=>{ out.disabled=true; await signOut(); out.disabled=false; label(); accountButton.focus(); };
+  const label=()=>{ accountButton.textContent=signedIn()?'My online account':'Sign in'; out.hidden=!signedIn(); changed(signedIn()); };
   label();
   let dispose;
   const resume=()=>{ const b=document.getElementById('continue'); return b && !b.classList.contains('hidden') ? b : null; };

@@ -5,7 +5,8 @@ import './student-studio.css';
 import { portraits as FACES, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
-import { connectIntro, mountWallet, walletEntry, walletReady } from './player-wallet.js';
+import { accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
+import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
 import { syncPerks } from './perks.js';
 import './class-office.css';
@@ -754,7 +755,7 @@ function updateOutdoorChat(elapsed) {
 
 function approachPerson(n) {
   if (riding) return toast('Finish your ride before chatting.', 'warn');
-  if (taskActive()) return taskNag();
+  if (occupied()) return taskNag();
   if (n.chatCooldown > 0) return toast(`${n.name} is busy right now. Try again later.`, 'warn');
   if (!canGreet(n,player.position)) return walkTo(n.mesh.position, null, { meet:n });
   pauseAuto();
@@ -764,7 +765,7 @@ function approachPerson(n) {
 
 function walkTo(destination, L = null, { keke = 0, meet = null } = {}) {
   if (!state || busy) return;
-  if (taskActive()) return taskNag();
+  if (occupied()) return taskNag();
   if (!autoWalking) {
     if (mapMode) exitMap();
     pauseAuto();
@@ -908,15 +909,16 @@ let taskNagAt = 0;
 const taskActive = () => !!(state?.task && state.task.until > Date.now());
 const fmtLeft = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
 const realDur = (mins) => { const s = taskSecs(mins); return s >= 60 ? `${Math.round(s / 60)} min` : `${s}s`; };
-function startTask(label, secs, { sleep = false, icon = '⏳', done = '', delta = null, paidWork = false, attendedBefore } = {}) {
+function startTask(label, secs, { sleep = false, icon = '⏳', done = '', delta = null, paidWork = false, attendedBefore, act } = {}) {
   if (secs < 5) return;
   const until = Math.max(state.task?.until || 0, Date.now()) + secs * 1000;
-  state.task = { label, icon, until, start: until - secs * 1000, sleep, done, paidWork, ...(delta ? { delta } : {}), ...(attendedBefore !== undefined ? { attendedBefore } : {}) };
+  state.task = { label, icon, until, start: until - secs * 1000, sleep, done, paidWork, ...(act ? { act, place: state.here } : {}), ...(delta ? { delta } : {}), ...(attendedBefore !== undefined ? { attendedBefore } : {}) };
   paintTask(); save();
 }
 // Stop the current action early: keep the share of the benefit for the time spent.
 function cancelTask() {
   if (!taskActive()) return false;
+  if (state.task.idle) { state.task = null; interior?.stopAction?.(); pauseAuto(60000); paintTask(); renderPanel(true); save(); return true; }
   const paidWork = state.task.paidWork;
   const r = stopTaskEarly(state);
   if (!r) return false;
@@ -944,9 +946,16 @@ function paintTask() {
     taskEl.querySelector('.tp-stop').onclick = (e) => { e.stopPropagation(); cancelTask(); };
   }
   const span = taskEl.querySelector('.tp-txt');
-  taskEl.querySelector('.tp-time').textContent = `${fmtLeft(left)} left`;
-  if (span.textContent !== txt) { span.textContent = txt; taskEl.querySelector('.tp-stop').setAttribute('aria-label', `Stop ${state.task.label} early`); }
+  taskEl.querySelector('.tp-time').textContent = state.task.idle ? '' : `${fmtLeft(left)} left`;
+  taskEl.querySelector('.tp-stop').textContent = state.task.idle ? 'Take over' : 'Stop';
+  if (span.textContent !== txt) { span.textContent = txt; taskEl.querySelector('.tp-stop').setAttribute('aria-label', state.task.idle ? `Take over from ${state.task.label}` : `Stop ${state.task.label} early`); }
   taskEl.classList.remove('hidden');
+}
+// Busy with something you chose. A scene set while you were away makes way instead.
+function occupied() {
+  if (!taskActive()) return false;
+  if (state.task.idle) { cancelTask(); return false; }
+  return true;
 }
 function taskNag() {
   if (performance.now() < taskNagAt) return;
@@ -1353,7 +1362,7 @@ function closePanel() {
 
 async function doAction(a, automatic = false) {
   if (busy) return;
-  if (taskActive()) return taskNag();
+  if (occupied()) return taskNag();
   if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
     const ev = roommateEvent(state);
     if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
@@ -1408,7 +1417,7 @@ async function doAction(a, automatic = false) {
     const bonus = (a.gig || a.earn) ? certBonus(state, a.label, state.money - before) : 0;
     if (bonus) { state.money += bonus; logTx('Certificate bonus', bonus, 'hustle'); toast(`🎓 Your certificate earned you an extra ${fmtMoney(bonus)}.`, 'good'); }
     if (a.party) setTimeout(() => trackAll({ type: 'party' }), 0);
-    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a, state), { sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '', delta: taskDelta(snap, state), paidWork: state.tx.some(t => t.id > txBefore && t.cat === 'hustle' && t.amt > 0), attendedBefore: a.lecture ? attendedBefore ?? null : undefined });
+    startTask(a.label.replace(/\s*\(.*\)$/, ''), actionSecs(a, state), { act: room ? a.label : undefined, sleep: !!a.sleep, icon: a.sleep ? '😴' : a.lecture ? '📚' : '⏳', done: a.sleep ? 'You woke up. Good morning!' : '', delta: taskDelta(snap, state), paidWork: state.tx.some(t => t.id > txBefore && t.cat === 'hustle' && t.amt > 0), attendedBefore: a.lecture ? attendedBefore ?? null : undefined });
     if (room && !gesture && state.task) {
       station = null;
       setAllActions(false); $('panel').classList.remove('at-station');
@@ -1817,8 +1826,10 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v35';
+const NEWS_VERSION = 'v36';
 const WHATS_NEW = [
+  ['👋🏾 Come back to a living student', 'When you return, your student is in the middle of something: asleep, in class, eating, studying or gisting. Tap “Take over” to play.'],
+  ['🚪 Sign out', 'It’s now on the start screen, and under the ••• button while you play.'],
   ['📱 Steadier campus', 'The game now fills your whole phone screen, and buildings, roads and shadows stay still as you move around.'],
   ['🛍️ A real clothes shop', 'Over 100 pieces: street wear, office wear, native, modest, party and sport. Open Wardrobe on your phone, try anything on, then buy it once and keep it. Go to the boutique in town for 25% off.'],
   ['🚪 Hostel lobbies', 'Boys can visit the girls’ hostels and girls can visit the boys’ hostels, but the porter stops visitors at the lobby.'],
@@ -1983,7 +1994,7 @@ function askNearby() {
 }
 function deadPhoneChoice(id) {
   if (id === 'bank') { const u = usePowerBank(state); toast(u.msg, u.ok ? 'good' : 'bad'); if (u.ok) audio.sfx.powerOn(); paintBattery(); save(); return renderPhone(); }
-  if (taskActive()) return taskNag();
+  if (occupied()) return taskNag();
   if (id === 'ask') return askNearby();
   closePhone();
   if (id === 'home') return goHome();
@@ -2753,7 +2764,8 @@ function paintMore() {
     `<button data-more="room"><span aria-hidden="true">🛏️</span><b>Your room</b><small>Furniture and gear</small></button>` +
     `<div class="mm-info"><span aria-hidden="true">🗓️</span><b>Next class</b><small>${next ? `${next.code} at ${p2(next.start)}:00` : 'No more classes today'}</small></div>` +
     `<p class="bs-sec">View</p><div class="mm-views">${[['above', '🏙️', 'Above'], ['close', '👤', 'Close'], ['free', '🎥', 'Free look']].map(([id, i, n]) => `<button data-more="view" data-v="${id}" class="${view === id ? 'on' : ''}" aria-pressed="${view === id}"><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>` +
-    `<button data-more="photo"><span aria-hidden="true">📸</span><b>Take a photo</b><small>Snap and share</small></button>`;
+    `<button data-more="photo"><span aria-hidden="true">📸</span><b>Take a photo</b><small>Snap and share</small></button>` +
+    (accountRequired() ? signedIn() ? `<button data-more="signout"><span aria-hidden="true">🚪</span><b>Sign out</b><small>Back to the start screen</small></button>` : `<button data-more="signin"><span aria-hidden="true">👤</span><b>Sign in</b><small>Online wallet and profile</small></button>` : '');
 }
 function toggleMore(on = moreMenu.classList.contains('hidden')) {
   if (on && state) paintMore();
@@ -2768,6 +2780,12 @@ moreMenu.onclick = (e) => {
   if (k === 'radio') { state.radio = !state.radio; toast(state.radio ? '📻 UniAbuja FM: soft lo-fi beats on.' : '📻 Radio off.'); save(); }
   if (k === 'sound') { audio.setMuted(!audio.isMuted()); renderSoundBtn?.(); }
   if (k === 'room') { toggleMore(false); return openPhone('room'); }
+  if (k === 'signin') { toggleMore(false); return openPhone('account'); }
+  if (k === 'signout') {
+    toggleMore(false);
+    return showDialog({ title: 'Sign out?', sub: 'Your player account', accent: '#0f766e', line: `${state.name} stays saved in this browser. You will need to sign in again to use your online wallet.`, closeLabel: 'Stay signed in', closeSmall: 'Keep playing',
+      options: [{ label: 'Sign out', small: 'Save and go to the start screen', run: () => { save(); signOut().finally(() => location.reload()); return {}; } }] });
+  }
   if (k === 'photo') { toggleMore(false); return setTimeout(() => screenTools.photo(), 200); }
   if (k === 'view') {
     const v = b.dataset.v;
@@ -2875,7 +2893,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (b.dataset.dead) return deadPhoneChoice(b.dataset.dead);
   if (b.dataset.gear && phoneDead(state)) return toast('Your phone is off, so you cannot order. Buy it at a shop, or charge first.', 'warn');
   if (phoneApp === 'house' && b.dataset.house) {
-    if (taskActive()) return taskNag();
+    if (occupied()) return taskNag();
     const msg = housingAction(state, b.dataset.house, panelOpen ? panelLoc?.id : null);
     if (msg) { rewardDream(); renderHud(); renderPanel(true); save(); }
     renderPhone();
@@ -2906,7 +2924,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (b.dataset.follow) return followHustle(b.dataset.follow);
   if (b.dataset.class) return classTrip(b.dataset.class);
   if (b.dataset.office && phoneApp !== 'whatsapp') return;
-  if (b.dataset.office && taskActive()) return taskNag();
+  if (b.dataset.office && occupied()) return taskNag();
   const cr = campusClick(b, state);
   if (cr && b.dataset.gear && cr.kind === 'good') setTimeout(() => trackAll({ type: 'buy', id: b.dataset.gear }), 0);
   if (cr) { renderHud(); renderPhone(); renderPanel(true); save(); if (cr.msg) toast(cr.msg, cr.kind === 'quiet' ? undefined : cr.kind); if (!b.dataset.office && cr.kind === 'good' && !cr.msg?.includes('already')) audio.sfx.coin?.(); return; }
@@ -3083,6 +3101,11 @@ function startGame(s, pos, rot, fresh = false) {
     else migrateRealtime(state);
   }
   if (!state.memoryBook) syncBook(state, !fresh);
+  // Left for a while, or in the middle of something: they are found doing it, not standing outside.
+  pauseAuto(6000); // settle in before looking after needs
+  const wasIdle = !!state.task?.idle, left = realAbs(state) - gameAbs(state);
+  if (wasIdle) state.task = null;
+  if (!fresh && left <= 30 && (left >= AWAY_ENOUGH || wasIdle || state.task?.place)) setTimeout(settleIn, 700);
   if (state.task) setTimeout(paintTask, 0);
   placeCrew();
   setTimeout(() => { applyRewards(checkIn(state)); ensureWants(state); renderMissionChip(); paintWants(); }, 1500);
@@ -3588,11 +3611,50 @@ function juiceTick() {
 }
 updateCamera(true);
 let nextTaskPaint = 0;
+// Put the student back in the middle of things: whatever you left them doing, or what they would be up to now.
+let settling = false;
+async function settleIn() {
+  if (!state || settling || busy || collapsing || travelRoute.length || mapMode || document.getElementById('npc-dialog')) return;
+  if (!state.coachDone && state.day <= 2) return; // the first-day tour needs them outside
+  const T = taskActive() && !state.task.idle ? state.task : null;
+  if (T && !T.place) return;
+  const own = locById(state.residence)?.actions === 'hostel' ? { id: state.residence, key: 'hostel' } : state.away === state.residence ? { id: state.away, key: 'area-' + state.away } : null;
+  const key = T && (state.away ? 'area-' + state.away : locById(T.place)?.actions);
+  const doing = T ? { id: T.place, action: [...dynamicActions(state, key), ...(ACTIONS[key] || [])].find((a) => a.label === T.act) } : nowDoing(state, own);
+  if (!doing?.action) return;
+  const L = state.away ? panelLoc : locById(doing.id);
+  if (!L || (!state.away && !hasInterior(L))) return;
+  settling = true; pauseAuto(20000);
+  try {
+    if (!state.away && !(panelOpen && panelLoc?.id === L.id)) {
+      if (panelOpen) closePanel();
+      if (panelOpen) return;
+      player.position.set(L.doorPoint.x, 0, L.doorPoint.z);
+      openPanel(L);
+    }
+    for (let i = 0; i < 100 && !interior; i++) await sleep(100);
+    if (!interior || panelLoc !== L || busy || (!T && taskActive() && !state.task.idle)) return;
+    if (!await interior.walkToAction(doing.action, null, true)) return;
+    const lesson = doing.action.lecture ? roomLesson(state, campusNow().session, state.here) : undefined;
+    if (doing.action.lecture && !lesson) return;
+    if (!T) {
+      const now = Date.now();
+      state.task = { label: doing.text[0].toUpperCase() + doing.text.slice(1), icon: doing.icon, start: now, until: now + 300000, sleep: !!doing.sleep, idle: true };
+      toast(`${state.name} is ${doing.text}. Tap “Take over” when you’re ready.`, 'good');
+    }
+    paintTask();
+    interior.performAction(doing.action, state.task.until, lesson, !T);
+    save();
+  } finally { settling = false; }
+}
 function awayCatchUp(gap) {
   const r = catchUp(state, gap, notify);
   offlineBattery(state, gap); lastAbs = null;
   if (gap >= 60) notify(awayText(r), 'good');
   renderHud(); renderPanel(true); save();
+  if (travelRoute.length) stopTravel(); // a walk from before you left
+  pauseAuto(6000);
+  setTimeout(settleIn, 300);
 }
 function loop() {
   requestAnimationFrame(loop);
