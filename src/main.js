@@ -6,7 +6,8 @@ import './student-studio.css';
 import { portraits as FACES, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
-import { accountCall, accountId, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
+import { CAMPUS_URL, createCrowd, createLive } from './campus-live.js';
+import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
 import { syncPerks } from './perks.js';
@@ -2058,6 +2059,7 @@ function openPhone(app = 'home') {
 }
 let disconnectChat;
 function closePhone() {
+  if (live.why === 'username') live.retryNow(); // they may have just chosen one
   disconnectChat?.();
   disconnectChat = null;
   const phone = $('phone');
@@ -2339,7 +2341,7 @@ function renderPhone() {
   } else if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) {
     h = head(phoneApp === 'money' ? 'OPay · Send' : 'Player account') + '<section class="home-life pay-players"></section>';
   } else if (phoneApp === 'online') {
-    h = head('Online') + walletEntry(true) + `<button class="ph-row ph-btn" data-app="players">Player chat · Start or join a room ›</button><p class="ph-sub">Invite friends to chat. The campus world is still single-player.</p><div class="ph-bal">${online ?? '—'}<small>${online ? 'players online now' : 'Campus presence offline'}</small></div>`;
+    h = head('Online') + walletEntry(true) + `<button class="ph-row ph-btn" data-app="players">Player chat · Start or join a room ›</button><p class="ph-sub">Invite friends to chat. Real players on campus have a blue @username.</p><div class="ph-bal">${live.online ?? '—'}<small>${live.joined ? 'online now' : 'Not connected to other players'}</small></div>`;
   } else if (LIFE_APPS.some(([id]) => id === phoneApp)) {
     state._muted = audio.isMuted();
     h = lifeApp(phoneApp, state, head);
@@ -2786,6 +2788,7 @@ function paintMore() {
     `<div class="mm-info"><span aria-hidden="true">🗓️</span><b>Next class</b><small>${next ? `${next.code} at ${p2(next.start)}:00` : 'No more classes today'}</small></div>` +
     `<p class="bs-sec">View</p><div class="mm-views">${[['above', '🏙️', 'Above'], ['close', '👤', 'Close'], ['free', '🎥', 'Free look']].map(([id, i, n]) => `<button data-more="view" data-v="${id}" class="${view === id ? 'on' : ''}" aria-pressed="${view === id}"><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>` +
     `<button data-more="photo"><span aria-hidden="true">📸</span><b>Take a photo</b><small>Snap and share</small></button>` +
+    (live.ready ? `<button data-more="players"><span aria-hidden="true">👥</span><b>Players</b><small>${liveLine()}</small></button>` : '') +
     (accountRequired() ? signedIn() ? `<button data-more="signout"><span aria-hidden="true">🚪</span><b>Sign out</b><small>${cloud.line()}</small></button>` : `<button data-more="signin"><span aria-hidden="true">👤</span><b>Sign in</b><small>Keep your student on any phone</small></button>` : '');
 }
 function toggleMore(on = moreMenu.classList.contains('hidden')) {
@@ -2801,6 +2804,7 @@ moreMenu.onclick = (e) => {
   if (k === 'radio') { state.radio = !state.radio; toast(state.radio ? '📻 UniAbuja FM: soft lo-fi beats on.' : '📻 Radio off.'); save(); }
   if (k === 'sound') { audio.setMuted(!audio.isMuted()); renderSoundBtn?.(); }
   if (k === 'room') { toggleMore(false); return openPhone('room'); }
+  if (k === 'players') { toggleMore(false); return askPlayers(); }
   if (k === 'signin') { toggleMore(false); return openPhone('account'); }
   if (k === 'signout') {
     toggleMore(false);
@@ -3084,26 +3088,44 @@ function bank(k) {
 $('phone-close').onclick = closePhone;
 $('phone-btn').onclick = togglePhone;
 
-const PRESENCE_URL = import.meta.env.VITE_PRESENCE_URL || (import.meta.env.DEV ? '/presence' : null);
-const clientId = Math.random().toString(36).slice(2);
-let online = null;
-async function pingPresence() {
-  if (!PRESENCE_URL) {
-    online = null;
-    $('online').textContent = 'Single-player mode';
-    $('online').classList.add('off');
-    return;
-  }
-  try {
-    const r = await fetch(PRESENCE_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: clientId }) });
-    if (!r.ok) throw new Error();
-    const count = (await r.json()).online;
-    online = Number.isSafeInteger(count) && count > 0 ? count : null;
-  } catch { online = null; }
-  $('online').textContent = online ? `${online} online` : 'Offline mode';
-  $('online').classList.toggle('off', !online);
+// ---------- Real players ----------
+const crowd = createCrowd(scene), greeted = new Set();
+let greetedAt = '';
+const herePlace = () => (state.away ? 'away:' + state.away : panelOpen && panelLoc ? 'in:' + panelLoc.id : 'campus');
+const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOnline,
+  self: () => (state && !document.hidden ? { x: player.position.x, z: player.position.z, r: player.rotation.y, ride: !!riding?.onboard, place: herePlace(), hidden: !!state.unseen, look: state.appearance } : null) });
+function liveLine() {
+  if (live.joined) return state.unseen ? 'You are hidden from others' : live.online > 1 ? `${live.online} online now` : 'Only you right now';
+  return !signedIn() ? 'Sign in to see other players' : live.why === 'username' ? 'Choose a username to join them' : live.why === 'elsewhere' ? 'You are playing on another device' : 'Playing alone for now. Trying to connect';
 }
-setInterval(() => state && pingPresence(), 20000);
+function paintOnline() {
+  if (!state) return;
+  $('online').textContent = live.joined ? `${live.online} online` : 'Single-player mode';
+  $('online').classList.toggle('off', !live.joined);
+  // Inside a building or off campus you hear who else is there.
+  const place = herePlace();
+  if (place !== greetedAt) { greetedAt = place; greeted.clear(); }
+  if (place === 'campus' || !live.joined || live.place !== place) return;
+  const fresh = [...live.peers.values()].filter((p) => !greeted.has(p.name));
+  for (const p of fresh) greeted.add(p.name);
+  if (fresh.length) toast(`👥 Also here: ${fresh.slice(0, 4).map((p) => '@' + p.name).join(', ')}${fresh.length > 4 ? ` and ${fresh.length - 4} more` : ''}`);
+}
+function askPlayers() {
+  if (!signedIn() || live.why === 'username') return openPhone('account');
+  if (!live.joined) live.retryNow();
+  const near = [...live.peers.values()].map((p) => '@' + p.name);
+  showDialog({ title: 'Players', sub: liveLine(), accent: '#1d4ed8', line: near.length ? `Near you: ${near.slice(0, 8).join(', ')}${near.length > 8 ? ` and ${near.length - 8} more` : ''}` : 'Nobody is near you right now. Real players have a blue @username over their head.', closeLabel: 'Close', closeSmall: 'Back to campus',
+    options: [state.unseen
+      ? { label: 'Show me to others', small: 'They see your username, clothes and where you are', run: () => { state.unseen = false; save(); toast('Other players can see you now.', 'good'); return {}; } }
+      : { label: 'Hide me', small: 'You still see everyone else', run: () => { state.unseen = true; save(); toast('You are hidden from other players.'); return {}; } }] });
+}
+let offCampus = 0;
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(offCampus);
+  if (document.hidden) offCampus = setTimeout(() => live.close(), 15000);
+  else if (state && live.why !== 'elsewhere') live.open();
+});
+setInterval(() => { if (state) live.dressed(); }, 2000);
 
 function birthdayCheck() {
   const wish = celebrateBirthday(state);
@@ -3163,7 +3185,8 @@ function startGame(s, pos, rot, fresh = false) {
   audio.ambience('campus');
   screenTools.show(true);
   setTimeout(loadInteriors, 4000); // fetch the interiors in the background so the first door opens fast
-  pingPresence();
+  paintOnline();
+  live.retryNow();
   player.visible = !state.away;
   if (state.away) openArea(state.away);
   toast(`Welcome to UniAbuja, ${state.name}!`, 'good');
@@ -3714,6 +3737,8 @@ function loop() {
     moveTraffic(dt, player, camera, day);
     updateStreetKekes(dt, day);
     updateOutdoorChat(elapsed);
+    live.tell();
+    crowd.update(live, elapsed, camera, player.position, !interior && !state.away);
     rainEffect(dt, player.position, day.rain && !mapMode && !state.away);
     if ((phoneApp === 'timetable' || phoneApp === 'map' && mapTab === 'campus') && phoneDay !== day) renderPhone();
     if (phoneApp === 'home' && phoneDay !== day) {

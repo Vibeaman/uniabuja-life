@@ -96,10 +96,10 @@ Your student is always looking after themselves. When a need runs low and you ar
 ## Players online
 
 ```bash
-npm run presence   # tiny presence server on :8787 (dev server proxies /presence to it)
+npm run campus     # shared campus server, see MULTIPLAYER.md
 ```
 
-Vercel hosts the static game, not this long-running server. Production works without it and shows single-player mode, with no fabricated online count. Optionally set `VITE_PRESENCE_URL` only if you separately host a compatible HTTPS presence endpoint. No backend is required for gameplay.
+Vercel hosts the static game. The optional shared campus server in `server/campus` is hosted separately and switched on with `VITE_CAMPUS_URL` (see MULTIPLAYER.md). Without it the game is single-player.
 
 ## Wardrobe
 

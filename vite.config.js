@@ -11,5 +11,4 @@ export default defineConfig({
     rollupOptions: { output: { manualChunks: { three: ['three'] } } },
     chunkSizeWarningLimit: 700,
   },
-  server: { proxy: { '/presence': 'http://localhost:8787' } },
 });

@@ -89,6 +89,12 @@ export async function accountCall(name,params,{leaving=false}={}) {
     return once();
   }
 }
+// A current sign-in token, for the campus server to check who is joining.
+export async function accountToken() {
+  if (!signedIn()) return null;
+  if (!session || session.expires-Date.now()<60000) await renew(post);
+  return session.token;
+}
 let renewing;
 // Swap the renewal token for a fresh session. A lost connection keeps the player signed in to
 // retry; a token the server refuses signs them out.

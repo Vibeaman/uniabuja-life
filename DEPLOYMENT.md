@@ -21,7 +21,7 @@ npm run preview
 
 - Saves live in the browser on that site's origin. A new Vercel/custom domain has separate storage; existing localhost/GitHub-hosted saves do not automatically transfer. A signed-in player's student is also kept in their account (see PLAYER-WALLET.md), which works on every origin.
 - The game world is single-player and NPC/messages are simulated game notifications, not real player chats.
-- `npm run presence` starts an optional **long-running** presence utility, not a Vercel serverless function. It is not deployed by this static configuration. Without a separately hosted `VITE_PRESENCE_URL`, production displays single-player mode and no invented online count. Do not add this variable just to make the game playable; it is unnecessary. Any optional external endpoint would need HTTPS, appropriate CORS and separate hosting.
+- Vercel hosts the static game. The optional shared campus server in `server/campus` is hosted separately and switched on with `VITE_CAMPUS_URL` (see MULTIPLAYER.md). Without it the game is single-player.
 - No deployment or external service setup has been performed automatically.
 
 ## Moving to uniabujalife.xyz

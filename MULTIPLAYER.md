@@ -2,6 +2,19 @@
 
 The campus simulation runs in each browser and saves to `localStorage`. Player chat has its own server endpoint. It never accepts game saves, grade changes or payments.
 
+## Real players on campus
+
+`server/campus` is a small WebSocket server. Signed-in players with a username see each other outdoors, with their clothes, steps and keke rides. In a building or off campus they are told who else is there. `src/campus-live.js` is the game's side.
+
+- It holds usernames, clothes and positions in memory only. Supabase confirms each sign-in. Saves, money, emails and messages never pass through it.
+- With no server, no connection or no sign-in, the game is single-player as before. It reconnects by itself.
+- Players can hide themselves under ••• → Players.
+- Everyone must be on one copy of the server, so keep a single replica.
+
+Host it (Railway or any Node host): root directory `server/campus`, start `npm start`, variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (the public one, never the secret key). Then build the game with `VITE_CAMPUS_URL=wss://<its address>`. `ORIGINS` can list other allowed game addresses, separated by commas. `/health` shows that it is up.
+
+Try it locally: `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… ORIGINS=http://localhost:5173 npm run campus`, then `VITE_CAMPUS_URL=ws://localhost:8788 npm run dev`.
+
 ## Invite-only player chat
 
 Open **Phone → Chats → Players** or **Online → Player chat**. Start a room and copy its code to a trusted friend. The other player joins with that code. Check for two active guests and send a message in each direction. For a local test, run `npm run dev` and open two tabs on the same development server. The development store resets on restart.
@@ -35,8 +48,8 @@ The Vercel function in `api/chat.js` requires a shared Redis REST database suppo
 
 ## Suggested order
 
-1. Accounts and cloud saves (same JSON, stored on a server).
-2. Shared presence: see other players walking on campus and in buildings.
+1. Accounts and cloud saves. Done.
+2. Shared presence: seeing others on campus. Built. Drawing them inside buildings comes later.
 3. Server-side actions and daily ticks (anti-cheat for money).
 4. Real friendships, gestures and dating between players.
 5. Real SUG elections with player candidates and votes.

@@ -1,0 +1,119 @@
+// The shared campus: tells signed-in players where the others near them are.
+// It holds usernames, clothes and positions in memory only. No saves, money, emails or messages.
+import http from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { WebSocketServer } from 'ws';
+
+const NEAR = 90, SHOWN = 16, TICK = 200, MOST = 400, PER_ADDRESS = 350, /* phones on one network share an address */ STAY = 6 * 3600e3;
+const num = (v, max) => Number.isFinite(v) && Math.abs(v) <= max;
+const round = (v) => Math.round(v * 100) / 100;
+// Clothes arrive as short option names. The game ignores any it does not know.
+export function cleanLook(look) {
+  if (!look || typeof look !== 'object' || Array.isArray(look)) return {};
+  return Object.fromEntries(Object.entries(look).filter(([k, v]) => /^[a-zA-Z]{1,20}$/.test(k) && typeof v === 'string' && /^[a-z0-9-]{1,24}$/i.test(v)).slice(0, 48));
+}
+const cleanPlace = (p) => (typeof p === 'string' && /^[a-z0-9:-]{1,40}$/.test(p) ? p : 'campus');
+
+// verify(token) answers the player's username, or null when they have none; it throws when the sign-in is not good.
+export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 10000 }) {
+  const players = new Map(), addresses = new Map(); // username → player
+  const online = () => players.size;
+  const server = http.createServer((req, res) => {
+    res.setHeader('content-type', 'application/json'); res.setHeader('cache-control', 'no-store');
+    if (req.url === '/health') return res.end(JSON.stringify({ ok: true, online: online() }));
+    res.statusCode = 404; res.end('{}');
+  });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
+  const refuse = (socket, line) => { socket.write(`HTTP/1.1 ${line}\r\nConnection: close\r\n\r\n`); socket.destroy(); };
+  server.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => {});
+    if (!origins.includes(req.headers.origin)) return refuse(socket, '403 Forbidden');
+    const from = String(req.headers['x-real-ip'] || req.socket.remoteAddress), n = addresses.get(from) || 0;
+    if (wss.clients.size >= MOST || n >= PER_ADDRESS) return refuse(socket, '503 Service Unavailable');
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      addresses.set(from, n + 1);
+      ws.on('close', () => { const left = addresses.get(from) - 1; if (left > 0) addresses.set(from, left); else addresses.delete(from); });
+      welcome(ws);
+    });
+  });
+
+  const send = (ws, m) => { if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(m)); };
+  function welcome(ws) {
+    let me = null, joining = false, allowance = 20, last = Date.now();
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('error', () => {});
+    const late = setTimeout(() => { if (!me) ws.close(4001, 'join'); }, joinWithin);
+    const leave = setTimeout(() => ws.close(4000, 'again'), STAY); // come back with a fresh sign-in
+    ws.on('close', () => { clearTimeout(late); clearTimeout(leave); if (me && players.get(me.name) === me) players.delete(me.name); });
+    ws.on('message', async (raw, binary) => {
+      const now = Date.now(); allowance = Math.min(20, allowance + (now - last) / 100); last = now; // ten a second, with room for a burst
+      if (--allowance < 0) return ws.close(4008, 'slow down');
+      let m; try { m = binary ? null : JSON.parse(raw); } catch { /* not ours */ }
+      if (!m || typeof m !== 'object') return ws.close(4002, 'message');
+      if (!me) {
+        if (joining || m.t !== 'join' || typeof m.token !== 'string' || m.token.length > 3500) return ws.close(4002, 'message');
+        joining = true;
+        let name;
+        try { name = await verify(m.token); } catch (e) { return ws.close(e?.refused ? 4003 : 4013, e?.refused ? 'sign in' : 'try again'); }
+        if (!name) return ws.close(4004, 'username');
+        if (ws.readyState !== 1) return;
+        clearTimeout(late);
+        // The same player on another device: the newest one stays.
+        players.get(name)?.ws.close(4009, 'elsewhere');
+        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map() };
+        players.set(name, me);
+        return send(ws, { t: 'in', name, online: online() });
+      }
+      if (m.t === 'at' && num(m.x, 5000) && num(m.z, 5000) && num(m.r, 100)) {
+        Object.assign(me, { x: round(m.x), z: round(m.z), r: round(m.r), ride: m.ride ? 1 : 0, place: cleanPlace(m.place), hidden: m.hidden === true }); me.seq++;
+      } else if (m.t === 'look') { me.look = cleanLook(m.look); me.worn++; }
+    });
+  }
+
+  let beat = 0;
+  const timer = setInterval(() => {
+    beat++;
+    const all = [...players.values()], seen = all.filter((p) => !p.hidden), rooms = new Map();
+    for (const p of seen) (rooms.get(p.place) || rooms.set(p.place, []).get(p.place)).push(p);
+    for (const me of all) {
+      const around = (rooms.get(me.place) || []).filter((p) => p !== me).map((p) => [Math.hypot(p.x - me.x, p.z - me.z), p]).filter(([d]) => me.place !== 'campus' || d < NEAR).sort((a, b) => a[0] - b[0]).slice(0, SHOWN).map(([, p]) => p);
+      const m = { t: 's' }, here = new Set(around.map((p) => p.id));
+      for (const p of around) {
+        const k = me.known.get(p.id);
+        if (!k || k.worn !== p.worn) (m.who ||= []).push({ id: p.id, name: p.name, look: p.look });
+        if (!k || k.seq !== p.seq) (m.at ||= []).push([p.id, p.x, p.z, p.r, p.ride]);
+        me.known.set(p.id, { worn: p.worn, seq: p.seq });
+      }
+      for (const id of me.known.keys()) if (!here.has(id)) { me.known.delete(id); (m.gone ||= []).push(id); }
+      if (m.who) m.place = me.place;
+      if (beat % 25 === 0) m.online = all.length;
+      if (m.who || m.at || m.gone || m.online) {
+        // A stalled phone misses this one, so tell it everything again next time.
+        if (me.ws.bufferedAmount < 65536) send(me.ws, m); else me.known.clear();
+      }
+    }
+  }, tick);
+  const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
+  return { server, players, close() { clearInterval(timer); clearInterval(pulse); for (const ws of wss.clients) ws.terminate(); server.close(); } };
+}
+
+// Supabase says who a sign-in belongs to. Only the username is kept.
+export function supabaseVerify(url, key, request = fetch) {
+  return async (token) => {
+    const res = await request(url + '/rest/v1/rpc/campus_wallet_v1', { method: 'POST', headers: { apikey: key, authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{"operation":"view"}', signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw Object.assign(Error('sign-in'), { refused: res.status >= 400 && res.status < 500 && res.status !== 429 });
+    const { username } = await res.json();
+    return typeof username === 'string' && /^[a-z][a-z0-9_]{2,19}$/.test(username) ? username : null;
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const env = process.env, { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = env;
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) { console.error('Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.'); process.exit(1); }
+  const origins = (env.ORIGINS || 'https://uniabujalife.xyz,https://uniabuja-life.vercel.app').split(',').map((o) => o.trim());
+  const campus = createCampus({ verify: supabaseVerify(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), origins }), port = env.PORT || 8788;
+  campus.server.listen(port, () => console.log(`Campus server on :${port}`));
+  process.on('SIGTERM', () => { campus.close(); process.exit(0); });
+}
