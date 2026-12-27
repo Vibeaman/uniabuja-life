@@ -15,3 +15,7 @@ test('Google can find the game, and only at its new address', () => {
   assert.equal(JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]).name, 'UniAbuja Life'); assert.ok(/name="description" content="([^"]+)"/.exec(html)[1].length <= 160); assert.doesNotMatch(html, /noindex/);
   assert.equal(read('public/googlebf80e4c4ce9e7927.html'), 'google-site-verification: googlebf80e4c4ce9e7927.html'); // stays, or Google forgets who owns the site
 });
+test('the builder is credited on the page and to search engines', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), who = JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]).author;
+  for (const link of ['https://www.instagram.com/vibeamann/', 'https://x.com/0xvibeaman']) { assert.ok(who.sameAs.includes(link)); assert.ok(html.includes(`<a href="${link}" target="_blank" rel="me noopener">`)); }
+});
