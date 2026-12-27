@@ -12,7 +12,7 @@ test('a shared link shows a picture that exists, at the size it promises', () =>
 test('Google can find the game, and only at its new address', () => {
   const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), html = read('index.html');
   assert.match(html, /<link rel="canonical" href="https:\/\/uniabujalife\.xyz\/" \/>/); assert.match(read('public/robots.txt'), /Allow: \/\n[\s\S]*Sitemap: https:\/\/uniabujalife\.xyz\/sitemap\.xml/); assert.match(read('public/sitemap.xml'), /<loc>https:\/\/uniabujalife\.xyz\/<\/loc>/);
-  assert.equal(JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]).name, 'UniAbuja Life'); assert.ok(/name="description" content="([^"]+)"/.exec(html)[1].length <= 160); assert.doesNotMatch(html, /noindex/);
+  assert.equal(JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]).name, 'UniAbuja Life: Main Campus'); assert.ok(/name="description" content="([^"]+)"/.exec(html)[1].length <= 160); assert.doesNotMatch(html, /noindex/);
   assert.equal(read('public/googlebf80e4c4ce9e7927.html'), 'google-site-verification: googlebf80e4c4ce9e7927.html'); // stays, or Google forgets who owns the site
 });
 test('the builder is credited on the page and to search engines', () => {
@@ -21,5 +21,5 @@ test('the builder is credited on the page and to search engines', () => {
 });
 test('the about page is light, names the game and links to privacy, as Google asks', () => {
   const html = readFileSync(new URL('../public/about.html', import.meta.url), 'utf8');
-  assert.match(html, /<h1>UniAbuja Life<\/h1>/); assert.match(html, /href="\/privacy\.html"/); assert.doesNotMatch(html, /<script/); assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /href="\/about\.html"/);
+  assert.match(html, /<h1>UniAbuja Life<i>:<\/i> <span>Main Campus<\/span><\/h1>/); assert.match(html, /href="\/privacy\.html"/); assert.doesNotMatch(html, /<script/); assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /href="\/about\.html"/);
 });

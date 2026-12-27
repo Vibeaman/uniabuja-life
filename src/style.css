@@ -423,8 +423,9 @@ body.clean .screen-tools { top: auto; bottom: 16px; transform: none; }
 #intro.hidden { display: none; }
 .intro-hero { align-self: center; max-width: 34ch; min-width: 0; }
 .wordmark { margin: 0; font-weight: 800; line-height: .86; letter-spacing: -0.035em; font-size: clamp(64px, 10.5vw, 156px); display: flex; flex-direction: column; }
-.wordmark span:last-child { padding-left: .52em; position: relative; }
-.wordmark span:last-child::before { content: ''; position: absolute; left: 0; top: .44em; width: .38em; height: .1em; background: #b8683f; border-radius: 2px; }
+.wordmark span:nth-child(2) { padding-left: .52em; position: relative; }
+.wordmark span:nth-child(3) { margin-top: .5em; font-size: .4em; line-height: 1; letter-spacing: -.02em; color: #f6b800; }
+.wordmark span:nth-child(2)::before { content: ''; position: absolute; left: 0; top: .44em; width: .38em; height: .1em; background: #b8683f; border-radius: 2px; }
 .intro-tag { font-size: clamp(16px, 1.5vw, 19px); line-height: 1.45; margin: 26px 0 24px; color: #d9eadf; max-width: 36ch; }
 .intro-keys { font-size: 13px; color: #a7c4b2; margin: 22px 0 0; }
 .intro-continue { font: inherit; font-weight: 700; font-size: 16px; padding: 13px 20px; border-radius: 999px; border: 2px solid #f6b800; background: transparent; color: #fff; cursor: pointer; }
@@ -1300,3 +1301,4 @@ body.inside .place-card { display: none !important; }
 #phone.ph-light:not(.app-home) #phone-screen .op-bars em, #phone.ph-light:not(.app-home) #phone-screen .ld-now > span > span { color: #475569; }
 #phone.ph-light:not(.app-home) #phone-screen .wa-chat { background: #efeae2; }
 #phone.ph-light:not(.app-home) #phone-screen .wa-pin { background: #e7f8ee; color: #0f172a; }
+@media (max-height: 760px) and (min-width: 600px) { .wordmark { font-size: clamp(48px, 15vh, 114px); } .wordmark + .intro-tag { margin: 14px 0 16px; } }

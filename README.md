@@ -1,4 +1,4 @@
-# UniAbuja Life
+# UniAbuja Life: Main Campus
 
 A 3D campus life game set at the University of Abuja, built with Three.js and Vite.
 
