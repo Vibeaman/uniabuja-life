@@ -7,6 +7,7 @@ import { portraits as FACES, presetButtons, paintPresets, wearing } from './face
 import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
 import { CAMPUS_URL, createCrowd, createLive } from './campus-live.js';
+import { collectGift, giftsFor } from './gifts.js';
 import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
@@ -3120,6 +3121,26 @@ function askPlayers() {
       ? { label: 'Show me to others', small: 'They see your username, clothes and where you are', run: () => { state.unseen = false; save(); toast('Other players can see you now.', 'good'); return {}; } }
       : { label: 'Hide me', small: 'You still see everyone else', run: () => { state.unseen = true; save(); toast('You are hidden from other players.'); return {}; } }] });
 }
+// ---------- Gifts ----------
+let giftOpen = false;
+const giftCall = (params) => accountCall('campus_gifts_v1', params);
+async function lookForGifts() {
+  if (!state || giftOpen || busy || document.hidden || !accountRequired() || !signedIn() || cloud.frozen) return;
+  let list; try { list = await giftCall({ operation: 'list', student_id: state.sid }); } catch { return; } // offline, or not set up yet
+  const gift = state && giftsFor(state, list)[0];
+  if (!gift || giftOpen || busy || phoneApp || document.getElementById('npc-dialog')) return;
+  giftOpen = true;
+  const later = () => { giftOpen = false; };
+  showDialog({ title: '🎁 A gift for you', sub: 'From UniAbuja Life', accent: '#b45309', line: `${fmtMoney(gift.amount)} to spend on anything you like.${gift.note ? ` “${gift.note}”` : ''}`, closeLabel: 'Later', closeSmall: 'It will wait for you',
+    options: [{ label: `Collect ${fmtMoney(gift.amount)}`, small: 'Goes into your spending cash', run: () => {
+      collectGift(gift, giftCall, () => state, (n) => { state.money += n; logTx('Gift from UniAbuja Life', n, 'gift'); }).then((n) => {
+        if (n) { save(); cloud.push(); renderHud(); audio.sfx.bankAlert(); toast(`🎁 ${fmtMoney(n)} added to your cash. Enjoy!`, 'good'); }
+      }, () => toast('The network dropped. Your gift is safe and will come up again.', 'warn')).finally(later);
+      return {};
+    } }] });
+  setTimeout(later, 600000); // after “Later”, leave them alone for ten minutes
+}
+setInterval(lookForGifts, 60000);
 let offCampus = 0;
 document.addEventListener('visibilitychange', () => {
   clearTimeout(offCampus);
@@ -3188,6 +3209,7 @@ function startGame(s, pos, rot, fresh = false) {
   setTimeout(loadInteriors, 4000); // fetch the interiors in the background so the first door opens fast
   paintOnline();
   live.retryNow();
+  setTimeout(lookForGifts, 6000);
   player.visible = !state.away;
   if (state.away) openArea(state.away);
   toast(`Welcome to UniAbuja, ${state.name}!`, 'good');

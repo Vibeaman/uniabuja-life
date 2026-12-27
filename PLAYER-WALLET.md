@@ -26,3 +26,11 @@ Apply `supabase/migrations/202612270001_student_save.sql` once. It adds the priv
 - Each save has a revision. A device can only replace the revision it last saw, so an old phone cannot overwrite newer progress. When two copies both moved on, the player chooses.
 - An account keeps one student, plus one spare copy (from a day or more ago, or the previous student) in `spare_body` for support.
 - Campus wallet balances are separate and are never read from a save. UniGram photos stay in the browser.
+
+## Gifts of spending cash
+
+Apply `supabase/migrations/202612270002_gifts.sql` once, after the player wallet. Then, in the SQL editor:
+
+    select * from campus_gifts.give('username', 5000000, 'Well done!');
+
+The player sees the gift within about a minute of playing, taps Collect, and the cash goes into their solo spending money. Each run gives a new gift, up to ₦50,000,000. Only the SQL editor can give one. Players can only see and collect their own, once, with one student. `supabase/tests/gifts.sql` checks this and rolls back.
