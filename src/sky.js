@@ -43,6 +43,7 @@ function streetLightPools(targets) {
   return pools;
 }
 
+const across = new THREE.Vector3(), along = new THREE.Vector3(), still = new THREE.Vector3();
 export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, power = true) {
   for (let i = 0; i < SKY.length - 1; i++) {
     const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1];
@@ -58,7 +59,8 @@ export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, powe
   dome.position.copy(focus);
   scene.background = horizon;
   scene.fog.color.copy(horizon);
-  const t = ((h - 6) / 12) * Math.PI, el = Math.sin(t);
+  // The sun moves in small steps, so shadow edges hold still in between.
+  const t = ((Math.round(h * 30) / 30 - 6) / 12) * Math.PI, el = Math.sin(t);
   const day = clamp(el * 1.6, 0, 1);
   hemi.intensity = 0.50 + 0.50 * day;
   if (el > 0) {
@@ -71,8 +73,13 @@ export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, powe
     sunDir.set(0.3, 1, 0.5).normalize();
   }
   if (rain) sun.intensity *= .36;
-  sun.position.copy(focus).addScaledVector(sunDir, 110);
-  sun.target.position.copy(focus);
+  // Move the shadow map in whole pixels; otherwise every shadow edge crawls as you walk.
+  const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.width;
+  across.set(0, 1, 0).cross(sunDir).normalize(); along.crossVectors(sunDir, across);
+  still.copy(focus);
+  for (const side of [across, along]) { const at = focus.dot(side); still.addScaledVector(side, Math.round(at / texel) * texel - at); }
+  sun.position.copy(still).addScaledVector(sunDir, 110);
+  sun.target.position.copy(still);
   // Street lamps light up at night, unless NEPA has taken light.
   const dusk = 1 - THREE.MathUtils.smoothstep(day, .05, .3);
   const glow = power ? dusk : 0;

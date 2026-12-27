@@ -461,6 +461,56 @@ for (const [id, o] of Object.entries(HOSTELS)) {
   };
 }
 
+// ---------- surfaces that share a plane ----------
+// Two painted faces in the same plane flicker as the camera moves. Find them (only where they can be
+// seen) and let the smaller piece stand a few centimetres proud of the bigger one.
+const A3 = [0, 1, 2], tri = A3.map(() => new THREE.Vector3()), nrm = new THREE.Vector3(), edge = new THREE.Vector3();
+export function flatFaces(o) {
+  o.updateMatrix();
+  const p = o.geometry.attributes.position, ix = o.geometry.index, map = new Map();
+  for (let i = 0, n = ix ? ix.count : p.count; i < n; i += 3) {
+    for (const j of A3) tri[j].fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j).applyMatrix4(o.matrix);
+    nrm.subVectors(tri[1], tri[0]).cross(edge.subVectors(tri[2], tri[0])).normalize();
+    const axis = A3.find((a) => Math.abs(nrm.getComponent(a)) > .9999); if (axis === undefined) continue;
+    const side = Math.sign(nrm.getComponent(axis)), at = tri[0].getComponent(axis), key = `${axis}${side}${at.toFixed(3)}`, [u, v] = A3.filter((a) => a !== axis);
+    let f = map.get(key); if (!f) map.set(key, f = { o, axis, side, at, u0: 1e9, u1: -1e9, v0: 1e9, v1: -1e9 });
+    for (const q of tri) { const a = q.getComponent(u), b = q.getComponent(v); f.u0 = Math.min(f.u0, a); f.u1 = Math.max(f.u1, a); f.v0 = Math.min(f.v0, b); f.v1 = Math.max(f.v1, b); }
+  }
+  return [...map.values()];
+}
+export function sharedPlanes(pieces) {
+  const buckets = new Map(), out = [];
+  for (const o of pieces) for (const f of flatFaces(o)) { if (f.axis === 1 && f.side < 0) continue; const k = f.axis + '|' + f.side; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(f); }
+  const solids = pieces.filter((o) => o.geometry.type === 'BoxGeometry' && !o.rotation.x && !o.rotation.y && !o.rotation.z).map((o) => new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrix));
+  for (const list of buckets.values()) {
+    list.sort((a, b) => a.at - b.at);
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length && list[j].at - list[i].at < .016; j++) {
+      const a = list[i], b = list[j]; if (a.o === b.o || a.o.material === b.o.material) continue;
+      const u0 = Math.max(a.u0, b.u0), u1 = Math.min(a.u1, b.u1), v0 = Math.max(a.v0, b.v0), v1 = Math.min(a.v1, b.v1);
+      if (u1 - u0 < .02 || v1 - v0 < .02) continue;
+      const [u, v] = A3.filter((x) => x !== a.axis), eye = new THREE.Vector3().setComponent(a.axis, (a.side > 0 ? b.at : a.at) + a.side * .02).setComponent(u, (u0 + u1) / 2).setComponent(v, (v0 + v1) / 2);
+      if (solids.some((s) => s.containsPoint(eye))) continue; // covered by another wall
+      out.push([a, b]);
+    }
+  }
+  return out;
+}
+export function unstick(pieces) {
+  for (let pass = 0; pass < 5; pass++) {
+    const pairs = sharedPlanes(pieces); if (!pairs.length) return;
+    const moved = new Set();
+    for (const [a, b] of pairs) {
+      const f = (a.u1 - a.u0) * (a.v1 - a.v0) <= (b.u1 - b.u0) * (b.v1 - b.v0) ? a : b, o = f.o, key = o.uuid + f.axis;
+      if (moved.has(key)) continue; moved.add(key);
+      const turned = o.rotation.x || o.rotation.y || o.rotation.z;
+      o.geometry.computeBoundingBox();
+      const b3 = o.geometry.boundingBox, size = (b3.max.getComponent(f.axis) - b3.min.getComponent(f.axis)) * o.scale.getComponent(f.axis);
+      if (turned || f.axis === 1 || size < .02) o.position.setComponent(f.axis, o.position.getComponent(f.axis) + f.side * .035);
+      else o.scale.setComponent(f.axis, o.scale.getComponent(f.axis) * (size + .07) / size);
+    }
+  }
+}
+
 // ---------- build one building ----------
 function mergeByMaterial(g) {
   g.updateMatrixWorld(true);
@@ -494,6 +544,7 @@ export function buildDesign(g, L, out) {
   const k = kit(g);
   const r = design(k, W, Dp, L);
   if (L.id === 'senate') D.senateFlags(k, W, Dp);
+  unstick(g.children.filter((o) => o.isMesh));
   mergeByMaterial(g);
   const c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y);
   for (const p of r.props || []) out.circles.push({ x: L.x + p.x * c + p.z * s, z: L.z - p.x * s + p.z * c, r: p.r });
@@ -503,5 +554,13 @@ export function buildDesign(g, L, out) {
   const foot = { minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2, maxZ: L.z + L.d / 2 };
   out.boxes.push(foot);
   return r.top;
+}
+// The separate pieces of a design, for checking that no two surfaces share a plane.
+export function designPieces(L) {
+  const g = new THREE.Group(), dz = L.door[1];
+  D[L.id](kit(g), dz ? L.w : L.d, dz ? L.d : L.w, L);
+  const pieces = g.children.filter((o) => o.isMesh);
+  unstick(pieces);
+  return pieces;
 }
 export const DESIGNED = Object.keys(D).filter((id) => id !== 'senateFlags');

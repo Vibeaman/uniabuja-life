@@ -84,9 +84,12 @@ function bootStage(step, label) {
   $('boot-stage').textContent = label;
 }
 bootStage(2, 'Building the campus…');
+// The size of the area the game is drawn in, in CSS pixels.
+const measureView = () => { const a = $('app'); return { w: a.clientWidth || window.innerWidth, h: a.clientHeight || window.innerHeight }; };
+const view = measureView();
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(view.w, view.h);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -94,7 +97,7 @@ $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x8ecae6, 90, 240);
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(60, view.w / view.h, 0.1, 600);
 
 const hemi = new THREE.HemisphereLight(0xdfefff, 0x4a5a2a, 0.9);
 scene.add(hemi);
@@ -311,7 +314,7 @@ const endDrag = (e) => {
   const tap = !drag.moved && !pinch && e.type === 'pointerup'; drag = null;
   if (tap && mapMode) return mapTap(e);
   if (tap && state && !panelOpen && !phoneApp && !busy && !state.away && !cam.free) {
-    tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+    tapPoint.set(e.clientX / view.w * 2 - 1, 1 - e.clientY / view.h * 2);
     raycaster.setFromCamera(tapPoint, camera);
     const hit = raycaster.intersectObjects(world.buildings, true).find(h => !inCutaway(h.point, sightPlanes));
     const kekeHit = raycaster.intersectObjects(streetKekes.kekes.filter((k) => k.mesh.visible).map((k) => k.mesh), true)[0];
@@ -556,12 +559,12 @@ function exitMap() {
 }
 function panMap(dx, dy) {
   // The ground moves with your finger: right = (cos yaw, −sin yaw), forward = (−sin yaw, −cos yaw).
-  const k = cam.dist / Math.max(320, innerHeight) * 1.25, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+  const k = cam.dist / Math.max(320, view.h) * 1.25, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
   freeTarget.x = clamp(freeTarget.x - (c * dx + s * dy) * k, FENCE.minX, FENCE.maxX);
   freeTarget.z = clamp(freeTarget.z + (s * dx - c * dy) * k, FENCE.minZ, FENCE.maxZ);
 }
 function mapTap(e) {
-  tapPoint.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+  tapPoint.set(e.clientX / view.w * 2 - 1, 1 - e.clientY / view.h * 2);
   raycaster.setFromCamera(tapPoint, camera);
   const hit = raycaster.intersectObjects(world.buildings, true)[0];
   let L = null;
@@ -1525,11 +1528,18 @@ function clearTheView(dt) {
   cam.yaw += (swingTo - cam.yaw) * (1 - 0.94 ** (60 * dt));
   if (Math.abs(swingTo - cam.yaw) < 0.02) swingTo = null;
 }
+const camOffset = new THREE.Vector3();
 function updateCamera(snap = false, dt = 1 / 60) {
   camTarget.copy(cam.free ? freeTarget : player.position).y += 1.7;
   const cp = Math.cos(cam.pitch);
   camDesired.set(camTarget.x + Math.sin(cam.yaw) * cp * cam.dist, camTarget.y + Math.sin(cam.pitch) * cam.dist, camTarget.z + Math.cos(cam.yaw) * cp * cam.dist);
-  if (snap) camera.position.copy(camDesired); else camera.position.lerp(camDesired, 1 - 0.8 ** (60 * dt));
+  // Ease the angle and distance only. Trailing behind the player shook the whole view when frames were uneven.
+  camDesired.sub(camTarget);
+  if (snap) camOffset.copy(camDesired); else camOffset.lerp(camDesired, 1 - 0.8 ** (60 * dt));
+  camera.position.copy(camTarget).add(camOffset);
+  // A nearer near-plane than needed wastes depth precision, and far-off walls start to flicker.
+  const near = clamp(camOffset.length() * .06, .1, 3);
+  if (Math.abs(near - camera.near) > camera.near * .05) { camera.near = near; camera.updateProjectionMatrix(); }
   camera.lookAt(camTarget);
   updateSightPlanes(sightPlanes, camera.position, camTarget, !!state && !cam.free);
 }
@@ -1806,8 +1816,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v34';
+const NEWS_VERSION = 'v35';
 const WHATS_NEW = [
+  ['📱 Steadier campus', 'The game now fills your whole phone screen, and buildings, roads and shadows stay still as you move around.'],
   ['🛍️ A real clothes shop', 'Over 100 pieces: street wear, office wear, native, modest, party and sport. Open Wardrobe on your phone, try anything on, then buy it once and keep it. Go to the boutique in town for 25% off.'],
   ['🚪 Hostel lobbies', 'Boys can visit the girls’ hostels and girls can visit the boys’ hostels, but the porter stops visitors at the lobby.'],
   ['🧍🏾 Bodies that look like bodies', 'Six builds for men and six for women, each with its own shape, plus five heights you can actually see. Hands have fingers now too.'],
@@ -2427,7 +2438,7 @@ function paintQuest() {
     questEl.querySelector('.qc-x').onclick = () => { questHideUntil = performance.now() + 20 * 60e3; questEl.classList.add('hidden'); };
   }
   // On narrower screens the card joins the left column of pills so nothing overlaps.
-  const stack = document.getElementById('left-stack'), small = innerWidth <= 1100;
+  const stack = document.getElementById('left-stack'), small = view.w <= 1100;
   if (small && stack && questEl.parentElement !== stack) stack.prepend(questEl);
   if (!small && questEl.parentElement !== document.body) document.body.appendChild(questEl);
   questEl.classList.toggle('in-stack', small);
@@ -2775,7 +2786,7 @@ const mapCam = new THREE.OrthographicCamera(-138, 138, 138 * MAP_ASPECT, -138 * 
 let mapShot = null;
 function shootMap() {
   // Render once into a square corner of the main canvas, copy it, then draw the normal frame again.
-  const pr = renderer.getPixelRatio(), css = Math.floor(Math.min(innerWidth, innerHeight / MAP_ASPECT, 760)), cssH = Math.floor(css * MAP_ASPECT), px = Math.floor(css * pr), pxH = Math.floor(cssH * pr);
+  const pr = renderer.getPixelRatio(), css = Math.floor(Math.min(view.w, view.h / MAP_ASPECT, 760)), cssH = Math.floor(css * MAP_ASPECT), px = Math.floor(css * pr), pxH = Math.floor(cssH * pr);
   const hidden = [...world.labels, ...npcs.map((n) => n.label), mama.label, playerLabel, guideArrow, beacon].filter((o) => o && o.visible);
   hidden.forEach((o) => { o.visible = false; });
   const fog = [scene.fog.near, scene.fog.far], sc = (({ left, right, top, bottom, far }) => ({ left, right, top, bottom, far }))(sun.shadow.camera), sunPos = sun.position.clone(), tgt = sun.target.position.clone();
@@ -2790,7 +2801,7 @@ function shootMap() {
   sightPlanes[4].constant = previousCut;
   const c = document.createElement('canvas'); c.width = px; c.height = pxH;
   c.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - pxH, px, pxH, 0, 0, px, pxH);
-  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, view.w, view.h);
   Object.assign(sun.shadow.camera, sc); sun.shadow.camera.updateProjectionMatrix(); sun.position.copy(sunPos); sun.target.position.copy(tgt);
   scene.fog.near = fog[0]; scene.fog.far = fog[1];
   hidden.forEach((o) => { o.visible = true; });
@@ -3132,14 +3143,14 @@ const moreCards = Object.assign(document.createElement('button'), { id: 'more-ca
 leftStack.append(moreCards);
 let allCards = false;
 function fitStack() {
-  const small = innerWidth <= 700 || (innerHeight <= 500 && innerWidth <= 950);
+  const small = view.w <= 700 || (view.h <= 500 && view.w <= 950);
   const cards = [$('toasts').lastElementChild, ...[...leftStack.children].filter((el) => el !== $('toasts') && el !== nudgesEl && el !== moreCards), ...nudgesEl.children].filter(Boolean);
   for (const el of cards) el.classList.remove('waiting');
   moreCards.hidden = true;
   if (!small) return;
   const shown = cards.filter((el) => el.offsetHeight), top = leftStack.getBoundingClientRect().top;
   if (!shown.length) { allCards = false; return; }
-  const room = innerHeight * 0.5 - 30 - top, gap = 7;
+  const room = view.h * 0.5 - 30 - top, gap = 7;
   const total = shown.reduce((n, el) => n + el.offsetHeight + gap, 0);
   if (total <= room) { allCards = false; return; }
   let waiting = 0;
@@ -3193,7 +3204,7 @@ document.body.append(coachRing, coachEl);
 let coachTarget = null, coachWait = null;
 const visible = sel => [...document.querySelectorAll(sel)].find(el => {
   const r = el.getBoundingClientRect();
-  return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < view.h && r.right > 0 && r.left < view.w;
 });
 const coachVenue = () => campusNow().next?.venue || state.faculty;
 const COACH = [
@@ -3231,12 +3242,12 @@ function placeCoach() {
   const r = el.getBoundingClientRect(), pad = 6;
   Object.assign(coachRing.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
   if (!coachEl.classList.contains('hidden')) coachRing.classList.remove('hidden');
-  const w = Math.min(340, innerWidth - 24);
+  const w = Math.min(340, view.w - 24);
   coachEl.style.width = w + 'px';
-  const spaceBelow = innerHeight - r.bottom - 28, spaceAbove = r.top - 28;
+  const spaceBelow = view.h - r.bottom - 28, spaceAbove = r.top - 28;
   const below = spaceBelow >= coachEl.offsetHeight || spaceBelow > spaceAbove;
   coachEl.style.maxHeight = Math.max(96, below ? spaceBelow : spaceAbove) + 'px';
-  const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+  const left = Math.max(12, Math.min(view.w - w - 12, r.left + r.width / 2 - w / 2));
   Object.assign(coachEl.style, { width: w + 'px', left: left + 'px', transform: 'none', top: (below ? r.bottom + 16 : Math.max(12, r.top - 16 - coachEl.offsetHeight)) + 'px' });
   coachEl.dataset.side = below ? 'below' : 'above';
 }
@@ -3489,11 +3500,23 @@ $('start').onclick = () => {
   showReveal(s, () => { startGame(s, [p.x, p.z], Math.PI, true); save(); });
 };
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+// Safari can report the wrong window size after a zoom, a rotation or when its toolbar moves, and does
+// not always say so. Measure the area the game really covers, on every hint and once a second.
+function fitView() {
+  const { w, h } = measureView();
+  if (w === view.w && h === view.h) return;
+  view.w = w; view.h = h;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+  renderer.setSize(w, h);
+  paintQuest(); fitStack();
+}
+// The strips behind Safari's bars take the page colour: match the sky, and never plain black.
+let pageTint = '';
+function tintPage() { const c = scene.background?.isColor ? '#' + scene.background.getHexString() : ''; if (c && c !== pageTint) document.body.style.backgroundColor = pageTint = c; }
+new ResizeObserver(fitView).observe($('app'));
+for (const [on, ev] of [[window, 'resize'], [window, 'orientationchange'], [window, 'pageshow'], [window.visualViewport, 'resize']]) on?.addEventListener(ev, fitView);
+setInterval(fitView, 1000);
 
 const timer = new THREE.Timer();
 let resumed = false;
@@ -3522,13 +3545,13 @@ function paintBlackout() {
   const dark = interior || mapMode ? 0 : darkNow();
   blackoutEl.classList.toggle('on', dark > 0);
   if (!dark) return;
-  const W = innerWidth, H = innerHeight;
+  const W = view.w, H = view.h;
   let x = W / 2, y = H * 0.55, fx = 0, fy = -1;
   if (!interior && !state.away) {
     projV.set(player.position.x, 1, player.position.z).project(camera);
-    x = (projV.x + 1) / 2 * innerWidth; y = (1 - projV.y) / 2 * innerHeight;
+    x = (projV.x + 1) / 2 * view.w; y = (1 - projV.y) / 2 * view.h;
     const ahead = new THREE.Vector3(player.position.x + Math.sin(player.rotation.y) * 4, 1, player.position.z + Math.cos(player.rotation.y) * 4).project(camera);
-    const ax = (ahead.x + 1) / 2 * innerWidth - x, ay = (1 - ahead.y) / 2 * innerHeight - y, d = Math.hypot(ax, ay) || 1;
+    const ax = (ahead.x + 1) / 2 * view.w - x, ay = (1 - ahead.y) / 2 * view.h - y, d = Math.hypot(ax, ay) || 1;
     fx = ax / d; fy = ay / d;
   }
   const r = Math.min(W, H), cx = x + fx * r * 0.12, cy = y + fy * r * 0.12;
@@ -3626,7 +3649,7 @@ function loop() {
   updateCamera(false, dt);
   hudTimer += dt;
   if (hudTimer > 0.25 && state) {
-    hudTimer = 0; updateActivityPins(); renderHud(); renderPanel(); if (mm.offsetWidth) drawMinimap();
+    hudTimer = 0; tintPage(); updateActivityPins(); renderHud(); renderPanel(); if (mm.offsetWidth) drawMinimap();
     if (phoneApp === 'whatsapp' && groupDay !== state.day) renderPhone();
     if (phoneApp === 'family' && familyDay !== state.day) renderPhone();
     juiceTick(); coachTick(); paintNudges();

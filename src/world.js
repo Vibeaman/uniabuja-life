@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildDesign } from './buildings.js';
+import { buildDesign, unstick } from './buildings.js';
 
 // The campus is laid out from Google Maps satellite views of the permanent site, turned so the main
 // gate on Airport Road is at the top (+z) and you look south-west into campus. Distances are squeezed a
@@ -552,6 +552,7 @@ function placed(scene, L, out, build, design = [0, 1]) {
   const r = build(g, local, o);
   g.position.set(L.x, 0, L.z); g.rotation.y = (q * Math.PI) / 2; scene.add(g);
   out.foreground.push(g);
+  unstick(g.children.filter((o) => o.isMesh && !o.isInstancedMesh));
   const c = Math.round(Math.cos(g.rotation.y)), s = Math.round(Math.sin(g.rotation.y));
   const tp = (x, z) => [L.x + x * c + z * s, L.z - x * s + z * c];
   for (const b of o.boxes) { const [x1, z1] = tp(b.minX, b.minZ), [x2, z2] = tp(b.maxX, b.maxZ); out.boxes.push({ minX: Math.min(x1, x2), maxX: Math.max(x1, x2), minZ: Math.min(z1, z2), maxZ: Math.max(z1, z2) }); }
@@ -559,6 +560,9 @@ function placed(scene, L, out, build, design = [0, 1]) {
   return r;
 }
 
+// Grass, earth, paving and road lie almost on each other. Tell the graphics card their order, so they
+// never flicker from far away.
+const under = (n) => ({ polygonOffset: true, polygonOffsetFactor: n, polygonOffsetUnits: n * 6 });
 export function buildWorld(scene) {
   const out = { foreground: [], boxes: [], circles: [], buildings: [], locations: LOCATIONS, rings: [], labels: [], lampMat: null, paths: [], roads: ROADS, fence: FENCE };
   const noTree = [];
@@ -589,7 +593,7 @@ export function buildWorld(scene) {
     }
     groundGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
-  scene.add(mesh(groundGeo, new THREE.MeshStandardMaterial({ map: grass, roughness: 1, vertexColors: true }), 0, 0, 0, { cast: false }));
+  scene.add(mesh(groundGeo, new THREE.MeshStandardMaterial({ map: grass, roughness: 1, vertexColors: true, ...under(4) }), 0, 0, 0, { cast: false }));
 
   // Red laterite earth along the roads, the colour of Abuja's roadsides.
   const earth = canvasTex(128, 128, (g) => {
@@ -597,7 +601,7 @@ export function buildWorld(scene) {
     const r = rng(11);
     for (let i = 0; i < 700; i++) { g.fillStyle = r() > 0.5 ? 'rgba(120,52,24,0.35)' : 'rgba(230,160,110,0.3)'; g.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2); }
   });
-  const earthM = new THREE.MeshStandardMaterial({ map: earth, roughness: 1 });
+  const earthM = new THREE.MeshStandardMaterial({ map: earth, roughness: 1, ...under(3) });
   const worldUV = (geo, k) => { const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * k, p.getZ(i) * k); return geo; };
   const roadCanvas = (g) => {
     g.fillStyle = '#3d4046'; g.fillRect(0, 0, 64, 128);
@@ -612,7 +616,7 @@ export function buildWorld(scene) {
     const len = Math.hypot(bx - ax, bz - az), geo = new THREE.PlaneGeometry(width, len);
     geo.rotateX(-Math.PI / 2); geo.rotateY(Math.atan2(bx - ax, bz - az)); geo.translate((ax + bx) / 2, 0, (az + bz) / 2);
     let m = mat;
-    if (!m) { const tex = canvasTex(64, 128, roadCanvas); tex.repeat.set(1, len / 8); m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }); }
+    if (!m) { const tex = canvasTex(64, 128, roadCanvas); tex.repeat.set(1, len / 8); m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, ...under(1) }); }
     // Earth uses world-space texture coordinates, so overlapping strips at bends match exactly.
     scene.add(mesh(mat ? worldUV(geo, 0.25) : geo, m, 0, y, 0, { cast: false }));
   };
@@ -646,7 +650,7 @@ export function buildWorld(scene) {
       if ((x * 32 + ox) % 128 > 96) g.fillRect(0, y * 16 + 1, ((x * 32 + ox) % 128) + 31 - 128, 14);
     }
   });
-  const pathM = new THREE.MeshStandardMaterial({ map: paving, roughness: 0.95 });
+  const pathM = new THREE.MeshStandardMaterial({ map: paving, roughness: 0.95, ...under(2) });
   const pathSegs = []; // walkways as [a, b] segments, 3 m wide
   const addWalk = (ax, az, bx, bz) => {
     const len = Math.hypot(bx - ax, bz - az); if (len < 0.2) return;

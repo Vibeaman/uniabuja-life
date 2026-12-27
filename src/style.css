@@ -1,7 +1,8 @@
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff;
+html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3e6; color: #fff;
   font-family: 'Bricolage Grotesque Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
-#app canvas { display: block; touch-action: none; }
+#app { position: fixed; inset: 0; overflow: hidden; }
+#app canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }
 .hidden { display: none !important; }
 .glass { background: rgba(15, 20, 30, 0.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; }

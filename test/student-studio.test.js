@@ -33,8 +33,10 @@ test('studio edits are drafts and gender changes preserve the chosen look',()=>{
   draft.choose('gender','female');
   assert.equal(residenceAllowed('hostel-ob',draft.value.gender),false);
   // Same face, hair and clothes; only the body underneath and any beard change.
-  const same=({gender,body,beard,...rest})=>rest;
+  // A kaftan becomes the matching day dress.
+  const same=({gender,body,beard,full,...rest})=>rest;
   assert.deepEqual(same(draft.value.look),same(look));
+  assert.equal(draft.value.look.full,look.full==='kaftan'?'daydress':look.full);
   assert.equal(draft.value.look.gender,'female'); assert.equal(draft.value.look.beard,'none');
   draft.undo();assert.equal(draft.value.gender,'male');
   draft.undo();assert.equal(draft.value.look.hat,'hijab');

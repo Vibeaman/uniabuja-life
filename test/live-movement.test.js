@@ -133,21 +133,19 @@ test('campus ride includes both walks, changes status and credits one ride', () 
   assert.equal(plan(s.player.position, to), null);
 });
 
-test('camera follows equally over the same time at 30 and 60 fps', () => {
-  function follow(fps) {
-    let x = 0;
-    const tick = handler('updateCamera', {
-      updateSightPlanes: noop, sightPlanes: [], state: {},
-      cam: { free: false, pitch: 0, yaw: 0, dist: 25 }, player: { position: {} },
-      camTarget: { copy() { this.x = 10; this.y = this.z = 0; return this; } },
-      camDesired: { set(v) { this.x = v; } },
-      camera: { position: { lerp(target, alpha) { x += (target.x - x) * alpha; } }, lookAt: noop },
-    });
-    for (let i = 0; i < fps / 10; i++) tick(false, 1 / fps);
-    return x;
+test('camera eases equally at 30 and 60 fps, and never shakes when frames are uneven', () => {
+  function rig() {
+    const player = { position: new THREE.Vector3() }, cam = { free: false, pitch: .6, yaw: 0, dist: 25 }, camera = new THREE.PerspectiveCamera(60, 1, .1, 600);
+    const tick = handler('updateCamera', { updateSightPlanes: noop, sightPlanes: [], state: {}, cam, player, camera, Math, clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+      camTarget: new THREE.Vector3(), camDesired: new THREE.Vector3(), camOffset: new THREE.Vector3() });
+    tick(true); return { player, cam, camera, tick };
   }
-  assert.ok(Math.abs(follow(30) - follow(60)) < 1e-8);
-  assert.ok(follow(30) > 5 && follow(30) < 10);
+  const turn = (fps) => { const r = rig(); r.cam.yaw = 1; for (let i = 0; i < fps / 10; i++) r.tick(false, 1 / fps); return r.camera.position; };
+  assert.ok(turn(30).distanceTo(turn(60)) < 1e-6);
+  // Walking at a steady speed with uneven frames: the camera keeps exactly the same distance.
+  const r = rig(), gap = r.camera.position.clone();
+  for (const dt of [1 / 60, 1 / 30, 1 / 20, 1 / 60, 1 / 25, 1 / 60]) { r.player.position.x += 6 * dt; r.tick(false, dt); assert.ok(r.camera.position.clone().sub(r.player.position).distanceTo(gap) < 1e-9); }
+  assert.ok(r.camera.near > 1 && r.camera.near < 3);
 });
 
 const indoorSource = readFileSync(new URL('../src/interiors.js', import.meta.url), 'utf8');
@@ -693,7 +691,7 @@ test('opening the map lifts the blackout and closing it restores the night scene
   ctx.mapMode=null;
   light(3.5);
   assert.deepEqual(ctx.sky,{hour:3.5,rain:true,power:false});
-  Object.assign(ctx,{innerWidth:375,innerHeight:812,THREE,projV:new THREE.Vector3(),camera:new THREE.PerspectiveCamera()});
+  Object.assign(ctx,{view:{w:375,h:812},THREE,projV:new THREE.Vector3(),camera:new THREE.PerspectiveCamera()});
   ctx.camera.position.z=5;
   ctx.camera.updateMatrixWorld();
   ctx.player={position:new THREE.Vector3(),rotation:{y:0}};
