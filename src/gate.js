@@ -8,7 +8,7 @@ export const MAMA = {
   title: 'Dress code inspector',
   blurb: 'Sits on a red plastic chair under a big umbrella at the Main Gate with a whistle, a long cane and a register of "offenders". Calls herself the Chief Decency Officer. Nobody knows who gave her the job.',
   // How she looks (the same format as your own appearance).
-  appearance: {
+  appearance: { gender: 'female',
     hair: 'bun', hairColor: 'black', skin: 'brown', body: 'plus', height: 'short',
     hat: 'gele', glasses: 'square', earrings: 'studs', lips: 'red', brows: 'arched', faceShape: 'round', eyes: 'narrow', nose: 'wide',
     full: 'iro', fullColor: 'maroon', pattern: 'ankara', shoes: 'sandals', shoeColor: 'black', bag: 'handbag', bagColor: 'black',
@@ -17,8 +17,8 @@ export const MAMA = {
 
 // What she will not allow. Locs are "dada" to her. On girls she allows braids, cornrows,
 // twists and afros; dada, freeform and dyed hair are banned for everyone.
-export const BANNED_HAIR = { afro: 'afro', locs: 'dada', freeform: 'freeform', braids: 'braids', boxbraids: 'box braids', cornrows: 'cornrows', twists: 'twists' };
-export const BANNED_FOR_ALL = new Set(['locs', 'freeform']);
+export const BANNED_HAIR = { afro: 'afro', locs: 'dada', freeform: 'freeform', braids: 'braids', boxbraids: 'box braids', cornrows: 'cornrows', twists: 'twists', mohawk: 'frohawk', dreadup: 'dada', fulani: 'Fulani braids', curly: 'big curls', puffs: 'afro puffs' };
+export const BANNED_FOR_ALL = new Set(['locs', 'freeform', 'dreadup']);
 export const BANNED_COLOUR = { blonde: 'blonde dye', burgundy: 'burgundy dye' };
 export function hairOffence(a = {}, gender = 'male') {
   if (BANNED_HAIR[a.hair] && (gender !== 'female' || BANNED_FOR_ALL.has(a.hair))) return BANNED_HAIR[a.hair];

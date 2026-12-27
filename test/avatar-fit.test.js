@@ -38,12 +38,12 @@ test('headwear follows outfit and bag colour without another face edit', () => {
 });
 
 test('covered jewellery returns and old saves default to no wristwear or necklace', () => {
-  const ch = makeCharacter(), { upperG, acc } = ch.userData.parts;
+  const ch = makeCharacter(), { frontG, acc } = ch.userData.parts;
   const old = normaliseAppearance({hair:'braids'});
   assert.equal(old.wrist,'none'); assert.equal(old.necklace,'none');
   const look = { ...old, wrist:'sport', necklace:'coin', earrings:'drops' };
   applyCharacterAppearance(ch,look);
-  const chain = () => upperG.children.some(o => o.geometry.type === 'TubeGeometry');
+  const chain = () => frontG.children.some(o => o.geometry.type === 'TubeGeometry');
   assert.ok(chain() && acc.elbowL.children.length);
   for (const hat of ['hijab','khimar']) {
     applyCharacterAppearance(ch,{...look,hat});
@@ -58,8 +58,8 @@ test('covered jewellery returns and old saves default to no wristwear or necklac
 test('upper and lower limbs meet at each joint on every build and height', () => {
   const ch = makeCharacter();
   const {upperArms,forearms,thighs,shins} = ch.userData.parts;
-  for (const {id:body} of BODY_TYPES) for (const {id:height} of HEIGHTS) {
-    applyCharacterAppearance(ch,{body,height});
+  for (const gender of ['male','female']) for (const {id:body} of BODY_TYPES) for (const {id:height} of HEIGHTS) {
+    applyCharacterAppearance(ch,{gender,body,height});
     for (const pose of [() => animateWalk(ch,.7,1), () => poseSit(ch)]) {
       pose(); ch.updateMatrixWorld(true);
       for (const [a,b] of [[upperArms,forearms],[thighs,shins]]) {

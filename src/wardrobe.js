@@ -11,21 +11,23 @@ export const HAIRSTYLES = [
   { id: 'puff', name: 'Afro puff' }, { id: 'cornrows', name: 'Cornrows' }, { id: 'braids', name: 'Braids' }, { id: 'boxbraids', name: 'Long box braids' },
   { id: 'locs', name: 'Locs (dada)' }, { id: 'freeform', name: 'Freeform locs' }, { id: 'twists', name: 'Twists' }, { id: 'bantu', name: 'Bantu knots' }, { id: 'ponytail', name: 'Ponytail' },
   { id: 'bun', name: 'Bun' }, { id: 'long', name: 'Long straight' }, { id: 'bob', name: 'Bob' },
+  { id: 'taper', name: 'Curly taper' }, { id: 'mohawk', name: 'Frohawk' }, { id: 'dreadup', name: 'Locs tied up' },
+  { id: 'curly', name: 'Big curls' }, { id: 'puffs', name: 'Two puffs' }, { id: 'fulani', name: 'Fulani braids' },
 ];
 // Face and style features: all free. Each has a list of options and a default.
 export const FACE_FEATURES = [
   { key: 'hairColor', label: 'Hair colour', def: 'black', options: [
     { id: 'black', name: 'Black', color: '#141414' }, { id: 'darkbrown', name: 'Dark brown', color: '#3b2314' }, { id: 'brown', name: 'Brown', color: '#6b4226' },
     { id: 'auburn', name: 'Auburn', color: '#8a3324' }, { id: 'blonde', name: 'Blonde dye', color: '#d9b25f' }, { id: 'burgundy', name: 'Burgundy', color: '#6d1a36' }, { id: 'grey', name: 'Grey', color: '#9ca3af' }] },
-  { key: 'faceShape', label: 'Face shape', def: 'oval', options: [{ id: 'oval', name: 'Oval' }, { id: 'round', name: 'Round' }, { id: 'long', name: 'Long' }, { id: 'square', name: 'Square jaw' }] },
-  { key: 'eyes', label: 'Eye shape', def: 'round', options: [{ id: 'round', name: 'Round' }, { id: 'almond', name: 'Almond' }, { id: 'narrow', name: 'Relaxed' }, { id: 'big', name: 'Big' }] },
+  { key: 'faceShape', label: 'Face shape', def: 'oval', options: [{ id: 'oval', name: 'Oval' }, { id: 'round', name: 'Round' }, { id: 'long', name: 'Long' }, { id: 'square', name: 'Square jaw' }, { id: 'heart', name: 'Heart' }, { id: 'diamond', name: 'Diamond' }, { id: 'chubby', name: 'Full cheeks' }] },
+  { key: 'eyes', label: 'Eye shape', def: 'round', options: [{ id: 'round', name: 'Round' }, { id: 'almond', name: 'Almond' }, { id: 'narrow', name: 'Relaxed' }, { id: 'big', name: 'Big' }, { id: 'hooded', name: 'Hooded' }, { id: 'upturned', name: 'Upturned' }, { id: 'downturned', name: 'Downturned' }] },
   { key: 'eyeColor', label: 'Eye colour', def: 'darkbrown', options: [
     { id: 'darkbrown', name: 'Dark brown', color: '#2b1608' }, { id: 'brown', name: 'Brown', color: '#5c3317' }, { id: 'hazel', name: 'Hazel', color: '#8e7618' },
     { id: 'amber', name: 'Amber', color: '#b8860b' }, { id: 'grey', name: 'Grey', color: '#6b7280' }] },
-  { key: 'brows', label: 'Eyebrows', def: 'natural', options: [{ id: 'thin', name: 'Thin' }, { id: 'natural', name: 'Natural' }, { id: 'bold', name: 'Bold' }, { id: 'arched', name: 'Arched' }] },
-  { key: 'nose', label: 'Nose', def: 'medium', options: [{ id: 'small', name: 'Small' }, { id: 'medium', name: 'Medium' }, { id: 'wide', name: 'Wide' }, { id: 'long', name: 'Long' }] },
-  { key: 'lips', label: 'Lips', def: 'natural', options: [{ id: 'natural', name: 'Natural' }, { id: 'full', name: 'Full' }, { id: 'smile', name: 'Smile' }, { id: 'red', name: 'Red lipstick' }, { id: 'nude', name: 'Nude gloss' }] },
-  { key: 'beard', label: 'Facial hair', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'moustache', name: 'Moustache' }, { id: 'goatee', name: 'Goatee' }, { id: 'beard', name: 'Full beard' }, { id: 'stubble', name: 'Stubble' }] },
+  { key: 'brows', label: 'Eyebrows', def: 'natural', options: [{ id: 'thin', name: 'Thin' }, { id: 'natural', name: 'Natural' }, { id: 'bold', name: 'Bold' }, { id: 'arched', name: 'Arched' }, { id: 'straight', name: 'Straight' }, { id: 'soft', name: 'Soft' }] },
+  { key: 'nose', label: 'Nose', def: 'medium', options: [{ id: 'small', name: 'Small' }, { id: 'medium', name: 'Medium' }, { id: 'wide', name: 'Wide' }, { id: 'long', name: 'Long' }, { id: 'button', name: 'Button' }, { id: 'broad', name: 'Broad' }] },
+  { key: 'lips', label: 'Lips', def: 'natural', options: [{ id: 'natural', name: 'Natural' }, { id: 'full', name: 'Full' }, { id: 'smile', name: 'Smile' }, { id: 'red', name: 'Red lipstick' }, { id: 'nude', name: 'Nude gloss' }, { id: 'plump', name: 'Extra full' }, { id: 'wide', name: 'Wide' }, { id: 'thin', name: 'Thin' }, { id: 'plum', name: 'Plum lipstick' }] },
+  { key: 'beard', label: 'Facial hair', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'moustache', name: 'Moustache' }, { id: 'goatee', name: 'Goatee' }, { id: 'beard', name: 'Full beard' }, { id: 'stubble', name: 'Stubble' }, { id: 'boxed', name: 'Boxed beard' }] },
   { key: 'glasses', label: 'Glasses', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'round', name: 'Round' }, { id: 'gold', name: 'Gold rims' }, { id: 'square', name: 'Square' }, { id: 'shades', name: 'Sunglasses' }] },
   { key: 'earrings', label: 'Earrings', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'studs', name: 'Studs' }, { id: 'hoops', name: 'Hoops' }, { id: 'drops', name: 'Pearl drops' }, { id: 'coral', name: 'Coral drops' }] },
   { key: 'marks', label: 'Facial marks', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'pele', name: 'Pele (three lines)' }, { id: 'abaja', name: 'Abaja' }, { id: 'gombo', name: 'Gombo' }, { id: 'beauty', name: 'Beauty spot' }] },
@@ -41,7 +43,7 @@ export const FACE_FEATURES = [
 export const featureOption = (key, id) => FACE_FEATURES.find((f) => f.key === key)?.options.find((o) => o.id === id);
 export const SKIN_TONES = [
   { id: 'ebony', name: 'Ebony', color: '#432512' }, { id: 'deep', name: 'Deep', color: '#5a3418' }, { id: 'cocoa', name: 'Cocoa', color: '#734520' },
-  { id: 'brown', name: 'Brown', color: '#8d5524' }, { id: 'warm', name: 'Warm', color: '#a0672f' }, { id: 'golden', name: 'Golden', color: '#c68642' },
+  { id: 'chestnut', name: 'Chestnut', color: '#7f4a28' }, { id: 'brown', name: 'Brown', color: '#8d5524' }, { id: 'warm', name: 'Warm', color: '#a0672f' }, { id: 'honey', name: 'Honey', color: '#b4773a' }, { id: 'golden', name: 'Golden', color: '#c68642' }, { id: 'light', name: 'Light', color: '#d6a06c' },
 ];
 // ---------- Clothing you mix and match ----------
 // Colours are free; each piece of clothing, shoe, bag and fabric pattern is bought once.
@@ -99,9 +101,16 @@ const lookItems = (id) => { const L = lookOf(id); return SLOTS.map((k) => `${k}:
 // Body type and height are free choices and only change how your character looks.
 export const BODY_TYPES = [
   { id: 'slim', name: 'Slim' }, { id: 'average', name: 'Average' }, { id: 'athletic', name: 'Athletic' },
-  { id: 'curvy', name: 'Curvy' }, { id: 'plus', name: 'Plus-size' },
+  { id: 'muscular', name: 'Muscular', for: 'male' }, { id: 'stocky', name: 'Stocky', for: 'male' },
+  { id: 'curvy', name: 'Curvy', for: 'female' }, { id: 'hourglass', name: 'Hourglass', for: 'female' },
+  { id: 'plus', name: 'Plus-size' },
 ];
-export const HEIGHTS = [{ id: 'short', name: 'Short' }, { id: 'average', name: 'Average' }, { id: 'tall', name: 'Tall' }];
+// The builds a player of this gender can pick.
+export const buildsFor = (gender) => BODY_TYPES.filter((b) => !b.for || b.for === (gender === 'female' ? 'female' : 'male'));
+export const HEIGHTS = [{ id: 'petite', name: 'Very short' }, { id: 'short', name: 'Short' }, { id: 'average', name: 'Average' }, { id: 'tall', name: 'Tall' }, { id: 'towering', name: 'Very tall' }];
+// Roughly how tall that is, for the label beside the preview.
+const FEET = { male: { petite: '5′0″', short: '5′4″', average: '5′9″', tall: '6′2″', towering: '6′6″' }, female: { petite: '4′9″', short: '5′1″', average: '5′6″', tall: '5′10″', towering: '6′2″' } };
+export const feetOf = (gender, height) => (FEET[gender] || FEET.male)[height] || FEET.male.average;
 export const outfitById = (id) => OUTFITS.find((o) => o.id === id);
 export function normaliseAppearance(a = {}) {
   return {
@@ -110,6 +119,7 @@ export function normaliseAppearance(a = {}) {
     skin: SKIN_TONES.some((t) => t.id === a?.skin) ? a.skin : 'brown',
     body: BODY_TYPES.some((b) => b.id === a?.body) ? a.body : 'average',
     height: HEIGHTS.some((h) => h.id === a?.height) ? a.height : 'average',
+    ...(a?.gender === 'female' || a?.gender === 'male' ? { gender: a.gender } : {}),
     ...Object.fromEntries(FACE_FEATURES.map((f) => [f.key, f.options.some((o) => o.id === a?.[f.key]) ? a[f.key] : f.def])),
     // Clothing: anything missing comes from the old outfit set, so older saves look the same.
     ...Object.fromEntries(SLOTS.map((k) => [k, itemOf(k, a?.[k]) ? a[k] : lookOf(a?.outfit)[k]])),
@@ -181,23 +191,24 @@ export const HOSTEL_GENDER = { 'hostel-og': 'female', 'hostel-ng': 'female', 'ho
 const HOSTEL_PAIR = { 'hostel-og': 'hostel-ob', 'hostel-ng': 'hostel-nb', 'hostel-ig': 'hostel-int', 'hostel-pgg': 'hostel-pg' };
 export const matchingHostel = (id) => HOSTEL_PAIR[id] || Object.keys(HOSTEL_PAIR).find((k) => HOSTEL_PAIR[k] === id);
 // Older saves had no gender on the ID card: guess it from a look that is clearly a girl's.
-const GIRL_HAIR = ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob'];
+const GIRL_HAIR = ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob', 'curly', 'puffs', 'fulani'];
 export function looksFemale(a = {}) {
   if (!a || (a.beard && a.beard !== 'none')) return false;
-  return GIRL_HAIR.includes(a.hair) || ['gele', 'hijab', 'khimar'].includes(a.hat) || ['abaya', 'iro', 'gown'].includes(a.full) || ['skirt', 'longskirt'].includes(a.bottom) || a.body === 'curvy';
+  return GIRL_HAIR.includes(a.hair) || ['gele', 'hijab', 'khimar'].includes(a.hat) || ['abaya', 'iro', 'gown'].includes(a.full) || ['skirt', 'longskirt'].includes(a.bottom) || ['curvy', 'hourglass'].includes(a.body);
 }
 export const residenceAllowed = (id, gender) => !HOSTEL_GENDER[id] || HOSTEL_GENDER[id] === gender;
 const LOOK_POOL = {
-  male: { hair: ['short', 'short', 'fade', 'bald', 'afro', 'locs', 'cornrows', 'twists', 'freeform'], body: ['slim', 'average', 'athletic', 'athletic', 'plus'], beard: ['none', 'none', 'stubble', 'moustache', 'goatee', 'beard'], earrings: ['none', 'none', 'none', 'studs'], hat: ['none', 'none', 'none', 'none', 'cap', 'beanie', 'kufi', 'hula'] },
-  female: { hair: ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob', 'cornrows', 'twists', 'afro'], body: ['slim', 'average', 'curvy', 'curvy', 'plus'], beard: ['none'], earrings: ['studs', 'hoops', 'none'], hat: ['none', 'none', 'none', 'none', 'none', 'gele', 'beanie', 'hijab', 'hijab', 'khimar'] },
+  male: { hair: ['short', 'short', 'fade', 'bald', 'afro', 'locs', 'cornrows', 'twists', 'freeform', 'taper', 'taper', 'mohawk', 'dreadup'], body: ['slim', 'average', 'average', 'athletic', 'muscular', 'stocky', 'plus'], beard: ['none', 'none', 'stubble', 'moustache', 'goatee', 'beard'], earrings: ['none', 'none', 'none', 'studs'], hat: ['none', 'none', 'none', 'none', 'cap', 'beanie', 'kufi', 'hula'] },
+  female: { hair: ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob', 'cornrows', 'twists', 'afro', 'curly', 'puffs', 'fulani'], body: ['slim', 'average', 'average', 'athletic', 'curvy', 'hourglass', 'plus'], beard: ['none'], earrings: ['studs', 'hoops', 'none'], hat: ['none', 'none', 'none', 'none', 'none', 'gele', 'beanie', 'hijab', 'hijab', 'khimar'] },
 };
 // A random starting look that fits the gender. `rnd` returns 0..1.
 export function lookFor(gender = 'male', rnd = Math.random) {
   const P = LOOK_POOL[gender] || LOOK_POOL.male, pick = (l) => l[Math.floor(rnd() * l.length)];
   const opts = (key) => FACE_FEATURES.find((f) => f.key === key).options.map((o) => o.id);
   return normaliseAppearance({
+    gender: gender === 'female' ? 'female' : 'male',
     hair: pick(P.hair), body: pick(P.body), beard: pick(P.beard), earrings: pick(P.earrings), hat: pick(P.hat),
-    skin: pick(SKIN_TONES).id, height: pick(HEIGHTS).id, topColor: pick(COLOURS).id,
+    skin: pick(SKIN_TONES).id, height: pick(['petite', 'short', 'short', 'average', 'average', 'average', 'tall', 'tall', 'towering']), topColor: pick(COLOURS).id,
     hairColor: rnd() < 0.75 ? 'black' : pick(opts('hairColor')), eyes: pick(opts('eyes')), nose: pick(opts('nose')), lips: gender === 'female' && rnd() < 0.4 ? pick(['red', 'nude', 'natural']) : pick(['natural', 'full', 'smile']),
     faceShape: pick(opts('faceShape')), brows: pick(opts('brows')), glasses: rnd() < 0.2 ? pick(opts('glasses')) : 'none',
     marks: rnd() < 0.12 ? pick(opts('marks')) : 'none', tattoo: rnd() < 0.08 ? pick(opts('tattoo')) : 'none',

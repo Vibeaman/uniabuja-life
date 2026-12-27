@@ -73,8 +73,8 @@ test('every body type and height is free, saved, and changes the character shape
   for (const b of BODY_TYPES) { const r = changeAppearance(s, 'body', b.id); assert.ok(r.ok); assert.equal(r.cost, 0); assert.equal(s.appearance.body, b.id); }
   for (const h of HEIGHTS) { assert.ok(changeAppearance(s, 'height', h.id).ok); assert.equal(s.appearance.height, h.id); }
   assert.equal(changeAppearance(s, 'body', 'giant').ok, false);
-  const reloaded = JSON.parse(JSON.stringify(s)); ensureWardrobe(reloaded); assert.equal(reloaded.appearance.height, 'tall');
-  const ch = makeCharacter(), width = () => ch.userData.body.torso.scale.x, tall = () => ch.userData.body.rig.scale.y;
+  const reloaded = JSON.parse(JSON.stringify(s)); ensureWardrobe(reloaded); assert.equal(reloaded.appearance.height, HEIGHTS.at(-1).id);
+  const ch = makeCharacter(), width = () => ch.userData.body.fit.waist, tall = () => ch.userData.body.rig.scale.y;
   applyCharacterAppearance(ch, { body: 'slim', height: 'short' }); const slim = width(), short = tall();
   applyCharacterAppearance(ch, { body: 'plus', height: 'tall' });
   assert.ok(width() > slim); assert.ok(tall() > short);

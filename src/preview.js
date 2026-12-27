@@ -46,7 +46,7 @@ export function drawAvatarPreview(container, appearance, rotation = 0, focus = '
   else if (focus === 'id') { avatarCamera.position.set(0, 1.86 * h, 1.61*h); avatarCamera.lookAt(0, 1.74 * h, 0); } // passport photo
   else if (focus === 'accessories') {
     avatarCamera.position.set(0,1.54*h,2.07*h); avatarCamera.lookAt(0,1.48*h,0);
-  } else { avatarCamera.position.set(0, 1.2*h, 3.38*h); avatarCamera.lookAt(0, 1.05*h, 0); }
+  } else { avatarCamera.position.set(0, 1.28, 4); avatarCamera.lookAt(0, 1.17, 0); }
   avatarCamera.aspect = aspect;
   avatarCamera.updateProjectionMatrix();
   renderPreview(container, avatarScene, avatarCamera, opts);
@@ -67,7 +67,7 @@ export function portraitURL(key, appearance, size = 112) {
       pChar = makeCharacter(); pScene.add(pChar);
       pCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     }
-    if (pRenderer.domElement.width !== size) pRenderer.setSize(size, size);
+    if (pRenderer.domElement.width !== size || pRenderer.domElement.height !== size) pRenderer.setSize(size, size);
     applyCharacterAppearance(pChar, appearance);
     const h = pChar.userData.body?.rig.scale.y || 1;
     pCam.position.set(0.14, 1.88 * h, 1.24); pCam.lookAt(0, 1.81 * h, 0);
@@ -76,5 +76,27 @@ export function portraitURL(key, appearance, size = 112) {
     portraits.set(key, url);
     return url;
   } catch { return ''; }
+}
+// Small pictures of one choice on the player's own student: 'body' shows the whole figure, the rest
+// zoom in on the part being chosen.
+const THUMB = { body: [[0, 1.1, 5.4], [0, .98, 0], 24], head: [[.1, 1.9, 1.5], [0, 1.87, 0], 22], face: [[.05, 1.82, 1.2], [0, 1.8, 0], 17], eyes: [[0, 1.84, .95], [0, 1.835, 0], 12], mouth: [[.06, 1.77, .95], [0, 1.765, 0], 12], nose: [[.32, 1.8, .9], [0, 1.795, .1], 11], ears: [[.55, 1.82, 1], [.03, 1.8, 0], 15] };
+let thumbCam;
+export function optionThumb(look, view = 'head', w = 120, h = 120) {
+  if (!portraitURL('thumb-warm', look, 112)) return '';
+  forgetPortrait('thumb-warm');
+  const [at, to, fov] = THUMB[view] || THUMB.head;
+  thumbCam ??= new THREE.PerspectiveCamera(30, 1, .1, 20);
+  applyCharacterAppearance(pChar, view === 'body' ? look : { ...look, height: 'average' });
+  // Aim at this student's own head: women and men stand at different heights.
+  const k = pChar.userData.body.rig.scale.y, up = view === 'body' ? 1 : k;
+  thumbCam.position.set(at[0], at[1] * up, at[2]); thumbCam.lookAt(to[0], to[1] * up, to[2]);
+  thumbCam.fov = fov; thumbCam.aspect = w / h; thumbCam.updateProjectionMatrix();
+  pRenderer.setSize(w, h); pRenderer.render(pScene, thumbCam);
+  return pRenderer.domElement.toDataURL('image/png');
+}
+// Where a height (in world units) falls in the full-body preview, as a fraction from the top.
+export function bodyLine(y) {
+  const pitch = Math.atan2(1.17 - 1.28, 4), a = Math.atan2(y - 1.28, 4) - pitch;
+  return .5 - Math.tan(a) / Math.tan(19 * Math.PI / 180) / 2;
 }
 export const forgetPortrait = (key) => portraits.delete(key);

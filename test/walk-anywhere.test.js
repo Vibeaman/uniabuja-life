@@ -37,11 +37,11 @@ test('a floor tap never sends you to an activity', () => {
   assert.match(pick, /walkTo\(p, me\.floor/);
 });
 
-test('each gender has ten different ready-made faces', () => {
+test('each gender has fourteen different ready-made faces', () => {
   const men = presetsFor('male'), women = presetsFor('female');
-  assert.equal(men.length, 10); assert.equal(women.length, 10);
+  assert.equal(men.length, 14); assert.equal(women.length, 14);
   assert.equal(new Set([...men, ...women]).size, portraits.length);
-  assert.equal(new Set(portraits.map(p => JSON.stringify(p))).size, 20);
-  assert.equal(new Set(presetNames).size, 20);
+  assert.equal(new Set(portraits.map(p => JSON.stringify(p))).size, 28);
+  assert.equal(new Set(presetNames).size, 28);
   for (const i of women) assert.equal(portraits[i].beard, 'none');
 });

@@ -44,7 +44,7 @@ import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './mi
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, BODY_TYPES, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, lookFor, looksFemale } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, lookFor, looksFemale } from './wardrobe.js';
 import { drawAvatarPreview, portraitURL } from './preview.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
@@ -1555,6 +1555,7 @@ function migrate(s) {
     s.fees ??= { session: n, ...feeBill(s), paid: true, payer: 'parents', paidDay: s.day, deadline: sessionStart(n) + FEE_WINDOW - 1 };
   }
   ensureWardrobe(s);
+  if (s.gender) s.appearance.gender = s.gender;
   ensureRoom(s);
 }
 
@@ -1798,14 +1799,15 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v32';
+const NEWS_VERSION = 'v33';
 const WHATS_NEW = [
+  ['🧍🏾 Bodies that look like bodies', 'Six builds for men and six for women, each with its own shape, plus five heights you can actually see. Hands have fingers now too.'],
+  ['🙂 28 new base faces', 'Fourteen for men and fourteen for women, with more face shapes, noses, eyes, lips, skin tones and hairstyles. You pick from pictures of your own student.'],
   ['🪫 Your phone can die', 'The battery runs down, and faster while you use it. At 0% you lose chats, OPay, Rides and every other app until you charge it at home, at Adelabu, or with a power bank. You can also beg somebody for theirs.'],
   ['🚕 Off-campus towns are alive', 'A main road with cars, green taxis and buses, okadas and kekes on the streets, and people walking everywhere. Drivers wait for you to cross.'],
   ['🛍️ More shops in town', 'Phone shop, supermarket, boutique, bookshop, chemist, cyber café, bakery, laundry, filling station, mechanic, betting shop, POS stand and a motor park for day trips.'],
   ['🏘️ Real streets off campus', 'Giri, Iddo and Gwagwalada now have streets to walk: game centres, salons, mama put, a market, a lounge, a football field, a farm and more. Your lodge opens onto the street.'],
   ['💼 Work off campus', 'Wash kekes, serve at the mama put, sell for a trader or wait tables. Each job pays once a day.'],
-  ['🙂 New faces', 'Twenty ready-made faces with bigger, livelier eyes, fuller features and two more skin tones. Find them in Face & Hair on your phone, or when you create a student.'],
   ['🏠 Eight campus hostels', 'New Boys Hostel is open, and the International and Postgraduate hostels now have separate blocks for boys and girls.'],
   ['🚶🏾 Walk anywhere indoors', 'Tap the floor in any building to walk to that spot. Tap furniture or people when you want to do something.'],
   ['🪪 A proper sign-up', 'New players create their account first, then their student, one step at a time. Add your birthday and campus will celebrate it with you.'],
@@ -2154,8 +2156,8 @@ function renderPhone() {
       h += '<button class="ph-row ph-btn" data-app="style"><span>💇 Face & Hair<small>Hairstyles, hair colour, eyes, nose, lips, beard, facial marks, glasses, earrings, headwear</small></span><b>›</b></button>' +
         sec('Skin tone · free') + '<div class="ph-chips">' +
         SKIN_TONES.map((o) => `<button data-skin="${o.id}" class="${a.skin === o.id ? 'on' : ''}" aria-pressed="${a.skin === o.id}"><i class="skin-swatch" style="background:${o.color}"></i>${o.name}</button>`).join('') + '</div>' +
-        sec('Body type · free') + '<div class="ph-chips">' + BODY_TYPES.map((o) => `<button data-body="${o.id}" class="${a.body === o.id ? 'on' : ''}" aria-pressed="${a.body === o.id}">${o.name}</button>`).join('') + '</div>' +
-        sec('Height · free') + '<div class="ph-chips">' + HEIGHTS.map((o) => `<button data-height="${o.id}" class="${a.height === o.id ? 'on' : ''}" aria-pressed="${a.height === o.id}">${o.name}</button>`).join('') + '</div>' +
+        sec('Body type · free') + '<div class="ph-chips">' + buildsFor(state.gender).map((o) => `<button data-body="${o.id}" class="${a.body === o.id ? 'on' : ''}" aria-pressed="${a.body === o.id}">${o.name}</button>`).join('') + '</div>' +
+        sec('Height · free') + '<div class="ph-chips">' + HEIGHTS.map((o) => `<button data-height="${o.id}" class="${a.height === o.id ? 'on' : ''}" aria-pressed="${a.height === o.id}">${o.name} · ${feetOf(state.gender, o.id)}</button>`).join('') + '</div>' +
         sec('Tattoo · free') + '<div class="ph-chips">' + tattoo.options.map((o) => `<button data-feature="tattoo" data-value="${o.id}" class="${a.tattoo === o.id ? 'on' : ''}" aria-pressed="${a.tattoo === o.id}">${o.name}</button>`).join('') + '</div>' +
         '<p class="ph-sub">Tattoos show on bare skin, so wear short sleeves or a singlet to show them off.</p>';
     }
@@ -2957,7 +2959,7 @@ $('phone-screen').addEventListener('click', (e) => {
     // Face & Hair: one feature, a random look, or back to the defaults. All free.
     const pick = (list) => list[Math.floor(Math.random() * list.length)].id;
     const changes = b.dataset.portrait ? Object.entries(FACES[b.dataset.portrait]) : b.dataset.feature ? [[b.dataset.feature, b.dataset.value]]
-      : b.dataset.styleRandom ? [['hair', pick(HAIRSTYLES)], ...faceOptions.map((f) => [f.key, Math.random() < 0.6 && /^(glasses|hat|beard|earrings)$/.test(f.key) ? 'none' : pick(f.options)])]
+      : b.dataset.styleRandom ? [['hair', pick(HAIRSTYLES)], ...faceOptions.map((f) => [f.key, (f.key === 'beard' && state.gender === 'female') || Math.random() < 0.6 && /^(glasses|hat|beard|earrings)$/.test(f.key) ? 'none' : pick(f.options)])]
       : [['hair', 'short'], ...faceOptions.map((f) => [f.key, f.def])];
     for (const [k, v] of changes) changeAppearance(state, k, v);
     applyCharacterAppearance(player, state.appearance);
@@ -3049,6 +3051,8 @@ function birthdayCheck() {
 function startGame(s, pos, rot, fresh = false) {
   state = s;
   migrate(state);
+  // Men and women have different bodies, so the look carries the gender too.
+  if (state.gender) state.appearance.gender = state.gender;
   Object.defineProperty(state, 'gender', { value: state.gender, enumerable: true, writable: false, configurable: false });
   // Real time: new games start now; older saves move to today's weekday and catch up.
   if (!state.realtime) {
@@ -3467,7 +3471,7 @@ $('start').onclick = () => {
   const picks = [...introTraits];
   while (picks.length < 2) { const x = TRAITS[Math.floor(Math.random() * TRAITS.length)].id; if (!picks.includes(x)) picks.push(x); }
   setTraits(s, picks); setDream(s, $('dream').value);
-  s.appearance = { ...introLook };
+  s.appearance = { ...introLook, gender: introGender };
   const home = locById(res);
   if (!home) s.away = res;
   const p = (home || locById('keke')).doorPoint;

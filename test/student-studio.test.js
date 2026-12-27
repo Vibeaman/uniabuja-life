@@ -32,7 +32,10 @@ test('studio edits are drafts and gender changes preserve the chosen look',()=>{
   const look={...draft.value.look};
   draft.choose('gender','female');
   assert.equal(residenceAllowed('hostel-ob',draft.value.gender),false);
-  assert.deepEqual(draft.value.look,look);
+  // Same face, hair and clothes; only the body underneath and any beard change.
+  const same=({gender,body,beard,...rest})=>rest;
+  assert.deepEqual(same(draft.value.look),same(look));
+  assert.equal(draft.value.look.gender,'female'); assert.equal(draft.value.look.beard,'none');
   draft.undo();assert.equal(draft.value.gender,'male');
   draft.undo();assert.equal(draft.value.look.hat,'hijab');
   draft.randomise();draft.reset();
@@ -54,7 +57,7 @@ test('portrait presets preserve identity and clothing, can be undone and use the
     for(const k of ['topColor','shoes','height','body','bag']) assert.equal(look[k],original.look[k]);
     const player={appearance:look};
     ensureWardrobe(player);
-    for(const [key,value] of Object.entries(face)) assert.equal(player.appearance[key],value);
+    for(const [key,value] of Object.entries(face)) if(key!=='gender') assert.equal(player.appearance[key],value);
     applyCharacterAppearance(model,look);
     const {headMesh,faceG}=model.userData.appearanceParts;
     heads.add(headMesh.geometry);

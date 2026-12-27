@@ -4,7 +4,7 @@ import { cloth } from './surface-detail.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { colourOf, itemOf } from './wardrobe.js';
-import { figure } from './figure.js';
+import { figure, physique, skirt, strip, strap, torsoZ } from './figure.js';
 import { fabricTexture } from './fabric.js';
 
 const cache = new Map();
@@ -49,13 +49,17 @@ function mats(ch) {
 
 export function setClothes(ch, a) {
   const P = ch.userData.parts, A = ch.userData.appearanceParts; if (!P) return;
-  const key = ['top', 'topColor', 'bottom', 'bottomColor', 'full', 'fullColor', 'pattern', 'shoes', 'shoeColor', 'bag', 'bagColor', 'tattoo', 'necklace', 'wrist', 'hat', 'body', 'hair'].map((k) => a[k]).join('|');
+  const key = ['top', 'topColor', 'bottom', 'bottomColor', 'full', 'fullColor', 'pattern', 'shoes', 'shoeColor', 'bag', 'bagColor', 'tattoo', 'necklace', 'wrist', 'hat', 'body', 'hair', 'gender'].map((k) => a[k]).join('|');
   if (A.clothesKey === key) return;
   A.clothesKey = key;
   const M = mats(ch);
-  for (const g of [P.upperG, P.lowerG, P.bagG, ...Object.values(P.acc)]) g.clear();
+  const F = ch.userData.body.fit || physique(a.gender, a.body);
+  for (const g of [P.upperG, P.lowerG, P.frontG, P.neckG, P.bagG, ...Object.values(P.acc)]) g.clear();
   const put = (parent, g, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; parent.add(o); return o; };
 
+  // Something lying on the front of the body, following its shape.
+  const lay = (points, width, m, lift = .006) => put(P.frontG, strip(F, points, width, lift), m, 0, 0, 0);
+  const N = P.neckG;
   const full = a.full && a.full !== 'none' ? a.full : null;
   const top = full ? null : itemOf('top', a.top) || itemOf('top', 'tee');
   const tex = a.pattern && a.pattern !== 'plain' && hasDom ? fabricTexture(a.pattern) : null;
@@ -79,11 +83,11 @@ export function setClothes(ch, a) {
   if (bottom === 'skirt') { P.thighs.forEach(bare); P.shins.forEach(bare); }
   syncD();
   const skirtM = full ? M.shirtD : M.pantsD;
-  if (bottom === 'skirt') put(P.lowerG, tube(0.222, 0.27, 0.42), skirtM, 0, 0.82, 0, 1, 1, 0.85);
+  if (bottom === 'skirt') put(P.frontG, skirt(F, 1.06, .62, .25), skirtM, 0, 0, 0);
   if (bottom === 'longskirt') {
     P.thighs.forEach(bare); P.shins.forEach(bare);
-    put(P.lowerG, tube(0.222, full === 'gown' ? 0.36 : full === 'abaya' ? 0.33 : 0.27, 0.95), skirtM, 0, 0.55, 0, 1, 1, 0.82);
-    if (full === 'iro') put(P.lowerG, box(0.4, 0.07, 0.3), A.shirtM, 0, 0.98, 0, 1, 1, 1).rotation.z = 0.15;   // tied wrapper fold
+    put(P.frontG, skirt(F, full === 'gown' ? 1.2 : full ? 1.14 : 1.08, .07, full === 'gown' ? .36 : full === 'abaya' ? .32 : .25), skirtM, 0, 0, 0);
+    if (full === 'iro') put(P.frontG, tube(1, 1, 1, false), A.shirtM, 0, 1.13, 0, F.hip * .9, .07, F.seat * .98).rotation.z = 0.1;   // tied wrapper fold
   }
   if (bottom === 'joggers' || bottom === 'sweatpants') for (const s of ['L', 'R']) {
     put(P.acc['knee' + s], tube(0.085, 0.08, 0.06, false), M.trim, 0, -0.42, 0);               // ankle cuffs
@@ -93,11 +97,11 @@ export function setClothes(ch, a) {
 
   // Upper-body details.
   const U = P.upperG;
-  const collar = () => { for (const s of [-1, 1]) { const c = put(U, box(0.07, 0.02, 0.06), M.trim, s * 0.045, 1.64, 0.06); c.rotation.z = s * 0.5; c.rotation.x = -0.3; } };
-  const buttons = (n, z = 0.158) => { for (let i = 0; i < n; i++) put(U, sphere(0.009), M.white, 0, 1.58 - i * 0.1, z); };
+  const collar = () => { for (const s of [-1, 1]) { const c = put(N, box(0.07, 0.02, 0.06), M.trim, s * 0.045, 1.64, 0.055); c.rotation.z = s * 0.5; c.rotation.x = -0.3; } };
+  const buttons = (n, lift = 0.004) => { for (let i = 0; i < n; i++) put(P.frontG, sphere(0.009), M.white, 0, 1.57 - i * 0.1, torsoZ(F, 0, 1.57 - i * 0.1) + lift, 1, 1, .6); };
   const cuffs = (m = M.trim) => { for (const s of ['L', 'R']) put(P.acc['elbow' + s], tube(0.045, 0.042, 0.04, false), m, 0, -0.25, 0); };
   if (!full) {
-    if (top.id === 'tee' || top.id === 'jersey') put(U, torus(0.078, 0.01), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
+    if (top.id === 'tee' || top.id === 'jersey') put(N, torus(0.078, 0.01), M.trim, 0, 1.635, 0.005).rotation.x = Math.PI / 2;
     if (['tee','polo','jersey'].includes(top.id)) {
       for (const side of ['L','R']) {
         const hem=put(P.acc['shoulder'+side],tube(.057,.056,.018,false),M.trim,0,-.259,0);
@@ -106,50 +110,50 @@ export function setClothes(ch, a) {
     }
     if (top.id === 'polo') { collar(); buttons(2); }
     if (top.id === 'shirt') { collar(); buttons(5); cuffs(); }
-    if (top.id === 'jersey' && hasDom) put(U, numberPlate(), numberMat(ch), 0, 1.36, -0.163).rotation.y = Math.PI;
+    if (top.id === 'jersey' && hasDom) put(P.frontG, strip(F, [[0, 1.47], [0, 1.25]], .2, .005, true), numberMat(ch), 0, 0, 0);
     if (top.id === 'blouse') for (const s of ['L', 'R']) put(P.acc['shoulder' + s], sphere(0.1), A.shirtM, 0, -0.03, 0, 1, 0.85, 1);
-    if (top.id === 'sweatshirt' || top.id === 'hoodie' || top.id === 'jacket') { put(U, tube(0.223, 0.226, 0.052, false), M.trim, 0, 1.006, 0, 1, 1, 0.76); cuffs(); }
+    if (top.id === 'sweatshirt' || top.id === 'hoodie' || top.id === 'jacket') { put(P.lowerG, tube(0.206, 0.208, 0.052, false), M.trim, 0, 1.006, 0, 1, 1, 0.77); cuffs(); }
     if (top.id === 'hoodie') {
-      const folded = ['long','boxbraids','braids','locs','freeform','ponytail'].includes(a.hair) || ['hijab','khimar'].includes(a.hat);
+      const folded = ['long','boxbraids','braids','locs','freeform','ponytail','curly','fulani','bob'].includes(a.hair) || ['hijab','khimar'].includes(a.hat);
       if (!folded) put(U, sphere(0.13), A.shirtM, 0, 1.66, -0.12, 1.15, 0.8, 0.8);
       else put(U, torus(.102,.023), M.trim, 0,1.613,-.018).rotation.x = Math.PI/2;
-      put(U, box(0.22, 0.12, 0.03), M.trim, 0, 1.15, 0.155);
-      for (const x of [-0.035, 0.035]) put(U, box(0.008, 0.12, 0.008), M.white, x, 1.56, 0.165);
+      lay([[0, 1.22], [0, 1.09]], F.waist * 1.25, M.trim, .008);
+      for (const x of [-0.035, 0.035]) lay([[x, 1.58], [x, 1.45]], .008, M.white, .009);
     }
-    if (top.id === 'jacket') { put(U, torus(0.085, 0.022), M.trim, 0, 1.64, 0.01).rotation.x = Math.PI / 2; put(U, box(0.012, 0.6, 0.01), M.band, 0, 1.32, 0.16); }
+    if (top.id === 'jacket') { put(N, torus(0.085, 0.022), M.trim, 0, 1.64, 0.005).rotation.x = Math.PI / 2; lay([[0, 1.6], [0, 1.02]], .012, M.band); }
   }
   // Full outfits.
   if (full === 'senator' || full === 'buba') {
-    put(P.lowerG, tube(0.2, full === 'senator' ? 0.24 : 0.22, full === 'senator' ? 0.5 : 0.24), M.shirtD, 0, full === 'senator' ? 0.76 : 0.88, 0, 1, 1, 0.8);
-    put(U, tube(0.075, 0.08, 0.05, false), A.shirtM, 0, 1.65, 0.01);                              // mandarin collar
-    if (full === 'senator') put(U, box(0.03, 0.5, 0.008), M.gold, 0.07, 1.38, 0.16);              // embroidery
+    put(P.frontG, skirt(F, 1.1, full === 'senator' ? .52 : .76, .22), M.shirtD, 0, 0, 0);
+    put(N, tube(0.075, 0.08, 0.05, false), A.shirtM, 0, 1.65, 0);                              // mandarin collar
+    if (full === 'senator') lay([[0.07, 1.57], [0.07, 1.12]], .03, M.gold);              // embroidery
   }
   if (full === 'agbada') {
     const robe = put(U, tube(0.24, 0.5, 1.05), M.shirtD, 0, 1.08, 0, 1, 1, 0.62);
     robe.castShadow = true;
-    put(U, box(0.18, 0.25, 0.01), M.gold, 0, 1.45, 0.17);                                          // embroidered chest
+    lay([[0, 1.58], [0, 1.33]], .17, M.gold, .03);                                          // embroidered chest
     for (const s of ['L', 'R']) put(P.acc['shoulder' + s], tube(0.08, 0.22, 0.46), M.shirtD, 0, -0.24, 0);   // wide sleeves
   }
-  if (full === 'gown') put(U, tube(0.2, 0.2, 0.05, false), M.gold, 0, 1.03, 0, 1, 1, 0.72);         // waist band
+  if (full === 'gown') put(P.frontG, tube(1, 1, 1, false), M.gold, 0, F.woman ? 1.24 : 1.21, 0, F.waist * 1.035, .045, F.belly * 1.06 + F.paunch * .5);         // waist band
   if (full === 'jalabiya') {                                                                         // ankle-length kaftan
-    put(U, tube(0.075, 0.08, 0.05, false), A.shirtM, 0, 1.65, 0.01);                              // round collar
-    put(U, box(0.035, 0.34, 0.008), M.trim, 0, 1.47, 0.16);                                        // embroidered placket
+    put(N, tube(0.075, 0.08, 0.05, false), A.shirtM, 0, 1.65, 0);                              // round collar
+    lay([[0, 1.62], [0, 1.3]], .035, M.trim);                                        // embroidered placket
     for (const s of ['L', 'R']) put(P.acc['elbow' + s], tube(0.065, 0.07, 0.05, false), A.shirtM, 0, -0.25, 0);
   }
   if (full === 'abaya') {                                                                            // flowing robe, wide sleeves
-    put(U, torus(0.08, 0.012), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
+    put(N, torus(0.08, 0.012), M.trim, 0, 1.635, 0.005).rotation.x = Math.PI / 2;
     for (const s of ['L', 'R']) {
       const watch = s === 'L' && a.wrist && a.wrist !== 'none';
       put(P.acc['elbow' + s], tube(.06,.1,watch ? .08 : .12,false), A.shirtM,0,watch ? -.17 : -.22,0);
     }
-    put(U, box(0.02, 0.5, 0.008), M.trim, 0, 1.38, 0.16);                                          // front trim
+    lay([[0, 1.61], [0, 1.05]], .02, M.trim);                                          // front trim
   }
-  if (full === 'iro') put(U, torus(0.078, 0.01), M.trim, 0, 1.635, 0.015).rotation.x = Math.PI / 2;
+  if (full === 'iro') put(N, torus(0.078, 0.01), M.trim, 0, 1.635, 0.005).rotation.x = Math.PI / 2;
   if (full === 'suit') {
     A.shirtM.map = null; A.shirtM.color.set(topHex);
-    put(U, box(0.1, 0.24, 0.01), M.white, 0, 1.53, 0.158); put(U, box(0.035, 0.22, 0.012), M.tie, 0, 1.51, 0.165);
-    for (const s of [-1, 1]) { const l = put(U, box(0.05, 0.3, 0.012), M.trim, s * 0.07, 1.5, 0.16); l.rotation.z = s * 0.3; }
-    syncD(); put(P.lowerG, tube(0.2, 0.215, 0.2), M.shirtD, 0, 0.93, 0, 1, 1, 0.76); buttons(2, 0.162); cuffs(M.white);
+    lay([[0, 1.625], [0, 1.4]], .1, M.white, .003); lay([[0, 1.615], [0, 1.42]], .032, M.tie, .007);
+    for (const s of [-1, 1]) lay([[s * 0.085, 1.615], [s * 0.066, 1.5], [s * 0.012, 1.36]], .045, M.trim, .008);
+    syncD(); put(P.frontG, skirt(F, 1.1, .83, .2), M.shirtD, 0, 0, 0); for (const y of [1.31, 1.22]) put(P.frontG, sphere(.01), M.dark, 0, y, torsoZ(F, 0, y) + .004); cuffs(M.white);
   }
 
   // Shoes, attached to the knees so they swing with the legs (ankle at y -0.47).
@@ -181,11 +185,11 @@ export function setClothes(ch, a) {
     put(B,rounded(.28,.15,.08,.03),A.bagM,0,1.21,-.278);
     put(B,box(.218,.012,.01),M.strap,0,1.244,-.318);
     put(B,box(.015,.04,.01),M.brass,-.088,1.229,-.326);
-    for (const s of [-1, 1]) put(B, box(0.03, 0.12, 0.05), A.bagM, s * 0.12, 1.53, -0.12);
+    for (const s of [-1, 1]) put(P.frontG, strap(F, F.shoulder * .56 * s, .034), A.bagM, 0, 0, 0);
   }
-  if (a.bag === 'sling') { put(B, box(0.18, 0.12, 0.06), A.bagM, 0.11, 1.08, 0.17); const st = put(B, box(0.025, 0.72, 0.01), M.strap, 0, 1.33, 0.165); st.rotation.z = 0.62; }
-  if (a.bag === 'tote') { put(B, box(0.07, 0.3, 0.28), A.bagM, -0.3, 1.12, 0); put(B, box(0.02, 0.3, 0.02), M.strap, -0.27, 1.38, 0.04); }
-  if (a.bag === 'laptop') { put(B, box(0.06, 0.26, 0.36), A.bagM, 0.3, 1.0, 0); const st = put(B, box(0.025, 0.8, 0.01), M.strap, 0, 1.3, 0.165); st.rotation.z = -0.62; }
+  if (a.bag === 'sling') { put(P.frontG, box(0.18, 0.12, 0.06), A.bagM, F.hip * .5, 1.08, torsoZ(F, F.hip * .5, 1.08) + .035).rotation.y = .3; lay([[-F.shoulder * .52, 1.595], [0, 1.36], [F.hip * .55, 1.1]], .026, M.strap, .009); }
+  if (a.bag === 'tote') { put(B, box(0.07, 0.3, 0.28), A.bagM, -F.sx - .09, 1.12, -.02); put(B, box(0.02, 0.3, 0.02), M.strap, -F.sx - .05, 1.38, 0.02); }
+  if (a.bag === 'laptop') { put(B, box(0.06, 0.26, 0.36), A.bagM, F.hip + .1, 0.93, -.03); lay([[-F.shoulder * .52, 1.595], [0, 1.34], [F.hip * .9, 1.05]], .026, M.strap, .009); }
   if (a.bag === 'handbag') { put(P.acc.elbowR, box(0.16, 0.12, 0.07), A.bagM, 0, -0.44, 0.02); put(P.acc.elbowR, torus(0.045, 0.008, Math.PI), M.strap, 0, -0.38, 0.02); }
 
   // A chain sits on the shirt, under a head covering. The front of an
@@ -193,24 +197,23 @@ export function setClothes(ch, a) {
   if (a.necklace && a.necklace !== 'none' && !['hijab','khimar'].includes(a.hat)) {
     const beads = a.necklace === 'coral';
     const end = beads ? 1.488 : 1.408;
-    const z = full === 'agbada' ? .19 : .179;
+    const over = full === 'agbada' ? .034 : .012, on = (x,y) => new THREE.Vector3(x,y,torsoZ(F,x,y)+over), z = torsoZ(F,0,end)+over;
     const path = new THREE.CatmullRomCurve3([
-      [-.082,1.627,-.042],[-.093,1.628,.058],[-.09,1.58,.119],
-      [-.065,end+.044,z-.011],[0,end,z],[.065,end+.044,z-.011],
-      [.09,1.58,.119],[.093,1.628,.058],[.082,1.627,-.042],
-    ].map(v => new THREE.Vector3(...v)));
-    const chain = geo('chain'+end+':'+z, () => new THREE.TubeGeometry(path,32,.006,7,false));
-    put(U,chain,M.brass,0,0,0);
+      new THREE.Vector3(-.078*F.neck,1.632,-.04), new THREE.Vector3(-.088*F.neck,1.63,.045), on(-.088,1.575), on(-.062,end+.044),
+      on(0,end), on(.062,end+.044), on(.088,1.575), new THREE.Vector3(.088*F.neck,1.63,.045), new THREE.Vector3(.078*F.neck,1.632,-.04),
+    ]);
+    const chain = geo('chain'+end+':'+over+F.key, () => new THREE.TubeGeometry(path,32,.006,7,false));
+    put(P.frontG,chain,M.brass,0,0,0);
     if (beads) {
       for (let i=0; i<=20; i++) {
         const pos = path.getPointAt(i/20);
-        put(U,sphere(.017),i%5 ? M.coral : M.brass,pos.x,pos.y,pos.z);
+        put(P.frontG,sphere(.017),i%5 ? M.coral : M.brass,pos.x,pos.y,pos.z);
       }
     }
     if (a.necklace === 'coin') {
-      put(U,torus(.01,.004),M.brass,0,end-.009,z);
-      put(U,tube(.032,.032,.011,false),M.brass,0,end-.046,z).rotation.x = Math.PI/2;
-      put(U,sphere(.014),M.coral,0,end-.046,z+.007,1,1,.5);
+      put(P.frontG,torus(.01,.004),M.brass,0,end-.009,z);
+      put(P.frontG,tube(.032,.032,.011,false),M.brass,0,end-.046,z).rotation.x = Math.PI/2;
+      put(P.frontG,sphere(.014),M.coral,0,end-.046,z+.007,1,1,.5);
     }
   }
   // Opposite arm to the wrist tattoo. The elbow mount inherits arm width.
@@ -242,16 +245,15 @@ export function setClothes(ch, a) {
       if (s === 'L' && a.tattoo !== 'sleeve') continue;
       const E = P.acc['elbow' + s];
       if (sleeves !== 'long' && a.tattoo === 'wrist') put(E, tube(0.044, 0.041, 0.05), M.ink, 0, -0.24, 0);
-      if (sleeves !== 'long' && (a.tattoo === 'forearm' || a.tattoo === 'sleeve')) put(E, figure.forearm, M.ink, 0, 0, 0, 1.012, 1, 1.012);
-      if (sleeves === 'none' && a.tattoo === 'sleeve') put(P.acc['shoulder' + s], figure.arm, M.ink, 0, 0, 0, 1.012, 1, 1.012);
+      if (sleeves !== 'long' && (a.tattoo === 'forearm' || a.tattoo === 'sleeve')) put(E, F.forearm, M.ink, 0, 0, 0, 1.014 / E.scale.x, 1, 1.014 / E.scale.x);
+      if (sleeves === 'none' && a.tattoo === 'sleeve') put(P.acc['shoulder' + s], F.arm, M.ink, 0, 0, 0, 1.014 / F.bicep, 1, 1.014 / F.bicep);
     }
-    if (a.tattoo === 'neck') put(P.upperG, tube(0.071, 0.081, 0.1), M.ink, 0, 1.69, 0);
+    if (a.tattoo === 'neck') put(N, tube(0.066, 0.075, 0.1), M.ink, 0, 1.69, 0);
   }
 }
 
 // Football jersey number on the back.
 let numberTex = null;
-function numberPlate() { return box(0.22, 0.2, 0.005); }
 function numberMat(ch) {
   const M = ch.userData.appearanceParts.clothMats;
   if (!M.number) {
