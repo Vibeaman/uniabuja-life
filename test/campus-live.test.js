@@ -66,3 +66,9 @@ test('only the live addresses join the live campus', () => {
   for (const o of ['https://uniabujalife.xyz', 'https://uniabuja-life.vercel.app']) assert.equal(campusUrl({ PROD: true }, o), CAMPUS_SERVER);
   assert.equal(campusUrl({ PROD: true }, 'https://preview.vercel.app'), ''); assert.equal(campusUrl({ DEV: true }, 'https://uniabujalife.xyz'), ''); assert.equal(campusUrl({ VITE_CAMPUS_URL: 'ws://x' }, 'http://localhost'), 'ws://x');
 });
+test('a connection that hangs is dropped and tried again', async (t) => {
+  const { url } = await campus(t); let tries = 0;
+  class Socket extends WebSocket { constructor(u) { super(++tries < 3 ? 'ws://10.255.255.1:9' : u, { origin: O }); this.on('error', () => {}); } }
+  const quick = (f, ms) => setTimeout(f, Math.min(ms, 60)), l = createLive({ url, token: async () => 'ada', self: () => ({ x: 0, z: 0, r: 0, place: 'campus', look: {} }), Socket, later: quick, patience: 50 }); t.after(() => l.close());
+  l.open(); await nap(1200); assert.ok(tries >= 3); assert.equal(l.joined, true);
+});

@@ -32,7 +32,7 @@ export function follow(trail, at) {
 }
 
 // token() → sign-in token. self() → { x, z, r, ride, place, hidden, look } or null when there is nobody to show.
-export function createLive({ url, token, self, changed = () => {}, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout }) {
+export function createLive({ url, token, self, changed = () => {}, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, patience = 8000 }) {
   const peers = new Map();
   let place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
   const lookOf = (s) => { const look = {}; for (const [k, v] of Object.entries(normaliseAppearance(s.look))) if (typeof v === 'string') look[k] = v; return look; };
@@ -44,9 +44,12 @@ export function createLive({ url, token, self, changed = () => {}, Socket = glob
     let t; try { t = await token(); } catch { /* offline or signed out */ } finally { opening = false; }
     if (!t || stopped || ws) return again();
     const w = ws = new Socket(url);
+    // On a weak network a connection can hang without failing. Drop it and try a fresh one.
+    const slow = later(() => { if (w !== ws || joined) return; ws = null; clear(); wait = Math.min(wait, 4000); again(); try { w.close(); } catch { /* never opened */ } }, patience);
     w.onopen = () => { const look = lookOf(self() || s); sentLook = JSON.stringify(look); w.send(JSON.stringify({ t: 'join', token: t, look })); };
     w.onmessage = (e) => { if (w === ws) hear(JSON.parse(e.data)); };
     w.onclose = (e) => {
+      clearTimeout(slow);
       if (w !== ws) return;
       ws = null; clear();
       why = { 4004: 'username', 4009: 'elsewhere', 4003: 'signin' }[e.code] || '';
