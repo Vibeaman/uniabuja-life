@@ -1847,8 +1847,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v37';
+const NEWS_VERSION = 'v38';
 const WHATS_NEW = [
+  ['👥 Real players on campus', 'Other students now walk around with you. Look for a blue @username. See who is online, or hide yourself, under ••• and Players.'],
   ['☁️ Your student is in your account', 'Sign in with Google and your student is saved to your account every minute. Change phones, sign in, and carry on where you stopped.'],
   ['👋🏾 Come back to a living student', 'When you return, your student is in the middle of something: asleep, in class, eating, studying or gisting. Tap “Take over” to play.'],
   ['🚪 Sign out', 'It’s now on the start screen, and under the ••• button while you play.'],

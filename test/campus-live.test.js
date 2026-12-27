@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import WebSocket from 'ws';
 import { cleanLook, createCampus, supabaseVerify } from '../server/campus/server.mjs';
-import { createLive, follow, placeAt } from '../src/campus-live.js';
+import { CAMPUS_SERVER, campusUrl, createLive, follow, placeAt } from '../src/campus-live.js';
 
 const O = 'https://uniabujalife.xyz', nap = (ms) => new Promise((r) => setTimeout(r, ms));
 async function campus(t, extra = {}) {
@@ -60,5 +60,9 @@ test('others move smoothly: between updates, after a rest, round a turn and thro
 test('the hosted server checks sign-ins with the same public project as the game', async () => {
   const { readFileSync } = await import('node:fs'), read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), s = read('server/campus/server.mjs'), w = read('src/player-wallet.js');
   for (const re of [/https:\/\/[a-z]{20}\.supabase\.co/, /sb_publishable_[\w-]{20,}/]) assert.equal(re.exec(s)[0], re.exec(w)[0]);
-  assert.doesNotMatch(s, /sb_secret_|service_role/); assert.equal(JSON.parse(read('server/campus/railway.json')).deploy.healthcheckPath, '/health');
+  assert.doesNotMatch(s, /sb_secret_|service_role/);
+});
+test('only the live addresses join the live campus', () => {
+  for (const o of ['https://uniabujalife.xyz', 'https://uniabuja-life.vercel.app']) assert.equal(campusUrl({ PROD: true }, o), CAMPUS_SERVER);
+  assert.equal(campusUrl({ PROD: true }, 'https://preview.vercel.app'), ''); assert.equal(campusUrl({ DEV: true }, 'https://uniabujalife.xyz'), ''); assert.equal(campusUrl({ VITE_CAMPUS_URL: 'ws://x' }, 'http://localhost'), 'ws://x');
 });

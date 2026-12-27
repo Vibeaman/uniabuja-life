@@ -3,9 +3,13 @@
 import { makeCharacter, animateWalk, applyCharacterAppearance } from './character.js';
 import { makeKeke, makeLabel, capLabel } from './world.js';
 import { normaliseAppearance } from './wardrobe.js';
+import { LIVE } from './move-home.js';
 
-// The campus server's address, filled in once it is hosted. Empty means single-player.
-export const CAMPUS_URL = import.meta.env?.VITE_CAMPUS_URL || '';
+// The campus server. It only answers the live addresses, so previews and local builds are single-player
+// unless VITE_CAMPUS_URL points somewhere else.
+export const CAMPUS_SERVER = 'wss://uniabuja-life-campus-production.up.railway.app';
+export const campusUrl = (env, origin) => env?.VITE_CAMPUS_URL || (env?.PROD && LIVE.includes(origin) ? CAMPUS_SERVER : '');
+export const CAMPUS_URL = campusUrl(import.meta.env, globalThis.location?.origin);
 const NAMES = 5, NAMES_WITHIN = 24; // name tags for the closest few, so a crowd stays readable
 const LATE = 320; // others are shown a moment behind, so movement stays smooth between updates
 const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
