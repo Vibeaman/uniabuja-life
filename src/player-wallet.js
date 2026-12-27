@@ -43,14 +43,27 @@ export async function googleLoginUrl(project,origin,storage) {
   storage.setItem(proofKey,JSON.stringify({verifier,time:Date.now()}));
   return target.href;
 }
+// On the live game Google returns straight to our own address, so its screen names the game and not the
+// database host. The client ID is public. The nonce ties the reply to this browser: Google signs its
+// hash, and Supabase checks the original.
+const GOOGLE_CLIENT='615050058028-0slb28maai4e44e5v31o74vhslf84nr0.apps.googleusercontent.com';
+export async function directLoginUrl(origin,storage) {
+  const {verifier:nonce}=await linkProof(), {verifier:state}=await linkProof();
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nonce)));
+  const target=new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  target.search=new URLSearchParams({client_id:GOOGLE_CLIENT,redirect_uri:origin+'/',response_type:'id_token',scope:'openid email',
+    nonce:Array.from(digest,b=>b.toString(16).padStart(2,'0')).join(''),state,prompt:'select_account'});
+  storage.setItem(proofKey,JSON.stringify({nonce,state,time:Date.now()}));
+  return target.href;
+}
 export function readCallback(current) {
   const params=current.searchParams, fragment=new URLSearchParams(current.hash.slice(1));
-  const code=params.get('code');
+  const code=params.get('code'), idToken=fragment.get('id_token');
   const failed=['error','error_code','error_description'].some(k=>params.has(k)||fragment.has(k));
-  if (!code && !failed) return null;
+  if (!code && !idToken && !failed) return null;
   for (const name of ['code','error','error_code','error_description']) params.delete(name);
   current.hash='';
-  return {code,failed};
+  return idToken ? {idToken,state:fragment.get('state'),failed} : {code,failed};
 }
 // Stay signed in across reloads. Only the renewal token is kept in this browser, never in the
 // game save; the short-lived access token stays in memory. Signing out removes it.
@@ -129,6 +142,12 @@ function signIn(result) {
     try { store()?.setItem(sessionKey,JSON.stringify({id:session.id,refresh:result.refresh_token})); } catch { /* storage blocked: this visit only */ }
   }
   if (typeof window !== 'undefined') localStorage.removeItem(proofKey);
+}
+export async function completeDirect({idToken,state},storage=localStorage,request=post) {
+  const pending=JSON.parse(storage.getItem(proofKey)||'null');
+  storage.removeItem(proofKey); // one use
+  if (!pending?.nonce || !state || state!==pending.state || Date.now()-pending.time>3600000) throw Error('Sign-in took too long or started in another browser. Try again.');
+  signIn(await request('/auth/v1/token?grant_type=id_token',{provider:'google',id_token:idToken,nonce:pending.nonce}));
 }
 export async function completeLink(code,storage=localStorage,request=post) {
   const pending=JSON.parse(storage.getItem(proofKey)||'null');
@@ -256,7 +275,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
         return;
       }
       if (op==='google' && google && !session) {
-        const target=await googleLoginUrl(url,location.origin,localStorage);
+        const target=await (defaults ? directLoginUrl(location.origin,localStorage) : googleLoginUrl(url,location.origin,localStorage));
         if (closed) return;
         beforeRedirect();
         location.assign(target);
@@ -388,7 +407,7 @@ export function connectIntro(accountButton,dialog,esc,createStudent,changed=()=>
       box.querySelector('button').onclick=()=>open(signup);
     };
     if (failed) retry();
-    else completeLink(code).then(()=>{ if (dialog.open) open(signup); else label(); }).catch(retry);
+    else (callback.idToken ? completeDirect(callback) : completeLink(code)).then(()=>{ if (dialog.open) open(signup); else label(); }).catch(retry);
   }
   return ()=>open(true);
 }

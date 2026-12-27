@@ -3529,7 +3529,7 @@ renderSoundBtn(); $('navigation-controls').append(soundBtn);
 const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
 // Saves from before accounts kept students get their id here, before the game or the account reads them.
 if (saved?.state && !saved.state.sid) { saved.state.sid = newStudentId(); localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); }
-const cloudReady = accountRequired() && signedIn() && !/[?&#](code|error)=/.test(location.href) ? cloud.start() : Promise.resolve('signed-out');
+const cloudReady = accountRequired() && signedIn() && !/[?&#](code|error|id_token)=/.test(location.href) ? cloud.start() : Promise.resolve('signed-out');
 if (saved?.state) {
   $('continue').textContent = `Continue as ${saved.state.name} · Day ${saved.state.day}`;
   $('continue').classList.remove('hidden');

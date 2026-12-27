@@ -46,3 +46,9 @@ Solo money lives in the player's own save, so it can be edited. A total above â‚
     select campus_rich.allow('username', false);           -- keep them off
 
 This stops silly totals, not careful cheating. Do not give real prizes from this list. `supabase/tests/rich_list.sql` checks the rules and rolls back.
+
+## Google sign-in
+
+On the live addresses the game uses `directLoginUrl`: Google returns an ID token straight to the game (`https://uniabujalife.xyz/`), and the game hands it to Supabase with a one-use nonce. Google's screen then names our own address. Test projects still go through Supabase.
+
+The Google client "UniAbuja Life Web" must list `https://uniabujalife.xyz/` and `https://uniabuja-life.vercel.app/` (with the final slash) as authorised redirect URIs. Google shows the app's name and logo only after brand verification, which needs the start page to link to `privacy.html`.

@@ -317,3 +317,21 @@ test('every kind of indoor action has an icon',async()=>{
   const kinds=read('routines.js').split('export function routineKind')[1].split('\n}')[0].matchAll(/return '(\w+)'/g);
   for (const [,kind] of kinds) assert.match(icons,new RegExp('\\b'+kind+':'),kind);
 });
+
+test('on the live game Google returns to our own address, and only this browser can finish',async()=>{
+  const {directLoginUrl,completeDirect,readCallback,signedIn}=await import('../src/player-wallet.js?direct'), {createHash}=await import('node:crypto');
+  const map=new Map(), storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+  const start=async()=>new URL(await directLoginUrl('https://uniabujalife.xyz',storage)).searchParams;
+  let q=await start(); const kept=JSON.parse(map.get('uniabuja:link-proof'));
+  assert.equal(q.get('redirect_uri'),'https://uniabujalife.xyz/'); assert.equal(q.get('response_type'),'id_token'); assert.equal(q.get('scope'),'openid email');
+  assert.equal(q.get('nonce'),createHash('sha256').update(kept.nonce).digest('hex')); assert.ok(!q.toString().includes(kept.nonce)); assert.notEqual(kept.nonce,kept.state);
+  const back=state=>{ const url=new URL('https://uniabujalife.xyz/?play=1#state='+state+'&id_token=JWT&authuser=0'), c=readCallback(url); assert.equal(url.href,'https://uniabujalife.xyz/?play=1'); return c; };
+  const never=()=>assert.fail('asked the server');
+  await assert.rejects(completeDirect(back('someone-elses'),storage,never)); assert.equal(map.size,0);
+  await assert.rejects(completeDirect(back(kept.state),storage,never)); // already used
+  q=await start(); const good=JSON.parse(map.get('uniabuja:link-proof')); map.set('uniabuja:link-proof',JSON.stringify({...good,time:0})); await assert.rejects(completeDirect(back(good.state),storage,never));
+  q=await start(); const asked=[]; const now=JSON.parse(map.get('uniabuja:link-proof'));
+  await completeDirect(back(q.get('state')),storage,async(...a)=>{asked.push(a);return {access_token:'a',expires_in:3600,user:{id:'one'}};});
+  assert.deepEqual(asked,[['/auth/v1/token?grant_type=id_token',{provider:'google',id_token:'JWT',nonce:now.nonce}]]); assert.ok(signedIn());
+  assert.ok(readCallback(new URL('https://uniabujalife.xyz/#error=access_denied&state=x')).failed);
+});
