@@ -23,3 +23,7 @@ npm run preview
 - The game world is single-player and NPC/messages are simulated game notifications, not real player chats.
 - `npm run presence` starts an optional **long-running** presence utility, not a Vercel serverless function. It is not deployed by this static configuration. Without a separately hosted `VITE_PRESENCE_URL`, production displays single-player mode and no invented online count. Do not add this variable just to make the game playable; it is unnecessary. Any optional external endpoint would need HTTPS, appropriate CORS and separate hosting.
 - No deployment or external service setup has been performed automatically.
+
+## Moving to uniabujalife.xyz
+
+`src/move-home.js` carries a student from uniabuja-life.vercel.app to uniabujalife.xyz. It stays off until `public/home.json` says `"open": true` **and** the new address answers. Turn it on only after DNS, HTTPS and Google sign-in work on the new address (Supabase → Authentication → URL Configuration needs `https://uniabujalife.xyz/**`). Do not redirect the old address: players' saves can only be read from there.

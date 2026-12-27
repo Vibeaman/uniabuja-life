@@ -1,15 +1,15 @@
 import { campusTour } from './campus-tour.js';
+import { LIVE } from './move-home.js';
 // Online game currency is independent of the editable single-player save.
 // Client publishable key only. Set both Vite overrides to use an isolated project.
 const env = import.meta.env || {};
 const defaults = env.PROD && !env.VITE_SUPABASE_URL && !env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const url = defaults ? 'https://ydnmxtbbgbhoplbvpadv.supabase.co' : env.VITE_SUPABASE_URL?.replace(/\/$/,'');
 const key = defaults ? 'sb_publishable_6uC4U6I1KaoAnw8T34D5dQ_JV0UteTI' : env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const LIVE='https://uniabuja-life.vercel.app';
 export const walletReady = Boolean(url?.startsWith('https://') && key?.startsWith('sb_publishable_'));
 // New students need an account wherever sign-in can work. Preview links and local builds without
 // a test project cannot return from Google, so they skip straight to the student.
-export const accountRequired = () => walletReady && (!defaults || location.origin===LIVE);
+export const accountRequired = () => walletReady && (!defaults || LIVE.includes(location.origin));
 const money = n => '₦' + n.toLocaleString('en-NG');
 export function recipient(raw) {
   const name = raw.trim().replace(/^@/,'').toLowerCase();
@@ -149,7 +149,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     if (tour) root.querySelector('.campus-tour button')?.focus?.({preventScroll:true});
   }
   function auth() {
-    if (walletReady && defaults && location.origin!==LIVE) {
+    if (walletReady && defaults && !LIVE.includes(location.origin)) {
       return draw('<article><strong>Player accounts</strong><p>Use the live game for sign-in. Preview links cannot return to this browser address.</p></article>');
     }
     draw(`<article class="campus-welcome"><span>${signup?'STEP 1 OF 6':'🎓 UNIABUJA LIFE'}</span><strong>${signup?'First, your account':'Welcome to campus'}</strong>
@@ -282,7 +282,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
   function loadOptions() {
     google=false;
     auth();
-    if (walletReady && (!defaults || location.origin===LIVE)) {
+    if (walletReady && (!defaults || LIVE.includes(location.origin))) {
       const status=root.querySelector('[role=status]');
       status.textContent='Checking sign-in options…';
       fetch(url+'/auth/v1/settings',{headers:{apikey:key},signal:AbortSignal.timeout(10000)})

@@ -320,3 +320,12 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 #phone-screen .fitting-mirror .shop-pay button { position: static; width: 100%; height: auto; min-height: 42px; padding: 4px 8px; border: 2px solid #fff; border-radius: 13px; background: #fffffff0; color: #104756; box-shadow: 0 2px #559c99; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.15; }
 #phone-screen .fitting-mirror .shop-pay .shop-buy { background: var(--cr-pick); color: var(--cr-pick-ink); box-shadow: 0 2px #c98b0e; }
 #phone-screen .fitting-mirror .shop-pay .shop-buy:disabled { background: #e7eeec; color: #4f6f78; box-shadow: none; cursor: not-allowed; }
+
+/* ---------- Moving to the new address ---------- */
+.move-card { max-width: 360px; margin: 0 0 14px; padding: 14px 16px 16px; border-radius: 20px; background: var(--cr-surface); color: var(--cr-ink); border: var(--cr-edge); box-shadow: var(--cr-shadow); font-size: 14.5px; line-height: 1.45; }
+.move-card b { display: block; font-size: 16px; overflow-wrap: anywhere; } .move-card p { margin: 4px 0 12px; }
+:is(.move-card, .move-box) button { display: block; width: 100%; min-height: 46px; margin-top: 8px; border: 0; border-radius: 14px; background: var(--cr-pick); color: var(--cr-pick-ink); box-shadow: 0 3px 0 #c98b0e; font: inherit; font-weight: 800; cursor: pointer; }
+.move-card .quiet, .move-box button ~ button { background: #fff; color: var(--cr-ink); box-shadow: 0 0 0 1.5px #bcdcd2; }
+.move-box { width: min(360px, calc(100vw - 32px)); padding: 20px; border: var(--cr-edge); border-radius: 24px; background: var(--cr-surface); color: var(--cr-ink); }
+.move-box h2 { margin: 0 0 6px; font-size: 20px; } .move-box p { margin: 0 0 10px; line-height: 1.45; }
+.move-box::backdrop { background: rgba(2, 20, 16, .72); }

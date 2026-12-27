@@ -8,7 +8,8 @@ import { DREAMS, dreamProgress } from './career.js';
 import { cloutTier } from './festivals.js';
 import { FACULTIES } from './campus.js';
 
-export const GAME_URL = 'uniabuja-life.vercel.app';
+// Shared results carry the address you are playing on.
+export const GAME_URL = globalThis.location?.hostname === 'uniabujalife.xyz' ? 'uniabujalife.xyz' : 'uniabuja-life.vercel.app';
 const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 const avg = (list) => (list.length ? list.reduce((a, g) => a + g.points, 0) / list.length : null);
 export function degreeClass(g) {

@@ -1,3 +1,4 @@
+import { arrivalNote } from './move-home.js';
 import { expressionForMood, setExpression } from './face.js';
 import { openStudio } from './student-studio.js';
 import './student-studio.css';
@@ -3302,6 +3303,8 @@ const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
 if (saved?.state) {
   $('continue').textContent = `Continue as ${saved.state.name} · Day ${saved.state.day}`;
   $('continue').classList.remove('hidden');
+  const arrived = arrivalNote();
+  if (arrived) { const p = document.createElement('p'); p.className = 'move-card'; p.setAttribute('role', 'status'); p.textContent = arrived; $('continue').parentElement.before(p); }
   const legacy = !saved.state.gender && !HOSTEL_GENDER[saved.state.residence];
   // An old save without a gender picks one beside its Continue button.
   const legacyGender = legacy && document.createElement('select');
