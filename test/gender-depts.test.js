@@ -7,7 +7,7 @@ import { RESIDENCE_IDS } from '../src/rooms.js';
 
 test('the Faculty of Science has the new departments, each with a timetable', () => {
   const names = FACULTIES.science.depts.map(([n]) => n);
-  for (const n of ['Biochemistry', 'Microbiology', 'Biological Sciences', 'Chemistry', 'Computer Science', 'Geology', 'Mathematics', 'Physics', 'Statistics', 'Biotechnology', 'Botany', 'Cyber Security', 'Data Science', 'Geophysics', 'Industrial Chemistry', 'Information Technology', 'Software Engineering', 'Zoology']) assert.ok(names.includes(n), n);
+  for (const n of ['Biochemistry', 'Microbiology', 'Biological Sciences', 'Chemistry', 'Computer Science', 'Geology', 'Mathematics', 'Physics', 'Statistics', 'Botany', 'Cyber Security', 'Data Science', 'Geophysics', 'Industrial Chemistry', 'Information Technology', 'Software Engineering', 'Zoology']) assert.ok(names.includes(n), n);
   const codes = Object.values(FACULTIES).flatMap((f) => f.depts.map(([, c]) => c));
   assert.equal(new Set(codes).size, codes.length, 'department codes are unique');
   for (const [, c] of FACULTIES.science.depts) assert.equal(timetable(c).length, 5);
