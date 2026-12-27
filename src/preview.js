@@ -79,9 +79,9 @@ export function portraitURL(key, appearance, size = 112) {
 }
 // Small pictures of one choice on the player's own student: 'body' shows the whole figure, the rest
 // zoom in on the part being chosen.
-const THUMB = { body: [[0, 1.1, 5.4], [0, .98, 0], 24], head: [[.1, 1.9, 1.5], [0, 1.87, 0], 22], face: [[.05, 1.82, 1.2], [0, 1.8, 0], 17], eyes: [[0, 1.84, .95], [0, 1.835, 0], 12], mouth: [[.06, 1.77, .95], [0, 1.765, 0], 12], nose: [[.32, 1.8, .9], [0, 1.795, .1], 11], ears: [[.55, 1.82, 1], [.03, 1.8, 0], 15] };
+const THUMB = { top: [[.35, 1.36, 2.6], [0, 1.27, 0], 23], legs: [[.4, .72, 3.2], [0, .62, 0], 24], feet: [[.75, .42, 1.15], [0, .1, .05], 25], bag: [[0, 1.05, 3.6], [0, 1.02, 0], 26], body: [[0, 1.1, 5.4], [0, .98, 0], 24], head: [[.1, 1.9, 1.5], [0, 1.87, 0], 22], face: [[.05, 1.82, 1.2], [0, 1.8, 0], 17], eyes: [[0, 1.84, .95], [0, 1.835, 0], 12], mouth: [[.06, 1.77, .95], [0, 1.765, 0], 12], nose: [[.32, 1.8, .9], [0, 1.795, .1], 11], ears: [[.55, 1.82, 1], [.03, 1.8, 0], 15] };
 let thumbCam;
-export function optionThumb(look, view = 'head', w = 120, h = 120) {
+export function optionThumb(look, view = 'head', w = 120, h = 120, turn = 0) {
   if (!portraitURL('thumb-warm', look, 112)) return '';
   forgetPortrait('thumb-warm');
   const [at, to, fov] = THUMB[view] || THUMB.head;
@@ -91,7 +91,9 @@ export function optionThumb(look, view = 'head', w = 120, h = 120) {
   const k = pChar.userData.body.rig.scale.y, up = view === 'body' ? 1 : k;
   thumbCam.position.set(at[0], at[1] * up, at[2]); thumbCam.lookAt(to[0], to[1] * up, to[2]);
   thumbCam.fov = fov; thumbCam.aspect = w / h; thumbCam.updateProjectionMatrix();
+  pChar.rotation.y = turn;
   pRenderer.setSize(w, h); pRenderer.render(pScene, thumbCam);
+  pChar.rotation.y = 0;
   return pRenderer.domElement.toDataURL('image/png');
 }
 // Where a height (in world units) falls in the full-body preview, as a fraction from the top.

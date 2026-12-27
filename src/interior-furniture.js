@@ -89,7 +89,8 @@ const B = {
   },
   pump(k) { k.box(0.8, 0.15, 0.6, 0, 0.08, 0, '#e5e7eb'); k.box(0.6, 1.4, 0.4, 0, 0.85, 0, '#dc2626'); k.box(0.45, 0.35, 0.02, 0, 1.25, 0.21, '#e0f2fe', { emissive: '#7dd3fc', emissiveIntensity: 0.4 }); k.box(0.62, 0.2, 0.42, 0, 1.6, 0, WHITE); k.cyl(0.03, 0.8, 0.36, 0.8, 0, BLACK); },
   tyres(k) { for (const [x, z, n] of [[-0.25, -0.25, 4], [0.3, 0.2, 3], [-0.3, 0.32, 2]]) for (let i = 0; i < n; i++) { k.cyl(0.3, 0.18, x, 0.1 + i * 0.2, z, BLACK, 0.3, 14); k.cyl(0.15, 0.19, x, 0.1 + i * 0.2, z, METAL, 0.15, 10); } },
-  clothesrail(k) { for (const x of [-0.95, 0.95]) { k.box(0.05, 1.6, 0.05, x, 0.8, 0, METAL); k.box(0.05, 0.05, 0.6, x, 0.03, 0, METAL); } k.box(1.95, 0.04, 0.04, 0, 1.6, 0, METAL); for (let x = -0.8; x < 0.85; x += 0.16) k.box(0.09, 0.7 + rnd() * 0.3, 0.42, x, 1.15, 0, BOOKS[Math.floor(rnd() * BOOKS.length)]); },
+rope(k) { for (const x of [-0.72, 0.72]) { k.box(0.24, 0.04, 0.24, x, 0.02, 0, METAL); k.box(0.06, 0.92, 0.06, x, 0.48, 0, '#d4a017'); k.box(0.1, 0.08, 0.1, x, 0.96, 0, '#d4a017'); } for (const [x, y] of [[-0.55, 0.8], [-0.33, 0.7], [-0.11, 0.65], [0.11, 0.65], [0.33, 0.7], [0.55, 0.8]]) k.box(0.25, 0.06, 0.06, x, y, 0, '#b91c1c'); k.box(0.52, 0.26, 0.03, 0, 0.62, 0.05, '#fff7e0'); k.box(0.4, 0.05, 0.035, 0, 0.67, 0.052, '#b91c1c'); k.box(0.3, 0.035, 0.035, 0, 0.58, 0.052, '#104756'); },
+    clothesrail(k) { for (const x of [-0.95, 0.95]) { k.box(0.05, 1.6, 0.05, x, 0.8, 0, METAL); k.box(0.05, 0.05, 0.6, x, 0.03, 0, METAL); } k.box(1.95, 0.04, 0.04, 0, 1.6, 0, METAL); for (let x = -0.8; x < 0.85; x += 0.16) k.box(0.09, 0.7 + rnd() * 0.3, 0.42, x, 1.15, 0, BOOKS[Math.floor(rnd() * BOOKS.length)]); },
   streetlight(k) { k.cyl(0.05, 3.4, 0, 1.7, 0, METAL, 0.08); k.box(0.06, 0.06, 0.9, 0, 3.4, 0.4, METAL); k.box(0.2, 0.07, 0.4, 0, 3.36, 0.8, '#fff7d6', { emissive: '#ffe9a8', emissiveIntensity: 0.9 }); },
   bunk(k) {
     const c = '#4b5563';

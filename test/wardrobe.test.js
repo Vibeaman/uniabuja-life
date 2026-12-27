@@ -91,7 +91,7 @@ test('every face feature and hairstyle is free, saved, and drawn on the characte
   const reloaded = JSON.parse(JSON.stringify(s)); ensureWardrobe(reloaded); assert.equal(reloaded.appearance.hat, s.appearance.hat);
 });
 test('mix-and-match clothes: buy each piece once, colours are free, old saves keep their look', () => {
-  const s = newState('Mayor'); s.money = 100000; ensureWardrobe(s);
+  const s = newState('Mayor'); s.money = 1e6; ensureWardrobe(s);
   for (const slot of SLOTS) for (const item of CLOTHES[slot]) {
     const before = s.money, owned = s.ownedItems.includes(`${slot}:${item.id}`), r = changeAppearance(s, slot, item.id);
     assert.ok(r.ok, `${slot}:${item.id}`); assert.equal(s.appearance[slot], item.id);

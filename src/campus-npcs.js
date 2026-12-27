@@ -13,14 +13,14 @@ const BUILDS = ['average', 'slim', 'athletic', 'curvy', 'plus', 'average', 'slim
 const HEIGHT_MIX = ['average', 'tall', 'short', 'average', 'tall'];
 const HAIRS = ['short', 'braids', 'afro', 'locs', 'fade', 'boxbraids', 'puff', 'cornrows', 'twists', 'ponytail', 'bun', 'bald', 'bantu', 'long', 'bob'];
 // Varied clothes: everyday wear for most, native and formal wear for some.
-const TOPS = ['tee', 'polo', 'shirt', 'hoodie', 'jersey', 'blouse', 'sweatshirt', 'singlet', 'jacket', 'tee'];
-const BOTTOMS = ['jeans', 'joggers', 'trousers', 'sweatpants', 'shorts', 'skirt', 'jeans', 'longskirt'];
-const FULLS = ['none', 'none', 'none', 'senator', 'none', 'gown', 'none', 'agbada', 'none', 'iro', 'none', 'buba', 'none', 'suit', 'jalabiya', 'none', 'abaya'];
+const TOPS = ['tee', 'polo', 'shirt', 'hoodie', 'jersey', 'blouse', 'sweatshirt', 'singlet', 'jacket', 'tee', 'denimjacket', 'overshirt', 'varsity', 'peplum', 'dashiki', 'cardigan', 'blazer', 'turtleneck', 'tunic'];
+const BOTTOMS = ['jeans', 'joggers', 'trousers', 'sweatpants', 'shorts', 'skirt', 'jeans', 'longskirt', 'cargo', 'palazzo', 'baggy', 'pleated', 'suittrousers'];
+const FULLS = ['none', 'none', 'none', 'senator', 'none', 'gown', 'none', 'agbada', 'none', 'iro', 'none', 'buba', 'none', 'suit', 'jalabiya', 'none', 'abaya', 'none', 'isiagu', 'none', 'daydress', 'none', 'jumpsuit', 'none', 'boubou', 'none', 'dungarees'];
 const PAL = ['black', 'white', 'navy', 'royal', 'green', 'red', 'maroon', 'mustard', 'orange', 'pink', 'purple', 'grey', 'olive', 'sky', 'cream', 'khaki', 'denim', 'brown'];
 export const npcClothes = (i) => ({
   top: TOPS[i % TOPS.length], bottom: BOTTOMS[(i * 3) % BOTTOMS.length], full: FULLS[(i * 5) % FULLS.length],
   topColor: PAL[(i * 7) % PAL.length], bottomColor: ['denim', 'black', 'grey', 'navy', 'khaki', 'olive'][i % 6], fullColor: PAL[(i * 11) % PAL.length],
-  pattern: ['plain', 'plain', 'ankara', 'plain', 'adire', 'plain', 'asooke'][(i * 3) % 7],
+  pattern: ['plain', 'plain', 'ankara', 'plain', 'adire', 'plain', 'asooke', 'plain', 'check', 'plain', 'floral'][(i * 3) % 11],
   shoes: ['sneakers', 'slides', 'sandals', 'loafers', 'boots', 'heels', 'sneakers'][i % 7], shoeColor: ['white', 'black', 'brown', 'red', 'navy'][(i * 2) % 5],
   bag: ['backpack', 'none', 'sling', 'tote', 'laptop', 'handbag', 'backpack'][(i * 5) % 7], bagColor: PAL[(i * 13 + 3) % PAL.length],
   tattoo: ['none', 'none', 'none', 'forearm', 'none', 'wrist', 'none', 'neck'][i % 8],
@@ -51,8 +51,8 @@ export const LINES = [
 ];
 
 // A look for a non-player character that fits their gender, with varied clothes.
-const MALE_SWAP = { blouse: 'shirt', skirt: 'trousers', longskirt: 'trousers', gown: 'senator', iro: 'buba', abaya: 'jalabiya', heels: 'loafers', handbag: 'sling' };
-const FEMALE_SWAP = { agbada: 'gown', senator: 'iro', jalabiya: 'abaya', singlet: 'blouse' };
+const MALE_SWAP = { blouse: 'shirt', skirt: 'trousers', longskirt: 'trousers', gown: 'senator', iro: 'buba', abaya: 'jalabiya', heels: 'loafers', handbag: 'sling', peplum: 'polo', palazzo: 'cargo', pleated: 'jorts', daydress: 'none', jumpsuit: 'tracksuit', boubou: 'kaftan' };
+const FEMALE_SWAP = { agbada: 'gown', senator: 'iro', jalabiya: 'abaya', singlet: 'blouse', isiagu: 'george', kaftan: 'maxidress' };
 export function npcLook(gender, i) {
   let r = (i * 2654435761 + 12345) >>> 0;
   const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);

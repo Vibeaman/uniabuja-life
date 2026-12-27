@@ -11,6 +11,7 @@ import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rid
 import { sickDay, sickMult, sickCap, cure } from './campus-life3.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
 import { SALON, restyle, hairOffence } from './gate.js';
+import { isVisitor } from './wardrobe.js';
 import { lectureStatus, testModifier, addCarryover, hasHandouts, buyHandouts, currentAssignment, printAssignment, submitAssignment, payCarryover, writeCarryover, openCarryovers, FACULTY_WEEK, isFacultyWeek, PRINT_COST, VENUE_NAMES } from './academics.js';
 import { GEAR, buyGear, hasGear, lightSource, useLamp, tickPower, cooker, useCooker, refillGas, potMeals, runGenerator, payRent, payNepa, rentLocked, upkeepDay, offCampus, GEN_FUEL, homePower } from './upkeep.js';
 import { addClout, festivalsToday, festivalAction, fuelScarce } from './festivals.js';
@@ -181,16 +182,23 @@ const FACULTY = [
   { label: 'Write your carryover exam', mins: 90, hours: [9, 15], cond: (s) => isExamDay(s) && s.here === s.faculty && openCarryovers(s).some((c) => c.paid), condMsg: (s) => (!openCarryovers(s).length ? 'No carryovers' : !openCarryovers(s).some((c) => c.paid) ? 'Register it at the Senate Building first' : 'Only on test days at your faculty'), fx: { energy: -8 }, run: (s, ctx) => writeCarryover(s, ctx.rng) },
 ];
 
+// What you can do in a hostel for the other gender: the lobby, the porter and the shop.
+export const RESIDENTS_ONLY = 'Residents only. Visitors stop at the lobby';
+const visiting = (s) => isVisitor(s.here, s.gender);
+const visit = (label, o) => ({ label, visit: true, hours: [8, 21], cond: (s) => visiting(s) && s.visitDay?.[o.key] !== s.day, condMsg: (s) => (visiting(s) ? 'Once a day' : RESIDENTS_ONLY),
+  mins: o.mins, seconds: o.seconds, fx: o.fx, run: (s) => { (s.visitDay ||= {})[o.key] = s.day; return { msg: o.msg, kind: 'good' }; } });
 export const ACTIONS = {
   faculty: FACULTY,
   hostel: [
+    visit("Sign the visitors' book with the porter", { key: 'book', mins: 5, seconds: 8, fx: { social: 3 }, msg: 'Name, department, who you came to see. The porter nods and points you to the bench.' }),
+    visit('Ask the porter to call your friend down', { key: 'friend', mins: 45, fx: { social: 16, fun: 8 }, msg: 'Your friend came down and you gisted in the lobby until the porter started coughing.' }),
     { label: 'Sleep', home: true, mins: 480, sleep: true, nepa: true, fx: { energy: 75 } },
     { label: 'Take a nap', home: true, mins: 60, sleep: true, fx: { energy: 14 } },
     { label: 'Take a bath', home: true, bath: true, mins: 20, cond: (s) => s.noWaterDay !== s.day, condMsg: () => 'No water today. Buy water to bath.', fx: { hygiene: 70 }, msg: 'Fresh! Bucket bath done.' },
     { label: 'Bath with bought water', home: true, bath: true, mins: 20, cost: 300, fx: { hygiene: 70 }, msg: 'You bought two jerrycans of water and had a proper bath.' },
     { label: 'Use the toilet', home: true, seconds: 8, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
     { label: 'Cook noodles', home: true, seconds: 20, mins: 30, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
-    { label: 'Buy noodles at hostel shop', mins: 10, cost: 600, pantry: 1, msg: 'You bought a pack of noodles.' },
+    { label: 'Buy noodles at hostel shop', visitors: true, mins: 10, cost: 600, pantry: 1, msg: 'You bought a pack of noodles.' },
     { label: 'Gist with roommates', mins: 60, fx: { social: 15, fun: 8 }, msg: 'Your roommates had gist for days.' },
     { label: 'Play Ludo with roommates', mins: 45, fx: { fun: 20, social: 5 }, msg: 'You won two games and somebody accused you of cheating.' },
     { label: 'Watch Nollywood on your phone', home: true, mins: 60, fx: { fun: 15, energy: -2 }, msg: 'Another village people movie. The twist was wild.' },
@@ -420,6 +428,8 @@ const SHOPS = {
     gearBuy('Supermarket', 'hotplate', 'a hotplate', [8, 22]), gearBuy('Supermarket', 'gas', 'a gas cylinder & burner', [8, 22]), gearBuy('Supermarket', 'earplugs', 'earplugs', [8, 22]),
   ],
   boutique: () => [
+    { label: 'Boutique: join the okrika sale (25% off clothes today)', mins: 15, hours: [8, 20], cond: (s) => s.okrika !== s.day, condMsg: () => 'You are in. Open Wardrobe to shop', fx: { fun: 6 },
+      run: (s) => { s.okrika = s.day; return { msg: 'New bale just opened! Everything in Wardrobe is 25% off until midnight.', kind: 'good' }; } },
     quick('Boutique: pick okrika (thrift) clothes', 1500, [8, 20], { fun: 12 }, 'First grade okrika. Nobody will believe the price. +1 Clout', { clout: 1, haggle: true }),
     quick('Boutique: new pair of sneakers', 9000, [8, 20], { fun: 20 }, 'Fresh kicks! Campus will notice. +3 Clout', { clout: 3, haggle: true }),
   ],
@@ -511,6 +521,8 @@ export function actionCost(s, a) {
 }
 
 export function actionStatus(s, a) {
+  if (!a.visit && !a.visitors && visiting(s) && ACTIONS.hostel.includes(a)) return { ok: false, reason: RESIDENTS_ONLY };
+  if (a.visit && !visiting(s)) return { ok: false, reason: RESIDENTS_ONLY };
   if (a.gst) {
     const lesson = roomLesson(s, campusDay(s).session, s.here, true);
     if (lesson?.seats.full) return { ok: false, reason: fullMessage };

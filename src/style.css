@@ -1145,7 +1145,7 @@ body.inside .place-card { display: none !important; }
   cursor: pointer;
   font-size: 24px;
 }
-.fitting-mirror button:last-child { left: auto; right: 10px; }
+.fitting-mirror button[data-turn='1'] { left: auto; right: 10px; }
 .fitting-mirror button:active { transform: translateY(2px); }
 #phone-screen:has(.fitting-mirror) { scroll-padding-top: calc(clamp(132px, 31dvh, 246px) + 8px); }
 #phone-screen:has(.fitting-mirror) .ph-chips button,

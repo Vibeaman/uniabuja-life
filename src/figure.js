@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Rings run from bottom to top, in joint-local coordinates. The depth and
 // centre of each section can vary independently, e.g. for a calf or wrist.
-function sculpt(rings, segments = 16, power = 1) {
+export function sculpt(rings, segments = 16, power = 1) {
   const bend = v => Math.sign(v) * Math.abs(v) ** power;
   const vertices = [], uv = [], indices = [];
   rings.forEach(([y, width, depth, z = 0], i) => {
@@ -42,6 +42,9 @@ export const figure = {
   ],20),
 };
 
+// Bare feet, flat and arched for a heel.
+figure.foot = sculpt([[-.5,0,0,.05],[-.499,.04,.122,.05],[-.486,.046,.13,.052],[-.468,.044,.12,.046],[-.45,.04,.092,.026],[-.425,.037,.062,.004],[-.38,.036,.048,-.006],[-.37,0,0,0]],16);
+figure.pump = sculpt([[-.504,0,0,.05],[-.503,.046,.13,.05],[-.486,.052,.139,.052],[-.464,.049,.128,.046],[-.458,.043,.118,.044]],18);
 // ---------- Builds ----------
 // Every build is its own body, not a stretched copy: half-widths of the torso from hips to shoulders,
 // front-to-back depths, where the arms and legs join, and how thick each part of a limb is.
@@ -143,7 +146,7 @@ export function skirt(ph, from, to, hem, flat = .84) {
       const k = Math.max(0, Math.min(1, (1.03 - y) / .16));
       rings.push(b ? [y, b[0], b[1]] : [y, mix(ph.hip * 1.035, mix(wide, foot, t), k), mix(ph.seat * 1.04 + ph.glute * .3, mix(deep, Math.max(deep, foot * flat), t), k)]);
     }
-    return sculpt(rings, 26);
+    return weave(sculpt(rings, 26), to);
   });
 }
 export function physique(gender, id) {
@@ -187,6 +190,40 @@ export function strap(ph, x, width, low = 1.3, lift = .009) {
     return g;
   });
 }
+// Prints keep the same size on a long gown as on a shirt.
+function weave(g, low) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setY(i, (p.getY(i) - low) / .66); return g; }
+// Half-width, half-depth and centre of the torso at a height.
+export function girth(ph, y) {
+  const h = Math.min(.657, Math.max(.001, y - .98)), R = ph.rings; let i = 2; while (i < R.length - 2 && h > R[i][0]) i++;
+  const a = R[i - 1], c = R[i], t = Math.min(1, Math.max(0, (h - a[0]) / (c[0] - a[0] || 1)));
+  return [mix(a[1], c[1], t), mix(a[2], c[2], t), mix(a[3] || 0, c[3] || 0, t)];
+}
+// Cloth right round the torso between two heights, `lift` clear of the body. `puff` adds quilted rolls.
+export function shell(ph, y0, y1, lift = .005, puff = 0) {
+  return once(['shell', ph.key, y0, y1, lift, puff].join(), () => {
+    const n = puff ? 30 : 12, rings = [];
+    for (let i = 0; i <= n; i++) { const y = y0 + (y1 - y0) * i / n, [w, d, z] = girth(ph, y), k = lift + puff * Math.abs(Math.sin(i / 5 * Math.PI)); rings.push([y, w + k, d + k, z]); }
+    return sculpt(rings, 28, ph.power);
+  });
+}
+// A full skirt that swings out from the hips (or waist) to `r` at the hem.
+export function flared(ph, from, to, r, curve = 1, pleats = 0) {
+  return once(['flared', ph.key, from, to, r, curve, pleats].join(), () => {
+    const wide = Math.max(ph.hip * 1.06, ph.hx + .112 * ph.thigh), deep = Math.max(ph.seat * 1.12 + ph.glute * .4, .122 * ph.thigh), rings = [];
+    for (let i = 0; i <= 16; i++) {
+      const y = to + (from - to) * i / 16, t = Math.min(1, Math.max(0, (.96 - y) / (.96 - to)) ** curve);
+      if (y > .96) { const [w, d, z] = girth(ph, y), k = Math.max(0, (1.08 - y) / .12); rings.push([y, mix(w + .012, Math.max(w + .012, wide), Math.min(1, k)), mix(d + .012, Math.max(d + .012, deep), Math.min(1, k)), z]); }
+      else rings.push([y, mix(wide, Math.max(wide, r), t), mix(deep, Math.max(deep, r * .9), t)]);
+    }
+    const g = weave(sculpt(rings, pleats ? pleats * 2 : 32), to);
+    if (pleats) { // every other seam sits in, more towards the hem
+      const p = g.attributes.position, seg = pleats * 2 + 1;
+      for (let i = 0; i < p.count; i++) if (i % seg % 2) { const t = 1 - Math.floor(i / seg) / 16, f = 1 - .1 * Math.sqrt(t); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); }
+      const flat = g.toNonIndexed(); flat.computeVertexNormals(); return flat;
+    }
+    return g;
+  });
+}
 // A strip of cloth lying on the torso along a path of [x, y] points.
 export function strip(ph, points, width, lift = .006, back = false) {
   return once(['strip', ph.key, points, width, lift, back].join(), () => {
@@ -195,7 +232,7 @@ export function strip(ph, points, width, lift = .006, back = false) {
       const c = path.getPointAt(i / n), T = path.getTangentAt(i / n);
       for (let j = 0; j <= m; j++) {
         const o = (j / m - .5) * width, x = c.x - T.y * o, y = c.y + T.x * o, k = pos.length / 3;
-        pos.push(x, y, torsoZ(ph, x, y, back) + (back ? -lift : lift)); uv.push(j / m, 1 - i / n);
+        pos.push(x, y, torsoZ(ph, x, y, back) + (back ? -lift : lift)); uv.push(back ? 1 - j / m : j / m, 1 - i / n);
         if (i && j) idx.push(k - m - 2, k - m - 1, k, k - m - 2, k, k - 1);
       }
     }

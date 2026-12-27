@@ -1,7 +1,7 @@
 import { portraits, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { bodyLine, optionThumb } from './preview.js';
 import { BODY_TYPES, buildsFor, feetOf, HEIGHTS, GENDERS, SKIN_TONES, HAIRSTYLES, FACE_FEATURES,
-  CLOTHES, COLOURS, ensureWardrobe, lookFor, normaliseAppearance } from './wardrobe.js';
+  CLOTHES, COLOURS, itemOf, ensureWardrobe, lookFor, normaliseAppearance } from './wardrobe.js';
 
 export { portraits };
 
@@ -16,7 +16,8 @@ export const studioTabs = [
     group('skin','Skin tone',SKIN_TONES),group('body','Build',BODY_TYPES),group('height','Height',HEIGHTS)]},
   {title:'Face', focus:'face', groups:features('faceShape','eyes','eyeColor','brows','nose','lips','marks')},
   {title:'Hair', focus:'id', groups:[group('hair','Hairstyle',HAIRSTYLES),...features('hairColor','beard','hat')]},
-  {title:'Outfit', focus:'body', groups:[group('top','Top',items('top')),group('topColor','Top colour',COLOURS),
+  {title:'Outfit', focus:'body', groups:[group('full','One-piece outfit',items('full')),group('fullColor','Outfit colour',COLOURS),
+    group('top','Top',items('top')),group('topColor','Top colour',COLOURS),
     group('bottom','Bottoms',items('bottom')),group('bottomColor','Bottom colour',COLOURS),
     group('shoes','Shoes',items('shoes')),group('shoeColor','Shoe colour',COLOURS)]},
   {title:'Extras', focus:'accessories', groups:[...features('glasses','earrings','necklace','wrist','tattoo'),
@@ -25,7 +26,11 @@ export const studioTabs = [
 
 // Choices shown as pictures of your own student, and how close each picture is.
 const PICTURES = {body:'body',faceShape:'face',eyes:'eyes',brows:'eyes',nose:'nose',lips:'mouth',marks:'face',
-  hair:'head',beard:'face',hat:'head',glasses:'face',earrings:'ears'};
+  hair:'head',beard:'face',hat:'head',glasses:'face',earrings:'ears',full:'body',top:'top',bottom:'legs',shoes:'feet'};
+// Clothes that are only in the shop, to show what is waiting once the game starts.
+const fits=(o,gender)=>!o.g||o.g===(gender==='female'?'f':'m');
+const WINDOW={female:['mermaid','boubou','jumpsuit','openabaya','ballgown','skirtsuit','dungarees','oleku'],male:['agbada','isiagu','threepiece','tracksuit','babbanriga','senator','tuxedo','footballkit']};
+const price=n=>'₦'+n.toLocaleString('en-NG');
 const choices = new Map(studioTabs.flatMap(t=>t.groups.map(g=>[g.key,g.options])));
 export function studentDraft(initial) {
   const forGender = (look,gender) => {
@@ -33,6 +38,9 @@ export function studentDraft(initial) {
     // A build only offered to the other gender becomes the nearest one here.
     if(!buildsFor(gender).some(b=>b.id===next.body)) next.body=({muscular:'athletic',stocky:'plus',curvy:'stocky',hourglass:'athletic'})[next.body]||'average';
     if(gender==='female') next.beard='none';
+    if(!fits(itemOf('full',next.full),gender)) next.full=next.full==='daydress'?'kaftan':next.full==='kaftan'?'daydress':'none';
+    if(gender==='male' && !fits(itemOf('bottom',next.bottom),gender)) next.bottom='jeans';
+    if(gender==='male' && next.shoes==='flats') next.shoes='sneakers';
     return next;
   };
   let current = {gender:initial.gender,look:forGender(initial.look,initial.gender)};
@@ -57,9 +65,10 @@ export function studentDraft(initial) {
         if(id!==current.gender) replace({gender:id,look:forGender(current.look,id)});
         return;
       }
-      if(current.look[key]===id && !(key==='hair' && current.look.hat!=='none')) return;
+      if(current.look[key]===id && !(key==='hair' && current.look.hat!=='none') && !((key==='top'||key==='bottom') && current.look.full!=='none')) return;
       const look={...current.look,[key]:id};
       if(key==='hair') look.hat='none';
+      if(key==='top'||key==='bottom') look.full='none';
       replace({...current,look});
     }
   };
@@ -115,8 +124,10 @@ export function openStudio({initial,preview,apply,restore}) {
       const b=queue.shift();
       if(!b?.isConnected) return;
       const {key:k,id:option}=b.dataset, view=PICTURES[k], tall=view==='body';
-      const shown={...look,gender,[k]:option,...(k==='hair'?{hat:'none'}:{}),...(tall?{bag:'none',height:'average'}:{})};
+      const shown={...look,gender,[k]:option,...(b.classList.contains('locked')&&itemOf('full',option).color?{fullColor:itemOf('full',option).color}:{}),...(k==='hair'?{hat:'none'}:{}),...(tall?{bag:'none',height:'average'}:{})};
       if(view!=='body') shown.bag='none';
+      if(k==='top'||k==='bottom'||k==='shoes') shown.full='none';
+      if(k==='shoes') shown.bottom='shorts';
       const src=optionThumb(shown,view,tall?104:112,tall?184:112);
       if(src) b.firstElementChild.src=src;
       if(queue.length) id=requestAnimationFrame(next);
@@ -135,7 +146,7 @@ export function openStudio({initial,preview,apply,restore}) {
     const {look,gender}=draft.value;
     find('.studio-stage').classList.toggle('full',focus==='body');
     find('.studio-height').textContent=HEIGHTS.find(h=>h.id===look.height).name+' · '+feetOf(gender,look.height);
-    for(const b of dialog.querySelectorAll('[data-key]')) {
+    for(const b of dialog.querySelectorAll('button[data-key]')) {
       const key=b.dataset.key;
       b.setAttribute('aria-pressed',String(b.dataset.id===(key==='gender'?gender:look[key])));
     }
@@ -157,10 +168,11 @@ export function openStudio({initial,preview,apply,restore}) {
       <fieldset class="face-gallery"><legend>Choose a look</legend><small>Pick a face and hairstyle, then make it yours.</small>
       <div>${presetButtons(draft.value.gender,draft.value.look)}</div></fieldset>`:'')+
       studioTabs[i].groups.filter(g=>!(g.key==='beard'&&draft.value.gender==='female')).map(({key,label,options})=>`<fieldset><legend>${label}</legend>
-        ${(key==='body'?buildsFor(draft.value.gender):options).map(o=>PICTURES[key]
-          ?`<button data-key="${key}" data-id="${o.id}" class="studio-pic${key==='body'?' tall':''}"><img alt="" width="${key==='body'?52:56}" height="${key==='body'?92:56}"><span>${o.name}</span></button>`
+        ${(key==='body'?buildsFor(draft.value.gender):CLOTHES[key]?options.filter(o=>fits(o,draft.value.gender)):options).map(o=>PICTURES[key] && !(key==='full'&&o.id==='none')
+          ?`<button data-key="${key}" data-id="${o.id}" class="studio-pic${PICTURES[key]==='body'?' tall':''}"><img alt="" width="${PICTURES[key]==='body'?52:56}" height="${PICTURES[key]==='body'?92:56}"><span>${o.name}</span></button>`
           :`<button data-key="${key}" data-id="${o.id}" aria-label="${o.name}" title="${o.name}" ${o.color?'class="studio-colour" style="--swatch:'+o.color+'"':''}>${o.color?'':o.name}${key==='height'?`<small>${feetOf(draft.value.gender,o.id)}</small>`:''}</button>`).join('')}
-      </fieldset>`).join('');
+      </fieldset>`).join('')+(studioTabs[i].title==='Outfit'?`<fieldset class="studio-window"><legend>Waiting in the shop</legend><small>Earn money in the game and buy these, and many more, from Wardrobe on your phone.</small><div>
+        ${WINDOW[draft.value.gender].map(id=>itemOf('full',id)).map(o=>`<span class="studio-pic tall locked" data-key="full" data-id="${o.id}"><img alt="" width="52" height="92"><span>${o.name}</span><small>🔒 ${price(o.price)}</small></span>`).join('')}</div></fieldset>`:'');
     if(i===0) find('input').value=name;
     paintPortraits();
     fields.scrollTop=0;thumbKey='';

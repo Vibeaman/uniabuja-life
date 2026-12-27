@@ -15,7 +15,7 @@ test('every studio choice survives the first wardrobe check without granting pai
     assert.equal(player.money,0);
   }
   for(const [slot,options] of Object.entries(CLOTHES)){
-    for(const item of options.filter(o=>o.price>0 && o.id!==draft.value.look[slot])) {
+    for(const item of options.filter(o=>o.price>0 && !studioTabs.some(t=>t.groups.some(g=>g.key===slot && g.options.includes(o))))) {
       const old=draft.value;
       draft.choose(slot,item.id);
       assert.equal(draft.value,old);

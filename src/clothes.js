@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { colourOf, itemOf } from './wardrobe.js';
 import { figure, physique, skirt, strip, strap, torsoZ } from './figure.js';
 import { fabricTexture } from './fabric.js';
+import { TOPS, BOTTOMS, FULLS, SHOES, BAGS, pieces } from './fashion.js';
 
 const cache = new Map();
 const geo = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
@@ -36,9 +37,11 @@ function mats(ch) {
   if (!p.clothMats) {
     const m = (c, e = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, ...e });
     p.clothMats = {
-      shoe: m('#1f1f1f'), sole: m('#efefef'), dark: m('#1b1b1b'), white: m('#f8fafc'), gold: m('#d4a017', { metalness: 0.7, roughness: 0.3 }),
+      shoe: m('#1f1f1f'), sole: m('#efefef'), dark: m('#1b1b1b'), white: m('#f8fafc'), gold: m('#e3b035', { metalness: 0.28, roughness: 0.34 }),
       trim: m('#ffffff'), band: m('#333333'), tie: m('#7f1d1d'), ink: m('#ffffff', { transparent: true, alphaTest: 0.25, roughness: 0.6, depthWrite: false }),
       strap: m('#2b2f36'), coral: m('#ee4929'), dial: m('#112c43'),
+      zip: m('#c3c8cf', { metalness: .6, roughness: .35 }), satin: m('#17171c', { roughness: .28 }), stitch: m('#d9b36a'), pen: m('#1d4ed8'), tan: m('#a87945'), inner: m('#5b8fc7'),
+      legTrim: m('#333333'), weave: m('#dc2626'), wrap: m('#333333', { side: THREE.DoubleSide }),
       brass: m('#ffcb67', { metalness: .24, roughness: .28 }),
       // Two-sided copies of the top and bottom fabric for open garments (skirts, robes, wide sleeves).
       shirtD: m('#ffffff', { side: THREE.DoubleSide }), pantsD: m('#ffffff', { side: THREE.DoubleSide }),
@@ -62,25 +65,30 @@ export function setClothes(ch, a) {
   const N = P.neckG;
   const full = a.full && a.full !== 'none' ? a.full : null;
   const top = full ? null : itemOf('top', a.top) || itemOf('top', 'tee');
-  const tex = a.pattern && a.pattern !== 'plain' && hasDom ? fabricTexture(a.pattern) : null;
-  const topHex = col(full ? a.fullColor : a.topColor);
+  const cut = full ? itemOf('full', full) : null, extra = cut?.legs;
+  const cloths = a.pattern && a.pattern !== 'plain' ? a.pattern : cut?.fabric, topHex = col(full ? a.fullColor : a.topColor);
+  const tex = cloths && hasDom ? fabricTexture(cloths, topHex) : null;
   // Top / outfit fabric.
-  A.shirtM.color.set(tex ? '#ffffff' : topHex); A.shirtM.map = tex || cloth('cotton'); A.shirtM.needsUpdate = true;
-  M.trim.color.set(shade(topHex, 0.72));
+    A.shirtM.roughness = .75; A.shirtM.color.set(tex ? '#ffffff' : topHex); A.shirtM.map = tex || cloth(['denimjacket'].includes(top?.id) || full === 'dungarees' ? 'denim' : 'cotton'); A.shirtM.needsUpdate = true;
+  const PRINT_TRIM = { ankara: '#312e81', adire: '#1e1b5e', asooke: '#6d0d2c', kente: '#166534' };
+  M.trim.color.set(PRINT_TRIM[cloths] || shade(topHex, 0.72));
   const syncD = () => { for (const [d, src] of [[M.shirtD, A.shirtM], [M.pantsD, A.pantsM]]) { d.color.copy(src.color); d.map = src.map; d.needsUpdate = true; } };
   // Sleeves: what shows skin.
-  const sleeves = full ? { agbada: 'long', senator: 'long', buba: 'long', suit: 'long', iro: 'short', gown: 'short', jalabiya: 'long', abaya: 'long' }[full] : top.sleeves;
+  const sleeves = full ? cut?.sleeves || { agbada: 'long', senator: 'long', buba: 'long', suit: 'long', iro: 'short', gown: 'short', jalabiya: 'long', abaya: 'long' }[full] : top.sleeves;
   P.upperArms.forEach((m) => { m.material = sleeves === 'none' ? A.skinM : A.shirtM; });
   P.forearms.forEach((m) => { m.material = sleeves === 'long' ? A.shirtM : A.skinM; });
   // Bottoms.
-  const matching = full && ['senator', 'buba', 'suit', 'agbada'].includes(full);
-  const bottom = full ? (matching ? 'trousers' : 'longskirt') : a.bottom;
-  const pantsHex = matching ? topHex : col(a.bottomColor);
-  A.pantsM.color.set(matching && tex && full !== 'suit' ? '#ffffff' : pantsHex); A.pantsM.map = matching && full !== 'suit' && tex ? tex : cloth(bottom === 'jeans' ? 'denim' : 'cotton'); A.pantsM.needsUpdate = true;
+  const matching = full && (['senator', 'buba', 'suit', 'agbada'].includes(full) || ['match', 'shorts'].includes(extra));
+  const bottom = full ? (extra === 'shorts' ? 'shorts' : matching || extra === 'plain' ? 'trousers' : extra === 'bare' ? 'bare' : 'longskirt') : a.bottom;
+  const pantsHex = matching || extra === 'bare' ? topHex : extra === 'plain' ? '#1b1b1f' : col(a.bottomColor);
+  const print = matching ? full !== 'suit' && tex : !full && itemOf('bottom', bottom)?.print && tex && fabricTexture(cloths, pantsHex);
+  const skins = ['skirt', 'bare', 'pleated', 'denimskirt', 'pencil', 'maxi', 'wrapper', 'longskirt'].includes(bottom);
+  M.legTrim.color.set(shade(pantsHex, .7));
+  A.pantsM.color.set(print ? '#ffffff' : pantsHex); A.pantsM.map = print ? tex : cloth(['jeans', 'jorts', 'ripped', 'baggy', 'denimskirt'].includes(bottom) || full === 'dungarees' ? 'denim' : 'cotton'); A.pantsM.needsUpdate = true;
   const bare = (m) => { m.material = A.skinM; };
   P.thighs.forEach((m) => { m.material = A.pantsM; m.visible = true; }); P.shins.forEach((m) => { m.material = A.pantsM; m.visible = true; });
-  if (bottom === 'shorts') P.shins.forEach(bare);
-  if (bottom === 'skirt') { P.thighs.forEach(bare); P.shins.forEach(bare); }
+  if (bottom === 'shorts' || bottom === 'jorts') P.shins.forEach(bare);
+  if (skins) { P.thighs.forEach(bare); P.shins.forEach(bare); }
   syncD();
   const skirtM = full ? M.shirtD : M.pantsD;
   if (bottom === 'skirt') put(P.frontG, skirt(F, 1.06, .62, .25), skirtM, 0, 0, 0);
@@ -94,6 +102,17 @@ export function setClothes(ch, a) {
     if (bottom === 'joggers') { M.white.color.set('#f8fafc'); for (const [pv, y, h] of [['hip', -0.25, 0.48], ['knee', -0.2, 0.4]]) put(P.acc[pv + s], box(0.012, h, 0.02), M.white, (s === 'L' ? -1 : 1) * 0.093, y, 0); }
   }
   if (bottom === 'sweatpants') { put(P.lowerG, tube(0.2, 0.2, 0.06, false), M.trim, 0, 1.08, 0, 1, 1, 0.72); for (const x of [-0.03, 0.03]) put(P.lowerG, box(0.008, 0.08, 0.008), M.white, x, 1.03, 0.15); }
+
+  // The newer clothes draw themselves (fashion.js).
+  const kit = { put, lay, a, F, M, A, P, N: P.neckG, U: P.upperG, B: P.bagG, box, sphere, capsule, tube, torus, rounded,
+    number: () => { if (hasDom) put(P.frontG, strip(F, [[0, 1.47], [0, 1.25]], .2, .005, true), numberMat(ch), 0, 0, 0); },
+    front: (m, y0) => lay([[0, 1.1], [0, y0]], .008, m, .012),
+    shoulderStrap: (x, w, m) => put(P.frontG, strap(F, x, w), m, 0, 0, 0) };
+  const pcs = pieces(kit);
+  const laid = hasDom && { etibo: ['check', '#8f2433'], george: ['lace', shade(topHex, .8)] }[full];
+  M.wrap.color.set(laid ? '#ffffff' : '#e9dcc3'); M.wrap.map = laid ? fabricTexture(...laid) : cloth('cotton'); M.wrap.needsUpdate = true;
+  if (!full) BOTTOMS[bottom]?.(kit, pcs);
+  (full ? FULLS[full] : TOPS[top.id])?.(kit, pcs);
 
   // Upper-body details.
   const U = P.upperG;
@@ -161,7 +180,11 @@ export function setClothes(ch, a) {
   M.shoe.color.set(shoeHex); M.sole.color.set(a.shoes === 'sneakers' ? '#f4f4f2' : '#2b2b2b');
   for (const s of ['L', 'R']) {
     const K = P.acc['knee' + s];
-    const foot = () => put(K, box(0.1, 0.05, 0.24), A.skinM, 0, -0.48, 0.05);
+    const foot = () => put(K, figure.foot, A.skinM, 0, .012, 0);
+    // A heel tips the foot forward: the toes stay down and the heel rises.
+    const arch = (m, g, up = .3) => { const c = Math.cos(up), n = Math.sin(up), o = put(K, g, m, 0, -.5 + .5 * c + .13 * n, .13 + .5 * n - .13 * c); o.rotation.x = up; return o; };
+    const over = (z, m = M.shoe, y = -.488, turn = 0) => { const o = put(K, torus(.054, .012, Math.PI), m, 0, y, z); o.rotation.y = turn; return o; };
+    SHOES[a.shoes]?.(kit, K, foot, { figure, arch, over });
     if (a.shoes === 'sneakers') {
       put(K,figure.trainer,M.shoe,0,0,0);
       put(K,figure.sole,M.sole,0,0,0);
@@ -171,15 +194,16 @@ export function setClothes(ch, a) {
     if (a.shoes === 'boots') { put(K, capsule(0.072, 0.15), M.shoe, 0, -0.455, 0.05).rotation.x = Math.PI / 2; put(K, tube(0.085, 0.085, 0.16, false), M.shoe, 0, -0.38, 0); put(K, box(0.13, 0.03, 0.3), M.sole, 0, -0.49, 0.05); }
     if (a.shoes === 'slides' || a.shoes === 'sandals') {
       foot(); put(K, box(0.12, 0.02, 0.28), M.sole, 0, -0.505, 0.05);
-      put(K, box(0.12, 0.035, 0.07), M.shoe, 0, -0.47, 0.09);
-      if (a.shoes === 'sandals') { put(K, box(0.12, 0.03, 0.03), M.shoe, 0, -0.45, -0.04); put(K, box(0.02, 0.06, 0.02), M.shoe, 0.05, -0.45, -0.02); }
+      for (const z of a.shoes === 'slides' ? [.07, .088, .106] : [.1]) over(z);
+      if (a.shoes === 'sandals') { over(.03, M.shoe, -.468); put(K, torus(.05, .008), M.shoe, 0, -.42, -.004).rotation.x = Math.PI / 2; }
     }
-    if (a.shoes === 'heels') { put(K, capsule(0.055, 0.15), M.shoe, 0, -0.46, 0.06, 1, 0.8, 1).rotation.x = Math.PI / 2; put(K, box(0.03, 0.06, 0.03), M.shoe, 0, -0.5, -0.06); }
+    if (a.shoes === 'heels') { arch(A.skinM, figure.foot); arch(M.shoe, figure.pump); put(K, tube(.013, .007, .075, false), M.shoe, 0, -.468, -.066); }
   }
 
   // Bags.
   const bagHex = col(a.bagColor); A.bagM.color.set(bagHex); M.strap.color.set(shade(bagHex, 0.6));
   const B = P.bagG;
+  BAGS[a.bag]?.(kit);
   if (a.bag === 'backpack') {
     put(B,rounded(.32,.38,.14,.05),A.bagM,0,1.3,-.205);
     put(B,rounded(.28,.15,.08,.03),A.bagM,0,1.21,-.278);
@@ -197,7 +221,7 @@ export function setClothes(ch, a) {
   if (a.necklace && a.necklace !== 'none' && !['hijab','khimar'].includes(a.hat)) {
     const beads = a.necklace === 'coral';
     const end = beads ? 1.488 : 1.408;
-    const over = full === 'agbada' ? .034 : .012, on = (x,y) => new THREE.Vector3(x,y,torsoZ(F,x,y)+over), z = torsoZ(F,0,end)+over;
+    const over = full === 'agbada' ? .034 : top?.id === 'puffer' ? .05 : ['babbanriga', 'boubou', 'farasha', 'jilbab'].includes(full) ? .03 : .014, on = (x,y) => new THREE.Vector3(x,y,torsoZ(F,x,y)+over), z = torsoZ(F,0,end)+over;
     const path = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-.078*F.neck,1.632,-.04), new THREE.Vector3(-.088*F.neck,1.63,.045), on(-.088,1.575), on(-.062,end+.044),
       on(0,end), on(.062,end+.044), on(.088,1.575), new THREE.Vector3(.088*F.neck,1.63,.045), new THREE.Vector3(.078*F.neck,1.632,-.04),

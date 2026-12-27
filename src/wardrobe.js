@@ -63,29 +63,118 @@ export const CLOTHES = {
     { id: 'jersey', name: 'Football jersey', price: 1800, sleeves: 'short' }, { id: 'blouse', name: 'Blouse', price: 1500, sleeves: 'puff' },
     { id: 'sweatshirt', name: 'Sweatshirt', price: 2000, sleeves: 'long' }, { id: 'hoodie', name: 'Hoodie', price: 2500, sleeves: 'long' },
     { id: 'jacket', name: 'Bomber jacket', price: 3500, sleeves: 'long' },
+    { id: 'longsleeve', name: 'Long-sleeve tee', price: 0, sleeves: 'long' },
+    { id: 'croptop', name: 'Crop top', price: 1500, sleeves: 'short', g: 'f', style: 'street' },
+    { id: 'camisole', name: 'Camisole', price: 1200, sleeves: 'none', g: 'f', style: 'casual' },
+    { id: 'offshoulder', name: 'Off-shoulder top', price: 2500, sleeves: 'none', g: 'f', style: 'party' },
+    { id: 'peplum', name: 'Peplum top', price: 2800, sleeves: 'short', g: 'f', style: 'office' },
+    { id: 'wraptop', name: 'Wrap top', price: 2800, sleeves: 'long', g: 'f', style: 'party' },
+    { id: 'bubatop', name: 'Buba blouse', price: 2500, sleeves: 'long', g: 'f', style: 'native' },
+    { id: 'turtleneck', name: 'Turtleneck', price: 2200, sleeves: 'long', style: 'office' },
+    { id: 'tunic', name: 'Long tunic', price: 2500, sleeves: 'long', style: 'modest' },
+    { id: 'dashiki', name: 'Dashiki', price: 3000, sleeves: 'short', style: 'native' },
+    { id: 'kaftantop', name: 'Short kaftan', price: 3800, sleeves: 'long', g: 'm', style: 'native' },
+    { id: 'basketball', name: 'Basketball vest', price: 2500, sleeves: 'none', style: 'sport' },
+    { id: 'tracktop', name: 'Track top', price: 3500, sleeves: 'long', style: 'sport' },
+    { id: 'overshirt', name: 'Open shirt & tee', price: 3200, sleeves: 'long', style: 'street' },
+    { id: 'cardigan', name: 'Cardigan', price: 3500, sleeves: 'long', style: 'office' },
+    { id: 'waistcoat', name: 'Shirt & waistcoat', price: 5000, sleeves: 'long', style: 'office' },
+    { id: 'blazer', name: 'Blazer', price: 8500, sleeves: 'long', style: 'office', color: 'navy' },
+    { id: 'labcoat', name: 'Lab coat', price: 4000, sleeves: 'long', style: 'office', color: 'white' },
+    { id: 'denimjacket', name: 'Denim jacket', price: 6500, sleeves: 'long', style: 'street', color: 'denim' },
+    { id: 'varsity', name: 'Varsity jacket', price: 9000, sleeves: 'long', style: 'street', color: 'maroon' },
+    { id: 'puffer', name: 'Puffer jacket', price: 10000, sleeves: 'long', style: 'street', color: 'black' },
+    { id: 'satinshirt', name: 'Satin party shirt', price: 4800, sleeves: 'long', style: 'party' },
+    { id: 'velvet', name: 'Velvet dinner jacket', price: 13000, sleeves: 'long', style: 'party', color: 'maroon' },
+    { id: 'leather', name: 'Leather jacket', price: 14000, sleeves: 'long', style: 'street', color: 'black' },
   ],
   bottom: [
-    { id: 'jeans', name: 'Jeans', price: 0 }, { id: 'trousers', name: 'Chinos', price: 1500 }, { id: 'joggers', name: 'Joggers', price: 1800 },
-    { id: 'sweatpants', name: 'Sweatpants', price: 1600 }, { id: 'shorts', name: 'Shorts', price: 1000 }, { id: 'skirt', name: 'Short skirt', price: 1500 },
-    { id: 'longskirt', name: 'Long skirt', price: 1800 },
+    { id: 'jeans', name: 'Jeans', price: 0 }, { id: 'trousers', name: 'Chinos', price: 1500 }, { id: 'joggers', name: 'Joggers', price: 0 },
+    { id: 'sweatpants', name: 'Sweatpants', price: 1600 }, { id: 'shorts', name: 'Shorts', price: 1000 }, { id: 'skirt', name: 'Short skirt', price: 0 },
+    { id: 'longskirt', name: 'Long skirt', price: 0 },
+    { id: 'leggings', name: 'Leggings', price: 1200, g: 'f', style: 'sport' },
+    { id: 'jorts', name: 'Denim shorts', price: 1800, style: 'street', color: 'denim' },
+    { id: 'cargo', name: 'Cargo trousers', price: 3200, style: 'street', color: 'olive' },
+    { id: 'ripped', name: 'Ripped jeans', price: 2800, style: 'street', color: 'denim' },
+    { id: 'baggy', name: 'Baggy jeans', price: 3500, style: 'street', color: 'denim' },
+    { id: 'flare', name: 'Flared trousers', price: 3000, g: 'f', style: 'party' },
+    { id: 'palazzo', name: 'Palazzo trousers', price: 2800, g: 'f', style: 'modest', print: true },
+    { id: 'suittrousers', name: 'Suit trousers', price: 4000, style: 'office', color: 'black' },
+    { id: 'pleated', name: 'Pleated skirt', price: 2400, g: 'f', style: 'casual' },
+    { id: 'denimskirt', name: 'Denim skirt', price: 2400, g: 'f', style: 'street', color: 'denim' },
+    { id: 'pencil', name: 'Pencil skirt', price: 2800, g: 'f', style: 'office', color: 'black' },
+    { id: 'maxi', name: 'Flared maxi skirt', price: 3000, g: 'f', style: 'modest', print: true },
+    { id: 'wrapper', name: 'Wrapper', price: 2000, g: 'f', style: 'native', print: true },
   ],
   full: [
     { id: 'none', name: 'None (top + bottom)', price: 0 }, { id: 'senator', name: 'Senator kaftan', price: 5000 }, { id: 'buba', name: 'Buba & sokoto', price: 4500 },
     { id: 'agbada', name: 'Agbada', price: 8000 }, { id: 'iro', name: 'Iro & buba', price: 4500 }, { id: 'gown', name: 'Gown', price: 4000 },
     { id: 'suit', name: 'Suit', price: 6000 }, { id: 'jalabiya', name: 'Jalabiya (long kaftan)', price: 4500 }, { id: 'abaya', name: 'Abaya', price: 5000 },
+    { id: 'kaftan', name: 'Plain kaftan', price: 0, sleeves: 'long', legs: 'match', g: 'm', style: 'native' },
+    { id: 'daydress', name: 'Day dress', price: 0, sleeves: 'short', legs: 'bare', g: 'f', style: 'casual' },
+    { id: 'sundress', name: 'Sundress', price: 3000, sleeves: 'none', legs: 'bare', g: 'f', style: 'casual' },
+    { id: 'skater', name: 'Skater dress', price: 4000, sleeves: 'short', legs: 'bare', g: 'f', style: 'party' },
+    { id: 'bodycon', name: 'Bodycon dress', price: 5000, sleeves: 'none', legs: 'bare', g: 'f', style: 'party' },
+    { id: 'shirtdress', name: 'Shirt dress', price: 4500, sleeves: 'long', legs: 'bare', g: 'f', style: 'office' },
+    { id: 'wrapdress', name: 'Wrap dress', price: 5500, sleeves: 'long', legs: 'bare', g: 'f', style: 'office' },
+    { id: 'maxidress', name: 'Maxi dress', price: 5500, sleeves: 'long', legs: 'bare', g: 'f', style: 'modest' },
+    { id: 'jumpsuit', name: 'Jumpsuit', price: 6000, sleeves: 'short', legs: 'match', g: 'f', style: 'party' },
+    { id: 'mermaid', name: 'Aso-ebi mermaid gown', price: 18000, sleeves: 'short', legs: 'bare', g: 'f', style: 'party' },
+    { id: 'ballgown', name: 'Dinner ball gown', price: 28000, sleeves: 'none', legs: 'bare', g: 'f', style: 'party' },
+    { id: 'skirtsuit', name: 'Skirt suit', price: 9500, sleeves: 'long', legs: 'bare', g: 'f', style: 'office', color: 'navy' },
+    { id: 'threepiece', name: 'Three-piece suit', price: 16000, sleeves: 'long', legs: 'match', g: 'm', style: 'office', color: 'navy' },
+    { id: 'tuxedo', name: 'Tuxedo', price: 24000, sleeves: 'long', legs: 'match', g: 'm', style: 'party', color: 'black' },
+    { id: 'owambe', name: 'Owambe lace set', price: 12500, sleeves: 'long', legs: 'match', g: 'm', style: 'party', fabric: 'lace', color: 'sky' },
+    { id: 'scrubs', name: 'Nursing scrubs', price: 3500, sleeves: 'short', legs: 'match', style: 'office', color: 'royal' },
+    { id: 'dungarees', name: 'Dungarees', price: 5000, sleeves: 'short', legs: 'match', style: 'street', color: 'denim' },
+    { id: 'tracksuit', name: 'Tracksuit', price: 7500, sleeves: 'long', legs: 'match', style: 'sport', color: 'black' },
+    { id: 'footballkit', name: 'Full football kit', price: 5000, sleeves: 'short', legs: 'shorts', style: 'sport', color: 'green' },
+    { id: 'twopiece', name: 'Two-piece shorts set', price: 5500, sleeves: 'short', legs: 'shorts', style: 'street' },
+    { id: 'isiagu', name: 'Isiagu', price: 10000, sleeves: 'long', legs: 'plain', g: 'm', style: 'native', fabric: 'lion', color: 'maroon' },
+    { id: 'etibo', name: 'Niger Delta etibo', price: 8000, sleeves: 'long', legs: 'plain', g: 'm', style: 'native', color: 'white' },
+    { id: 'babbanriga', name: 'Babban riga', price: 22000, sleeves: 'long', legs: 'match', g: 'm', style: 'native', color: 'sky' },
+    { id: 'thobe', name: 'Thobe', price: 6000, sleeves: 'long', legs: 'bare', g: 'm', style: 'modest', color: 'white' },
+    { id: 'oleku', name: 'Oleku (short iro & buba)', price: 6000, sleeves: 'long', legs: 'bare', g: 'f', style: 'native' },
+    { id: 'boubou', name: 'Grand boubou', price: 9000, sleeves: 'long', legs: 'bare', g: 'f', style: 'native' },
+    { id: 'george', name: 'George wrapper & lace blouse', price: 15000, sleeves: 'short', legs: 'bare', g: 'f', style: 'native', color: 'red' },
+    { id: 'openabaya', name: 'Open abaya', price: 7500, sleeves: 'long', legs: 'bare', g: 'f', style: 'modest', color: 'black' },
+    { id: 'farasha', name: 'Butterfly abaya', price: 9000, sleeves: 'long', legs: 'bare', g: 'f', style: 'modest', color: 'purple' },
+    { id: 'jilbab', name: 'Jilbab', price: 4000, sleeves: 'long', legs: 'bare', g: 'f', style: 'modest', color: 'navy' },
   ],
-  pattern: [{ id: 'plain', name: 'Plain', price: 0 }, { id: 'ankara', name: 'Ankara', price: 1500 }, { id: 'adire', name: 'Adire', price: 1500 }, { id: 'asooke', name: 'Aso-oke', price: 2500 }],
+  pattern: [{ id: 'plain', name: 'Plain', price: 0 }, { id: 'ankara', name: 'Ankara', price: 1500 }, { id: 'adire', name: 'Adire', price: 1500 }, { id: 'asooke', name: 'Aso-oke', price: 2500 },
+    { id: 'stripes', name: 'Stripes', price: 800 }, { id: 'check', name: 'Check', price: 1000 }, { id: 'polka', name: 'Polka dots', price: 800 }, { id: 'floral', name: 'Floral', price: 1200 },
+    { id: 'tiedye', name: 'Tie-dye', price: 1200 }, { id: 'camo', name: 'Camo', price: 1200 }, { id: 'leopard', name: 'Leopard', price: 1500 }, { id: 'kampala', name: 'Kampala', price: 1500 },
+    { id: 'lace', name: 'Lace', price: 3500 }, { id: 'kente', name: 'Kente', price: 3500 }],
   shoes: [
     { id: 'sneakers', name: 'Sneakers', price: 0 }, { id: 'slides', name: 'Palm slippers', price: 0 }, { id: 'sandals', name: 'Sandals', price: 1200 },
     { id: 'loafers', name: 'Loafers', price: 2500 }, { id: 'boots', name: 'Boots', price: 3000 }, { id: 'heels', name: 'Heels', price: 3000 },
+    { id: 'canvas', name: 'Canvas shoes', price: 1800, style: 'casual' }, { id: 'crocs', name: 'Crocs', price: 2000, style: 'casual' }, { id: 'leatherpalm', name: 'Leather palm', price: 2200, style: 'native', color: 'brown' },
+    { id: 'halfshoes', name: 'Half shoes', price: 2800, style: 'native', color: 'black' }, { id: 'flats', name: 'Ballet flats', price: 0, g: 'f', style: 'office' }, { id: 'hightops', name: 'High-tops', price: 5500, style: 'street' },
+    { id: 'runners', name: 'Running shoes', price: 6000, style: 'sport' }, { id: 'footballboots', name: 'Football boots', price: 5000, style: 'sport' }, { id: 'brogues', name: 'Brogues', price: 7000, style: 'office', color: 'brown' },
+    { id: 'velvetslips', name: 'Velvet slip-ons', price: 6500, style: 'party', color: 'black' }, { id: 'wedges', name: 'Wedges', price: 4000, g: 'f', style: 'party' }, { id: 'platforms', name: 'Platform heels', price: 6500, g: 'f', style: 'party' }, { id: 'ankleboots', name: 'Chelsea boots', price: 7000, style: 'street', color: 'black' }, { id: 'kneeboots', name: 'Knee boots', price: 9500, g: 'f', style: 'party', color: 'black' },
   ],
   bag: [
     { id: 'backpack', name: 'Backpack', price: 0 }, { id: 'none', name: 'No bag', price: 0 }, { id: 'sling', name: 'Sling bag', price: 1200 },
     { id: 'tote', name: 'Tote bag', price: 1500 }, { id: 'laptop', name: 'Laptop bag', price: 2500 }, { id: 'handbag', name: 'Handbag', price: 3000 },
+    { id: 'ghana', name: 'Ghana-must-go', price: 700, style: 'casual' }, { id: 'drawstring', name: 'Drawstring bag', price: 900, style: 'sport' }, { id: 'waistbag', name: 'Waist bag', price: 2000, style: 'street' },
+    { id: 'minibag', name: 'Mini backpack', price: 3200, g: 'f', style: 'casual' }, { id: 'clutch', name: 'Clutch purse', price: 3000, g: 'f', style: 'party', color: 'mustard' }, { id: 'duffel', name: 'Duffel bag', price: 4000, style: 'sport' }, { id: 'briefcase', name: 'Briefcase', price: 6500, style: 'office', color: 'brown' },
   ],
 };
+// The first clothes in the game, sorted the same way as the newer ones.
+const SORT = {
+  street: 'hoodie sweatshirt jacket sling', office: 'shirt polo suit blouse trousers loafers laptop tote', sport: 'jersey joggers sweatpants shorts',
+  native: 'senator buba agbada iro', modest: 'jalabiya abaya longskirt longsleeve sandals', party: 'gown heels handbag skirt',
+};
+const HERS = 'blouse skirt longskirt iro gown abaya heels handbag', HIS = 'senator buba agbada suit jalabiya';
+for (const list of Object.values(CLOTHES)) for (const i of list) {
+  i.style ??= Object.keys(SORT).find((k) => SORT[k].split(' ').includes(i.id)) || 'casual';
+  if (HERS.split(' ').includes(i.id)) i.g = 'f'; else if (HIS.split(' ').includes(i.id)) i.g = 'm';
+}
+export const STYLES = [{ id: 'all', name: 'All' }, { id: 'casual', name: 'Casual' }, { id: 'street', name: 'Street' }, { id: 'office', name: 'Office' }, { id: 'native', name: 'Native' }, { id: 'modest', name: 'Modest' }, { id: 'party', name: 'Party' }, { id: 'sport', name: 'Sport' }];
 export const SLOTS = Object.keys(CLOTHES);
 export const COLOUR_SLOTS = { topColor: 'top', bottomColor: 'bottom', fullColor: 'full', shoeColor: 'shoes', bagColor: 'bag' };
+const SLOT_COLOUR = Object.fromEntries(Object.entries(COLOUR_SLOTS).map(([c, slot]) => [slot, c]));
+export const colourSlotOf = (slot) => SLOT_COLOUR[slot];
 export const itemOf = (slot, id) => CLOTHES[slot]?.find((i) => i.id === id);
 // The five ready-made looks (bought as one) and what they put on.
 const LOOKS = {
@@ -140,6 +229,16 @@ export function ensureWardrobe(s) {
   // Never wear something you do not own (e.g. edited saves).
   for (const k of SLOTS) if (!s.ownedItems.includes(`${k}:${s.appearance[k]}`)) s.appearance[k] = lookOf('campus')[k];
 }
+// Thrift (okrika) day at the boutique takes a quarter off everything until midnight.
+export const saleOn = (s) => !!s.okrika && s.okrika === s.day;
+export const priceOf = (s, item) => (saleOn(s) ? Math.round(item.price * .75 / 50) * 50 : item.price);
+// What you would look like in something, without buying it.
+export function wearLook(a, slot, id) {
+  const item = itemOf(slot, id), next = { ...a, [slot]: id };
+  if ((slot === 'top' || slot === 'bottom') && a.full !== 'none') next.full = 'none';
+  if (item?.color && a[slot] !== id) next[slot === 'pattern' ? 'topColor' : SLOT_COLOUR[slot]] = item.color;
+  return next;
+}
 export function changeAppearance(s, category, id) {
   ensureWardrobe(s);
   if (category === 'outfit') {
@@ -158,12 +257,14 @@ export function changeAppearance(s, category, id) {
   if (SLOTS.includes(category)) {
     const item = itemOf(category, id);
     if (!item) return { ok: false, msg: 'That item is not available.' };
-    if (s.appearance[category] === id) return { ok: true, changed: false, cost: 0, msg: `Already wearing ${item.name}.` };
-    const key = `${category}:${id}`, cost = s.ownedItems.includes(key) ? 0 : item.price;
+    const next = wearLook(s.appearance, category, id);
+    if (s.appearance[category] === id && next.full === s.appearance.full) return { ok: true, changed: false, cost: 0, msg: `Already wearing ${item.name}.` };
+    const key = `${category}:${id}`, cost = s.ownedItems.includes(key) ? 0 : priceOf(s, item);
     if (cost > 0 && (!Number.isFinite(s.money) || s.money < cost)) return { ok: false, msg: `Not enough money for ${item.name}.` };
     s.money -= cost;
     if (!s.ownedItems.includes(key)) s.ownedItems.push(key);
-    s.appearance[category] = id;
+    // The shop's own colour comes with it the first time; after that your colour stays.
+    if (cost) s.appearance = next; else Object.assign(s.appearance, { [category]: id, full: category === 'full' ? id : next.full });
     return { ok: true, changed: true, cost, item, msg: cost ? `${item.name} bought. Yours to keep.` : `${item.name} on.` };
   }
   if (Object.hasOwn(COLOUR_SLOTS, category)) {
@@ -194,8 +295,10 @@ export const matchingHostel = (id) => HOSTEL_PAIR[id] || Object.keys(HOSTEL_PAIR
 const GIRL_HAIR = ['braids', 'boxbraids', 'bun', 'ponytail', 'puff', 'bantu', 'long', 'bob', 'curly', 'puffs', 'fulani'];
 export function looksFemale(a = {}) {
   if (!a || (a.beard && a.beard !== 'none')) return false;
-  return GIRL_HAIR.includes(a.hair) || ['gele', 'hijab', 'khimar'].includes(a.hat) || ['abaya', 'iro', 'gown'].includes(a.full) || ['skirt', 'longskirt'].includes(a.bottom) || ['curvy', 'hourglass'].includes(a.body);
+  return GIRL_HAIR.includes(a.hair) || ['gele', 'hijab', 'khimar'].includes(a.hat) || itemOf('full', a.full)?.g === 'f' || itemOf('bottom', a.bottom)?.g === 'f' || ['curvy', 'hourglass'].includes(a.body);
 }
+// A boy in a girls' hostel, or a girl in a boys' one: welcome in the lobby, not past it.
+export const isVisitor = (id, gender) => !!gender && !!HOSTEL_GENDER[id] && HOSTEL_GENDER[id] !== gender;
 export const residenceAllowed = (id, gender) => !HOSTEL_GENDER[id] || HOSTEL_GENDER[id] === gender;
 const LOOK_POOL = {
   male: { hair: ['short', 'short', 'fade', 'bald', 'afro', 'locs', 'cornrows', 'twists', 'freeform', 'taper', 'taper', 'mohawk', 'dreadup'], body: ['slim', 'average', 'average', 'athletic', 'muscular', 'stocky', 'plus'], beard: ['none', 'none', 'stubble', 'moustache', 'goatee', 'beard'], earrings: ['none', 'none', 'none', 'studs'], hat: ['none', 'none', 'none', 'none', 'cap', 'beanie', 'kufi', 'hula'] },
@@ -205,7 +308,9 @@ const LOOK_POOL = {
 export function lookFor(gender = 'male', rnd = Math.random) {
   const P = LOOK_POOL[gender] || LOOK_POOL.male, pick = (l) => l[Math.floor(rnd() * l.length)];
   const opts = (key) => FACE_FEATURES.find((f) => f.key === key).options.map((o) => o.id);
+  const free = (slot) => pick(CLOTHES[slot].filter((i) => !i.price && i.id !== 'none' && (!i.g || i.g === (gender === 'female' ? 'f' : 'm')))).id;
   return normaliseAppearance({
+    top: free('top'), bottom: free('bottom'), full: rnd() < .25 ? free('full') : 'none', bottomColor: pick(['denim', 'black', 'navy', 'grey', 'khaki']), fullColor: pick(COLOURS).id,
     gender: gender === 'female' ? 'female' : 'male',
     hair: pick(P.hair), body: pick(P.body), beard: pick(P.beard), earrings: pick(P.earrings), hat: pick(P.hat),
     skin: pick(SKIN_TONES).id, height: pick(['petite', 'short', 'short', 'average', 'average', 'average', 'tall', 'tall', 'towering']), topColor: pick(COLOURS).id,

@@ -147,8 +147,8 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, env = null, sound = null } = {}) {
-  let plan = planFor(type, { room, area });
+export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, visitor = false, env = null, sound = null } = {}) {
+  let plan = planFor(type, { room, area, visitor });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
   const W = plan.w || PLAN_W, D = plan.d || PLAN_D, big = W > PLAN_W;
@@ -516,6 +516,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     floorTag.textContent = plan.floors[fi].name; mat3.visible = fi === 0 && !!onExit; envT = 0;
     for (const b of floorsBar.children) b.classList.toggle('active', +b.dataset.floor === fi);
   }
+  const STOP = 'Porter: “Visitors stop at the lobby. I will call your friend down.”';
   function walkTo(target, floor, after, label, continuing = false, near = false) {
     if (routine.active()) { status.textContent = 'Finish your current action first.'; return; }
     if (!continuing) { onLeaveTalk?.(); cancelApproach(); }
@@ -531,7 +532,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     }
     if (!target) { after?.(); return; }
     const p = floors[me.floor].nav.path(me, target, near);
-    if (!p) { status.textContent = 'Something is in the way. Try another spot.'; return cancelApproach(); }
+    if (!p) { status.textContent = plan.visitor ? STOP : 'Something is in the way. Try another spot.'; return cancelApproach(); }
     me.path = p; me.after = after || null;
     if (!p.length) { me.after = null; after?.(); return; }
     if (label) status.textContent = label;
@@ -713,6 +714,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     if (t.exit) return exitBuilding();
     if (t.npc) return talkTo(t.npc);
     if (t.station && stationAt(t.station)) return goStation(stationAt(t.station), t.fixture);
+    if (t.stairs && plan.visitor) { status.textContent = STOP; return; }
     if (t.stairs) {
       const to = me.floor === 0 ? 1 : 0; selected = null;
       walkTo(landing(), me.floor, () => { setFloor(to); status.textContent = `You took the stairs to the ${plan.floors[to].name.toLowerCase()}.`; }, 'Walking to the stairs…');

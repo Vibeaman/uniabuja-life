@@ -123,3 +123,10 @@
   #student-studio .studio-pic, #student-studio .studio-pic.tall { width:calc(25% - 5px); min-width:74px; }
 }
 @media (max-height:500px) { .studio-stage.full .studio-height { bottom:52px; } }
+
+/* Shop window on the Outfit tab: things to earn, not to pick yet. */
+#student-studio .studio-window { margin-top:22px; padding:14px 14px 16px; border-radius:18px; background:#fff3cf; }
+#student-studio .studio-window > small { display:block; margin:4px 0 8px; font-size:13px; line-height:1.4; }
+#student-studio .studio-window > div { display:flex; flex-wrap:wrap; gap:6px; }
+#student-studio .studio-pic.locked { box-sizing:border-box; border-radius:14px; background:#fffdf7; text-align:center; justify-content:flex-start; }
+#student-studio .studio-pic.locked small { font-weight:700; font-size:11.5px; }

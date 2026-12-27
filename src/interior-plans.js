@@ -26,7 +26,7 @@ export const FOOTPRINTS = {
   turnstile: [0.8, 0.4, false], cylinder: [0.4, 0.4], studio: [2.0, 1.2], banner: [2.4, 0.1, false],
   stairs: [1.8, 3.6], stairsdown: [1.8, 3.6],
   // Lodge compound, sports complex, gate and keke park.
-  pump: [0.8, 0.6], parkedcar: [1.7, 3.6], parkedbus: [1.9, 4.6], tyres: [1.2, 1.2], clothesrail: [2.0, 0.6], streetlight: [0.3, 0.3], car: [1.6, 3.6, false], taxi: [1.6, 3.6, false], bus: [1.8, 4.6, false], okada: [0.7, 1.7, false],
+  pump: [0.8, 0.6], parkedcar: [1.7, 3.6], parkedbus: [1.9, 4.6], tyres: [1.2, 1.2], clothesrail: [2.0, 0.6], rope: [1.6, 0.3], streetlight: [0.3, 0.3], car: [1.6, 3.6, false], taxi: [1.6, 3.6, false], bus: [1.8, 4.6, false], okada: [0.7, 1.7, false],
   generator: [0.9, 0.6], blockpile: [1.8, 1.0], kerosene: [1.2, 0.6], drum: [0.7, 0.7], stall: [2.4, 1.4], kiosk: [2.4, 1.4], mstall: [2.2, 1.2], booth: [1.2, 1.2],
   keke: [1.4, 2.2], tree: [0.8, 0.8], goal: [2.6, 0.9], stands: [5.0, 1.8], ball: [0.3, 0.3, false], cone: [0.3, 0.3, false],
   snooker: [3.0, 1.6], stage: [5.0, 2.0], mat: [0.7, 1.2, false], mihrab: [2.0, 0.4], minbar: [0.9, 1.6], wudu: [2.4, 0.8], shoerack: [1.4, 0.35], lattice: [2.2, 0.12], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
@@ -1003,7 +1003,15 @@ export function buildNav(plan, floorIndex) {
 
 // The plan as one player sees it: their own room's furniture and layout, and the
 // street outside the lodge for an off-campus area (see towns.js).
-export function planFor(type, { room = null, area = null } = {}) {
+// A hostel for the other gender: the lobby is open to visitors, with a rope across each way in.
+export function visitorPlan(plan) {
+  const hall = plan.floors[0], stops = [['rope', 0, -0.02, 0], ['rope', -3, 3.2, 90], ['rope', 3, 3.2, 90]];
+  return { ...plan, visitor: true, floors: [{ ...hall, items: [...hall.items, ...stops],
+    stations: hall.stations.filter((s) => s.id === 'shop').map((s) => ({ ...s, label: 'Porter & hostel shop', pattern: 'Buy noodles|porter|visitors' })),
+    people: [...hall.people, [1.2, 4.55, 0, 'stand', 'student', 'chat'], [1.9, 3.9, 230, 'stand', 'student', 'chat']] }] };
+}
+export function planFor(type, { room = null, area = null, visitor = false } = {}) {
+  if (visitor && type === 'hostel') return visitorPlan(planFor(type));
   const base = (type === 'lodge' && area && townPlan(area, PLANS.lodge)) || PLANS[type];
   if (!base) return null;
   return {

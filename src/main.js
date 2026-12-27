@@ -11,7 +11,7 @@ import './class-office.css';
 import { appArt, phoneHeader, storyShelf } from './phone-design.js';
 import './phone-design.css';
 import { roomLesson, lecturerFor } from './lecture-seats.js';
-import { actionCost } from './game.js';
+import { actionCost, RESIDENTS_ONLY } from './game.js';
 import { familyAction, familyApp, memoryApp, syncBook } from './home-life.js';
 import './home-life.css';
 import { activity, following, toggleFollow, toggleFavourite, wallpaper, wallpapers, recordAlert, readAlerts, unreadAlerts } from './pocket.js';
@@ -44,8 +44,9 @@ import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './mi
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, CLOTHES, COLOURS, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, lookFor, looksFemale } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, isVisitor, lookFor, looksFemale } from './wardrobe.js';
 import { drawAvatarPreview, portraitURL } from './preview.js';
+import { shop, shopHtml, paintShop, trialLook, tryOn, tryHtml, colourKey } from './fashion-shop.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
@@ -1251,13 +1252,18 @@ function renderPanel(force = false) {
     b.onclick = () => doAction(a);
     // Actions you can never do here (another student's room) are left out. On touch screens,
     // keep lecture directions visible for early arrivals alongside available activities.
-    if (!st.ok && (st.reason === "You don't live here" || (touchUI && !station && !a.lecture))) b.classList.add('hidden');
+    if (!st.ok && (st.reason === "You don't live here" || st.reason === RESIDENTS_ONLY || (touchUI && !station && !a.lecture))) b.classList.add('hidden');
     box.appendChild(b);
   });
   if (station && !box.querySelector('.action:not(.hidden)')) {
     const note = document.createElement('p');
     note.textContent = 'No actions available here right now.';
     box.appendChild(note);
+  }
+  if (isVisitor(L.id, state.gender) && !station && box.querySelector('.actions-head')) {
+    const note = document.createElement('p'); note.className = 'visitor-note';
+    note.textContent = state.gender === 'female' ? 'Boys’ hostel. You can stay in the lobby, but the rooms are for residents only.' : 'Girls’ hostel. You can stay in the lobby, but the rooms are for residents only.';
+    box.querySelector('.actions-head').after(note);
   }
   if (L.id === state.residence && !station) {
     const b = document.createElement('button');
@@ -1291,7 +1297,7 @@ function openPanel(L) {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
       interior = mountInterior($('panel-interior'), type, {
         onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
-        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
+        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
           return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
@@ -1320,6 +1326,7 @@ function openPanel(L) {
         },
       });
       renderPanel(true);
+      if (isVisitor(L.id, state.gender)) toast(`Porter: "${state.gender === 'female' ? 'Boys' : 'Girls'}' hostel. Visitors stop here in the lobby o!"`, 'info');
     }).catch(() => { $('panel-interior').innerHTML = '<p class="interior-loading">Could not load the inside of this building. Check your connection and try again.</p>'; });
   }
   promptKey = '__';
@@ -1799,8 +1806,10 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v33';
+const NEWS_VERSION = 'v34';
 const WHATS_NEW = [
+  ['🛍️ A real clothes shop', 'Over 100 pieces: street wear, office wear, native, modest, party and sport. Open Wardrobe on your phone, try anything on, then buy it once and keep it. Go to the boutique in town for 25% off.'],
+  ['🚪 Hostel lobbies', 'Boys can visit the girls’ hostels and girls can visit the boys’ hostels, but the porter stops visitors at the lobby.'],
   ['🧍🏾 Bodies that look like bodies', 'Six builds for men and six for women, each with its own shape, plus five heights you can actually see. Hands have fingers now too.'],
   ['🙂 28 new base faces', 'Fourteen for men and fourteen for women, with more face shapes, noses, eyes, lips, skin tones and hairstyles. You pick from pictures of your own student.'],
   ['🪫 Your phone can die', 'The battery runs down, and faster while you use it. At 0% you lose chats, OPay, Rides and every other app until you charge it at home, at Adelabu, or with a power bank. You can also beg somebody for theirs.'],
@@ -1871,7 +1880,7 @@ APPS.unshift(['family', 'Family', '#2dd4bf'], ['memories', 'Memory Book', '#fbbf
 APPS.push(['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
 // The first page shows the apps you use most, under the clock. The rest follow on the next pages.
 const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'games', 'cases', 'events'];
-let avatarRotation = 0, wardrobeTab = 'clothes';
+let avatarRotation = 0, wardrobeTab = 'mine';
 const APPS_PER_PAGE = 16, NEW_APPS = ['house', 'family', 'memories', 'games', 'cases', 'courses', 'events', 'health'];
 let phonePage = 0;
 // Phone home: keep the page you were on, light up the dots as you swipe, search apps as you type.
@@ -2028,10 +2037,16 @@ const mirror = `<div class="fitting-mirror">
 </div>`;
 const featureButtons = (a, key, opts) => opts.map((o) => `<button data-feature="${key}" data-value="${o.id}" class="${a[key] === o.id ? 'on' : ''}" aria-pressed="${a[key] === o.id}">${o.color ? `<i class="skin-swatch" style="background:${o.color}"></i>` : ''}${o.name}</button>`).join('');
 
+// Bring the mirror to the top so the clothes below it have room.
+function toClothes() {
+  const scr = $('phone-screen'), glass = scr.querySelector('.fitting-mirror');
+  if (glass) { scr.scrollTop = 0; scr.scrollTop = glass.getBoundingClientRect().top - scr.getBoundingClientRect().top - 6; }
+  paintShop(scr, state.appearance);
+}
 function drawFitting() {
   const preview = $('avatar-preview');
   const focus = phoneApp === 'style' ? 'face' : wardrobeTab === 'extras' ? 'accessories' : 'body';
-  drawAvatarPreview(preview, state.appearance, avatarRotation, focus, { h: preview.clientHeight, transparent: true });
+  drawAvatarPreview(preview, phoneApp === 'wardrobe' ? trialLook(state) : state.appearance, avatarRotation, focus, { h: preview.clientHeight, transparent: true });
 }
 
 let lastAlert, lastChats, renderedAlerts = [];
@@ -2121,36 +2136,16 @@ function renderPhone() {
       `<button class="ph-row ph-btn" data-room-store="${roomCategory}" ${!home || !room.equipped[roomCategory] ? 'disabled' : ''}><span>Store current item<small>Keep it in storage; no cash refund.</small></span><b>↗</b></button><p class="ph-sub">Your design saves automatically on this browser. No cloud saves or friend invitations yet.</p>` + gearHtml(state);
   } else if (phoneApp === 'wardrobe') {
     ensureWardrobe(state);
-    const a = state.appearance, owned = (slot, id) => state.ownedItems.includes(`${slot}:${id}`);
-    const items = (slot) => CLOTHES[slot].map((o) => {
-      const have = owned(slot, o.id), on = a[slot] === o.id;
-      return `<button data-item="${slot}" data-value="${o.id}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${!have && state.money < o.price ? 'disabled' : ''}>${o.name}<small>${on ? 'Wearing' : have ? 'Owned' : fmtMoney(o.price)}</small></button>`;
-    }).join('');
-    const colours = (key) => `<div class="ph-swatches">${COLOURS.map((c) => `<button data-item-color="${key}" data-value="${c.id}" class="swatch ${a[key] === c.id ? 'on' : ''}" style="--c:${c.color}" aria-label="${c.name}" aria-pressed="${a[key] === c.id}" title="${c.name}"></button>`).join('')}</div>`;
-    const sec = (t) => `<h3 class="ph-section">${t}</h3>`;
-    const tabs = [['clothes', 'Clothes'], ['native', 'Native & formal'], ['shoes', 'Shoes & bags'], ['extras', 'Accessories'], ['body', 'Body & art']];
-    h = head('Wardrobe') + mirror +
-      `<div class="ph-tabs wardrobe-tabs">${tabs.map(([id, n]) => `<button data-wtab="${id}" class="${wardrobeTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>` +
-      (wardrobeTab === 'extras' ? '<p class="ph-sub">Accessories are free and save automatically.</p>' :
-        '<p class="ph-sub">Buy each piece once and keep it. Colours are free. Changes save automatically.</p>');
-    if (wardrobeTab === 'clothes') {
-      h += sec('Quick looks') + OUTFITS.map((o) => {
-        const have = state.ownedOutfits.includes(o.id), wearing = a.outfit === o.id && a.full === (o.id === 'asooke' ? 'senator' : 'none');
-        return `<button class="ph-row ph-btn ${wearing ? 'selected' : ''}" data-outfit="${o.id}" ${!have && state.money < o.price ? 'disabled' : ''}><span><i class="fabric-swatch ${o.pattern || ''}" style="--fabric:${o.shirt}"></i>${o.name}<small>${have ? 'Owned · put on the whole look' : 'Buy the whole look'}</small></span><b>${have ? 'Wear' : fmtMoney(o.price)}</b></button>`;
-      }).join('') +
-        (a.full !== 'none' ? '<p class="ph-sub">You are wearing a native or formal outfit. Pick “None” under Native & formal to wear a top and bottoms.</p>' : '') +
-        sec('Tops') + `<div class="ph-chips items">${items('top')}</div>` + sec('Top colour') + colours('topColor') +
-        sec('Fabric pattern (tops and native wear)') + `<div class="ph-chips items">${items('pattern')}</div>` +
-        sec('Bottoms') + `<div class="ph-chips items">${items('bottom')}</div>` + sec('Bottom colour') + colours('bottomColor');
-    } else if (wardrobeTab === 'native') {
-      h += sec('Native & formal outfits') + `<div class="ph-chips items">${items('full')}</div>` + sec('Outfit colour') + colours('fullColor') +
-        sec('Fabric pattern') + `<div class="ph-chips items">${items('pattern')}</div>` + '<p class="ph-sub">Tip: pair an Iro & buba with a gele from Face & Hair → Headwear.</p>';
+    const a = state.appearance, sec = (t) => `<h3 class="ph-section">${t}</h3>`;
+    const tabs = [['shop', 'Shop'], ['mine', 'My clothes'], ['extras', 'Accessories'], ['body', 'Body & art']];
+    if (wardrobeTab !== 'shop') shop.trial = null;
+    h = head('Wardrobe') + (wardrobeTab === 'shop' ? mirror.replace(/<\/div>$/, tryHtml(state, fmtMoney) + '</div>').replace('class="fitting-mirror"', 'class="fitting-mirror in-shop"') : mirror) +
+      `<div class="ph-tabs wardrobe-tabs">${tabs.map(([id, n]) => `<button data-wtab="${id}" class="${wardrobeTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    if (wardrobeTab === 'shop' || wardrobeTab === 'mine') {
+      h += shopHtml(state, wardrobeTab, fmtMoney);
     } else if (wardrobeTab === 'extras') {
-      h += accessoryOptions
+      h += '<p class="ph-sub">Accessories are free and save automatically.</p>' + accessoryOptions
         .map(f => sec(f.label + ' · free') + '<div class="ph-chips">' + featureButtons(a,f.key,f.options) + '</div>').join('');
-    } else if (wardrobeTab === 'shoes') {
-      h += sec('Shoes') + `<div class="ph-chips items">${items('shoes')}</div>` + sec('Shoe colour') + colours('shoeColor') +
-        sec('Bags') + `<div class="ph-chips items">${items('bag')}</div>` + sec('Bag colour') + colours('bagColor');
     } else {
       const tattoo = FACE_FEATURES.find((f) => f.key === 'tattoo');
       h += '<button class="ph-row ph-btn" data-app="style"><span>💇 Face & Hair<small>Hairstyles, hair colour, eyes, nose, lips, beard, facial marks, glasses, earrings, headwear</small></span><b>›</b></button>' +
@@ -2339,6 +2334,7 @@ function renderPhone() {
   if (renderKey !== renderedPhoneKey) scr.scrollTop = 0;
   renderedPhoneKey = renderKey;
   if (phoneApp === 'wardrobe' || phoneApp === 'style') drawFitting();
+  if (phoneApp === 'wardrobe') paintShop(scr, state.appearance);
   if (phoneApp === 'room') drawRoomPreview($('room-preview'), ensureRoom(state), roomAngle);
   if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(renderKey !== lastMapKey), lastMapKey = renderKey;
   if (phoneApp === 'map' && mapTab === 'campus') {
@@ -2946,7 +2942,22 @@ $('phone-screen').addEventListener('click', (e) => {
     if (res.changed) toast(res.msg, 'good');
   }
   else if (b.dataset.turn) { avatarRotation += Number(b.dataset.turn) * Math.PI / 4; drawFitting(); }
-  else if (b.dataset.wtab) { wardrobeTab = b.dataset.wtab; renderPhone(); $('phone-screen').scrollTop = 0; }
+  else if (b.dataset.wtab) { wardrobeTab = b.dataset.wtab; renderPhone(); toClothes(); }
+  else if (b.dataset.shopSlot) { shop.slot = b.dataset.shopSlot; renderPhone(); toClothes(); }
+  else if (b.dataset.shopStyle) { shop.style = b.dataset.shopStyle; renderPhone(); toClothes(); }
+  else if (b.dataset.shopOthers) { shop.others = !shop.others; renderPhone(); }
+  else if (b.dataset.shopUntry) { shop.trial = null; renderPhone(); }
+  else if (b.dataset.shopTry) { tryOn(state, b.dataset.shopTry, b.dataset.value); renderPhone(); }
+  else if (b.dataset.shopBuy) {
+    const slot = b.dataset.shopBuy, colour = shop.trial?.colour, res = changeAppearance(state, slot, b.dataset.value);
+    if (!res.ok) return toast(res.msg, 'bad');
+    if (colour) changeAppearance(state, colourKey(state.appearance, slot), colour);
+    shop.trial = null;
+    if (res.cost) { logTx(`Clothes: ${res.item.name}`, -res.cost); audio.sfx.spend(); }
+    applyCharacterAppearance(player, state.appearance);
+    renderHud(); renderPhone(); save(); toast(res.msg, 'good');
+  }
+  else if (b.dataset.itemColor && shop.trial && wardrobeTab === 'shop' && phoneApp === 'wardrobe') { shop.trial.colour = b.dataset.value; renderPhone(); }
   else if (b.dataset.item || b.dataset.itemColor) {
     const res = changeAppearance(state, b.dataset.item || b.dataset.itemColor, b.dataset.value);
     if (!res.ok) return toast(res.msg, 'bad');
