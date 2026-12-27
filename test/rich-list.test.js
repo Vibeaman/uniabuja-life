@@ -11,6 +11,6 @@ test('every state of the list says what to do next', () => {
   assert.match(richApp(s, head, esc, { signedIn: false }), /Sign in/); assert.match(show({}), /Counting/); assert.match(show({ failed: true }), /data-rich="again"/);
   assert.match(show({ board: { top: [], me: null, players: 0 } }), /Nobody is here yet[\s\S]*Choose a username/);
   const me = { username: 'p5', place: 5, shown: true, held: false, worth: 1 }, h = show({ board: { top: who(9), me, players: 9 } });
-  assert.match(h, /Number 5 of 9/); assert.equal(h.split('<li').length - 1, 9); assert.equal(h.split('🎁</i>').length - 1, 1); assert.match(h, /<li class="me"><strong>5/); assert.equal(h.split('data-player=').length - 1, 8); assert.match(show({ board: { top: who(2), me: { ...me, place: null }, players: 2 } }), /You join the list at/); assert.match(h, /data-rich="hide"/);
+  assert.match(h, /Number 5 of 9/); assert.equal(h.split('<li').length - 1, 9); assert.doesNotMatch(h, /🎁/); assert.match(h, /<li class="me"><strong>5/); assert.equal(h.split('data-player=').length - 1, 8); assert.match(show({ board: { top: who(2), me: { ...me, place: null }, players: 2 } }), /You join the list at/); assert.match(h, /data-rich="hide"/);
   assert.match(show({ board: { top: who(2), me: { ...me, place: null, held: true }, players: 2 } }), /Being checked/); assert.match(show({ board: { top: who(2), me: { ...me, place: null, shown: false }, players: 2 } }), /off the list[\s\S]*data-rich="show"/);
 });
