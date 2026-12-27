@@ -151,7 +151,7 @@ export function walletEntry(account=false) {
   if (account && walletReady) return `<button class="ph-row ph-btn" data-app="account"><span>${signedIn()?'My online account':'Sign in or create account'}<small>Player profile · Campus tour</small></span><b>›</b></button>`;
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
-export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,signup=false,finish=()=>{},finishLabel="Back to campus"}={}) {
+export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,signup=false,finish=()=>{},finishLabel="Back to campus",leave=null}={}) {
   let google=false;
   const root=screen.querySelector('.pay-players');
   let closed=false, busy=false, snapshot, review, tour;
@@ -237,6 +237,8 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       if (op==='finish') return finish();
       if (op==='tour') return showTour();
       if (tour && op!=='logout') return draw(tour.choose(op));
+      // In the game, signing out always ends on the start screen.
+      if (op==='logout' && leave) return leave();
       if (op==='logout') {
         const token=session?.token;
         tour=null;
@@ -349,6 +351,7 @@ export function connectIntro(accountButton,dialog,esc,createStudent,changed=()=>
       if (signup) sessionStorage.setItem(signupKey,'1'); else sessionStorage.removeItem(signupKey);
     },{
       signup,
+      leave:()=>{ void signOut(); dialog.close(); accountButton.focus(); },
       finishLabel:resume()?'Return to start screen':'Create my student',
       finish:async()=>{
         const box=dialog.querySelector('.pay-players');

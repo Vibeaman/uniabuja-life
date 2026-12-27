@@ -873,6 +873,18 @@ function rewardDream() {
 const cloud = createCloud({ call: (params, options) => accountCall('campus_save_v1', params, options), player: () => (accountRequired() ? accountId() : null),
   storage: { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v), removeItem: (k) => localStorage.removeItem(k) }, ask, reload: () => location.reload(), changed: () => paintCloud() });
 function paintCloud() { const el = $('intro-cloud'); if (el) el.textContent = signedIn() && !state ? cloud.line() : ''; }
+// Every sign-out button in the game comes here, and ends on the start screen.
+function askSignOut() {
+  closePhone();
+  const wait = (on) => { $('fade-text').textContent = on ? 'Signing out…' : ''; $('fade').classList.toggle('on', on); };
+  // A slow network must not hold anyone here: this browser is signed out first, and keeps its copy.
+  const go = () => Promise.race([signOut(), sleep(3000)]).finally(() => location.reload());
+  showDialog({ title: 'Sign out?', sub: 'Your player account', accent: '#0f766e', line: `${state.name} is waiting for you whenever you sign in again, on this phone or another.`, closeLabel: 'Stay signed in', closeSmall: 'Keep playing',
+    options: [
+      { label: 'Sign out', small: 'Keep a copy on this phone', run: () => { save(); wait(true); Promise.race([cloud.push(), sleep(6000)]).finally(go); return {}; } },
+      { label: 'Sign out and clear this phone', small: 'Best for a phone you share', run: () => { save(); wait(true); cloud.leave().catch(() => false).then((ok) => { if (ok) return go(); wait(false); toast('Could not reach your account, so nothing was removed. Check your connection and try again.', 'bad'); }); return {}; } },
+    ] });
+}
 setInterval(() => { if (state && !document.hidden) cloud.push(); }, EVERY);
 document.addEventListener('visibilitychange', () => { if (!state) return; if (document.hidden) { save(); cloud.hide(); } else cloud.show(); });
 addEventListener('pagehide', () => { if (state) { save(); cloud.hide(); } });
@@ -2344,9 +2356,9 @@ function renderPhone() {
   }
   scr.innerHTML = h;
   if (phoneApp === 'style') paintPresets(scr);
-  if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone});
+  if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone,leave:askSignOut});
   if (phoneApp === 'players') disconnectChat = mountPlayerChat(scr, finish =>
-    mountWallet(scr,esc,undefined,save,{quick:true,finish,finishLabel:'Back to chat'}));
+    mountWallet(scr,esc,undefined,save,{quick:true,finish,finishLabel:'Back to chat',leave:askSignOut}));
   const compose = scr.querySelector('#npc-compose');
   if (compose) {
     compose.onsubmit = e => {
@@ -2792,12 +2804,7 @@ moreMenu.onclick = (e) => {
   if (k === 'signin') { toggleMore(false); return openPhone('account'); }
   if (k === 'signout') {
     toggleMore(false);
-    const go = () => signOut().finally(() => location.reload());
-    return showDialog({ title: 'Sign out?', sub: 'Your player account', accent: '#0f766e', line: `${state.name} is waiting for you whenever you sign in again, on this phone or another.`, closeLabel: 'Stay signed in', closeSmall: 'Keep playing',
-      options: [
-        { label: 'Sign out', small: 'Keep a copy on this phone', run: () => { save(); cloud.push().finally(go); return {}; } },
-        { label: 'Sign out and clear this phone', small: 'Best for a phone you share', run: () => { save(); cloud.leave().then((ok) => (ok ? go() : toast('Could not reach your account, so nothing was removed. Check your connection and try again.', 'bad'))); return {}; } },
-      ] });
+    return askSignOut();
   }
   if (k === 'photo') { toggleMore(false); return setTimeout(() => screenTools.photo(), 200); }
   if (k === 'view') {
