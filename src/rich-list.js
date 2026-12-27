@@ -1,0 +1,23 @@
+// The Rich List: real players ranked by what their student is worth (cash, savings, businesses, car).
+import { netWorth } from './economy.js';
+import { ico } from './phone-social.js';
+
+export const shortMoney = (n) => (n >= 1e9 ? `₦${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `₦${+(n / 1e6).toFixed(2)}M` : `₦${Math.round(n).toLocaleString('en-NG')}`);
+export const worthOf = (s) => Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.round(netWorth(s)) || 0));
+
+export function richApp(s, head, esc, { signedIn, board, failed }) {
+  let h = head('Rich List');
+  if (!signedIn) return h + '<div class="rl-note"><b>Sign in to see the richest students</b><p>Real players, ranked by what they are worth.</p><button data-app="account">Sign in</button></div>';
+  if (!board) return h + `<p class="ph-sub" role="status">${failed ? 'Could not load the list. Check your connection.' : 'Counting everybody’s money…'}</p>${failed ? '<button class="ph-row ph-btn" data-rich="again"><span>Try again</span><b>›</b></button>' : ''}`;
+  const { top, me, players } = board, hidden = me && !me.shown;
+  const line = !me ? 'Choose a username to join the list' : hidden ? 'You are off the list' : me.held ? 'Being checked. Your total is higher than anyone could have earned by now' : me.place ? `Number ${me.place} of ${players}` : 'Not ranked yet';
+  h += `<div class="rl-me"><small>You are worth</small><b>${shortMoney(worthOf(s))}</b><span>${line}</span></div>`;
+  if (!top.length) h += '<div class="rl-note"><b>Nobody is here yet</b><p>The first name on the list could be yours.</p></div>';
+  const mine = (p) => me && p.username === me.username, gift = (p) => (p.gifted ? ' <i title="Mostly from a gift" aria-label="mostly from a gift">🎁</i>' : '');
+  if (top.length) h += '<ol class="rl-podium">' + top.slice(0, 3).map((p, i) => `<li class="p${i + 1}${mine(p) ? ' me' : ''}"><span>${ico(['crown', 'trophy', 'medal'][i])}</span><b>@${esc(p.username)}</b><em>${shortMoney(p.worth)}${gift(p)}</em><strong>${p.place}</strong></li>`).join('') + '</ol>';
+  if (top.length > 3) h += `<ol class="rl-rows">${top.slice(3).map((p) => `<li class="${mine(p) ? 'me' : ''}"><strong>${p.place}</strong><b>@${esc(p.username)}</b><em>${shortMoney(p.worth)}${gift(p)}</em></li>`).join('')}</ol>`;
+  h += '<p class="ph-sub">Counts cash, savings, businesses and car. 🎁 means mostly from a gift. Players away for 30 days drop off.</p>';
+  if (!me) h += '<button class="ph-row ph-btn" data-app="account"><span>Choose a username</span><b>›</b></button>';
+  else h += `<button class="ph-row ph-btn" data-rich="${hidden ? 'show' : 'hide'}"><span>${hidden ? 'Put me on the list' : 'Take me off the list'}<small>${hidden ? 'Players will see your username and worth' : 'Nobody will see your username or worth here'}</small></span><b>›</b></button>`;
+  return h;
+}

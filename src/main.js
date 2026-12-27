@@ -8,6 +8,7 @@ import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
 import { CAMPUS_URL, createCrowd, createLive } from './campus-live.js';
 import { collectGift, giftsFor } from './gifts.js';
+import { richApp, worthOf } from './rich-list.js';
 import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
@@ -1848,8 +1849,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v38';
+const NEWS_VERSION = 'v39';
 const WHATS_NEW = [
+  ['👑 The Rich List', 'See the richest real students on campus and where you stand. Open Rich List on your phone. You can take yourself off it there.'],
   ['👥 Real players on campus', 'Other students now walk around with you. Look for a blue @username. See who is online, or hide yourself, under ••• and Players.'],
   ['☁️ Your student is in your account', 'Sign in with Google and your student is saved to your account every minute. Change phones, sign in, and carry on where you stopped.'],
   ['👋🏾 Come back to a living student', 'When you return, your student is in the middle of something: asleep, in class, eating, studying or gisting. Tap “Take over” to play.'],
@@ -1924,11 +1926,11 @@ APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
 APPS.unshift(['room', 'My Room', '#f59e0b'], ['house', 'Housing', '#087868']);
 APPS.unshift(['family', 'Family', '#2dd4bf'], ['memories', 'Memory Book', '#fbbf24']);
-APPS.push(['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
+APPS.push(['crown', 'Rich List', '#f6b800'], ['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
 // The first page shows the apps you use most, under the clock. The rest follow on the next pages.
 const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'games', 'cases', 'events'];
 let avatarRotation = 0, wardrobeTab = 'mine';
-const APPS_PER_PAGE = 16, NEW_APPS = ['house', 'family', 'memories', 'games', 'cases', 'courses', 'events', 'health'];
+const APPS_PER_PAGE = 16, NEW_APPS = ['crown', 'house', 'family', 'memories', 'games', 'cases', 'courses', 'events', 'health'];
 let phonePage = 0;
 // Phone home: keep the page you were on, light up the dots as you swipe, search apps as you type.
 function wirePhoneHome() {
@@ -2331,6 +2333,9 @@ function renderPhone() {
     h = head('Memory Book') + memoryApp(state, esc);
   } else if (phoneApp === 'album') {
     h = albumApp(state, head);
+  } else if (phoneApp === 'crown') {
+    h = richApp(state, head, esc, { signedIn: accountRequired() && signedIn(), board: richBoard, failed: richFailed });
+    if (Date.now() - richAt > 30000) loadRich();
   } else if (phoneApp === 'ladder') {
     h = ladderApp(state, head, state.name);
   } else if (phoneApp === 'portal') {
@@ -3121,6 +3126,17 @@ function askPlayers() {
       ? { label: 'Show me to others', small: 'They see your username, clothes and where you are', run: () => { state.unseen = false; save(); toast('Other players can see you now.', 'good'); return {}; } }
       : { label: 'Hide me', small: 'You still see everyone else', run: () => { state.unseen = true; save(); toast('You are hidden from other players.'); return {}; } }] });
 }
+// ---------- Rich List ----------
+let richBoard = null, richFailed = false, richAt = 0;
+// Sends what your student is worth and brings back the list. `show` changes whether you are on it.
+async function loadRich(show = null) {
+  if (!state || !accountRequired() || !signedIn() || cloud.frozen) return;
+  richAt = Date.now();
+  try { richBoard = await accountCall('campus_rich_v1', { operation: 'report', net_worth: worthOf(state), show_me: show }); richFailed = false; } catch { richFailed = true; }
+  if (phoneApp === 'crown') { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; }
+}
+$('phone-screen').addEventListener('click', (e) => { const b = e.target.closest('[data-rich]'); if (b) { b.disabled = true; loadRich({ show: true, hide: false }[b.dataset.rich] ?? null); } });
+setInterval(() => { if (state && !document.hidden) loadRich(); }, 300000);
 // ---------- Gifts ----------
 let giftOpen = false;
 const giftCall = (params) => accountCall('campus_gifts_v1', params);
@@ -3210,6 +3226,7 @@ function startGame(s, pos, rot, fresh = false) {
   paintOnline();
   live.retryNow();
   setTimeout(lookForGifts, 6000);
+  setTimeout(() => loadRich(), 9000);
   player.visible = !state.away;
   if (state.away) openArea(state.away);
   toast(`Welcome to UniAbuja, ${state.name}!`, 'good');
