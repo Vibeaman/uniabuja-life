@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newState } from '../src/game.js';
+import { pack, unpack, unload } from '../src/move-home.js';
 import { createCloud, packSave, unpackSave } from '../src/cloud-save.js';
 
 // The same rules as supabase/migrations/202612270001_student_save.sql.
@@ -62,4 +63,9 @@ test('coming back to a tab that was fully saved follows another device; signed-o
 });
 test('packing is exact, compact and refuses damage', () => {
   const raw = JSON.stringify({ state: newState('Chidinma 😎'), pos: [0, 0], rot: 0 }); assert.equal(unpackSave(packSave(raw)), raw); assert.ok(packSave(raw).length < raw.length); assert.equal(unpackSave('junk'), null); assert.equal(unpackSave(packSave('{"a":1}')), null);
+});
+test('moving to the new address keeps the link with the account, so nobody is asked about their own student', async () => {
+  const S = server(), a = phone(S), b = phone(S); a.play('Benson', 7); await a.cloud.start();
+  unload(unpack(pack(a.storage).packed), b.storage); assert.equal(await b.cloud.start(), 'same'); assert.equal(b.asked.length, 0);
+  a.play('Benson', 8); const c = phone(S); unload(unpack(pack(a.storage).packed), c.storage); assert.equal(await c.cloud.start(), 'kept'); assert.equal(c.asked.length, 0); assert.match(S.rows.get('ada').label, /Day 8/);
 });

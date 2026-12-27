@@ -18,7 +18,7 @@ test('a student moves whole: save, sound and photos arrive exactly, and the old 
 });
 test('sign-in details never go into the link', () => {
   const old = box({ 'uniabuja-life-v1': save(), 'uniabuja:session': '{"id":"x","refresh":"SECRET-TOKEN"}', 'uniabuja:link-proof': 'SECRET-PROOF' });
-  assert.ok(!JSON.stringify(unpack(pack(old).packed)).includes('SECRET')); assert.deepEqual(Object.keys(unpack(pack(old).packed)).sort(), ['photos', 'save', 'sound']);
+  assert.ok(!JSON.stringify(unpack(pack(old).packed)).includes('SECRET')); assert.deepEqual(Object.keys(unpack(pack(old).packed)).sort(), ['cloud', 'photos', 'save', 'sound']);
 });
 test('photos that do not fit are counted, and the student still moves', () => {
   let seed = 1; const noise = () => 'data:image/jpeg;base64,' + Array.from({ length: 50000 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[(seed = (seed * 48271) % 2147483647) % 64]).join('');

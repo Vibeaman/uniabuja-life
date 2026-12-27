@@ -6,7 +6,7 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'three/examples/jsm
 export const OLD_HOME = 'https://uniabuja-life.vercel.app', NEW_HOME = 'https://uniabujalife.xyz';
 // The addresses where accounts, transfers and Google sign-in work.
 export const LIVE = [OLD_HOME, NEW_HOME];
-const SAVE = 'uniabuja-life-v1', PHOTOS = 'uniabuja-life-gram', SOUND = 'uniabuja-sound', MOVED = 'uniabuja-moved', SPARE = 'uniabuja-life-v1:before-move';
+const SAVE = 'uniabuja-life-v1', PHOTOS = 'uniabuja-life-gram', SOUND = 'uniabuja-sound', MOVED = 'uniabuja-moved', META = 'uniabuja:cloud', SPARE = 'uniabuja-life-v1:before-move';
 const LONGEST = 60000; // characters a link can safely hold in every phone browser
 
 export const toText = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''); };
@@ -19,13 +19,17 @@ export function readSave(raw) {
     return typeof s?.name === 'string' && Number.isFinite(s.day) && Number.isFinite(s.money) ? save : null;
   } catch { return null; }
 }
+function readMeta(raw) {
+  try { const m = typeof raw === 'string' ? JSON.parse(raw) : raw; return /^[\w-]{1,64}$/.test(m.owner) && /^[\w-]{8,64}$/.test(m.sid) && Number.isInteger(m.revision) && Number.isFinite(m.at) ? { owner: m.owner, revision: m.revision, sid: m.sid, at: m.at } : null; } catch { return null; }
+}
 // Returns the packed save, and how many UniGram photos were too big to fit.
 export function pack(storage) {
   const save = storage.getItem(SAVE);
   if (!readSave(save)) return null;
   let photos = [];
   try { photos = Object.entries(JSON.parse(storage.getItem(PHOTOS) || '{}')); } catch { /* leave them */ }
-  const base = { v: 1, save, sound: storage.getItem(SOUND) }, kept = {};
+  // Which account copy this is, so the account knows it is the same student after the move. Not a sign-in.
+  const base = { v: 1, save, sound: storage.getItem(SOUND), cloud: readMeta(storage.getItem(META)) }, kept = {};
   let packed = zip({ ...base, photos: kept }), left = photos.length;
   for (const [id, img] of photos.reverse()) { // newest first
     const more = zip({ ...base, photos: { ...kept, [id]: img } });
@@ -40,13 +44,14 @@ export function unpack(text) {
     const box = JSON.parse(strFromU8(bytes));
     if (box.v !== 1 || !readSave(box.save)) return null;
     const photos = Object.fromEntries(Object.entries(box.photos || {}).filter(([, img]) => typeof img === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img)).slice(0, 12));
-    return { save: box.save, photos, sound: ['on', 'off'].includes(box.sound) ? box.sound : null };
+    return { save: box.save, photos, cloud: readMeta(box.cloud), sound: ['on', 'off'].includes(box.sound) ? box.sound : null };
   } catch { return null; }
 }
 export function unload(box, storage) {
   const here = storage.getItem(SAVE);
   if (here) storage.setItem(SPARE, here); // the one being replaced, just in case
   storage.setItem(SAVE, box.save);
+  if (box.cloud) storage.setItem(META, JSON.stringify(box.cloud));
   if (box.sound) storage.setItem(SOUND, box.sound);
   try { if (Object.keys(box.photos).length) storage.setItem(PHOTOS, JSON.stringify(box.photos)); } catch { /* full: the student matters more */ }
 }
@@ -111,4 +116,4 @@ if (typeof document !== 'undefined' && typeof location !== 'undefined') {
   else if (location.origin === OLD_HOME) offer();
 }
 // Said once the game is ready to show it.
-export const arrivalNote = () => { const n = welcome; welcome = ''; return n && `${n} has moved in. Sign in with the same Google account to use your online wallet.`; };
+export const arrivalNote = () => { const n = welcome; welcome = ''; return n && `${n} has moved in. Sign in with the same Google account to keep them saved on any phone.`; };
