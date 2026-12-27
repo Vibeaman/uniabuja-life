@@ -57,3 +57,8 @@ test('others move smoothly: between updates, after a rest, round a turn and thro
   const t = []; follow(t, { t: 0, x: 0, z: 0, r: 3 }); follow(t, { t: 200, x: 1, z: 0, r: -3 }); assert.equal(placeAt(t, 100).x, .5); assert.ok(Math.abs(placeAt(t, 100).r - Math.PI) < .01); assert.equal(placeAt(t, 900).x, 1);
   follow(t, { t: 5000, x: 2, z: 0, r: 0 }); assert.equal(placeAt(t, 4000).x, 1); follow(t, { t: 5200, x: 90, z: 0, r: 0 }); assert.equal(t.length, 1);
 });
+test('the hosted server checks sign-ins with the same public project as the game', async () => {
+  const { readFileSync } = await import('node:fs'), read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), s = read('server/campus/server.mjs'), w = read('src/player-wallet.js');
+  for (const re of [/https:\/\/[a-z]{20}\.supabase\.co/, /sb_publishable_[\w-]{20,}/]) assert.equal(re.exec(s)[0], re.exec(w)[0]);
+  assert.doesNotMatch(s, /sb_secret_|service_role/); assert.equal(JSON.parse(read('server/campus/railway.json')).deploy.healthcheckPath, '/health');
+});

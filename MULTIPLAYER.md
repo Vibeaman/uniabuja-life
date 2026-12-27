@@ -11,7 +11,7 @@ The campus simulation runs in each browser and saves to `localStorage`. Player c
 - Players can hide themselves under ••• → Players.
 - Everyone must be on one copy of the server, so keep a single replica.
 
-Host it (Railway or any Node host): root directory `server/campus`, start `npm start`, variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (the public one, never the secret key). Then build the game with `VITE_CAMPUS_URL=wss://<its address>`. `ORIGINS` can list other allowed game addresses, separated by commas. `/health` shows that it is up.
+Host it (Railway or any Node host): root directory `server/campus`, config file `/server/campus/railway.json`, start `npm start`. It uses the live Supabase project unless `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (the public one, never the secret key) say otherwise. Then build the game with `VITE_CAMPUS_URL=wss://<its address>`. `ORIGINS` can list other allowed game addresses, separated by commas. `/health` shows that it is up.
 
 Try it locally: `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… ORIGINS=http://localhost:5173 npm run campus`, then `VITE_CAMPUS_URL=ws://localhost:8788 npm run dev`.
 

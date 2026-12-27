@@ -1,4 +1,14 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
-  "deploy": { "startCommand": "node server.mjs", "healthcheckPath": "/health", "restartPolicyType": "ON_FAILURE", "numReplicas": 1 }
+  "build": {
+    "watchPatterns": [
+      "/server/campus/**"
+    ]
+  },
+  "deploy": {
+    "startCommand": "node server.mjs",
+    "healthcheckPath": "/health",
+    "restartPolicyType": "ON_FAILURE",
+    "numReplicas": 1
+  }
 }

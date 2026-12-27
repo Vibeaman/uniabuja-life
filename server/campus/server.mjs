@@ -110,8 +110,8 @@ export function supabaseVerify(url, key, request = fetch) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const env = process.env, { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = env;
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) { console.error('Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.'); process.exit(1); }
+  // The live game's project and its public key, the same ones every player's browser uses. Never put a secret key here.
+  const env = process.env, { SUPABASE_URL = 'https://ydnmxtbbgbhoplbvpadv.supabase.co', SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_6uC4U6I1KaoAnw8T34D5dQ_JV0UteTI' } = env;
   const origins = (env.ORIGINS || 'https://uniabujalife.xyz,https://uniabuja-life.vercel.app').split(',').map((o) => o.trim());
   const campus = createCampus({ verify: supabaseVerify(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), origins }), port = env.PORT || 8788;
   campus.server.listen(port, () => console.log(`Campus server on :${port}`));
