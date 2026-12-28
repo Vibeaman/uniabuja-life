@@ -1,7 +1,8 @@
--- The owner's page (/admin.html): who is online, time played, players, gifts of any size, reports.
--- Every request is checked here against campus_admin.admins, so hiding the page is not what protects it.
--- After running this once, name the owner:  select campus_admin.add('username');
--- Take someone off again:                   select campus_admin.remove('username');
+-- The owner's page (/admin): who is online, time played, players, gifts of any size, reports.
+-- It opens with a code. The code is checked here, never in the page, and wrong tries lock the door for longer
+-- each time. After running this once, the owner chooses the code (4 to 12 digits):
+--   select campus_admin.set_code('....');     changing it also shuts the page on every device
+--   select campus_admin.unlock();             if wrong tries have locked it
 begin;
 create schema campus_play;
 create schema campus_admin;
@@ -20,17 +21,22 @@ create table campus_play.days (
   primary key(owner, day)
 );
 create index on campus_play.days(day);
-create table campus_admin.admins (owner uuid primary key references auth.users(id) on delete cascade);
+create table campus_admin.door (
+  only_one boolean primary key default true check(only_one),
+  salt text not null, code text not null, -- never the code itself
+  wrong integer not null default 0, shut_until timestamptz
+);
+create table campus_admin.passes (pass text primary key, until timestamptz not null, made_at timestamptz not null default clock_timestamp()); -- one per device, hashed
 create table campus_admin.log (
   id bigint generated always as identity primary key,
-  admin uuid references auth.users(id) on delete set null,
   did text not null, player text not null default '', amount bigint, note text not null default '',
   ticket uuid unique, gift uuid,
   at timestamptz not null default clock_timestamp()
 );
 alter table campus_play.now enable row level security;
 alter table campus_play.days enable row level security;
-alter table campus_admin.admins enable row level security;
+alter table campus_admin.door enable row level security;
+alter table campus_admin.passes enable row level security;
 alter table campus_admin.log enable row level security;
 revoke all on all tables in schema campus_play, campus_admin from public, anon, authenticated;
 
@@ -38,20 +44,39 @@ revoke all on all tables in schema campus_play, campus_admin from public, anon, 
 alter table campus_gifts.gifts drop constraint gifts_amount_check;
 alter table campus_gifts.gifts add constraint gifts_amount_check check(amount between 1 and 1000000000000);
 
-create function campus_admin.add(username text) returns text language plpgsql set search_path = '' as $$
-declare who uuid; target text := lower(btrim(username,' @'));
+create function campus_admin.hash(word text) returns text language sql immutable set search_path = '' as $$ select encode(sha256(convert_to(word,'UTF8')),'hex') $$;
+create function campus_admin.set_code(code text) returns text language plpgsql set search_path = '' as $$
+declare fresh text := gen_random_uuid()::text;
 begin
-  select a.owner into who from campus_wallet.accounts a where a.handle=target;
-  if who is null then raise exception 'No player is called %', target; end if;
-  insert into campus_admin.admins values(who) on conflict do nothing;
-  return target || ' can open the admin page';
+  if code is null or code !~ '^[0-9]{4,12}$' then raise exception 'Use 4 to 12 digits'; end if;
+  if code ~ '^(.)\1+$' or position(code in '01234567890123')>0 or position(code in '32109876543210')>0 then raise exception 'That code is too easy to guess. Choose another'; end if;
+  insert into campus_admin.door(salt,code) values(fresh,campus_admin.hash(fresh||set_code.code))
+    on conflict (only_one) do update set salt=excluded.salt, code=excluded.code, wrong=0, shut_until=null;
+  delete from campus_admin.passes p where p.pass is not null;
+  return 'The new code works now';
 end $$;
-create function campus_admin.remove(username text) returns text language plpgsql set search_path = '' as $$
-declare target text := lower(btrim(username,' @'));
+create function campus_admin.unlock() returns text language plpgsql set search_path = '' as $$
+begin update campus_admin.door d set wrong=0, shut_until=null where d.only_one; return 'Unlocked'; end $$;
+
+-- Five tries, then a wait of 15 minutes that doubles with every further wrong try, up to a day. Only the right
+-- code clears it. It answers rather than failing, because a failed call would forget the wrong try.
+create function public.campus_admin_open_v1(code text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare d campus_admin.door%rowtype; fresh text;
 begin
-  delete from campus_admin.admins d using campus_wallet.accounts a where a.owner=d.owner and a.handle=target;
-  if not found then raise exception '% is not an admin', target; end if;
-  return target || ' can no longer open the admin page';
+  select * into d from campus_admin.door where only_one for update;
+  if not found then return jsonb_build_object('why','no_code'); end if;
+  if d.shut_until > clock_timestamp() then return jsonb_build_object('why','shut','wait',ceil(extract(epoch from d.shut_until-clock_timestamp()))); end if;
+  if code is null or char_length(code)>40 or campus_admin.hash(d.salt||code)<>d.code then
+    d.wrong := d.wrong+1;
+    d.shut_until := case when d.wrong>=5 then clock_timestamp()+least(interval '1 day', interval '15 minutes'*power(2,least(d.wrong-5,10))) end;
+    update campus_admin.door x set wrong=d.wrong, shut_until=d.shut_until where x.only_one;
+    return jsonb_build_object('why',case when d.wrong>=5 then 'shut' else 'wrong' end,'left',greatest(0,5-d.wrong),'wait',coalesce(ceil(extract(epoch from d.shut_until-clock_timestamp())),0));
+  end if;
+  update campus_admin.door x set wrong=0, shut_until=null where x.only_one;
+  delete from campus_admin.passes p where p.until < now();
+  fresh := gen_random_uuid()::text||gen_random_uuid()::text;
+  insert into campus_admin.passes(pass,until) values(campus_admin.hash(fresh),now()+interval '30 days');
+  return jsonb_build_object('pass',fresh,'wrong',d.wrong);
 end $$;
 
 -- The game says "still here". Time counts only between check-ins that follow each other closely, and the
@@ -113,21 +138,19 @@ create function campus_admin.stats() returns jsonb language sql stable set searc
       from (select * from campus_reports.latest limit 50) r)
   ) $$;
 
-create function public.campus_admin_v1(operation text, username text default null, amount bigint default null, note text default '', ticket uuid default null, gift_id uuid default null)
+create function public.campus_admin_v1(pass text, operation text, username text default null, amount bigint default null, note text default '', ticket uuid default null, gift_id uuid default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare actor uuid := auth.uid(); dest uuid; target text := lower(btrim(username,' @')); past campus_admin.log%rowtype; made uuid;
+declare dest uuid; target text := lower(btrim(username,' @')); past campus_admin.log%rowtype; made uuid;
 begin
-  if actor is null or not exists (
-    select 1 from auth.users where id=actor and email_confirmed_at is not null
-      and deleted_at is null and (banned_until is null or banned_until < now())
-  ) then raise exception 'verified_account_required'; end if;
-  if not exists(select 1 from campus_admin.admins d where d.owner=actor) then raise exception 'not_admin'; end if;
+  update campus_admin.passes p set until=now()+interval '30 days' where p.pass=campus_admin.hash(campus_admin_v1.pass) and p.until > now();
+  if not found then raise exception 'not_admin'; end if;
+  if operation='leave' then delete from campus_admin.passes p where p.pass=campus_admin.hash(campus_admin_v1.pass); return '{}'::jsonb; end if;
   if operation='stats' then return campus_admin.stats(); end if;
 
   if operation='cancel' then
     delete from campus_gifts.gifts g where g.id=gift_id and g.sender is null and g.ticket is null and g.collected_at is null returning g.owner, g.amount into dest, amount;
     if not found then raise exception 'too_late'; end if;
-    insert into campus_admin.log(admin,did,player,amount,gift) values(actor,'cancel',(select a.handle from campus_wallet.accounts a where a.owner=dest),amount,gift_id);
+    insert into campus_admin.log(did,player,amount,gift) values('cancel',(select a.handle from campus_wallet.accounts a where a.owner=dest),amount,gift_id);
     return campus_admin.stats();
   end if;
 
@@ -142,17 +165,19 @@ begin
       if past.player<>target or past.amount<>campus_admin_v1.amount then raise exception 'ticket_mismatch'; end if;
     else
       insert into campus_gifts.gifts(owner,amount,note) values(dest,campus_admin_v1.amount,coalesce(campus_admin_v1.note,'')) returning id into made;
-      insert into campus_admin.log(admin,did,player,amount,note,ticket,gift) values(actor,'gift',target,campus_admin_v1.amount,coalesce(campus_admin_v1.note,''),campus_admin_v1.ticket,made);
+      insert into campus_admin.log(did,player,amount,note,ticket,gift) values('gift',target,campus_admin_v1.amount,coalesce(campus_admin_v1.note,''),campus_admin_v1.ticket,made);
     end if;
   elsif operation in ('list_on','list_off') then
     update campus_rich.players p set allowed=case when operation='list_off' then false end where p.owner=dest;
     if not found then raise exception 'not_ranked'; end if;
-    insert into campus_admin.log(admin,did,player) values(actor,operation,target);
+    insert into campus_admin.log(did,player) values(operation,target);
   else raise exception 'invalid_operation'; end if;
   return campus_admin.stats();
 end $$;
 
 revoke all on all functions in schema campus_admin from public, anon, authenticated;
-revoke all on function public.campus_ping_v1(jsonb), public.campus_admin_v1(text,text,bigint,text,uuid,uuid) from public, anon;
-grant execute on function public.campus_ping_v1(jsonb), public.campus_admin_v1(text,text,bigint,text,uuid,uuid) to authenticated;
+revoke all on function public.campus_ping_v1(jsonb), public.campus_admin_open_v1(text), public.campus_admin_v1(text,text,text,bigint,text,uuid,uuid) from public, anon;
+grant execute on function public.campus_ping_v1(jsonb) to authenticated;
+-- The code and the pass guard these two, not a player sign-in.
+grant execute on function public.campus_admin_open_v1(text), public.campus_admin_v1(text,text,text,bigint,text,uuid,uuid) to anon, authenticated;
 commit;

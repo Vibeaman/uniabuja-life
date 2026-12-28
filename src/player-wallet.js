@@ -26,7 +26,7 @@ const errors = {
   same_player:'Choose another player.', insufficient_balance:'Your online balance is too low.',
   ticket_mismatch:'Transfer details changed. Check your activity.', invalid_transfer:'Check the amount.',
   verified_account_required:'Sign in with Google to continue.',
-  not_admin:'This account is not an admin.', invalid_gift:'Check the amount.', too_late:'They have already collected it.', not_ranked:'They are not on Campus Ballers yet.'
+  not_admin:'Enter your code again.', invalid_gift:'Check the amount.', too_late:'They have already collected it.', not_ranked:'They are not on Campus Ballers yet.'
 };
 let session;
 const proofKey='uniabuja:link-proof';
@@ -103,6 +103,8 @@ export async function accountCall(name,params,{leaving=false}={}) {
     return once();
   }
 }
+// A database function that does not need a player to be signed in.
+export const openCall = (name,params) => post('/rest/v1/rpc/'+name,params);
 // A current sign-in token, for the campus server to check who is joining.
 export async function accountToken() {
   if (!signedIn()) return null;

@@ -63,11 +63,13 @@ The Google client "UniAbuja Life Web" must list `https://uniabujalife.xyz/` and 
 
 ## Admin page
 
-`/admin.html` shows who is online, time played, every player's game info, gifts and reports, and gives money (₦1 to ₦1 trillion at a time). It uses the sign-in the game keeps in that browser. The database checks every request against `campus_admin.admins`, so the page's address does not need to be secret.
+`/admin` shows who is online, time played, every player's game info, gifts and reports, and gives money (₦1 to ₦1 trillion at a time). It opens with a code of 4 to 12 digits. The database checks the code and every request, so the page holds no secret.
 
-Apply `supabase/migrations/202612280001_admin.sql` once, then name the owner:
+Apply `supabase/migrations/202612280001_admin.sql` once, then choose the code in the SQL editor. Never write the code in this repository, which is public.
 
-    select campus_admin.add('username');
-    select campus_admin.remove('username');
+    select campus_admin.set_code('....');  -- also shuts the page on every device
+    select campus_admin.unlock();          -- if wrong tries have locked it
+
+Five wrong codes lock it for 15 minutes, and each wrong code after that doubles the wait, up to a day. A device that has opened it stays in for 30 days after its last visit, even while the code is locked, until Lock is pressed.
 
 The game checks in once a minute through `campus_ping_v1` while it is on screen. Time is measured by the server. `campus_admin.log` keeps every gift and change made from the page.

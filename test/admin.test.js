@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TABS, adminView, ago, mostOnline, playerView, played, readAmount, shortCash } from '../src/admin.js';
+import { TABS, adminView, ago, doorView, mostOnline, playerView, played, readAmount, refusal, shortCash } from '../src/admin.js';
 import { aboutStudent } from '../src/ping.js';
 import { newState } from '../src/game.js';
 
@@ -28,5 +28,6 @@ test('the check-in carries a short summary and nothing private', () => {
 });
 test('the admin page stays out of search and is checked by the database', () => {
   assert.match(readFileSync(new URL('../admin.html', import.meta.url), 'utf8'), /noindex/); assert.doesNotMatch(readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8') + readFileSync(new URL('../public/sitemap.txt', import.meta.url), 'utf8'), /admin/);
-  const sql = readFileSync(new URL('../supabase/migrations/202612280001_admin.sql', import.meta.url), 'utf8'), body = sql.slice(sql.indexOf('function public.campus_admin_v1')); assert.ok(body.indexOf("'not_admin'") < body.indexOf("operation='stats'"));
+  const sql = readFileSync(new URL('../supabase/migrations/202612280001_admin.sql', import.meta.url), 'utf8'), body = sql.slice(sql.indexOf('function public.campus_admin_v1')); assert.ok(body.indexOf("'not_admin'") < body.indexOf("operation='stats'")); assert.doesNotMatch(sql, /set_code\('\d/);
+  assert.match(refusal({ why: 'shut', wait: 5400 }), /2 hours/); assert.match(refusal({ why: 'wrong', left: 1 }), /1 try left/); assert.doesNotMatch(doorView('<img>'), /<img/);
 });

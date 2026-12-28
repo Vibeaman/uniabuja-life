@@ -50,10 +50,14 @@ const gifts = (d) => `<section><h2>Gifts and cash sent</h2><p class="hint">To gi
 const WHY = { harassment: 'Harassment', sexual: 'Sexual messages', scam: 'Scam', other: 'Something else' };
 const reports = (d) => `<section><h2>Reports</h2>${d.reports.length ? d.reports.map((r) => `<article><p><b>${esc(WHY[r.reason] || r.reason)}</b> by ${r.about ? open(r.about) : 'a deleted player'}</p><p class="hint">Reported by @${esc(r.by || 'a deleted player')}, ${date(r.at)}</p>${r.messages ? `<details><summary>Read the messages</summary><pre>${esc(r.messages)}</pre></details>` : ''}</article>`).join('') : '<p class="none">Nobody has been reported.</p>'}</section>`;
 
+export const waitFor = (sec) => { const m = Math.max(1, Math.ceil(num(sec) / 60)); return m < 60 ? `${m} minute${m === 1 ? '' : 's'}` : `${Math.ceil(m / 60)} hour${m <= 60 ? '' : 's'}`; };
+// What to say when the code did not open the page.
+export const refusal = (r) => (r?.why === 'shut' ? `Too many wrong codes. Try again in ${waitFor(r.wait)}.` : r?.why === 'no_code' ? 'No code has been chosen yet.' : `Wrong code. ${num(r?.left)} ${num(r?.left) === 1 ? 'try' : 'tries'} left before it locks.`);
+export const doorView = (msg = '') => `<form id="door" class="wait" novalidate><h1>Admin</h1><label>Your code<input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12" /></label><p id="door-said" role="alert">${esc(msg)}</p><button class="go">Open</button></form>`;
 export const TABS = { overview: ['Overview', overview], players: ['Players', players], gifts: ['Gifts', gifts], reports: ['Reports', reports] };
 export function adminView(d, ui, now = Date.now()) {
   const n = num(d.counts.online);
-  return `<header><div><h1>${n}<span>${n === 1 ? 'player' : 'players'} online now</span></h1><p id="fresh">${ui.stale ? 'No connection. Showing the last numbers' : 'Updated'} ${date(d.at)}</p></div></header>
+  return `<header><div><h1>${n}<span>${n === 1 ? 'player' : 'players'} online now</span></h1><p id="fresh">${ui.stale ? 'No connection. Showing the last numbers' : 'Updated'} ${date(d.at)}</p></div><button id="lock">Lock</button></header>
   <nav aria-label="Admin">${Object.entries(TABS).map(([k, [t]]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ''}>${t}${k === 'reports' && d.reports.length ? ` (${d.reports.length})` : ''}</button>`).join('')}</nav><main>${TABS[ui.tab][1](d, ui, now)}</main>`;
 }
 export function playerView(p, now = Date.now()) {

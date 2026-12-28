@@ -1,11 +1,15 @@
-// The owner's page. It uses the sign-in the game already keeps in this browser; the database decides who may see it.
-import { accountCall, signedIn, walletReady } from './player-wallet.js';
-import { adminView, cash, playerRows, playerView, readAmount } from './admin.js';
+// The owner's page. It opens with a code that the database checks; this browser then keeps a pass for 30 days.
+import { openCall, walletReady } from './player-wallet.js';
+import { adminView, cash, doorView, playerRows, playerView, readAmount, refusal } from './admin.js';
 
 const root = document.getElementById('admin'), box = document.getElementById('player'), said = document.getElementById('said');
 const ui = { tab: 'overview', span: 'today', sort: 'seen', find: '', stale: false };
 let data = null, openName = '', ready = null, loading = false, quiet;
-const call = (operation, more = {}) => accountCall('campus_admin_v1', { operation, ...more });
+const KEY = 'uniabuja:admin';
+let pass = null; try { pass = localStorage.getItem(KEY); } catch { /* storage blocked: this visit only */ }
+const keep = (v) => { pass = v; try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* storage blocked */ } };
+const call = (operation, more = {}) => openCall('campus_admin_v1', { pass, operation, ...more });
+const door = (msg = '') => { data = null; box.close(); root.innerHTML = doorView(msg); document.getElementById('code').focus(); };
 const say = (t) => { said.textContent = t; clearTimeout(quiet); quiet = setTimeout(() => { said.textContent = ''; }, 6000); };
 const stop = (title, line, link = '') => { data = null; box.close(); root.innerHTML = `<div class="wait"><h1>${title}</h1><p>${line}</p>${link}</div>`; };
 
@@ -18,14 +22,14 @@ function paint() {
 }
 async function load() {
   if (loading) return;
-  if (!walletReady || !signedIn()) return stop('Sign in first', 'Open the game, sign in with your Google account, then come back to this page.', '<p><a class="go" href="/">Open the game</a></p>');
+  if (!walletReady) return stop('Not on this copy', 'This copy of the game is not connected to the players.');
+  if (!pass) return document.getElementById('door') ? undefined : door();
   loading = true;
   try { data = await call('stats'); ui.stale = false; paint(); }
   catch (e) {
-    if (e.code === 'not_admin') stop('This page is private', 'The account signed in on this browser is not an admin.', '<p><a class="go" href="/">Back to the game</a></p>');
-    else if (e.expired || !signedIn()) stop('Sign in again', 'Your sign-in has ended. Sign in on the game, then come back.', '<p><a class="go" href="/">Open the game</a></p>');
+    if (e.code === 'not_admin') { keep(null); door('Enter your code to open this page.'); }
     else if (data) { ui.stale = true; paint(); }
-    else stop('Could not load', e.missing ? 'The admin tables have not been added to the database yet.' : 'Check your connection.', '<p><button class="go" data-again>Try again</button></p>');
+    else stop('Could not load', e.status === 404 ? 'The admin tables have not been added to the database yet.' : 'Check your connection.', '<p><button class="go" data-again>Try again</button></p>');
   } finally { loading = false; }
 }
 const fresh = (d) => { data = d; ui.stale = false; paint(); };
@@ -34,8 +38,21 @@ function show(name) {
   if (!p) return say(`@${name} is not in the list.`);
   openName = name; ready = null; box.innerHTML = playerView(p); if (!box.open) box.showModal(); box.scrollTop = 0;
 }
+root.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const code = document.getElementById('code'), out = document.getElementById('door-said'), go = e.target.querySelector('.go');
+  if (!/^[0-9]{4,12}$/.test(code.value.trim())) { out.textContent = 'The code is 4 to 12 numbers.'; return code.focus(); }
+  go.disabled = true;
+  try {
+    const r = await openCall('campus_admin_open_v1', { code: code.value.trim() });
+    if (!r?.pass) { out.textContent = refusal(r); code.value = ''; return code.focus(); }
+    keep(r.pass); root.innerHTML = '<p class="wait" role="status">Opening the admin page…</p>'; await load();
+    if (r.wrong) say(`${r.wrong} wrong ${r.wrong === 1 ? 'code was' : 'codes were'} tried since you last opened this.`);
+  } catch (x) { out.textContent = x.status === 404 ? 'The admin tables have not been added to the database yet.' : 'Could not check the code. Check your connection.'; } finally { go.disabled = false; }
+});
 root.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'lock') { call('leave').catch(() => {}); keep(null); return door(); }
   if (b.dataset.again !== undefined) return load();
   if (b.dataset.tab) { ui.tab = b.dataset.tab; b.blur(); root.querySelectorAll('details').forEach((x) => { x.open = false; }); paint(); return scrollTo(0, 0); }
   if (b.dataset.span) { ui.span = b.dataset.span; b.blur(); return paint(); }
