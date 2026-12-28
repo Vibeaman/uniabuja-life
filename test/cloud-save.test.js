@@ -69,3 +69,16 @@ test('moving to the new address keeps the link with the account, so nobody is as
   unload(unpack(pack(a.storage).packed), b.storage); assert.equal(await b.cloud.start(), 'same'); assert.equal(b.asked.length, 0);
   a.play('Benson', 8); const c = phone(S); unload(unpack(pack(a.storage).packed), c.storage); assert.equal(await c.cloud.start(), 'kept'); assert.equal(c.asked.length, 0); assert.match(S.rows.get('ada').label, /Day 8/);
 });
+
+test('same-day conflicts show both timestamps and preserve both copies until a choice',async()=>{
+  const {savedWhen}=await import('../src/cloud-save.js');
+  const S=server(),a=phone(S),b=phone(S);
+  a.play('Ada',7);await a.cloud.start();await b.cloud.start();
+  a.play('Ada',7);await a.cloud.push();b.play('Ada',7);b.answer=1;
+  const time=JSON.parse(b.m.get('uniabuja-life-v1')).at;
+  await b.cloud.start();
+  const [account,local]=b.asked[0][1];
+  assert.ok(account.includes(savedWhen('2026-12-27T13:00:00Z')));
+  assert.ok(local.includes(savedWhen(time)));
+  assert.equal(savedWhen(null),'Time unknown');
+});

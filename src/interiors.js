@@ -1,3 +1,4 @@
+import { createCrowd, indoorPresence } from './campus-live.js';
 import { setExpression as setPlayerExpression } from './face.js';
 import { lectureRoom, lobbyClass } from './lecture-room.js';
 import { fullMessage, lecturerFor, studentSeat, aislePath } from './lecture-seats.js';
@@ -111,7 +112,7 @@ let shared = null;
 function getRenderer() {
   if (!shared) {
     shared = new THREE.WebGLRenderer({ antialias: true });
-    shared.setPixelRatio(Math.min(devicePixelRatio, 2));
+    shared.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
     shared.shadowMap.enabled = true; shared.shadowMap.type = THREE.PCFShadowMap;
     shared.toneMapping = THREE.ACESFilmicToneMapping;
     shared.domElement.id = 'interior-map';
@@ -147,7 +148,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, visitor = false, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { live, place, onPlayer, onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, visitor = false, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area, visitor });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -457,6 +458,8 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   // Player avatar.
   const player = makeCharacter({ shirt: appearance?.shirt || '#15803d' });
   if (appearance) applyCharacterAppearance(player, appearance);
+  const peers=live && createCrowd(scene,SCALE,8);
+  const presence=()=>indoorPresence(place,me.floor,plan.floors[me.floor].rooms,player.position,player.rotation.y,!!attendingClass);
   player.scale.setScalar(SCALE); scene.add(player);
   const youTag = textSprite('You', { bg: 'rgba(22,101,52,.92)', h: 0.32 }); youTag.position.y = 2.25 / SCALE; youTag.scale.multiplyScalar(1 / SCALE); player.add(youTag);
   const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); scene.add(lantern);
@@ -700,15 +703,16 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     // The aisle is a plane. Avoid raycasting every student and desk on touch.
     if (attendingClass) return [];
     const objs = [floors[me.floor].g, me.floor === 0 ? mat3 : null, ground, pave].filter(Boolean);
-    return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.userData.station && !h.object.parent?.userData.station) && visibleChain(h.object));
+    if (peers) for (const b of peers.bodies.values()) objs.push(b.mesh);
+    return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.userData.station && !h.object.parent?.userData.station && !h.object.parent?.userData.liveName) && visibleChain(h.object));
   }
   const visibleChain = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  const tagOf = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.npc || p.userData.station || p.userData.stairs || p.userData.exit || p.userData.floorSlab) return p.userData; } return {}; };
+  const tagOf = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.liveName || p.userData.npc || p.userData.station || p.userData.stairs || p.userData.exit || p.userData.floorSlab) return p.userData; } return {}; };
   function firstUseful(hits) {
-    for (const x of hits) { const tg = tagOf(x.object); if (tg.npc || tg.station || tg.stairs || tg.exit || tg.floorSlab) return x; }
+    for (const x of hits) { const tg = tagOf(x.object); if (tg.liveName || tg.npc || tg.station || tg.stairs || tg.exit || tg.floorSlab) return x; }
     return hits[0];
   }
-  function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
+  function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.liveName || t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
     if (occupied()) return;
     const hits = cast(e);
@@ -719,6 +723,11 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
     }
     if (!hits.length) return;
     const h = firstUseful(hits), t = tagOf(h.object);
+    if (t.liveName) {
+      const name=t.liveName;
+      if (pending || me.path.length) return redirectApproach(()=>onPlayer?.(name));
+      return onPlayer?.(name);
+    }
     if (t.exit) return exitBuilding();
     if (t.npc) return talkTo(t.npc);
     if (t.station && stationAt(t.station)) return goStation(stationAt(t.station), t.fixture);
@@ -1092,6 +1101,10 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
       const sx = Math.round(me.x), sz = Math.round(me.z);
       if (sun.target.position.x !== sx || sun.target.position.z !== sz) { sun.target.position.set(sx, 0, sz); sun.position.set(sx + 9, 20, sz + 12); }
     }
+    if (peers) {
+      const at=presence();
+      peers.update(live,dt,activeCam(),player.position,!at.hidden && live.place===at.place,now);
+    }
     youTag.visible = !inside && !acting;
     if (attendingClass) {
       // No second crowd update or marker animation behind the live hall.
@@ -1155,7 +1168,7 @@ export function mountInterior(host, type, { onStation, onExit, onStopAction, onA
   resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
-    canConverse, emote, hideRooms, talkNearest: () => talkNearest(),
+    presence, canConverse, emote, hideRooms, talkNearest: () => talkNearest(),
     setExpression: expression => setPlayerExpression(player, expression),
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred, instantly = false) {
