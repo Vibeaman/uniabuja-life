@@ -2,9 +2,11 @@
 export const RESIDENCE_IDS = ['hostel-ob', 'hostel-og', 'hostel-ng', 'hostel-int', 'hostel-pg', 'hostel-nb', 'hostel-ig', 'hostel-pgg', 'giri', 'iddo', 'gwagwalada'];
 export const ROOM_CATEGORIES = [
   ['bed', 'Bed'], ['desk', 'Desk'], ['seat', 'Seat'], ['rug', 'Rug'],
-  ['light', 'Light'], ['plant', 'Plant'], ['shelf', 'Shelf'], ['decor', 'Wall art'],
+  ['light', 'Light'], ['plant', 'Plant'], ['shelf', 'Shelf'], ['decor', 'Wall art'], ['lounge', 'Sofa'],
 ];
 export const FURNITURE = [
+  { id: 'tealsofa', kind: 'lounge', name: 'Lagoon loveseat', price: 6800, color: '#087e80' },
+  { id: 'ochresofa', kind: 'lounge', name: 'Sunset two-seater', price: 7900, color: '#db7535' },
   { id: 'mattress', kind: 'bed', name: 'Starter mattress', price: 0, color: '#60a5fa' },
   { id: 'bedframe', kind: 'bed', name: 'Wooden bed frame', price: 2500, color: '#a16207' },
   { id: 'bunk', kind: 'bed', name: 'Hostel bunk bed', price: 4500, color: '#475569' },
@@ -80,4 +82,9 @@ export function decorateRoom(s, op, id, atHome = false) {
   const changed = room[op] !== id;
   room[op] = id;
   return { ok: true, cost: 0, changed, msg: `${choice.name} selected.` };
+}
+
+// Only the design is saved in rooms. Refresh appliances from the player's inventory.
+export function roomForView(s, arrive = false) {
+  return { ...ensureRoom(s), homeType:s.homeType || 'yard', gear:s.gear || {}, arrive };
 }

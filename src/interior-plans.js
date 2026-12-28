@@ -32,7 +32,7 @@ export const FOOTPRINTS = {
   snooker: [3.0, 1.6], stage: [5.0, 2.0], mat: [0.7, 1.2, false], mihrab: [2.0, 0.4], minbar: [0.9, 1.6], wudu: [2.4, 0.8], shoerack: [1.4, 0.35], lattice: [2.2, 0.12], barrier: [3.0, 0.3, false], suya: [1.6, 0.8], pos: [1.4, 0.8], gatepost: [0.6, 0.6], booth2: [2.0, 1.6], fan: [0.5, 0.5],
 };
 // Footprints for the player's own room furniture from rooms.js, by furniture kind.
-const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
+const OWN_SIZES = { lounge: [1.78, .78], bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
 export function sizeOf(kind) {
   if (kind === 'own:armchair') return [0.9, 0.6];
   if (kind.startsWith('own:')) return OWN_SIZES[furnitureById(kind.slice(4))?.kind] || [0.5, 0.5, false];
@@ -68,8 +68,8 @@ export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', re
   const L = OWN_LAYOUTS[room.layout] || OWN_LAYOUTS.cosy, at = (x, z) => [x1 + x, z1 + z];
   const items = [['bunk', ...at(0.6, 4.9), 0, null, 'own'], ['locker', ...at(0.35, 0.4), 0, null, 'own'], ['locker', ...at(0.9, 0.4), 0, null, 'own'], ['wardrobe', ...at(5.4, 0.4), 0, null, 'own']];
   for (const [kind] of ROOM_CATEGORIES) {
-    const id = room.equipped?.[kind]; if (!id || !furnitureById(id) || !L[kind]) continue;
-    const [x, z, r] = L[kind];
+    const id = room.equipped?.[kind]; if (!id || !furnitureById(id) || (!L[kind] && kind !== 'lounge')) continue;
+    const [x, z, r] = kind === 'lounge' ? [4.9,1.53,0] : L[kind];
     items.push([`own:${id}`, ...at(x, z), r, kind === 'bed' ? ids.bed : kind === 'desk' || kind === 'seat' ? ids.read : null, 'own']);
   }
   return items;
@@ -1010,12 +1010,38 @@ export function visitorPlan(plan) {
     stations: hall.stations.filter((s) => s.id === 'shop').map((s) => ({ ...s, label: 'Porter & hostel shop', pattern: 'Buy noodles|porter|visitors' })),
     people: [...hall.people, [1.2, 4.55, 0, 'stand', 'student', 'chat'], [1.9, 3.9, 230, 'stand', 'student', 'chat']] }] };
 }
+// Work on a copy: the street and its shops are cached and shared between visits.
+function furnishLodge(f, room) {
+  const [x,z] = f.rooms.find(r => r.own).rect;
+  const flat = room.homeType === 'flat', privateBath = flat || room.homeType === 'studio';
+  const bath = privateBath ? 'Private bathroom & toilet' : 'Shared bathroom & toilet';
+  const kitchen = privateBath ? 'Your kitchen' : 'Shared kitchen';
+  const rooms = f.rooms.map(r => {
+    if (r.own) return { ...r, floor:flat ? 'wood' : privateBath ? 'tile' : 'cement' };
+    if (r.name === 'Bathroom & toilet') return { ...r, name:bath };
+    if (r.name === 'Shared kitchen') return { ...r, name:kitchen };
+    if (flat && r.name === "Neighbour's room") return { ...r, name:'Your sitting room', floor:'wood' };
+    return r;
+  });
+  const stations = f.stations.map(st => st.id === 'bath' ? {...st,label:bath} : st.id === 'cook' ? {...st,label:kitchen} : st);
+  const inLounge = (a,b) => flat && a > x && a < x+6 && b > z-6 && b < z-2;
+  const people = f.people.filter(([a,b]) => !inLounge(a,b) && !(privateBath && a>x+10 && a<x+14 && b>z-6 && b<z-2));
+  const items = f.items.filter(([kind,a,b,,,tag]) => !inLounge(a,b) && (tag !== 'own' || kind.startsWith('own:')));
+  if (flat) items.push(['sofa',x+1.1,z-4,90], ['rug',x+3,z-4], ['tv',x+5.6,z-4,270], ['plant',x+.5,z-5.6]);
+  items.push(['bucket',x+.35,z+.4,0,null,'own']);
+  for (const [gear,kind,dx,dz] of [['fridge','fridge',1.15,.45],['solarfan','fan',1.95,.45],['gas','cylinder',.42,2.35],['hotplate','stove',.52,4.8]]) {
+    if (room.gear?.[gear]) items.push([kind,x+dx,z+dz,kind === 'stove' ? 90 : 0,null,'own']);
+  }
+  return { ...f, items, rooms, stations, people };
+}
+
 export function planFor(type, { room = null, area = null, visitor = false } = {}) {
   if (visitor && type === 'hostel') return visitorPlan(planFor(type));
   const base = (type === 'lodge' && area && townPlan(area, PLANS.lodge)) || PLANS[type];
   if (!base) return null;
   return {
     ...base, type, area, home: !!room,
+    ...(type === 'lodge' && room?.arrive && base.shift ? {start:{x:base.shift[0]-6,z:base.shift[1]+1.2}} : {}),
     floors: base.floors.map((f) => {
       const ownRoom = f.rooms.find((r) => r.own);
       let items = [...f.items], stations = [...f.stations];
@@ -1025,6 +1051,7 @@ export function planFor(type, { room = null, area = null, visitor = false } = {}
         const fresh = ownStations(x1, z1, room, ids, { bed: 'Your bed', bedPattern: stations.find((st) => st.id === 'bed').pattern });
         stations = stations.map((st) => (st.own ? fresh.find((n) => n.id === st.id) : st));
       }
+      if (type === 'lodge' && room && ownRoom) return furnishLodge({ ...f, items, stations }, room);
       return { ...f, items, stations, people: [...(f.people || [])], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
     }),
   };
