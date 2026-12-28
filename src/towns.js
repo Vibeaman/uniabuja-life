@@ -186,7 +186,10 @@ export function townPlan(area, lodge, house = '') {
     if (open) walls.push([x, -18, x, -11]);
   }
   if (x < half) { if (!open) walls.push([x, -18, x, -11]); rooms.push({ name: 'Open plot', rect: [x, -18, half, -11], floor: 'pitchgrass', small: true }); items.push(['tree', half - 1.2, -16.5]); }
-  walls.push([-half, -11, edge, -11, [], 1.8]);
+  // The back and the outer side of a house are real walls, so shelves and pictures have something behind them.
+  const built = house ? Math.max(...F.rooms.filter((r) => r.rect[1] === -6 && !/yard/i.test(r.name)).map((r) => r.rect[2])) + ox : -half;
+  if (house) walls.push([-half, -11, built, -11], [-half, -11, -half, 1]);
+  if (built < edge) walls.push([built, -11, edge, -11, [], 1.8]);
   if (T.yard === 'park') {
     rooms.push({ name: 'Motor park', rect: [-half, -18, edge, -11], floor: 'asphalt', lamp: false });
     items.push(['parkedbus', -half + 3, -15.0, 0, 'motorpark'], ['parkedbus', -half + 6.4, -15.0, 0, 'motorpark'], ['parkedbus', -half + 9.8, -15.0, 0, 'motorpark'], ['seats', edge - 3, -16.6, 0], ['booth', edge - 0.9, -16.9], ['tree', -half + 1, -11.9]);
@@ -216,14 +219,14 @@ export function townPlan(area, lodge, house = '') {
   const kinds = T.w > 50 ? [['car', 'bus', 'taxi', 'car', 'okada', 'car'], ['taxi', 'car', 'okada', 'bus', 'car', 'keke']] : [['car', 'bus', 'taxi', 'okada'], ['taxi', 'car', 'keke', 'car']];
   const traffic = [{ z: 15.3, dir: 1, kinds: kinds[0], stop: stop + 5 }, { z: 13.5, dir: -1, kinds: kinds[1], stop: stop + 2 },
     { z: 4.4, dir: 1, kinds: T.w > 50 ? ['keke', 'okada', 'keke'] : ['keke', 'okada'], slow: 0.75 }, { z: 2.7, dir: -1, kinds: T.w > 50 ? ['okada', 'keke', 'okada'] : ['okada', 'keke'], slow: 0.75 }];
-  const gaps = { front: [[0, T.w]], left: [[3.5, 5], [14.5, 7]], right: [[3.5, 5], [14.5, 7]] };
+  const gaps = { front: [[0, T.w]], left: [...(house ? [[-5, 12]] : []), [3.5, 5], [14.5, 7]], right: [[3.5, 5], [14.5, 7]] };
   // Roads carry on past the edge of town so nothing appears out of thin air.
   const outside = [-1, 1].flatMap((s) => [[4.4, 'road', 1, 6], [0, 'highway', 11, 18]].map(([, floor, z1, z2]) => ({ rect: s < 0 ? [-half - 28, z1, -half, z2] : [half, z1, half + 28, z2], floor })));
   signs.push([T.lane.name, edge + 1, -6, 2, false, true]);
   const plan = { name: T.name, entrance, start: { x: entrance, z: 11.9 }, outdoor: true, town: T.name, w: T.w, d: TOWN_D, shift: [ox, oz], floors: [{ name: T.name, w: T.w, d: TOWN_D, rooms, walls, items, stations, people, signs, strollers, traffic, gaps, outside }] };
   // Upstairs in a house: the same plot, with nothing around it.
   for (const up of lodge.floors.slice(1)) plan.floors.push({ name: up.name, w: T.w, d: TOWN_D, items: up.items.map((i) => [i[0], i[1] + ox, i[2] + oz, ...i.slice(3)]), people: up.people.map((p) => [p[0] + ox, p[1] + oz, ...p.slice(2)]),
-    rooms: up.rooms.map((r) => ({ ...r, rect: [r.rect[0] + ox, r.rect[1] + oz, r.rect[2] + ox, r.rect[3] + oz] })), stations: up.stations.map((s) => ({ ...s, at: [s.at[0] + ox, s.at[1] + oz] })),
+    rooms: up.rooms.map((r) => ({ ...r, plot: true, rect: [r.rect[0] + ox, r.rect[1] + oz, r.rect[2] + ox, r.rect[3] + oz] })), stations: up.stations.map((s) => ({ ...s, at: [s.at[0] + ox, s.at[1] + oz] })),
     walls: up.walls.map(([x1, z1, x2, z2, doors = [], h]) => [x1 + ox, z1 + oz, x2 + ox, z2 + oz, doors.map(([c, w]) => [c + (z1 === z2 ? ox : oz), w]), h]),
     gaps: { front: [[0, T.w]], back: [[0, T.w]], left: [[0, TOWN_D]], right: [[0, TOWN_D]] } });
   plan.gate = { x: ox + lodge.entrance, z: 0.1 };

@@ -12,6 +12,8 @@ import { PLANS, INTERIORS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces
 import { buildItem, mat, setScreens } from './interior-furniture.js';
 import { model as roomModel } from './room-view.js';
 import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
+import { NO, clash, snap } from './decor.js';
+import { thingById } from './decor-catalog.js';
 import { seededName, roleOf, ROLES, genderOf } from './talk.js';
 import { MAMA } from './gate.js';
 import { normaliseAppearance } from './wardrobe.js';
@@ -148,7 +150,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, visitor = false, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, visitor = false, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area, visitor, house, household });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -170,6 +172,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const topView = document.createElement('button'); topView.textContent = 'Top'; topView.setAttribute('aria-label', 'Toggle top-down view');
   const viewBtn = document.createElement('button'); viewBtn.className = 'interior-view'; viewBtn.textContent = '👤 Inside'; viewBtn.setAttribute('aria-label', 'Switch to the close-up camera behind you');
   hud.append(floorTag, viewBtn, zoomIn, zoomOut, turn, topView);
+  if (onDecorate) { const b = document.createElement('button'); b.className = 'interior-view interior-decorate'; b.textContent = '🛋️ Decorate'; b.setAttribute('aria-label', 'Decorate your home'); b.onclick = () => onDecorate(); viewBtn.after(b); }
   if (sound) {
     const mute = document.createElement('button'), show = () => { mute.textContent = sound.isMuted() ? '🔇' : '🔊'; mute.setAttribute('aria-label', sound.isMuted() ? 'Turn sound on' : 'Turn sound off'); };
     mute.className = 'interior-mute'; mute.onclick = () => { sound.setMuted(!sound.isMuted()); show(); }; show(); hud.append(mute);
@@ -419,17 +422,20 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   function buildOwn(fi) {
     const F = floors[fi], f = plan.floors[fi], ownRoom = f.rooms.find((r) => r.own);
     if (F.ownRes) { for (const o of F.ownRes.objs) o.parent?.remove(o); F.ownRes.geos.forEach((x) => x.dispose()); F.ownRes.mats.forEach((x) => x.dispose()); }
-    const res = F.ownRes = { objs: [], geos: [], mats: [] };
+    const res = F.ownRes = { objs: [], geos: [], mats: [] }; F.pieces = new Map();
     const put = (o, parent = F.ownG) => { parent.add(o); res.objs.push(o); };
     f.items.forEach((it, i) => {
       if (it[5] !== 'own') return;
       const [kind, x, z, rot = 0, sid] = it;
       let o;
-      if (kind.startsWith('own:')) {
+      if (kind.startsWith('own:') || kind.startsWith('art:')) {
         o = roomModel(furnitureById(kind.slice(4)));
+        if (kind.startsWith('art:')) { const flat = o; for (const c of flat.children) c.position.z += 2.41; } // drawn against its wall
         o.traverse((c) => { if (c.isMesh) { c.castShadow = c.receiveShadow = true; res.geos.push(c.geometry); for (const m of [].concat(c.material)) res.mats.push(m); } });
-      } else o = buildItem(kind, i + fi * 100);
-      o.position.set(x, 0.04, z); o.rotation.y = rot * Math.PI / 180; put(o);
+      } else { o = buildItem(kind, i + fi * 100); if (o.children.length > 6) mergeStatic(o, res); }
+      const y = 0.04 + (thingById(kind.slice(2))?.y || 0);
+      o.position.set(x, y, z); o.rotation.y = rot * Math.PI / 180; put(o);
+      if (it[6]) F.pieces.set(it[6], { o, it, y });
       if (sid) {
         const fp = footprint(it), hgt = 1.1, hit = new THREE.Mesh(boxGeo1, PROXY);
         hit.scale.set(Math.max(0.4, fp.x2 - fp.x1), hgt, Math.max(0.4, fp.z2 - fp.z1)); hit.position.set(x, hgt / 2, z); hit.userData.station = sid; put(hit);
@@ -451,9 +457,16 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
         else panel(b - a, (p.h || INNER_H) - 0.05, horiz, X, Z, F.ownG);
       }
     }
-    for (const st of f.stations.filter((x) => x.own)) F.markers.get(st.id)?.position.set(st.at[0], 0.04, st.at[1]);
+    for (const st of f.stations.filter((x) => x.own)) {
+      if (!F.markers.has(st.id)) { addMarker(F.g, F.markers, st); const m = F.markers.get(st.id); m.userData.thing = !!st.thing; m.userData.marker.pin.visible = !inside; }
+      F.markers.get(st.id).position.set(st.at[0], 0.04, st.at[1]);
+    }
+    // Markers whose spot has moved to another floor, or whose machine was put away.
+    for (const [id, m] of F.markers) m.visible = !deco && f.stations.some((x) => x.id === id);
   }
-  floors.forEach((F, fi) => { if (plan.floors[fi].rooms.some((r) => r.own)) buildOwn(fi); });
+  let deco = null; // decorating: see below
+  const movable = (fi) => plan.floors[fi].rooms.some((r) => r.own) || plan.floors[fi].items.some((i) => i[5] === 'own');
+  floors.forEach((F, fi) => { if (movable(fi)) buildOwn(fi); });
 
   // Player avatar.
   const player = makeCharacter({ shirt: appearance?.shirt || '#15803d' });
@@ -494,6 +507,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   // Tall phone screens: turn the building a little and zoom in so it fills more of the screen.
   if (fullscreen && innerWidth / innerHeight < 0.8) { az = 1.0; zoom = 1.15; }
   function placeCamera() {
+    if (deco) return decoCamera();
     const e = top ? 1.45 : elev, r = 40;
     camera.position.set(Math.sin(az) * Math.cos(e) * r, Math.sin(e) * r, Math.cos(az) * Math.cos(e) * r);
     // A street is too long to fit, so the view from above follows you along it.
@@ -509,6 +523,13 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       const facing = !inside && (top || nx * vx + nz * vz > 0.25);
       f.full[k].visible = !facing; f.low[k].visible = facing;
     }
+  }
+  // Decorating: straight down over one of your rooms, with space left at the bottom for the shop.
+  function decoCamera() {
+    const w = canvas.clientWidth || 400, h = canvas.clientHeight || 260, aspect = w / h, top = Math.min(118, h * 0.2), free = Math.max(140, h - deco.space - top), halfW = Math.max(3.55, 3.7 * w / free) / deco.zoom, halfH = halfW / aspect, e = 1.33, dz = ((deco.space - top) / h) * halfH;
+    camera.position.set(deco.x, Math.sin(e) * 40, deco.z + dz + Math.cos(e) * 40); camera.lookAt(deco.x, 0, deco.z + dz);
+    camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH; camera.updateProjectionMatrix();
+    for (const f of floors) for (const k of Object.keys(sides)) { f.full[k].visible = false; f.low[k].visible = true; }
   }
   function resize() {
     const w = Math.max(240, stage.clientWidth || host.clientWidth || 400);
@@ -659,6 +680,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   topView.onclick = () => { top = !top; topView.classList.toggle('active', top); placeCamera(); };
   canvas.onwheel = (e) => {
     e.preventDefault();
+    if (deco) { deco.zoom = Math.max(0.6, Math.min(2.2, deco.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); return placeCamera(); }
     if (inside) camDist = Math.max(2.2, Math.min(MAX_DIST, camDist * (e.deltaY < 0 ? 0.9 : 1.1)));
     else zoom = Math.max(0.8, Math.min(2.6, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
     placeCamera();
@@ -668,7 +690,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const onKey = (e) => {
     if (e.type === 'keydown' && e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     const k = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' }[e.code];
-    if (!k) return;
+    if (!k || deco) return;
     if (e.type === 'keydown') {
       if (occupied()) return;
       onLeaveTalk?.(); cancelApproach(); held.add(k); me.path = []; me.after = null; e.preventDefault();
@@ -699,11 +721,13 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const fingers = new Map(); let pinch = null;
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
   canvas.onpointerdown = (e) => {
+    if (deco) return decoDown(e);
     if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) { pinch = { d: spread(), zoom, camDist }; down = null; dragged = true; return; }
     down = { x: e.clientX, y: e.clientY, az, yaw: camYaw, pitch: camPitch }; dragged = false; canvas.setPointerCapture?.(e.pointerId);
   };
   canvas.onpointermove = (e) => {
+    if (deco) return decoMove(e);
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && fingers.size === 2) {
       const k = spread() / pinch.d;
@@ -717,8 +741,8 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     if (inside) { camYaw = down.yaw - dx * 0.008; camPitch = Math.max(0.05, Math.min(1.1, down.pitch + dy * 0.005)); }
     else { az = down.az - dx * 0.008; placeCamera(); }
   };
-  canvas.onpointerup = (e) => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; const was = down; down = null; if (was && !dragged) pick(e); };
-  canvas.onpointercancel = (e) => { fingers.delete(e.pointerId); pinch = null; down = null; };
+  canvas.onpointerup = (e) => { if (deco) return decoUp(e); fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; const was = down; down = null; if (was && !dragged) pick(e); };
+  canvas.onpointercancel = (e) => { if (deco) return decoUp(e, true); fingers.delete(e.pointerId); pinch = null; down = null; };
   function cast(e) {
     const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, activeCam());
@@ -733,6 +757,80 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   function firstUseful(hits) {
     for (const x of hits) { const tg = tagOf(x.object); if (tg.liveName || tg.npc || tg.station || tg.stairs || tg.exit || tg.floorSlab) return x; }
     return hits[0];
+  }
+  // ---------- decorating: drag your things around with a finger ----------
+  const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.04), hitAt = new THREE.Vector3();
+  const pad = new THREE.Mesh(boxGeo1, new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.4, depthTest: false })); own.mats.push(pad.material); pad.renderOrder = 8; pad.visible = false; scene.add(pad);
+  function floorPoint(e) { const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(floorPlane, hitAt) ? { x: hitAt.x, z: hitAt.z } : null; }
+  function showPad(it, why = null) {
+    const f = footprint(it); pad.visible = true; pad.scale.set(Math.max(0.25, f.x2 - f.x1) + 0.1, 0.02, Math.max(0.25, f.z2 - f.z1) + 0.1); pad.position.set((f.x1 + f.x2) / 2, 0.08, (f.z1 + f.z2) / 2); pad.material.color.set(why ? '#ef4444' : '#22c55e');
+  }
+  function select(ref) { const p = ref && floors[me.floor].pieces?.get(ref); deco.sel = p ? ref : null; if (p) showPad(p.it); else pad.visible = false; deco.api.onSelect(deco.sel); status.textContent = p ? 'Drag it to move it.' : 'Drag any item to move it. Drag the floor to look around.'; }
+  function pieceAt(p) {
+    let best = null, area = Infinity;
+    for (const [ref, { it }] of floors[me.floor].pieces || []) { const f = footprint(it), g = 0.12, a = (f.x2 - f.x1) * (f.z2 - f.z1) + (f.blocks || ref === deco.sel ? 0 : 1); if (p.x > f.x1 - g && p.x < f.x2 + g && p.z > f.z1 - g && p.z < f.z2 + g && a < area) { best = ref; area = a; } }
+    return best;
+  }
+  function decoDown(e) {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture?.(e.pointerId);
+    if (fingers.size === 2) { if (deco.drag?.ref) letGo(); deco.drag = null; pinch = { d: spread(), zoom: deco.zoom }; return; }
+    const p = floorPoint(e); if (!p) return;
+    const ref = pieceAt(p), it = ref && floors[me.floor].pieces.get(ref).it;
+    if (ref !== deco.sel) select(ref);
+    deco.drag = { ref, p, x: deco.x, z: deco.z, sx: e.clientX, sy: e.clientY, dx: it ? it[1] - p.x : 0, dz: it ? it[2] - p.z : 0, moved: false };
+  }
+  function decoMove(e) {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && fingers.size >= 2) { deco.zoom = Math.max(0.6, Math.min(2.2, pinch.zoom * spread() / pinch.d)); return placeCamera(); }
+    const d = deco.drag; if (!d || !fingers.has(e.pointerId)) return;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
+    d.moved = true;
+    if (!d.ref) { const k = (camera.right - camera.left) / (canvas.clientWidth || 400); deco.x = Math.max(-W / 2, Math.min(W / 2, d.x - (e.clientX - d.sx) * k)); deco.z = Math.max(-D / 2, Math.min(D / 2, d.z - (e.clientY - d.sy) * k)); return placeCamera(); }
+    const p = floorPoint(e); if (p) slide(d.ref, p.x + d.dx, p.z + d.dz);
+  }
+  // Shows an item at a new spot without keeping it yet.
+  function slide(ref, x, z, r = null) {
+    const P = floors[me.floor].pieces.get(ref); if (!P) return;
+    const s = snap(plan, me.floor, P.it[0], x, z, r ?? (deco.at?.ref === ref ? deco.at.r : P.it[3] || 0)), why = clash(plan, me.floor, ref, P.it[0], s.x, s.z, s.r);
+    P.o.position.set(s.x, P.y + 0.06, s.z); P.o.rotation.y = s.r * Math.PI / 180;
+    deco.at = { ref, ...s }; showPad([P.it[0], s.x, s.z, s.r], why); status.textContent = why ? NO[why] : 'Let go to put it down.'; return why;
+  }
+  // Keeps the new spot, or puts the item back and says why.
+  function letGo() {
+    const at = deco.at; deco.at = null; if (!at) return;
+    const P = floors[me.floor].pieces.get(at.ref), why = clash(plan, me.floor, at.ref, P.it[0], at.x, at.z, at.r) || deco.api.onMove(at.ref, [me.floor, at.x, at.z, at.r]);
+    if (why) { P.o.position.set(P.it[1], P.y, P.it[2]); P.o.rotation.y = (P.it[3] || 0) * Math.PI / 180; showPad(P.it); status.textContent = NO[why] || why; sound?.sfx?.bad?.(); } else { status.textContent = 'Done. Drag another one, or tap Finish.'; }
+    return why;
+  }
+  function decoUp(e, cancelled = false) {
+    fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null;
+    const d = deco.drag; if (fingers.size) return; deco.drag = null;
+    if (d?.ref && d.moved) { if (cancelled) deco.at = null; letGo(); if (cancelled && deco.sel) refreshOwn(); }
+  }
+  const labels = (on) => { for (const F of floors) F.g.traverse((o) => { if (o.userData.label) o.visible = on; }); };
+  function refreshOwn() { floors.forEach((F, fi) => { if (movable(fi) || F.ownRes) { F.nav = buildNav(plan, fi); buildOwn(fi); } }); if (deco) { const p = floors[me.floor].pieces?.get(deco.sel); if (p) showPad(p.it); else { deco.sel = null; pad.visible = false; } } }
+  function lookAtRoom(rect) { deco.x = (rect[0] + rect[2]) / 2; deco.z = (rect[1] + rect[3]) / 2; placeCamera(); }
+  function decorate(api) {
+    if (api && !deco) {
+      if (pending || routine.active()) return false;
+      const fi = plan.floors.findIndex((f) => f.rooms.some((r) => r.own)), rect = plan.floors[fi].rooms.find((r) => r.own).rect;
+      deco = { api, sel: null, drag: null, at: null, zoom: 1, space: 0, x: 0, z: 0, was: { inside, floor: me.floor, x: me.x, z: me.z } };
+      me.path = []; me.after = null; held.clear(); fingers.clear(); down = pinch = null; hideRooms();
+      if (inside) setInside(false);
+      if (fi !== me.floor) setFloor(fi);
+      stage.classList.add('decorating'); player.visible = false; labels(false); floors.forEach((F) => F.markers.forEach((m) => { m.visible = false; })); envT = 0; lookAtRoom(rect);
+      status.textContent = 'Drag any item to move it. Drag the floor to look around.';
+    } else if (!api && deco) {
+      const was = deco.was; deco = null; pad.visible = false; stage.classList.remove('decorating'); player.visible = true; labels(true); fingers.clear(); pinch = null;
+      if (was.floor !== me.floor) setFloor(was.floor);
+      me.x = was.x; me.z = was.z; stepClear(); refreshOwn(); setInside(was.inside); envT = 0; status.textContent = 'Your home looks good.';
+    }
+    return true;
+  }
+  // If something now stands where you were, you take a step to the side.
+  function stepClear() {
+    const nav = floors[me.floor].nav; if (nav.walkable(me)) return;
+    for (let r = 0.3; r < 5; r += 0.3) for (let a = 0; a < 12; a++) { const p = { x: me.x + Math.sin(a * Math.PI / 6) * r, z: me.z + Math.cos(a * Math.PI / 6) * r }; if (nav.walkable(p) && nav.path(me.floor ? landing(plan) : plan.gate || entryPoint(plan), p)) { me.x = p.x; me.z = p.z; return; } }
   }
   function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.liveName || t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
@@ -958,7 +1056,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     me.doorClosed = !!closed;
 
     const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
-    hemi.intensity = .46 + 1.04 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
+    hemi.intensity = deco ? 1.5 : .46 + 1.04 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
     scene.background.copy(NIGHT).lerp(DAY, day);
     const lit = e.power ? dark : 0;
     floors.forEach((F, i) => F.lamps.forEach((L) => { L.light.intensity = i === me.floor ? lit * 3.4 : 0; L.bulb.material = lit > 0.25 ? bulbOn : bulbOff; L.bulb.visible = dark > 0.3; }));
@@ -1142,7 +1240,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     }
     hype = Math.max(0, hype - dt);
     if (status.textContent !== lastNote) { lastNote = status.textContent; lineAt = t; }
-    if (!me.path.length && !acting && !quiet && !currentLesson && lines.length && t - lineAt > 9) { status.textContent = lastNote = roomNote(); lineAt = t; }
+    if (!deco && !me.path.length && !acting && !quiet && !currentLesson && lines.length && t - lineAt > 9) { status.textContent = lastNote = roomNote(); lineAt = t; }
     if (f.traffic) {
       f.traffic.update(dt, me);
       f.traffic.cars.forEach((c, i) => {
@@ -1191,7 +1289,18 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
-    presence, canConverse, emote, hideRooms, talkNearest: () => talkNearest(),
+    presence, canConverse, emote, hideRooms, decorate, get plan() { return plan; },
+    select: (ref) => { if (deco) select(ref); },
+    // Turns the chosen item a quarter turn, sliding it a little if it needs the space.
+    turnItem() {
+      const P = deco?.sel && floors[me.floor].pieces.get(deco.sel); if (!P) return;
+      const [kind, x, z, r = 0] = P.it, next = (r + 90) % 360; let why = 'taken';
+      for (const [dx, dz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) { const s = snap(plan, me.floor, kind, x + dx, z + dz, next); why = clash(plan, me.floor, deco.sel, kind, s.x, s.z, s.r) || deco.api.onMove(deco.sel, [me.floor, s.x, s.z, s.r]); if (!why) break; }
+      status.textContent = why ? `It cannot turn here. ${NO[why] || ''}` : 'Turned.'; return why;
+    },
+    screenOf(x, z) { const v = new THREE.Vector3(x, 0.04, z).project(activeCam()), r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
+    decoSpace(px) { if (deco && deco.space !== px) { deco.space = px; placeCamera(); } },
+    decoView: () => deco && { floor: me.floor, x: deco.x, z: deco.z }, showRoom(fi, rect) { if (!deco) return; if (fi !== me.floor) { select(null); setFloor(fi); player.visible = false; } lookAtRoom(rect); }, talkNearest: () => talkNearest(),
     setExpression: expression => setPlayerExpression(player, expression),
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred, instantly = false) {
@@ -1268,9 +1377,8 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
     snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {
-      room = next; plan = planFor(type, { room, area, house, household });
-      floors.forEach((F, fi) => { if (plan.floors[fi].rooms.some((r) => r.own)) { F.nav = buildNav(plan, fi); buildOwn(fi); } });
-      stations = stationsOf(plan);
+      room = next; plan = planFor(type, { room, area, house, household }); houseFloor = null;
+      refreshOwn(); stations = stationsOf(plan); if (!deco) stepClear();
     },
     dispose() {
       cancelApproach(); routine.finish();

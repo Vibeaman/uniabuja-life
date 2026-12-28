@@ -4,6 +4,7 @@
 import { statusText } from './away-sims.js';
 import { houseById, isOffCampus, nepaFor } from './houses.js';
 import { ensureRoom } from './rooms.js';
+import { packSpots, readSpots } from './decor.js';
 
 export const BEDS = { faceme: 1, selfcon: 1, mini: 1, flat: 2, duplex: 3 };
 export const WHY_HOME = { unavailable: 'That player is not available.', no_house: 'They do not have a house off campus to share.', full: 'There is no free bed in that house.', gone: 'That invitation is no longer there.',
@@ -13,8 +14,8 @@ export const guestOf = (s) => s.house?.host || null;
 export function myHome(s) {
   if (guestOf(s)) return null;
   if (!isOffCampus(s) || !s.house) return {};
-  const { layout, wall, equipped } = ensureRoom(s);
-  return { area: s.residence, type: s.house.type, room: { layout, wall, equipped: Object.fromEntries(Object.entries(equipped).filter(([, v]) => v)) } };
+  const mine = ensureRoom(s), { layout, wall, equipped } = mine, spots = packSpots(mine);
+  return { area: s.residence, type: s.house.type, room: { layout, wall, equipped: Object.fromEntries(Object.entries(equipped).filter(([, v]) => v)), ...(spots ? { spots } : {}) } };
 }
 // Bring the student in line with the answer. Returns { moved: 'in' | 'out' | 'with', host } when their home changed.
 export function applyHome(s, view) {
@@ -35,7 +36,7 @@ export function applyHome(s, view) {
 }
 // The host's furniture, as the floor plan wants it.
 export function sharedRoom(s) {
-  const r = s.house?.room || {}, worn = Object.values(r.equipped || {}), t = { residence: s.residence, rooms: { [s.residence]: { layout: r.layout, wall: r.wall, owned: worn, equipped: { bed: 'mattress', desk: null, seat: null, ...r.equipped } } } };
+  const r = s.house?.room || {}, worn = Object.values(r.equipped || {}), t = { residence: s.residence, rooms: { [s.residence]: { layout: r.layout, wall: r.wall, owned: worn, equipped: { bed: 'mattress', desk: null, seat: null, ...r.equipped }, ...readSpots(r.spots) } } };
   return ensureRoom(t);
 }
 // The part of the household the floor plan needs: whose room it is and which bed is mine.

@@ -3,6 +3,7 @@
 // Hostel accommodation is part of school fees; off-campus lodges pay rent, NEPA bills and
 // generator fuel. Pure (no DOM or 3D). Prices are game estimates.
 import { logTx } from './ledger.js';
+import { thingById } from './decor-catalog.js';
 
 const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -38,7 +39,15 @@ export function buyGear(s, id) {
 // ---------- Light and power at home ----------
 // powerOn: whether NEPA has light right now (passed in by the game).
 export const nepaCutOff = (s) => offCampus(s) && s.nepaBill && !s.nepaBill.paid && s.day > s.nepaBill.due;
-export const homePower = (s, powerOn) => powerOn && !nepaCutOff(s);
+export const homePower = (s, powerOn) => (powerOn && !nepaCutOff(s)) || atHomeHas(s, 'inverter');
+// Things standing in the home you live in now; a roommate shares what is in the house.
+export function homeThings(s) {
+  if (s.house?.host) return new Set(String(s.house.room?.spots || '').split('.').map((p) => p.split('~')).filter((p) => p.length === 6 && thingById(p[1])).map((p) => p[1]));
+  const r = s.rooms?.[s.residence]; return new Set(Object.entries(r?.things || {}).filter(([k]) => r.place?.[k]).map(([, id]) => id));
+}
+export const atHomeHas = (s, id) => homeThings(s).has(id);
+// Awake to a cool room: a solar fan always, a standing fan or AC while there is power.
+export const coolRoom = (s, power) => hasGear(s, 'solarfan') || (power && (atHomeHas(s, 'standfan') || atHomeHas(s, 'ac')));
 export const generatorOn = (s) => (s.genUntil || 0) > abs(s);
 export const isNight = (s) => { const h = (s.minutes || 0) / 60; return h >= 19 || h < 6; };
 export function lightSource(s, powerOn) {

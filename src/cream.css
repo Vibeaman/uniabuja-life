@@ -396,3 +396,18 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 #phone #phone-screen .hm-mate button[data-home] { flex: 0 0 auto; min-height: 42px; } #phone #phone-screen .hm-mate .rl-name { border: 0; background: none; padding: 0; text-align: left; } .ag-card .message-form { margin-top: 10px; }
 #phone #phone-screen .ag-card .message-form input { flex: 1 1 0; min-width: 0; width: auto; } #phone #phone-screen .ag-card .message-form button { flex: 0 0 auto; width: auto; min-width: 88px; }
 #phone #phone-screen .lv-name { display: inline; border: 0; background: none; padding: 0; font: inherit; font-weight: 800; color: inherit; min-height: 0; width: auto; }
+
+/* Decorating your home */
+#decor-bar { position: fixed; z-index: 60; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 620px); box-sizing: border-box; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #fffdf6; color: #0f3d3e; box-shadow: 0 -6px 24px rgba(4, 40, 38, .28); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#decor-bar header { display: flex; align-items: center; gap: 8px; } #decor-bar header > b { flex: 1; font-size: 17px; }
+#decor-bar button { min-height: 44px; border: 1.5px solid #b9dcd0; border-radius: 14px; background: #fff; color: #0f3d3e; font: inherit; font-weight: 700; padding: 0 14px; cursor: pointer; }
+#decor-bar button:focus-visible { outline: 3px solid #f6b900; outline-offset: 2px; } #decor-bar button:disabled { opacity: .5; } #decor-bar [aria-pressed=true] { background: #006a5f; border-color: #006a5f; color: #fff; }
+#decor-bar p { margin: 0; font-size: 14px; } #decor-bar .dc-tabs { flex: 1; }
+.dc-tabs, .dc-do, .dc-chips { display: flex; gap: 8px; } .dc-do button { flex: 1; } #decor-bar .dc-do .sure { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.dc-chips { overflow-x: auto; scrollbar-width: none; } #decor-bar .dc-chips button { flex: 0 0 auto; min-height: 38px; font-size: 14px; padding: 0 12px; }
+.dc-list { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; } #decor-bar .dc-list > * { flex: 0 0 158px; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px; border: 1.5px solid #b9dcd0; border-radius: 16px; background: #fff; text-align: left; }
+.dc-list i { font-size: 20px; font-style: normal; line-height: 1; } .dc-list b { font-size: 14px; line-height: 1.2; } .dc-list small { font-size: 12px; font-weight: 500; line-height: 1.25; } .dc-list span { margin-top: auto; font-weight: 800; } #decor-bar .dc-list article button { width: 100%; min-height: 34px; font-size: 13px; padding: 0 4px; }
+#decor-bar .dc-done { white-space: nowrap; background: linear-gradient(#ffd54a, #f6b900); border-color: #d9a200; color: #2b2100; }
+body.decorating #mobile-dock, body.decorating .interior-corner, body.decorating .interior-hud, body.decorating #left-stack, body.decorating #quick-status, body.decorating .interior-side { visibility: hidden !important; }
+body.decorating .interior-stage.full .interior-status { visibility: visible !important; top: calc(env(safe-area-inset-top) + 74px); bottom: auto; }
+@media (orientation: landscape) and (max-height: 540px) { #decor-bar { left: auto; right: 0; transform: none; width: min(46vw, 380px); max-height: 100dvh; overflow-y: auto; border-radius: 22px 0 0 0; } }

@@ -89,7 +89,7 @@ test('your own room shows the furniture you placed, in your layout', () => {
   const room = { layout: 'study', wall: 'rose', equipped: { bed: 'bunk', desk: 'studydesk', seat: 'armchair', rug: 'adirerug', light: 'floorlamp', plant: 'pottedplant', shelf: 'bookshelf', decor: 'ankaratapestry' } };
   for (const type of ['hostel', 'lodge']) {
     const plan = planFor(type, { room }), f = plan.floors.find((x) => x.rooms.some((r) => r.own));
-    for (const id of Object.values(room.equipped)) assert.ok(f.items.some((i) => i[0] === `own:${id}`), `${type} missing ${id}`);
+    for (const id of Object.values(room.equipped)) assert.ok(f.items.some((i) => i[0] === `own:${id}` || i[0] === `art:${id}`), `${type} missing ${id}`);
     assert.ok(f.rooms.some((r) => r.own && /yours|Your room/.test(r.name)));
     const bare = planFor(type, {}); assert.ok(!bare.floors.some((x) => x.items.some((i) => i[0] === 'own:bunk')));
   }

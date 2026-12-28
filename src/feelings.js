@@ -2,7 +2,7 @@
 // "Soft Life +10" or "Aunty Wahala −8". Needs and sapa are already part of mood, so they are
 // shown for explanation only; situations and recent events also move the mood score (±15 max).
 import { powerOn } from './game.js';
-import { hasGear } from './upkeep.js';
+import { coolRoom, homeThings } from './upkeep.js';
 import { openCarryovers } from './academics.js';
 
 // A short-lived feeling from something that happened (lasts `hours` of game time).
@@ -32,7 +32,8 @@ export function feelings(s) {
   sit((s.money ?? 0) >= 100000, '💸', 'Soft life', 'Money dey. Enjoyment dey. Life is sweet.', +8);
   sit(s.debt > 0, '🤝', 'Owing your roommate', 'You still owe them. They have not forgotten.', -3);
   sit(!powerOn(s) && (h >= 18 || h < 6), '🕯️', 'NEPA took light', 'Dark room, hot night, phone on low battery.', -5);
-  sit(powerOn(s) && h >= 12 && h < 16 && !hasGear(s, 'solarfan'), '🥵', 'Abuja heat', 'Dry, dusty heat. A fan would help.', -3);
+  sit(powerOn(s) && h >= 12 && h < 16 && !coolRoom(s, true), '🥵', 'Abuja heat', 'Dry, dusty heat. A fan would help.', -3);
+  sit(homeThings(s).size >= 5, '🏡', 'Fine house', 'Your place is looking good. You are proud to bring people home.', +5);
   sit((s.fuelScarce || 0) >= s.day, '⛽', 'Fuel scarcity', 'Fares don double. Everybody is complaining.', -3);
   sit((s.strike || 0) > 0, '✊', 'ASUU strike', 'No classes. Is this a holiday or a punishment?', -6);
   const last = (s.grades || [])[s.grades?.length - 1];

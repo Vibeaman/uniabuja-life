@@ -1,4 +1,5 @@
-// Furniture is cosmetic: purchases never change needs, grades or story rewards.
+// The student's own room: the furniture set, colours, and everything placed around their home (see decor.js).
+import { GEAR_SIZES, MAX_THINGS, thingById } from './decor-catalog.js';
 export const RESIDENCE_IDS = ['hostel-ob', 'hostel-og', 'hostel-ng', 'hostel-int', 'hostel-pg', 'hostel-nb', 'hostel-ig', 'hostel-pgg', 'giri', 'iddo', 'gwagwalada'];
 export const ROOM_CATEGORIES = [
   ['bed', 'Bed'], ['desk', 'Desk'], ['seat', 'Seat'], ['rug', 'Rug'],
@@ -45,6 +46,12 @@ function normaliseRoom(input = {}) {
     const fallback = STARTERS.find((x) => furnitureById(x).kind === kind) || null;
     out.equipped[kind] = id === null ? null : out.owned.includes(id) && furnitureById(id)?.kind === kind ? id : fallback;
   }
+  // Things bought for the home, by their own number, and where everything stands: [floor, x, z, turn], measured
+  // from the corner of the student's room. 0 means it is in storage.
+  out.things = Object.fromEntries(Object.entries(r.things && typeof r.things === 'object' ? r.things : {}).filter(([k, id]) => /^x\d{1,4}$/.test(k) && thingById(id)).slice(0, MAX_THINGS));
+  out.place = Object.fromEntries(Object.entries(r.place && typeof r.place === 'object' ? r.place : {}).filter(([k, p]) => (ROOM_CATEGORIES.some(([c]) => c === k) ? p !== 0 : out.things[k] || /^h\d-\d{1,3}$/.test(k) || (k.startsWith('g-') && Object.hasOwn(GEAR_SIZES, k.slice(2))))
+    && (p === 0 || (Array.isArray(p) && p.length === 4 && p.every(Number.isFinite) && [0, 1].includes(p[0]) && Math.abs(p[1]) < 60 && Math.abs(p[2]) < 60 && [0, 90, 180, 270].includes(p[3])))));
+  if (r.unpack) out.unpack = true;
   return out;
 }
 export function ensureRoom(s) {
@@ -54,6 +61,8 @@ export function ensureRoom(s) {
   s.rooms[home] ??= normaliseRoom();
   return s.rooms[home];
 }
+// Moving house: nothing is lost, but it all has to be put down again.
+export const packed = (room) => ({ ...room, equipped: { ...room.equipped }, things: { ...room.things }, place: {}, unpack: true });
 export function decorateRoom(s, op, id, atHome = false) {
   const room = ensureRoom(s);
   if (!atHome) return { ok: false, msg: 'Go to your own hostel or lodge to decorate.' };
@@ -79,5 +88,6 @@ export function decorateRoom(s, op, id, atHome = false) {
   if (!choice) return { ok: false, msg: 'That room style is not available.' };
   const changed = room[op] !== id;
   room[op] = id;
+  if (op === 'layout') for (const [kind] of ROOM_CATEGORIES) delete room.place[kind];
   return { ok: true, cost: 0, changed, msg: `${choice.name} selected.` };
 }

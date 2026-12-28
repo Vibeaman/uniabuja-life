@@ -2,7 +2,7 @@
 // Pure rules, no DOM or 3D. Your home is `residence` (the town) plus `house` on the save:
 // { type, rent, nepa, caution, owned, price }. Older saves without `house` are given a self-contain.
 import { logTx } from './ledger.js';
-import { ensureRoom } from './rooms.js';
+import { ensureRoom, packed } from './rooms.js';
 import { RENT, NEPA_BILL, SESSION } from './upkeep.js';
 import { HOSTEL_FEES } from './economy.js';
 import { residenceAllowed } from './wardrobe.js';
@@ -62,7 +62,8 @@ export function takeHouse(s, area, type, buy = false) {
   logTx(s, 'House agent', -q.agent, 'bills');
   if (q.caution) logTx(s, 'Caution deposit', -q.caution, 'bills');
   // Your things come with you.
-  if (area !== s.residence) { s.rooms[area] = { ...room, equipped: { ...room.equipped } }; delete s.rooms[s.residence]; }
+  if (area !== s.residence) delete s.rooms[s.residence];
+  if (!q.same) s.rooms[area] = packed(room);
   s.residence = area;
   s.house = { type, rent: h.rent[area], nepa: nepaFor(area, type), caution: q.caution, ...(buy ? { owned: true, price: q.amount } : {}) };
   s.rent = { session, amount: buy ? 0 : q.amount, paid: true, due: (session - 1) * SESSION + 14, ...(buy ? { by: 'own' } : {}) };
@@ -84,7 +85,7 @@ export function takeHostel(s, id) {
   if (q.back) logTx(s, 'Caution deposit returned', q.back, 'bills');
   if (q.sale) logTx(s, 'Sold your house', q.sale, 'bills');
   logTx(s, 'Hostel bed space', -q.amount, 'bills');
-  s.rooms[id] = { ...room, equipped: { ...room.equipped } }; delete s.rooms[old];
+  s.rooms[id] = packed(room); delete s.rooms[old];
   s.residence = id; delete s.house; delete s.rent; delete s.nepaBill;
   ensureRoom(s);
   return { ok: true, cost: q.total, msg: 'You have a bed space on campus. Your things are in your room.' };

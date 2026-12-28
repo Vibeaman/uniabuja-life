@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { THING_MODELS } from './decor-models.js';
 
 // Low-poly furniture for the building interiors. Each builder returns a group centred
 // on its footprint, standing on y = 0 and facing +z. Geometries and materials are cached
@@ -376,6 +377,7 @@ rope(k) { for (const x of [-0.72, 0.72]) { k.box(0.24, 0.04, 0.24, x, 0.02, 0, M
   },
 };
 
+Object.assign(B, THING_MODELS);
 // Power cuts: screens, lamps and machines go dark; fire (the suya grill) keeps glowing.
 export function setScreens(on) {
   for (const m of mats.values()) {

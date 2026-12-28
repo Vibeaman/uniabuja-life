@@ -23,7 +23,7 @@ for (const area of AREAS) {
   });
   test(`${area}: every activity has its own place in town`, () => {
     for (const a of ACTIONS['area-' + area]) {
-      if (/roommate/.test(a.label)) continue;
+      if (/roommate/.test(a.label) || /(on|with|from) your (TV|Game console|Home theatre|Treadmill|Washing machine|Microwave|Water dispenser)/.test(a.label)) continue; // these come with the thing
       assert.ok(floor.stations.some((s) => new RegExp(s.pattern, 'i').test(a.label)), `${area}: nowhere to ${a.label}`);
     }
     const ids = floor.stations.map((s) => s.id); assert.equal(new Set(ids).size, ids.length);

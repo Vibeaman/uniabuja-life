@@ -13,7 +13,7 @@ import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMul
 import { SALON, restyle, hairOffence } from './gate.js';
 import { isVisitor } from './wardrobe.js';
 import { lectureStatus, testModifier, addCarryover, hasHandouts, buyHandouts, currentAssignment, printAssignment, submitAssignment, payCarryover, writeCarryover, openCarryovers, FACULTY_WEEK, isFacultyWeek, PRINT_COST, VENUE_NAMES } from './academics.js';
-import { GEAR, buyGear, hasGear, lightSource, useLamp, tickPower, cooker, useCooker, refillGas, potMeals, runGenerator, payRent, payNepa, rentLocked, upkeepDay, offCampus, GEN_FUEL, homePower } from './upkeep.js';
+import { GEAR, buyGear, hasGear, lightSource, useLamp, tickPower, cooker, useCooker, refillGas, potMeals, runGenerator, atHomeHas, payRent, payNepa, rentLocked, upkeepDay, offCampus, GEN_FUEL, homePower } from './upkeep.js';
 import { addClout, festivalsToday, festivalAction, fuelScarce } from './festivals.js';
 import { graduationDay } from './graduation.js';
 import { traitActions } from './career.js';
@@ -350,7 +350,19 @@ const HOME_LIFE = [
   { label: 'Cook a pot of stew & rice (4 meals)', home: true, seconds: 40, mins: 90, cost: 3500, haggle: true, cond: (s) => !!cooker(s, powerOn(s)) && !potMeals(s), condMsg: (s) => (potMeals(s) ? 'You still have stew in the pot' : 'You need a working hotplate or gas'), fx: { hunger: 40, fun: 6, energy: -5 }, run: (s) => { const how = cooker(s, powerOn(s)); s.pot = { meals: 3, day: s.day }; return { msg: `Big pot of stew done. You ate and kept 3 plates${hasGear(s, 'fridge') ? ' in your fridge' : '. Without a fridge it spoils by tomorrow'}.` + useCooker(s, how), kind: 'good' }; } },
   { label: 'Eat from your pot of stew', home: true, seconds: 15, mins: 15, cond: (s) => potMeals(s) > 0, condMsg: () => 'No stew left (or it spoiled)', fx: { hunger: 45, fun: 3 }, run: (s) => { s.pot.meals -= 1; return { msg: `Warm stew and rice. ${s.pot.meals} plate${s.pot.meals === 1 ? '' : 's'} left.`, kind: 'good' }; } },
 ];
-for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE, ...ROOMMATE_ACTIONS);
+// What the things in your home let you do. They only show when they are standing in the house.
+const lit = (s) => homePower(s, powerOn(s)) || (s.genUntil || 0) > s.day * 1440 + s.minutes;
+const withThing = (id, a, more = null) => ({ home: true, ...a, show: (s) => atHomeHas(s, id), cond: (s) => atHomeHas(s, id) && lit(s) && (!more || atHomeHas(s, more)), condMsg: (s) => (more && !atHomeHas(s, more) ? 'You need a TV in the house too' : 'No light. Try the generator') });
+const THING_ACTIONS = [
+  withThing('tv', { label: 'Watch a film on your TV', seconds: 60, mins: 90, fx: { fun: 26, energy: -2 }, msg: 'Nollywood, a cold drink and nobody to share the remote with.' }),
+  withThing('console', { label: 'Play a match on your Game console', seconds: 40, mins: 60, fx: { fun: 30, social: 4, energy: -4 }, msg: 'Last-minute goal! You shouted till the neighbours knocked.' }, 'tv'),
+  withThing('theatre', { label: 'Blast Afrobeats on your Home theatre', seconds: 20, mins: 30, fx: { fun: 18, social: 3 }, msg: 'The whole street is dancing. One landlord is not.' }),
+  withThing('treadmill', { label: 'Workout on your Treadmill', seconds: 26, mins: 40, fx: { fun: 8, energy: -12, hygiene: -12, hunger: -8 }, msg: 'Forty minutes and you did not leave the house.' }),
+  withThing('washer', { label: 'Do laundry with your Washing machine', seconds: 30, mins: 45, fx: { hygiene: 20, fun: 2 }, msg: 'No bucket, no sore hands. Your clothes smell like a hotel.' }),
+  withThing('microwave', { label: 'Warm a ready meal with your Microwave', seconds: 10, mins: 10, cost: 900, fx: { hunger: 32, fun: 2 }, msg: 'Two minutes and it was hot.' }),
+  withThing('dispenser', { label: 'Drink cold water from your Water dispenser', seconds: 10, mins: 5, fx: { energy: 4, fun: 2, bladder: -6 }, msg: 'Ice cold. Abuja heat has no power here.' }),
+];
+for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE, ...THING_ACTIONS, ...ROOMMATE_ACTIONS);
 for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'senate', 'gate', 'keke', 'outside-park', 'health', 'market']) ACTIONS[k]?.push(BENCH_NAP);
 
 const addFun = (s, n) => { s.fun = clamp((s.fun ?? 70) + n, 0, 100); };
@@ -480,7 +492,7 @@ const townJobs = (id) => [
 ];
 for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...TOWN_ONLY[A.id], ...townShops(A.id), ...townJobs(A.id), ...rideVariants('back to campus', A, 'keke'),
   { label: '🚶 Trek back to campus (free)', mins: A.mins * 4, cost: 0, ride: 'keke', mode: 'foot', hours: [6, 19], cond: (s) => (s.money || 0) < A.fare, condMsg: () => 'Only when you cannot afford a ride' }];
-for (const A of AREAS) ACTIONS['area-' + A.id].splice(4, 0, ...HOME_LIFE, ...ROOMMATE_ACTIONS);
+for (const A of AREAS) ACTIONS['area-' + A.id].splice(4, 0, ...HOME_LIFE, ...THING_ACTIONS, ...ROOMMATE_ACTIONS);
 
 // Mood: one score from your needs. Very low single needs name the mood (Tired, Hungry…).
 // A good mood helps you learn a little more and do slightly better in tests; a bad one hurts.
@@ -581,6 +593,7 @@ export function perform(s, a, notify, opts = {}) {
     msg = 'NEPA took light! It was too hot to sleep well.';
     kind = 'warn';
   }
+  if (a.home && a.sleep && kind === 'good' && lit(s) && atHomeHas(s, 'ac')) { fx.energy += 12; fx.fun = (fx.fun || 0) + 4; msg = 'The AC ran all night. You slept like a big man.'; }
   for (const [k, v] of Object.entries(fx)) s[k] = clamp(s[k] + v, 0, 100);
   if (a.cost) s.money -= actionCost(s, a);
   if (a.earn) s.money += Math.round(a.earn * earnMult(s));

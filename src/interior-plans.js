@@ -5,6 +5,7 @@
 // Rotation 0 means the item faces +z (towards the entrance / camera).
 
 import { furnitureById, ROOM_CATEGORIES } from './rooms.js';
+import { GEAR_SIZES, thingById } from './decor-catalog.js';
 import { townPlan } from './towns.js';
 import { EXTRA_BED, GUEST_BEDS, HOUSE_PLANS, SOLO_LAYOUTS } from './house-plans.js';
 
@@ -36,6 +37,9 @@ export const FOOTPRINTS = {
 const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
 export function sizeOf(kind) {
   if (kind === 'own:armchair') return [0.9, 0.6];
+  if (kind.startsWith('art:')) return [1.1, 0.1, false];
+  if (kind.startsWith('x:')) return thingById(kind.slice(2))?.size || [0.5, 0.5, false];
+  if (kind.startsWith('g:')) return GEAR_SIZES[kind.slice(2)] || [0.4, 0.4];
   if (kind.startsWith('own:')) return OWN_SIZES[furnitureById(kind.slice(4))?.kind] || [0.5, 0.5, false];
   return FOOTPRINTS[kind];
 }
@@ -71,7 +75,9 @@ export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', re
   for (const [kind] of ROOM_CATEGORIES) {
     const id = room.equipped?.[kind]; if (!id || !furnitureById(id) || !L[kind]) continue;
     const [x, z, r] = L[kind];
-    items.push([`own:${id}`, ...at(x, z), r, kind === 'bed' ? ids.bed : kind === 'desk' || kind === 'seat' ? ids.read : null, 'own']);
+    // Wall art is listed by where it touches the wall, not by the middle of its old model.
+    const a = r * Math.PI / 180, back = kind === 'decor' ? 2.41 : 0;
+    items.push([`${back ? 'art' : 'own'}:${id}`, ...at(x - back * Math.sin(a), z - back * Math.cos(a)), r, kind === 'bed' ? ids.bed : kind === 'desk' || kind === 'seat' ? ids.read : null, 'own', kind]);
   }
   return items;
 }
@@ -983,6 +989,14 @@ export function buildNav(plan, floorIndex) {
     }
     return out;
   }
+  // Everywhere you can walk to from one place, worked out once.
+  function reach(from) {
+    const s = nearestFree(from), seen = new Uint8Array(cols * rows); if (!s) return () => false;
+    const queue = [s]; seen[s[1] * cols + s[0]] = 1;
+    for (let q = 0; q < queue.length; q++) { const [i, j] = queue[q];
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(i + di, j + dj) && !seen[(j + dj) * cols + i + di]) { seen[(j + dj) * cols + i + di] = 1; queue.push([i + di, j + dj]); } }
+    return (p) => { const t = nearestFree(p); return !!t && !!seen[t[1] * cols + t[0]]; };
+  }
   function conversationPath(from, person) {
     if (Math.hypot(from.x - person.x, from.z - person.z) < 1.4 && canTalk(from, person)) return [];
     const bearing = Math.atan2(from.z - person.z, from.x - person.x);
@@ -999,7 +1013,7 @@ export function buildNav(plan, floorIndex) {
     }
     return null;
   }
-  return { walkable, path, clear, cols, rows, blocked, canTalk, conversationPath };
+  return { walkable, path, reach, clear, cols, rows, blocked, canTalk, conversationPath };
 }
 
 // The plan as one player sees it: their own room's furniture and layout, and the
@@ -1030,7 +1044,52 @@ export function planFor(type, { room = null, area = null, visitor = false, house
       return { ...f, items, stations, people: [...(f.people || [])], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (solo ? 'Main bedroom' : type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
     }),
   };
-  return own && room && household ? shareHouse(made, household, room) : made;
+  const shared = own && room && household ? shareHouse(made, household, room) : made;
+  return room && (own || type === 'hostel') ? placeThings(shared, room, base) : shared;
+}
+
+// ---------- Everything the student has moved, bought or put away ----------
+// Rooms of your own home where you can put things.
+export const isYours = (r) => !!r && (r.own || (r.plot && !r.small && /^(Your |Second bedroom|Balcony)/.test(r.name)));
+// Furniture that came with the house and can be moved. Beds stay, because a roommate may sleep there.
+const LOOSE = new Set(['sofa', 'armchair', 'coffeetable', 'rug', 'tv', 'plant', 'fan', 'shelf', 'dtable', 'fridge', 'wardrobe', 'filing', 'chair', 'readtable', 'bucket', 'drum', 'seats']);
+const inside = ([x1, z1, x2, z2], x, z) => x >= x1 && x <= x2 && z >= z1 && z <= z2;
+export const corner = (plan) => { for (const f of plan.floors) { const r = f.rooms.find((q) => q.own); if (r) return r.rect; } return [0, 0, 6, 6]; };
+// Where you stand to use something: the front first, then the sides, wherever there is floor.
+export function standBy(floor, item, entrance = null) {
+  const f = footprint(item), a = (item[3] || 0) * Math.PI / 180, room = floor.rooms.find((r) => inside(r.rect, item[1], item[2]))?.rect; if (!room) return null;
+  const solid = [...floor.items.map(footprint).filter((r) => r.blocks), ...wallPieces(floor, entrance).filter((p) => !p.door).map((p) => ({ x1: Math.min(p.x1, p.x2) - WALL / 2, x2: Math.max(p.x1, p.x2) + WALL / 2, z1: Math.min(p.z1, p.z2) - WALL / 2, z2: Math.max(p.z1, p.z2) + WALL / 2 }))];
+  const free = (x, z) => inside(room, x, z) && !solid.some((r) => x > r.x1 - RADIUS && x < r.x2 + RADIUS && z > r.z1 - RADIUS && z < r.z2 + RADIUS);
+  const hw = (f.x2 - f.x1) / 2, hd = (f.z2 - f.z1) / 2;
+  for (const gap of [0.4, 0.65]) for (const turn of [0, 1, 3, 2]) { const b = a + turn * Math.PI / 2, dx = Math.round(Math.sin(b)), dz = Math.round(Math.cos(b));
+    for (const slide of [0, 0.5, -0.5, 0.85, -0.85]) { const x = item[1] + dx * (hw + gap) + dz * slide * hw, z = item[2] + dz * (hd + gap) + dx * slide * hd; if (free(x, z)) return [x, z]; } }
+  return null;
+}
+function placeThings(plan, room, base) {
+  const [x0, z0] = corner(plan), place = room.place || {}, floors = plan.floors.map((f) => ({ ...f, items: [], stations: [...f.stations] })), moved = [];
+  const put = (ref, item) => {
+    const p = place[ref]; if (p === 0) return;
+    if (!p || !floors[p[0]]) return void floors[item.f].items.push([...item.i.slice(0, 3), item.i[3] || 0, item.i[4] || null, 'own', ref]);
+    const it = [item.i[0], x0 + p[1], z0 + p[2], p[3], item.i[4] || null, 'own', ref]; floors[p[0]].items.push(it); moved.push([p[0], it]);
+  };
+  plan.floors.forEach((f, fi) => f.items.forEach((i) => {
+    const n = base.floors[fi].items.indexOf(i);
+    if (typeof i[6] === 'string') put(i[6], { f: fi, i });
+    else if (plan.house && !i[4] && i[5] !== 'own' && n >= 0 && LOOSE.has(i[0]) && isYours(f.rooms.find((r) => r.plot && inside(r.rect, i[1], i[2])))) put(`h${fi}-${n}`, { f: fi, i });
+    else floors[fi].items.push(i);
+  }));
+  for (const [ref, id] of Object.entries(room.things || {})) { const p = place[ref]; if (p && floors[p[0]]) { const it = [`x:${id}`, x0 + p[1], z0 + p[2], p[3], thingById(id).use ? ref : null, 'own', ref]; floors[p[0]].items.push(it); if (it[4]) moved.push([p[0], it]); } }
+  for (const [ref, p] of Object.entries(place)) if (ref.startsWith('g-') && p && floors[p[0]]) floors[p[0]].items.push([`g:${ref.slice(2)}`, x0 + p[1], z0 + p[2], p[3], null, 'own', ref]);
+  // The spots where you sleep, read and use things follow the furniture.
+  for (const [fi, it] of moved) {
+    const at = standBy(floors[fi], it, fi ? null : plan.entrance); if (!at) continue;
+    const thing = it[0].startsWith('x:') && thingById(it[0].slice(2));
+    if (thing) { if (thing.use) floors[fi].stations.push({ id: it[6], label: thing.use, pattern: `on your ${thing.use}|with your ${thing.use}|from your ${thing.use}`, at, own: true, thing: true }); continue; }
+    if (it[4] !== 'bed' && !(it[4] === 'read' && (it[6] === 'seat' || !room.equipped?.seat))) continue;
+    const from = floors.find((f) => f.stations.some((s) => s.id === it[4])), old = from?.stations.find((s) => s.id === it[4]); if (!old) continue;
+    from.stations = from.stations.filter((s) => s !== old); floors[fi].stations.push({ ...old, at });
+  }
+  return { ...plan, floors };
 }
 // Real players living together: a bed for each guest, and `bed` always means your own one.
 function shareHouse(plan, { slot = 0, host, others = [], names = {} }, room) {

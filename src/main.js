@@ -14,6 +14,8 @@ import { accountCall, accountId, accountToken, accountRequired, connectIntro, mo
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
 import { GIFTS as LOVE_GIFTS, SPOTS as LOVE_SPOTS, WHY_LOVE, applyLove, createLove, half, loveApp, payGift, wentOut } from './love.js';
+import { openDecor, settleHome } from './decor-ui.js';
+import { homeOpts, tidy } from './decor.js';
 import { BEDS, WHY_HOME, applyHome, createHome, guestOf, homeApp, household, myHome, sharedRoom } from './roommates.js';
 import { INSPECT_FEE, agentApp, houseById, houseName, houseType, hostelQuote, isOffCampus, moveQuote, quoteLines, settleHouse, startHouse, takeHostel, takeHouse } from './houses.js';
 import { syncPerks } from './perks.js';
@@ -1404,7 +1406,10 @@ function openPanel(L) {
     if (!home) drop(type === 'lodge' ? null : type);
     loadInteriors().then(({ mountInterior }) => {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
+      const mineToo = home && !guestOf(state) && ['lodge', 'hostel'].includes(type), said = mineToo ? settleHome(state, house ? household(state, homes.view) : null) : '';
+      if (said) toast(said, 'good', 'room');
       interior = mountInterior($('panel-interior'), type, {
+        onDecorate: mineToo ? startDecor : null,
         live, others:crowdInside, place:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
         room: home ? (guestOf(state) ? sharedRoom(state) : ensureRoom(state)) : null, household: home && house ? household(state, homes.view) : null, area: type === 'lodge' ? L.id : null, house, arrive: at, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
@@ -1443,7 +1448,7 @@ function openPanel(L) {
 }
 function closeInterior() {
   mountToken++;
-  interior?.dispose(); interior = null;
+  endDecor(); interior?.dispose(); interior = null;
   $('panel-interior').replaceChildren();
   if (state && !state.away) audio.ambience('campus');
   document.body.classList.remove('inside');
@@ -1688,6 +1693,17 @@ function migrate(s) {
 function logTx(label, amt, cat) { ledgerLog(state, label, amt, cat); }
 
 let arrive = null;
+// ---------- Decorating your home ----------
+let decorBar = null;
+function startDecor() {
+  if (decorBar) return;
+  if (!interior || busy || taskActive() || !atOwnHome() || guestOf(state)) return toast('Finish what you are doing first.', 'warn');
+  dismissChoices(); if (phoneApp) closePhone();
+  decorBar = openDecor({ state, room3d: interior, household: isOffCampus(state) ? household(state, homes.view) : null, esc, money: fmtMoney, toast,
+    paid: (label, n) => { logTx(label, n, 'other'); audio.sfx.spend(); rewardDream(); renderHud(); save(); },
+    onClose: (quiet) => { decorBar = null; save(); if (quiet) return; cloud.push(); homes.sync(true); renderPanel(true); } });
+}
+const endDecor = () => decorBar?.close(true);
 function openArea(id, at = null) {
   const A = AREAS.find((x) => x.id === id);
   arrive = at;
@@ -1929,8 +1945,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v45';
+const NEWS_VERSION = 'v46';
 const WHATS_NEW = [
+  ['🛋️ Decorate your home', 'Go home and tap Decorate. Drag anything to move it, turn it, store it or sell it, and shop for sofas, rugs, a TV, an AC, a game console and more. Your things come with you when you move house.'],
   ['❤️ Dating', 'For players 18 and older. Open the Dating app to switch it on, ask someone out, go on dates and send gifts. You can end it or switch it off at any time.'],
   ['🏠 Real roommates', 'Have a house off campus? Invite a real player to move in from the Housing app, or ask to move in with a friend. Everybody gets their own bed, and you can see each other at home.'],
   ['🔑 House hunting', 'Open House Agent on your phone. Inspect and rent a face-me-I-face-you, self-contain, mini flat, 2-bedroom flat or duplex in Giri, Iddo and Gwagwalada. Hostel students can move out too, and your furniture moves with you.'],
@@ -2311,7 +2328,7 @@ function renderPhone() {
     const disabled = home ? '' : 'disabled';
     h = head('My Room') + '<button class="ph-row ph-btn" data-app="house">🏘️ Housing &amp; roommates →</button>' + `<p class="ph-sub">${esc(name)} · Your own corner of campus life</p><div id="room-preview" class="custom-preview"></div>` +
       '<div class="ph-chips"><button data-room-turn="-1" aria-label="View room from left">↶ View</button><button data-room-turn="1" aria-label="View room from right">View ↷</button></div>' +
-      `<p class="ph-sub room-status">${home ? 'You are home. Pick furniture for each spot and try a layout.' : host ? `This is @${esc(host)}’s house, so they choose the furniture.` : 'Viewing only. Go to your own hostel or lodge to buy, place or decorate.'} Furniture is cosmetic; the Gear below is useful.</p>` +
+      `<p class="ph-sub room-status">${home ? 'You are home. Pick furniture for each spot and try a layout.' : host ? `This is @${esc(host)}’s house, so they choose the furniture.` : 'Viewing only. Go to your own hostel or lodge to buy, place or decorate.'} </p>` + (home && interior ? '<button class="ph-row ph-btn" data-decorate><span>🛋️ Decorate your home<small>Move, turn, store, buy and sell anything</small></span><b>›</b></button>' : '') +
       (home ? '' : L ? `<button class="ph-row ph-btn" data-guide="${L.id}"><span>Directions home</span><b>›</b></button>` : state.away ? '<button class="ph-row ph-btn" data-ride="keke"><span>Keke back to campus first</span><b>›</b></button>' : `<button class="ph-row ph-btn" data-ride="${state.residence}"><span>Keke home to ${esc(A?.name || '')}</span><b>${fmtMoney(A?.fare || 0)}</b></button>`) +
       '<h3 class="ph-section">Wall colour · free</h3><div class="ph-chips">' +
       WALL_COLOURS.map((w) => `<button data-room-wall="${w.id}" class="${room.wall === w.id ? 'on' : ''}" aria-pressed="${room.wall === w.id}" ${disabled}><i class="skin-swatch" style="background:${w.color}"></i>${w.name}</button>`).join('') +
@@ -2323,7 +2340,7 @@ function renderPhone() {
         const owned = room.owned.includes(f.id), placed = room.equipped[f.kind] === f.id;
         return `<button class="ph-row ph-btn ${placed ? 'selected' : ''}" data-room-furniture="${f.id}" ${!home || placed || (!owned && state.money < f.price) ? 'disabled' : ''}><span>${f.name}<small>${placed ? 'Placed' : owned ? 'Owned · place for free' : 'Buy & place · keep forever'}</small></span><b>${placed ? 'On' : owned ? 'Place' : fmtMoney(f.price)}</b></button>`;
       }).join('') +
-      `<button class="ph-row ph-btn" data-room-store="${roomCategory}" ${!home || !room.equipped[roomCategory] ? 'disabled' : ''}><span>Store current item<small>Keep it in storage; no cash refund.</small></span><b>↗</b></button><p class="ph-sub">Your design saves automatically on this browser. No cloud saves or friend invitations yet.</p>` + gearHtml(state);
+      `<button class="ph-row ph-btn" data-room-store="${roomCategory}" ${!home || !room.equipped[roomCategory] ? 'disabled' : ''}><span>Store current item<small>Keep it in storage; no cash refund.</small></span><b>↗</b></button><p class="ph-sub">Your design saves automatically. It is saved with your student.</p>` + gearHtml(state);
   } else if (phoneApp === 'wardrobe') {
     ensureWardrobe(state);
     const a = state.appearance, sec = (t) => `<h3 class="ph-section">${t}</h3>`;
@@ -3064,6 +3081,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (b.disabled || busy) return;
   if (b.dataset.dead) return deadPhoneChoice(b.dataset.dead);
   if (b.dataset.gear && phoneDead(state)) return toast('Your phone is off, so you cannot order. Buy it at a shop, or charge first.', 'warn');
+  if ('decorate' in b.dataset) return startDecor();
   if (b.dataset.love) { const [op, x] = b.dataset.love.split(':'); return loveAct(op, x); }
   if (b.dataset.home) { const [op, name] = b.dataset.home.split(':'); return homeAct(op, name); }
   if (b.dataset.agentArea) { agentArea = b.dataset.agentArea; return renderPhone(); }
@@ -3136,7 +3154,7 @@ $('phone-screen').addEventListener('click', (e) => {
     rewardDream();
     if (res.cost) logTx(`Room: ${furnitureById(id).name}`, -res.cost);
     renderHud(); renderPhone(); renderPanel(true); save();
-    if (res.changed) { toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); }
+    if (res.changed) { tidy(ensureRoom(state), homeOpts(state, isOffCampus(state) ? household(state, homes.view) : null)); toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); homes.sync(true); }
   }
   else if (b.dataset.outfit || b.dataset.hair || b.dataset.skin || b.dataset.body || b.dataset.height) {
     const category = ['outfit', 'hair', 'skin', 'body', 'height'].find((k) => b.dataset[k]);
@@ -3264,7 +3282,7 @@ function homeChanged(view, old) {
   } else if (old) for (const m of view.mates) if (!old.mates.some((x) => x.name === m.name)) toast(`🏠 @${m.name} moved in with you!`, 'good', 'house');
   for (const a of view.asks) if (!old?.asks.some((x) => x.name === a.name)) toastTo('house', `🏠 @${a.name} ${a.kind === 'invited' ? 'wants you to move in' : 'wants to live with you'}. Tap to answer.`, 'good');
   // Beds and people changed while you are standing in the house: draw it again.
-  if (atHome && !busy && !taskActive() && (r || (old && people(old) !== people(view)))) openArea(state.away, state.away === state.residence ? 'home' : null);
+  if (atHome && !busy && !decorBar && !taskActive() && (r || (old && people(old) !== people(view)))) openArea(state.away, state.away === state.residence ? 'home' : null);
   if (phoneApp === 'house' && !$('phone-screen').contains(document.activeElement?.closest?.('input'))) { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; }
 }
 // An invitation waiting for an answer comes first in the app.
@@ -4385,7 +4403,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));
