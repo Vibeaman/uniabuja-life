@@ -137,11 +137,11 @@ export function applyCharacterAppearance(ch, input) {
 // Swing arms and legs; knees and elbows bend with the stride.
 export function animateWalk(ch, phase, amount) {
   const { armL, armR, legL, legR } = ch.userData.limbs, j = ch.userData.joints;
-  const s = Math.sin(phase) * 0.6 * amount;
+  const s = Math.sin(phase) * 0.6 * amount, step = amount * (ch.userData.stride ?? 1), leg = Math.sin(phase) * 0.6 * step;
   const ease = (o, t) => { o.rotation.x += (t - o.rotation.x) * 0.3; };
-  ease(legL, s); ease(legR, -s); ease(armL, -s * 0.9); ease(armR, s * 0.9);
+  ease(legL, leg); ease(legR, -leg); ease(armL, -s * 0.9); ease(armR, s * 0.9);
   if (j) {
-    ease(j.kneeL, Math.max(0, Math.sin(phase + 1.2)) * 0.9 * amount); ease(j.kneeR, Math.max(0, Math.sin(phase + 1.2 + Math.PI)) * 0.9 * amount);
+    ease(j.kneeL, Math.max(0, Math.sin(phase + 1.2)) * 0.9 * step); ease(j.kneeR, Math.max(0, Math.sin(phase + 1.2 + Math.PI)) * 0.9 * step);
     ease(j.elbowL, -0.18 - 0.35 * amount); ease(j.elbowR, -0.18 - 0.35 * amount);
   }
 }
@@ -166,7 +166,8 @@ export function animateEmote(ch, kind, t) {
   } else { // dance
     armL.rotation.x = -2.4 + Math.sin(t * 9) * 0.6; armR.rotation.x = -2.4 - Math.sin(t * 9) * 0.6;
     armL.rotation.z = -0.4; armR.rotation.z = 0.4;
-    legL.rotation.x = Math.max(0, Math.sin(t * 9)) * 0.5; legR.rotation.x = Math.max(0, -Math.sin(t * 9)) * 0.5;
+    const lift = 0.5 * (ch.userData.stride ?? 1); // long clothes keep the feet low
+    legL.rotation.x = Math.max(0, Math.sin(t * 9)) * lift; legR.rotation.x = Math.max(0, -Math.sin(t * 9)) * lift;
     if (j) { j.kneeL.rotation.x = legL.rotation.x * 1.4; j.kneeR.rotation.x = legR.rotation.x * 1.4; j.elbowL.rotation.x = j.elbowR.rotation.x = -0.7; }
     if (rig) rig.position.y = Math.abs(Math.sin(t * 9)) * 0.06;
   }

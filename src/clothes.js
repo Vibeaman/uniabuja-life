@@ -82,6 +82,8 @@ export function setClothes(ch, a) {
   const bottom = full ? (extra === 'shorts' ? 'shorts' : matching || extra === 'plain' ? 'trousers' : extra === 'bare' ? 'bare' : 'longskirt') : a.bottom;
   const pantsHex = matching || extra === 'bare' ? topHex : extra === 'plain' ? '#1b1b1f' : col(a.bottomColor);
   const print = matching ? full !== 'suit' && tex : !full && itemOf('bottom', bottom)?.print && tex && fabricTexture(cloths, pantsHex);
+  // A floor-length hem allows only a short step. A full stride would push the legs out through the cloth.
+  ch.userData.stride = bottom === 'maxi' || (bottom === 'longskirt' && ['gown', 'abaya'].includes(full)) ? .3 : ['longskirt', 'wrapper', 'pencil'].includes(bottom) ? .13 : ['skirt', 'denimskirt'].includes(bottom) ? .25 : bottom === 'pleated' ? .5 : 1;
   const skins = ['skirt', 'bare', 'pleated', 'denimskirt', 'pencil', 'maxi', 'wrapper', 'longskirt'].includes(bottom);
   M.legTrim.color.set(shade(pantsHex, .7));
   A.pantsM.color.set(print ? '#ffffff' : pantsHex); A.pantsM.map = print ? tex : cloth(['jeans', 'jorts', 'ripped', 'baggy', 'denimskirt'].includes(bottom) || full === 'dungarees' ? 'denim' : 'cotton'); A.pantsM.needsUpdate = true;
