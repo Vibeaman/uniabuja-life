@@ -56,6 +56,21 @@ export function mamaStatus(s) {
   if (h >= 12.5 && h < 13.5) return { here: false, why: 'She is on her lunch break (12:30–13:30).', lunch: true };
   return { here: true };
 }
+// One short line on whether she is there, for the map, the Main Gate and anyone about to ride in from town.
+export function mamaNote(s) {
+  const st = mamaStatus(s), offence = hairOffence(s.appearance, s.gender), until = (s.minutes || 0) < 750 ? '12:30' : dayOfWeek(s) === 4 ? '14:00' : '16:00';
+  if (!st.here) return st.lunch ? 'Mama Gate is on her lunch break until 13:30' : 'Mama Gate is not at the gate now';
+  const veiled = s.appearance?.hat === 'hijab' || s.appearance?.hat === 'khimar';
+  return `Mama Gate is on duty until ${until}${offence && !veiled ? `. She does not like ${offence}` : ''}`;
+}
+// What she calls out when you walk past her chair.
+export function callOut(s, n = 0) {
+  const a = s.appearance || {}, girl = s.gender === 'female', dear = girl ? 'my daughter' : 'my son', offence = hairOffence(a, s.gender);
+  if (a.hat === 'hijab' || a.hat === 'khimar') return { text: girl ? 'Well done, my daughter. Read your books!' : 'Well done, my son. Read your books!' };
+  if (sweetMood(s)) return { text: 'Everybody is my dear today!' };
+  if (!offence) return { text: [`Neat hair! Well done, ${dear}.`, 'Decent student. Pass, pass!', 'Good. Greet your mother for me.'][n % 3] };
+  return { cross: true, text: [`You! Is that ${offence} I am seeing?`, `Come here with that ${offence}!`, `I am writing your name. ${offence[0].toUpperCase() + offence.slice(1)}!`][n % 3] };
+}
 // Some days she is in a sweet mood and lets everyone through.
 export function sweetMood(s) {
   const x = Math.sin(s.day * 91.7) * 1000;

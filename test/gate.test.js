@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hairOffence, mamaStatus, gateCheck, begMama, sneakIn, sweetMood, MAMA, MAMA_PASS_PTS, restyle } from '../src/gate.js';
+import { callOut, mamaNote, hairOffence, mamaStatus, gateCheck, begMama, sneakIn, sweetMood, MAMA, MAMA_PASS_PTS, restyle } from '../src/gate.js';
 import { ACTIONS, perform, actionStatus, newState } from '../src/game.js';
 import { normaliseAppearance, HAIRSTYLES } from '../src/wardrobe.js';
 
@@ -81,4 +81,15 @@ test('gender: girls may wear braids, cornrows, twists and afros past Mama Gate, 
   const boy = { ...at(DAY, 9, { hair: 'boxbraids' }), gender: 'male' };
   const r = gateCheck(boy);
   assert.equal(r.pass, false); assert.ok(!r.msg.includes('Young person'));
+});
+
+test('people are told when she is on duty, and she calls out to those who pass', () => {
+  assert.equal(mamaNote(at(DAY, 9)), 'Mama Gate is on duty until 12:30');
+  assert.match(mamaNote(at(DAY, 14, { hair: 'afro' })), /until 1[46]:00\. She does not like afro$/);
+  assert.match(mamaNote(at(DAY, 13)), /lunch break/); assert.match(mamaNote(at(6, 10)), /not at the gate/);
+  assert.match(mamaNote(at(5, 10)), /12:30/); assert.match(mamaNote(at(5, 13.75)), /14:00/);
+  for (let n = 0; n < 3; n++) { assert.ok(callOut(at(DAY, 9, { hair: 'locs' }), n).cross); assert.ok(!callOut(at(DAY, 9), n).cross); }
+});
+test('hijab and khimar are never commented on, whatever is under them', () => {
+  for (const hat of ['hijab', 'khimar']) { const s = { ...at(DAY, 9, { hair: 'locs', hat }), gender: 'female' }; assert.ok(!callOut(s).cross); assert.match(callOut(s).text, /Well done, my daughter/); assert.ok(!/like/.test(mamaNote(s))); }
 });

@@ -60,6 +60,7 @@ export const sfx = {
     for (const [f, at] of [[1568, 0], [2093, 0.13]]) { tone(f, 0.5, { vol: 0.09, at }); tone(f * 2.01, 0.25, { vol: 0.025, at }); tone(f * 3, 0.12, { type: 'triangle', vol: 0.012, at }); }
   },
   // WhatsApp-style message pop.
+  whistle() { for (const at of [0, 0.24]) { tone(2350, 0.18, { type: 'square', vol: 0.05, at, to: 2650 }); tone(2480, 0.18, { type: 'triangle', vol: 0.09, at, to: 2300 }); } },
   waPop() { tone(380, 0.07, { vol: 0.12, to: 1150 }); tone(1500, 0.05, { vol: 0.03, at: 0.05 }); },
   // NEPA takes light: a heavy electrical buzz, a crackle and the hum dying away.
   nepaOut() {

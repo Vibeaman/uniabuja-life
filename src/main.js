@@ -62,7 +62,7 @@ import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay,
 import { TRAITS, DREAMS, DREAM_GROUPS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
 import { socialActions, addRel, relList, friendsCount } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
-import { MAMA, mamaStatus, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
+import { MAMA, mamaStatus, mamaNote, callOut, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
 import { ROLES } from './talk.js';
 import { logTx as ledgerLog } from './ledger.js';
 import { CAMPUS_APPS, campusApp, campusClick, gistHeader, gearHtml } from './phone-campus.js';
@@ -195,7 +195,18 @@ const mama = (() => {
   const back = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 0.08), red); back.position.set(0, 1.1, -0.42); g.add(back);
   for (const [x, z] of [[-0.38, -0.36], [0.38, -0.36], [-0.38, 0.36], [0.38, 0.36]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.72, 6), red); l.position.set(x, 0.36, z); g.add(l); }
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.9, 6), new THREE.MeshStandardMaterial({ color: 0xd1d5db })); pole.position.set(0.75, 1.45, -0.2); g.add(pole);
-  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.55, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0xf6b800, side: THREE.DoubleSide, flatShading: true })); canopy.position.set(0.75, 2.95, -0.2); g.add(canopy);
+  // A big red and yellow umbrella that can be seen from down the road.
+  const canopyGeo = new THREE.ConeGeometry(2.5, 0.8, 12, 1, true).toNonIndexed(), tint = [], stripe = [new THREE.Color(0xc81e1e), new THREE.Color(0xfacc15)];
+  for (let i = 0; i < canopyGeo.attributes.position.count; i++) { const c = stripe[Math.floor(i / 6) % 2]; tint.push(c.r, c.g, c.b); }
+  canopyGeo.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); canopyGeo.computeVertexNormals();
+  const canopy = new THREE.Mesh(canopyGeo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true })); canopy.position.set(0.75, 3.1, -0.2); g.add(canopy);
+  // Her signboard, readable from both sides of the gate.
+  const signCv = document.createElement('canvas'); signCv.width = 512; signCv.height = 320;
+  { const x = signCv.getContext('2d'); x.fillStyle = '#7f1d1d'; x.fillRect(0, 0, 512, 320); x.strokeStyle = '#facc15'; x.lineWidth = 14; x.strokeRect(12, 12, 488, 296); x.textAlign = 'center'; x.fillStyle = '#facc15'; x.font = '800 84px system-ui, sans-serif'; x.fillText('STOP!', 256, 104); x.fillStyle = '#fff'; x.font = '800 66px system-ui, sans-serif'; x.fillText('HAIR CHECK', 256, 190, 460); x.font = '700 44px system-ui, sans-serif'; x.fillText('Mama Gate is watching', 256, 262, 460); }
+  const signTex = new THREE.CanvasTexture(signCv); signTex.colorSpace = THREE.SRGBColorSpace; signTex.anisotropy = 4;
+  const face = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.7 }), rim = new THREE.MeshStandardMaterial({ color: 0x7f1d1d });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 1.85), [face, face, rim, rim, rim, rim]); sign.position.set(1.7, 1.45, -1.75); g.add(sign);
+  for (const z of [-2.5, -1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), rim); l.position.set(1.7, 0.6, z); g.add(l); }
   const wood = new THREE.MeshStandardMaterial({ color: 0x8b5a2b });
   const table = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.5), wood); table.position.set(-0.85, 0.7, 0.2); g.add(table);
   for (const [x, z] of [[-1.12, 0.02], [-0.58, 0.02], [-1.12, 0.38], [-0.58, 0.38]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 5), wood); l.position.set(x, 0.35, z); g.add(l); }
@@ -205,12 +216,14 @@ const mama = (() => {
   applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance));
   ch.position.set(0, poseSit(ch), 0.05);
   g.add(ch);
-  const label = makeLabel(MAMA.name, { size: 40, scale: 0.45, depthTest: true, bg: 'rgba(124,45,18,0.85)' }); label.position.y = 2.35; g.add(label);
+  const label = makeLabel('👀 ' + MAMA.name, { size: 56, scale: 0.8, depthTest: true, bg: 'rgba(153,27,27,0.95)' }); label.position.set(0, 4.3, 0); g.add(label);
+  const gone = makeLabel(MAMA.name + ' is not here', { size: 40, scale: 0.4, depthTest: true, bg: 'rgba(71,85,105,0.85)' }); gone.position.y = 1.95; gone.visible = false; g.add(gone);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   g.position.set(GATE_AT.x - 7.4, 0, GATE_AT.z - 3.6); g.rotation.y = Math.PI / 2; // facing the road, watching who comes in
   scene.add(g);
-  world.circles.push({ x: GATE_AT.x - 7.4, z: GATE_AT.z - 3.6, r: 1 }, { x: GATE_AT.x - 7.2, z: GATE_AT.z - 2.7, r: 0.5 });
-  return { name: MAMA.name, mesh: g, ch, label, chatCooldown: 0, pause: 0, isMama: true };
+  world.circles.push({ x: GATE_AT.x - 7.4, z: GATE_AT.z - 3.6, r: 1 }, { x: GATE_AT.x - 7.2, z: GATE_AT.z - 2.7, r: 0.5 },
+    ...[-2.5, -1.75, -1].map((z) => ({ x: GATE_AT.x - 7.4 + z, z: GATE_AT.z - 3.6 - 1.7, r: 0.3 })));
+  return { name: MAMA.name, mesh: g, ch, label, gone, chatCooldown: 0, pause: 0, isMama: true, hears: 0, calls: 0, aboard: false };
 })();
 // Both manual movement and automatic paths must be able to reach every waypoint.
 const walkBounds = { minX: FENCE.minX + 1.5, maxX: FENCE.maxX - 1.5, minZ: FENCE.minZ + 1.5, maxZ: FENCE.maxZ + 22 };
@@ -597,7 +610,7 @@ function updateActivityPins() {
   if (!mapMode || !state || !mapNames || !tripEl.classList.contains('hidden')) return;
   const day = campusNow();
   for (const L of world.locations) {
-    const title = activity(L.id, day);
+    const title = activityAt(L.id, day);
     if (!title) continue;
     let pin = activityPins.get(title);
     if (!pin) {
@@ -683,7 +696,7 @@ function openTrip(L) {
   const icon = PLACE_ICON[interiorType(L)] || '📍';
   const metres = routeLength(player.position, L.doorPoint);
   const near = metres !== null && metres < 3.2;
-  const sub = `${activity(L.id, campusNow()) || (L.id === state.residence ? 'Your home' : L.id === 'outside-park' ? 'Outside the Main Gate' : 'UniAbuja main campus')}${metres !== null ? ` · ${Math.round(metres)} m` : ''}`;
+  const sub = `${(L.id === 'gate' ? mamaNote(state) : activity(L.id, campusNow())) || (L.id === state.residence ? 'Your home' : L.id === 'outside-park' ? 'Outside the Main Gate' : 'UniAbuja main campus')}${metres !== null ? ` · ${Math.round(metres)} m` : ''}`;
   if (near) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [], here: { label: 'You are here · Go inside', go: () => tryInteract() } });
   if (metres === null) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [{ icon: '🚶', name: 'Walk', estimate: 'Check route', price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) }] });
   const q = rideOption(metres, L);
@@ -699,7 +712,7 @@ function openTrip(L) {
 function openOffCampus() {
   if (!state || busy) return;
   const here = state.away && AREAS.find((x) => x.id === state.away);
-  const dests = here ? [{ id: 'keke', name: 'Back to campus', icon: '🎓', blurb: 'Back through the Main Gate.' }] : AREAS.map((A) => ({ id: A.id, name: A.name, icon: A.id === state.residence ? '🏠' : '🏘️', blurb: A.blurb }));
+  const dests = here ? [{ id: 'keke', name: 'Back to campus', icon: '🎓', blurb: `Back through the Main Gate. ${mamaNote(state)}.` }] : AREAS.map((A) => ({ id: A.id, name: A.name, icon: A.id === state.residence ? '🏠' : '🏘️', blurb: A.blurb }));
   if (dests.length === 1) return openAreaTrip(dests[0]);
   showTrip({ icon: '📍', title: 'Off campus', sub: 'Pick where you are going', blurb: '', choosingArea: true, rows: dests.map((d) => ({ icon: d.icon, name: d.name + (d.id === state.residence ? ' (home)' : ''), mins: AREAS.find((x) => x.id === d.id)?.mins || 0, price: 'Choose ›', ok: true, go: () => openAreaTrip(d) })) });
 }
@@ -758,6 +771,36 @@ function updateOutdoorChat(elapsed) {
     toast(`${name} has moved on.`, 'warn');
   }
 }
+
+// She follows you with her eyes, and calls out when you come near. She only turns people back when
+// they ride in from town: students who are already on campus just hear about their hair.
+function mamaWatches(dt) {
+  mama.hears = Math.max(0, mama.hears - dt);
+  if (mama.speech && (mama.speechFor -= dt) <= 0) { mama.mesh.remove(mama.speech); mama.speech.material.map.dispose(); mama.speech.material.dispose(); mama.speech = null; mama.label.visible = !mama.aboard; }
+  if (mama.speech) capLabel(mama.speech, camera, .62);
+  if (mama.aboard || interior || state.away) return;
+  capLabel(mama.label, camera, .42);
+  const p = mama.mesh.position, dx = player.position.x - p.x, dz = player.position.z - p.z, far = Math.hypot(dx, dz);
+  const want = far < 16 ? clamp(Math.atan2(Math.sin(Math.atan2(dx, dz) - mama.mesh.rotation.y), Math.cos(Math.atan2(dx, dz) - mama.mesh.rotation.y)), -1, 1) : 0;
+  mama.ch.rotation.y += (want - mama.ch.rotation.y) * Math.min(1, dt * 4);
+  if (far > 11 || mama.hears || mama.speech || panelOpen || phoneApp || busy) return;
+  const said = callOut(state, mama.calls++);
+  mama.hears = 50; mama.speechFor = 6;
+  mama.speech = makeLabel(said.text, { size: 44, scale: .52, depthTest: false, bg: said.cross ? 'rgba(185,28,28,.97)' : 'rgba(255,255,255,.97)', color: said.cross ? '#fff' : '#3b1206' });
+  mama.speech.position.set(0, 3, 0); mama.speech.renderOrder = 12; mama.mesh.add(mama.speech); mama.label.visible = false;
+  if (said.cross) audio.sfx.whistle();
+}
+// She looked at you on the way in from town, and let you pass.
+function showMamaPass(line) {
+  document.getElementById('mama-pass')?.remove();
+  const el = document.createElement('button'); el.id = 'mama-pass'; el.type = 'button';
+  el.innerHTML = `<span id="mama-photo" aria-hidden="true"></span><span><b>Mama Gate let you in</b><small>${esc(line)}</small></span>`;
+  el.setAttribute('role', 'status'); el.onclick = () => el.remove();
+  document.body.append(el);
+  drawAvatarPreview($('mama-photo'), normaliseAppearance(MAMA.appearance), 0.25, 'face', { h: 64, bg: 0xf3dcb4 });
+  setTimeout(() => el.remove(), 6500);
+}
+const activityAt = (id, day) => activity(id, day) || (id === 'gate' && state && mamaStatus(state).here ? '👀 Mama Gate on duty' : '');
 
 function approachPerson(n) {
   if (n.real) return meetPlayer(n.real);
@@ -1800,11 +1843,11 @@ async function rideKeke(dest, mode = 'keke', { automatic = false } = {}) {
     if (from) {
       const g = gateCheck(state);
       if (!g.pass) {
-        recordTurnBack(state); renderHud(); fade(false); save();
+        recordTurnBack(state); audio.sfx.whistle(); renderHud(); fade(false); save();
         trackAll({ type: 'ride' }); recordRide(state);
         return showGateStop(g, into, from);
       }
-      if (g.msg) setTimeout(() => toast(`At the gate: ${g.msg}`, 'good'), 1200);
+      if (g.msg) { const seen = mamaStatus(state).here; setTimeout(() => (seen ? showMamaPass(g.msg) : toast(`At the gate: ${g.msg}`, 'good')), 1200); }
     }
     arriveOnCampus(into);
     arrivedAt = into.name;
@@ -1853,8 +1896,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v41';
+const NEWS_VERSION = 'v42';
 const WHATS_NEW = [
+  ['👀 Mama Gate sees you', 'Look for the red and yellow umbrella and the hair check sign at the Main Gate. She watches you pass, and calls out if she does not like your hair. The map shows when she is on duty.'],
   ['🟢 Active or away', 'When players leave, their students stay on campus for up to 3 days, living their own day. A grey “away” tag means nobody is playing them right now. Leave a message and they get it when they return. Chats and Campus Ballers show who is active.'],
   ['💬 Talk to real players', 'Tap a student with a blue @username to wave, say hi, message them or send them cash. Your chats are on your phone, under Players.'],
   ['👑 Campus Ballers', 'See the richest real students on campus and where you stand. Open Ballers on your phone. You can take yourself off it there.'],
@@ -2399,7 +2443,7 @@ function renderPhone() {
   if (phoneApp === 'map' && mapTab === 'campus') {
     phoneDay = campusNow();
     const places = [...world.locations].sort((a,b) => Number(!!state.favourites?.includes(b.id)) - Number(!!state.favourites?.includes(a.id)));
-    $('map-destinations').innerHTML = places.map(L => `<div class="place-pair"><button class="ph-row ph-btn" data-walk="${L.id}"><span>${esc(L.name)}<small>${esc(activity(L.id, campusNow()) || 'Walk or take a keke')}</small></span></button>${starButton(L)}</div>`).join('');
+    $('map-destinations').innerHTML = places.map(L => `<div class="place-pair"><button class="ph-row ph-btn" data-walk="${L.id}"><span>${esc(L.name)}<small>${esc(activityAt(L.id, campusNow()) || 'Walk or take a keke')}</small></span></button>${starButton(L)}</div>`).join('');
   }
 }
 // Every game event feeds the daily hustles, the wants, and a few feelings.
@@ -2843,7 +2887,7 @@ let mapShot = null;
 function shootMap() {
   // Render once into a square corner of the main canvas, copy it, then draw the normal frame again.
   const pr = renderer.getPixelRatio(), css = Math.floor(Math.min(view.w, view.h / MAP_ASPECT, 760)), cssH = Math.floor(css * MAP_ASPECT), px = Math.floor(css * pr), pxH = Math.floor(cssH * pr);
-  const hidden = [...world.labels, ...npcs.map((n) => n.label), mama.label, playerLabel, guideArrow, beacon].filter((o) => o && o.visible);
+  const hidden = [...world.labels, ...npcs.map((n) => n.label), mama.label, mama.gone, playerLabel, guideArrow, beacon].filter((o) => o && o.visible);
   hidden.forEach((o) => { o.visible = false; });
   const fog = [scene.fog.near, scene.fog.far], sc = (({ left, right, top, bottom, far }) => ({ left, right, top, bottom, far }))(sun.shadow.camera), sunPos = sun.position.clone(), tgt = sun.target.position.clone();
   scene.fog.near = 1e4; scene.fog.far = 2e4;
@@ -4041,6 +4085,7 @@ function loop() {
     if (!interior) moveTraffic(dt, player, camera, day);
     updateStreetKekes(dt, day);
     updateOutdoorChat(elapsed);
+    mamaWatches(elapsed);
     live.tell();
     if (!interior) showAct(mySelf, player, myAct, performance.now(), camera);
     if (!interior) crowd.update(crowdOutside(), elapsed, camera, player.position, !state.away); else crowd.update(live, elapsed, camera, player.position, false);
@@ -4078,7 +4123,9 @@ function loop() {
     if (phoneApp === 'family' && familyDay !== state.day) renderPhone();
     juiceTick(); coachTick(); paintNudges();
     autoTick(performance.now());
-    mama.mesh.visible = !state || mamaStatus(state).here;
+    // Off duty, her chair, umbrella and sign stay where they are.
+    mama.aboard = !mamaStatus(state).here;
+    mama.ch.visible = !mama.aboard; mama.gone.visible = mama.aboard; mama.label.visible = !mama.aboard && !mama.speech;
     for (const c of crew) c.mesh.visible = crewHere(c);
     if (state.graduated && !state.gradShown) { state.gradShown = true; save(); showScorecard(); }
     // Credit alerts and class group messages arrive like real phone notifications.
@@ -4142,7 +4189,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { rideKeke, mama, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));

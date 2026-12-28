@@ -374,3 +374,8 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 #phone #phone-screen .pl-status { margin: -4px 0 8px; font-size: 13.5px; color: var(--cr-muted); } #phone #phone-screen .pl-status:empty { display: none; }
 #phone #phone-screen .rl-name small { display: block; font-size: 12px; font-weight: 500; color: inherit; opacity: .75; } #phone #phone-screen .rl-podium .rl-name small { font-size: 11px; }
 #phone #phone-screen :is(.pl-status.on, .rl-name small.on)::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #16a34a; }
+
+/* Mama Gate letting you in from town */
+#mama-pass { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 122px); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: min(400px, calc(100vw - 24px)); padding: 12px 16px 12px 12px; border: 2px solid #f6b800; border-radius: 22px; background: #fffbea; color: #3b1206; font: inherit; text-align: left; box-shadow: 0 12px 30px #00243540; cursor: pointer; }
+#mama-pass b, #mama-pass small { display: block; } #mama-pass b { font-size: 16px; } #mama-pass small { margin-top: 2px; font-size: 14px; line-height: 1.35; }
+#mama-photo { flex: none; width: 64px; height: 64px; border-radius: 50%; overflow: hidden; background: #f3dcb4; } #mama-photo canvas { display: block; width: 100% !important; height: 100% !important; }
