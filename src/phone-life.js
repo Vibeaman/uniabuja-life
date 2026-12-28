@@ -6,7 +6,7 @@ import { friendsApp, bondAction, relationshipStatus } from './bonds.js';
 import { fmtMoney, gpa } from './game.js';
 import {
   backgroundOf, feesPaid, feesBlocked, payFeesYourself, applyNelfund, setUpkeep, NELFUND, BUSINESSES, ownedBiz, buyBusiness, sellBusiness,
-  SELL_BACK, netWorth, carName, CAR, buyCar,
+  SELL_BACK, netWorth, carName,
 } from './economy.js';
 import {
   SKILLS, skillLevel, skillProgress, MAX_SKILL, TRAITS, setTraits, DREAM_GROUPS, setDream, dreamProgress, dreamById, DREAM_REWARD, CAREERS, careerById,
@@ -163,7 +163,6 @@ export function lifeClick(b, s) {
     case 'bond': return bondAction(s,arg);
     case 'declare': return out(declare(s, arg), 'SUG nomination form');
     case 'withdraw': return out(withdraw(s));
-    case 'car': return out(buyCar(s), CAR.name);
     default: return null;
   }
 }

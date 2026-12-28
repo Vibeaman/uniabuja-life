@@ -138,7 +138,7 @@ test('campus ride includes both walks, changes status and credits one ride', () 
 test('camera eases equally at 30 and 60 fps, and never shakes when frames are uneven', () => {
   function rig() {
     const player = { position: new THREE.Vector3() }, cam = { free: false, pitch: .6, yaw: 0, dist: 25 }, camera = new THREE.PerspectiveCamera(60, 1, .1, 600);
-    const tick = handler('updateCamera', { updateSightPlanes: noop, sightPlanes: [], state: {}, cam, player, camera, Math, clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+    const tick = handler('updateCamera', { riding: null, updateSightPlanes: noop, sightPlanes: [], state: {}, cam, player, camera, Math, clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
       camTarget: new THREE.Vector3(), camDesired: new THREE.Vector3(), camOffset: new THREE.Vector3() });
     tick(true); return { player, cam, camera, tick };
   }
@@ -618,7 +618,7 @@ test('a crowd offers the nearest available conversation before a busy student', 
   const person = (name,x,chatCooldown) => ({name,mesh:{visible:true,position:new THREE.Vector3(x,0,0)},chatCooldown});
   const s=scene();
   Object.assign(s,{world:{locations:[]},campusPeople:[person('Bola',2,0),person('Ada',.8,12),person('Kemi',1.5,0)],
-    nearby:null,promptKey:'',isTouch:true,conversationSight:createNavigator(),$:()=>({classList:{remove:noop,add:noop}})});
+    parked:{visible:false},nearby:null,promptKey:'',isTouch:true,conversationSight:createNavigator(),$:()=>({classList:{remove:noop,add:noop}})});
   s.player.position=new THREE.Vector3();
   s.canGreet=handler('canGreet',s);
   const tick=handler('updateNearby',s);

@@ -20,7 +20,7 @@ const names = (l) => [...l.peers.values()].map((p) => p.name).sort().join();
 test('two players see each other, their clothes and their steps, and notice when one leaves', async (t) => {
   const { player } = await campus(t), a = player('ada'), b = player('bola', { x: 5 }); await nap(400);
   assert.equal(names(a), 'bola'); assert.equal(names(b), 'ada'); const p = [...a.peers.values()][0]; assert.equal(p.look.hat, 'hijab'); assert.equal(p.look.top, 'jersey');
-  b.me.x = 9; b.me.ride = true; await nap(400); assert.equal(p.trail.at(-1).x, 9); assert.equal(p.ride, true);
+  b.me.x = 9; b.me.ride = true; await nap(400); assert.equal(p.trail.at(-1).x, 9); assert.equal(p.ride, 1); b.me.ride = 7; await nap(400); assert.equal(p.ride, 7);
   b.me.look = { top: 'polo' }; b.dressed(); await nap(100); assert.equal([...a.peers.values()][0].look.top, 'polo');
   b.close(); await nap(100); assert.equal(names(a), '');
 });

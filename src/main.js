@@ -14,6 +14,9 @@ import { accountCall, accountId, accountToken, accountRequired, connectIntro, mo
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
 import { GIFTS as LOVE_GIFTS, SPOTS as LOVE_SPOTS, WHY_LOVE, applyLove, createLove, half, loveApp, payGift, wentOut } from './love.js';
+import { SPIN_FUEL, buyACar, carsApp, garage, myCar, respray, rideCode, sellCar, steer, tripDone, useCar } from './cars.js';
+import { CAR_SCALE, makeCar } from './car-models.js';
+import { drawCar } from './car-view.js';
 import { openDecor, settleHome } from './decor-ui.js';
 import { homeOpts, tidy } from './decor.js';
 import { BEDS, WHY_HOME, applyHome, createHome, guestOf, homeApp, household, myHome, sharedRoom } from './roommates.js';
@@ -82,7 +85,7 @@ import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
 import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
-import { FENCE, roadRoute, keepRight, nearestRoad } from './world.js';
+import { FENCE, ROAD_SEGS, roadRoute, keepRight, nearestRoad } from './world.js';
 import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS, CATS, MILESTONES, swapHustle, checkIn, chestReady, openChest, tomorrowReward } from './missions.js';
 import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLOUT } from './wants.js';
 import { feelings, addFeeling } from './feelings.js';
@@ -337,7 +340,7 @@ cv.addEventListener('pointermove', (e) => {
 });
 const endDrag = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
-  const tap = !drag.moved && !pinch && e.type === 'pointerup'; drag = null;
+  const tap = !drag.moved && !pinch && e.type === 'pointerup' && !riding?.wheel; drag = null; // at the wheel, a stray tap does nothing
   if (tap && mapMode) return mapTap(e);
   if (tap && state && !panelOpen && !phoneApp && !busy && !state.away && !cam.free) {
     tapPoint.set(e.clientX / view.w * 2 - 1, 1 - e.clientY / view.h * 2);
@@ -442,7 +445,7 @@ function setDock(id) {
 function stopTravel() {
   if (travelPerson) { travelPerson.pause = 0; travelPerson = null; }
   guideTo(null);
-  if (riding) { player.remove(riding.mesh); if (riding.street) streetKekes.release(riding.street, player.position); riding = null; }
+  if (riding?.car) leaveCar(); else if (riding) { player.remove(riding.mesh); if (riding.street) streetKekes.release(riding.street, player.position); riding = null; }
   travelRoute = []; travelLoc = null; routeLine.visible = destinationRing.visible = false; $('travel').classList.add('hidden');
 }
 // ---------- Getting around campus: walk or take a campus keke (no okada inside school) ----------
@@ -452,7 +455,7 @@ function routeLength(from, to) {
   let d = 0, prev = from; for (const p of r) { d += Math.hypot(p.x - prev.x, p.z - prev.z); prev = p; }
   return d;
 }
-function planCampusRide(from, to) {
+function planCampusRide(from, to, speedOnRoad = KEKE_SPEED) {
   const road = roadRoute(from, to);
   if (!road || road.length < 2) return null;
   const drive = keepRight(road);
@@ -468,7 +471,7 @@ function planCampusRide(from, to) {
   points[approach.length + drive.length - 2].dropoff = true;
   let prev = from, onboard = false, seconds = 0;
   for (const point of points) {
-    const speed = onboard ? KEKE_SPEED : exhausted ? 3 : WALK_SPEED;
+    const speed = onboard ? speedOnRoad : exhausted ? 3 : WALK_SPEED;
     seconds += Math.hypot(point.x - prev.x, point.z - prev.z) / speed;
     if (point.pickup) onboard = true;
     if (point.dropoff) onboard = false;
@@ -481,6 +484,11 @@ function rideOption(metres, L) {
   if (!quote.ok) return quote;
   const ride = planCampusRide(player.position, L.doorPoint);
   return ride ? { ...quote, seconds: ride.seconds } : { ok: false, reason: 'No road connection. Walk instead.' };
+}
+function driveOption(L) {
+  const c = myCar(state); if (!c) return null;
+  const ride = planCampusRide(player.position, L.doorPoint, c.top), fare = spinFuel(c);
+  return ride ? { ok: state.money >= fare, reason: 'Not enough money for fuel.', fare, seconds: ride.seconds } : { ok: false, reason: 'No road connection. Walk instead.' };
 }
 function chooseTrip(L) { return openTrip(L); }
 function chooseTripDialog(L) {
@@ -500,6 +508,99 @@ function chooseTripDialog(L) {
       { label: `🛺 Keke${q.fare ? ` · ₦${q.fare}` : ''}`, small: q.ok ? `About ${secsTxt(q.seconds)}` : q.reason, disabled: !q.ok, run: () => { walkTo(L.doorPoint, L, { keke: q.fare }); return {}; } },
     ],
   });
+}
+// ---------- Your own car on campus ----------
+const parked = new THREE.Group(); parked.visible = false; scene.add(parked);
+let parkedSig = '', carRoom = null, triedPark = '', wheelAt = -1e9, waitFor = 0, hornAt = 0, carPick = null, carPaint = null, carAngle = 0.65;
+const spinFuel = (c) => Math.round(SPIN_FUEL * c.fuel / 50) * 50;
+const carFits = (p) => (carRoom ??= createNavigator(world.boxes, world.circles, { radius: 0.95, step: 8, bounds: walkBounds })).free(p);
+function payFuel(c) { const n = spinFuel(c); state.money -= n; logTx('Fuel', -n, 'transport'); wheelAt = performance.now(); audio.sfx.spend(); renderHud(); save(); }
+// The roadside nearest to `p` where a car fits, clear of every door.
+function roadside(p) {
+  let best = null, score = Infinity;
+  for (const [a, b] of ROAD_SEGS) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
+    for (let t = 2; t < len - 1; t += 2) for (const side of [-1, 1]) {
+      const at = { x: a[0] + ux * t - uz * 3.1 * side, z: a[1] + uz * t + ux * 3.1 * side }, d = Math.hypot(at.x - p.x, at.z - p.z);
+      if (d >= score || d > 60 || !carFits(at) || !carFits({ x: at.x + ux * 1.6, z: at.z + uz * 1.6 }) || !carFits({ x: at.x - ux * 1.6, z: at.z - uz * 1.6 }) || world.locations.some((L) => Math.hypot(L.doorPoint.x - at.x, L.doorPoint.z - at.z) < 5)) continue;
+      best = { ...at, r: Math.atan2(ux * -side, uz * -side) }; score = d;
+    }
+  }
+  return best;
+}
+function bringCar(p = player.position) { state.carPark = roadside(p); paintParked(); return !!state.carPark; }
+// Draws the car where you left it. Someone who lives in a hostel keeps it outside.
+function paintParked() {
+  const c = state && !state.away ? myCar(state) : null, home = c && locById(state.residence);
+  if (c && !state.carPark && home && triedPark !== c.id + home.id) { triedPark = c.id + home.id; state.carPark = roadside(home.doorPoint); }
+  const at = c && !riding?.car ? state.carPark : null, sig = c ? c.id + c.paint : '';
+  parked.visible = !!at; if (!at) return;
+  if (sig !== parkedSig) { parked.clear(); parked.add(makeCar(c.id, c.paint, CAR_SCALE)); parkedSig = sig; }
+  parked.position.set(at.x, 0, at.z); parked.rotation.y = at.r;
+}
+// You are inside the car, so only the car is drawn.
+function sitIn() { riding.shown = player.children.filter((o) => o !== riding.mesh && o.visible); for (const o of riding.shown) o.visible = false; }
+function leaveCar() {
+  const R = riding; for (const o of R.shown || []) o.visible = true; player.remove(R.mesh);
+  if (R.onboard) state.carPark = R.wheel ? { x: R.wheel.x, z: R.wheel.z, r: R.wheel.r } : roadside(player.position) || state.carPark;
+  riding = null; paintParked();
+}
+const wheelBar = Object.assign(document.createElement('div'), { id: 'drive-bar', className: 'hidden', innerHTML: '<button data-wheel="horn">📣 Horn</button><button data-wheel="out">🅿️ Get out</button>' });
+document.body.append(wheelBar);
+wheelBar.onclick = (e) => { const b = e.target.closest('button'); if (b?.dataset.wheel === 'horn') audio.sfx.horn(); if (b?.dataset.wheel === 'out') getOut(); };
+function takeWheel() {
+  const c = myCar(state); if (!c || riding || busy || panelOpen || !state.carPark) return;
+  if (taskActive() && occupied()) return taskNag();
+  if (performance.now() - wheelAt > 600000) { if (state.money < spinFuel(c)) return toast(`You need ${fmtMoney(spinFuel(c))} for fuel.`, 'warn'); payFuel(c); }
+  pauseAuto(); stopTravel();
+  const at = state.carPark; riding = { mesh: makeCar(c.id, c.paint, CAR_SCALE), car: c, onboard: true, wheel: { x: at.x, z: at.z, r: at.r, v: 0 } };
+  player.add(riding.mesh); sitIn(); player.position.set(at.x, 0, at.z); player.rotation.y = at.r; cam.yaw = at.r + Math.PI; camTouched = -1e9; paintParked(); updateNearby(); paintHail(true);
+  wheelBar.classList.remove('hidden'); document.body.classList.add('driving'); audio.sfx.door?.(); toast(isTouch ? 'Push the joystick to drive. Pull back to reverse.' : 'Drive with W A S D or the arrow keys.', 'good');
+}
+function getOut(quiet = false) {
+  if (!riding?.wheel) return; const w = { ...riding.wheel }; leaveCar();
+  // Step out on the driver's side, or wherever there is room.
+  for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) { const p = { x: w.x + Math.sin(w.r + a) * 1.9, z: w.z + Math.cos(w.r + a) * 1.9 }; if (navigator.free(p)) { player.position.set(p.x, 0, p.z); break; } }
+  if (!quiet) toast('Parked. Your car will wait here.', 'good'); save(); updateNearby();
+}
+function endWheel() { if (!wheelBar.classList.contains('hidden') && !riding?.wheel) { wheelBar.classList.add('hidden'); document.body.classList.remove('driving'); } }
+setInterval(() => { if (state && !riding) paintParked(); }, 1000);
+// Anybody standing or driving just in front of the car.
+function inFront(w) {
+  const x = w.x + Math.sin(w.r) * 4.2, z = w.z + Math.cos(w.r) * 4.2, near = (p, far) => p && Math.hypot(p.x - x, p.z - z) < far;
+  return campusPeople.some((n) => n.mesh.visible && !n.aboard && near(n.mesh.position, 1.9)) || streetKekes.kekes.some((k) => near(k.pos, 2.4)) || [...live.peers.values()].some((p) => live.place === 'campus' && near(p.trail.at(-1), p.ride ? 2.6 : 1.9));
+}
+function driveOn(dt, mx, mz) {
+  const w = riding.wheel, ahead = inFront(w); waitFor = ahead ? waitFor + dt : 0;
+  if (ahead && w.v > 2 && performance.now() - hornAt > 2500) { hornAt = performance.now(); audio.sfx.horn(); }
+  // People move out of the way; if they do not, you can still creep past.
+  const hit = steer(w, { x: mx, z: mz }, dt, { top: waitFor > 2.5 ? 2 : riding.car.top, free: carFits, road: nearestRoad(w.x, w.z).dist < 5.5, wait: ahead && waitFor <= 2.5 });
+  if (hit) audio.sfx.step?.('hard');
+  moving = Math.abs(w.v) > 0.3; isRunning = false;
+  player.position.set(w.x, 0, w.z); player.rotation.y = w.r; Object.assign(state.carPark, { x: w.x, z: w.z, r: w.r });
+  if (!drag && !cam.free && w.v > 1.5 && performance.now() - camTouched > 1500) cam.yaw = lerpAngle(cam.yaw, w.r + Math.PI, 1 - 0.2 ** dt);
+}
+function carClick(what) {
+  const [op, id] = what.split(':');
+  if (op === 'show') { carPick = id; carPaint = null; renderPhone(); $('phone-screen').scrollTop = 0; return; }
+  if (op === 'paint') { carPaint = id; const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; return; }
+  if (op === 'here') { closePhone(); return toast(bringCar() ? 'Your car is parked by the road nearest to you.' : 'There is no road near here.', 'good'); }
+  if (riding?.car) return toast('Get out of the car first.', 'warn');
+  if (op === 'buy' || op === 'sell') {
+    const c = { buy: () => buyACar(state, id, carPaint || 'silver'), sell: () => sellCar(state, id) }[op];
+    return showDialog({ title: op === 'buy' ? 'Buy this car?' : 'Sell this car?', sub: 'Cars', accent: '#1d4ed8', line: op === 'buy' ? 'You pay in cash today.' : 'The dealer pays 70% of the price.', closeLabel: 'Cancel', closeSmall: 'Change nothing',
+      options: [{ label: op === 'buy' ? 'Yes, buy it' : 'Yes, sell it', small: 'It happens now', run: () => { carDone(c(), op); return {}; } }] });
+  }
+  if (op === 'use') carDone(useCar(state, id), op);
+  if (op === 'spray') carDone(respray(state, id, carPaint), op);
+}
+function carDone(r, op) {
+  if (!r.ok) return toast(r.msg, 'warn');
+  if (r.cost) { logTx(op === 'buy' ? `Bought a ${r.label}` : r.label, -r.cost, 'other'); audio.sfx.spend(); } if (r.earn) logTx(`Sold your ${r.label}`, r.earn, 'other');
+  if (op === 'sell' && !state.car) state.carPark = null;
+  if (op === 'buy') { carPaint = null; if (!state.away && !panelOpen) bringCar(); rewardDream(); }
+  if (op === 'spray') carPaint = null;
+  toast(r.msg, 'good'); paintParked(); renderHud(); save(); cloud.push(); if (phoneApp === 'cars') renderPhone();
 }
 // ---------- Flagging a keke from the roadside ----------
 const hailBtn = Object.assign(document.createElement('button'), { id: 'hail-btn', className: 'hidden' });
@@ -704,13 +805,14 @@ function openTrip(L) {
   const sub = `${(L.id === 'gate' ? mamaNote(state) : activity(L.id, campusNow())) || (L.id === state.residence ? 'Your home' : L.id === 'outside-park' ? 'Outside the Main Gate' : 'UniAbuja main campus')}${metres !== null ? ` · ${Math.round(metres)} m` : ''}`;
   if (near) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [], here: { label: 'You are here · Go inside', go: () => tryInteract() } });
   if (metres === null) return showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [{ icon: '🚶', name: 'Walk', estimate: 'Check route', price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) }] });
-  const q = rideOption(metres, L);
+  const q = rideOption(metres, L), car = driveOption(L);
   if (hailedKeke?.state === 'waiting') return showTrip({ icon, title: L.name, sub: sub + ' · the keke is waiting', blurb: L.blurb, place: L, rows: [
     { icon: '🛺', name: 'Hop on this keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
   ] });
   showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [
     { icon: '🚶', name: 'Walk', seconds: metres / (exhausted ? 3 : WALK_SPEED), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) },
     { icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
+    ...(car ? [{ icon: '🚗', name: 'Drive', seconds: car.seconds, price: car.fare ? `₦${car.fare} fuel` : '—', ok: car.ok, note: car.reason, go: () => walkTo(L.doorPoint, L, { car: true }) }] : []),
   ] });
 }
 // Off campus: Giri, Iddo, Gwagwalada (and back to campus when you are out).
@@ -746,9 +848,11 @@ function goHomeSheet() {
     if (metres !== null && metres < 3.2) return showTrip({ icon: '🏠', title: 'Go home', sub: place, blurb: '', rows: [], here: { label: 'You are here · Go inside', go: () => openPanel(L) } });
     const q = metres === null ? null : rideOption(metres, L);
     rows.push({ icon: '🚶', name: 'Walk', ...(metres === null ? { estimate: 'Check route' } : { seconds: metres / (exhausted ? 3 : WALK_SPEED) }), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) });
+    const drive = metres === null ? null : driveOption(L);
+    if (drive) rows.push({ icon: '🚗', name: 'Drive', seconds: drive.seconds, price: drive.fare ? `₦${drive.fare} fuel` : '—', ok: drive.ok, note: drive.reason, go: () => walkTo(L.doorPoint, L, { car: true }) });
     if (q) rows.push({ icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) });
   }
-  const dest = state.residence, modes = [...(L && !state.away ? [] : [['keke', '🛺', 'Keke']]), ['car', '🚗', 'Drive'], ...(L && !state.away ? [] : [...(!state.away && atOutsidePark() ? [['okada', '🏍️', 'Okada']] : []), ['foot', '🚶', 'Walk']])];
+  const dest = state.residence, modes = [...(L && !state.away ? [] : [['keke', '🛺', 'Keke']]), ...(L && !state.away ? [] : [['car', '🚗', 'Drive']]), ...(L && !state.away ? [] : [...(!state.away && atOutsidePark() ? [['okada', '🏍️', 'Okada']] : []), ['foot', '🚶', 'Walk']])];
   for (const [mode, icon, name] of modes) {
     const q = tripQuote(dest, mode), rich = state.money >= (q.fare || 0);
     rows.push({ icon, name, mins: q.mins || 0, price: q.ok ? (q.fare ? fmtMoney(q.fare) : 'Free') : '—', ok: !!q.ok && rich, note: q.ok ? `You need ${fmtMoney(q.fare)}` : mode === 'foot' ? 'Too far to walk in the dark' : q.reason, go: () => rideKeke(dest, mode, { home: true }) });
@@ -841,7 +945,7 @@ function approachPerson(n) {
   chat(n);
 }
 
-function walkTo(destination, L = null, { keke = 0, meet = null } = {}) {
+function walkTo(destination, L = null, { keke = 0, meet = null, car = false } = {}) {
   if (!state || busy) return;
   if (occupied()) return taskNag();
   if (!autoWalking) {
@@ -876,6 +980,12 @@ function walkTo(destination, L = null, { keke = 0, meet = null } = {}) {
     if (!ride) return toast('No road connection. Choose Walk instead.', 'warn');
     planned = ride.points;
   }
+  const c = car && L && planned ? myCar(state) : null;
+  if (car && L && planned) {
+    const ride = c && planCampusRide(departure, destination, c.top); if (!ride) return toast('No road connection. Choose Walk instead.', 'warn');
+    if (state.money < spinFuel(c)) return toast('Not enough money for fuel.', 'warn');
+    planned = ride.points;
+  }
   const route = planned && [...prefix, ...planned];
   if (!route) return toast('That spot is blocked or outside campus. Tap an open path or a building entrance.', 'warn');
   stopTravel(); travelRoute = route; travelLoc = L;
@@ -890,6 +1000,10 @@ function walkTo(destination, L = null, { keke = 0, meet = null } = {}) {
     if (hailedKeke?.state === 'waiting') { streetKekes.board(hailedKeke); riding.street = hailedKeke; hailedKeke = null; }
     audio.sfx.spend(); renderHud(); save();
     $('travel-status').textContent = `Walking to pickup · ${L.name}`;
+  }
+  if (c) {
+    payFuel(c); riding = { mesh: makeCar(c.id, c.paint, CAR_SCALE), car: c, onboard: false }; paintParked();
+    $('travel-status').textContent = `Walking to your car · ${L.name}`;
   }
   if (!autoWalking) closePhone();
   guideTo(L);
@@ -1094,6 +1208,7 @@ function updatePlayer(dt, routeDt = dt) {
   const pos = player.position;
   let walked = 0;
   moving = false;
+  if (riding?.wheel) return driveOn(dt, mx, mz);
   // Use actual movement after collisions for turning, footsteps and stamina.
   function move(x, z, seconds) {
     const oldX = pos.x, oldZ = pos.z;
@@ -1114,7 +1229,7 @@ function updatePlayer(dt, routeDt = dt) {
     while (travelRoute.length && remaining > 0) {
       const target = travelRoute[0], dx = target.x - pos.x, dz = target.z - pos.z;
       const distance = Math.hypot(dx, dz);
-      const speed = riding?.onboard ? KEKE_SPEED : footSpeed;
+      const speed = riding?.onboard ? riding.car?.top || KEKE_SPEED : footSpeed;
       const step = speed * remaining;
       if (distance > step + 1e-8) {
         move(pos.x + dx / distance * step, pos.z + dz / distance * step, remaining);
@@ -1126,10 +1241,11 @@ function updatePlayer(dt, routeDt = dt) {
       remaining -= elapsed;
       travelRoute.shift();
       if (riding && target.pickup) {
-        riding.onboard = true; player.add(riding.mesh);
-        $('travel-status').textContent = `🛺 Riding to ${travelLoc.name}`;
+        riding.onboard = true; player.add(riding.mesh); if (riding.car) sitIn();
+        $('travel-status').textContent = `${riding.car ? '🚗 Driving' : '🛺 Riding'} to ${travelLoc.name}`;
       }
       if (riding && target.dropoff) {
+        if (riding.car) { const done = riding; leaveCar(); riding = null; void done; trackAll({ type: 'ride' }); recordRide(state); $('travel-status').textContent = `Walking to ${travelLoc.name}`; continue; }
         riding.onboard = false; player.remove(riding.mesh);
         $('travel-status').textContent = `Walking to ${travelLoc.name}`;
       }
@@ -1163,6 +1279,7 @@ function updateNearby() {
   if (!panelOpen && !busy) {
     const p = player.position;
     for (const L of world.locations) if (Math.hypot(p.x - L.doorPoint.x, p.z - L.doorPoint.z) < 3.2) { nearby = { type: 'loc', loc: L, key: L.id }; break; }
+    if (!nearby && !riding && parked.visible && Math.hypot(p.x - parked.position.x, p.z - parked.position.z) < 3.4) nearby = { type: 'car', key: 'my-car' };
     if (!nearby && !riding && !travelPerson) {
       let best = Infinity;
       for (const n of [...campusPeople, ...realPeople()]) {
@@ -1179,10 +1296,10 @@ function updateNearby() {
   if (key === promptKey) return;
   promptKey = key;
   if (!nearby) { $('prompt').classList.add('hidden'); $('interact-btn').classList.add('hidden'); return; }
-  const text = nearby.type === 'loc' ? `Enter ${nearby.loc.name}` : `${nearby.npc.real ? 'Say hi to' : 'Chat with'} ${nearby.npc.name}`;
+  const text = nearby.type === 'car' ? `Drive ${carName(state).replace(/^Your/, 'your')}` : nearby.type === 'loc' ? `Enter ${nearby.loc.name}` : `${nearby.npc.real ? 'Say hi to' : 'Chat with'} ${nearby.npc.name}`;
   $('prompt').innerHTML = isTouch ? text : `<kbd>E</kbd>${text}`;
   $('prompt').classList.remove('hidden');
-  if (isTouch) { $('interact-btn').textContent = nearby.type === 'loc' ? 'Enter' : 'Chat'; $('interact-btn').classList.remove('hidden'); }
+  if (isTouch) { $('interact-btn').textContent = nearby.type === 'car' ? '🚗 Drive' : nearby.type === 'loc' ? 'Enter' : 'Chat'; $('interact-btn').classList.remove('hidden'); }
 }
 
 // ---------- place card ----------
@@ -1228,6 +1345,8 @@ function tryInteract() {
   if (busy) return;
   if (panelOpen) { closePanel(); return; }
   if (!nearby) return;
+  if (nearby.type === 'car') return takeWheel();
+  if (riding?.wheel) getOut(true);
   if (nearby.type === 'loc') openPanel(nearby.loc);
   else approachPerson(nearby.npc);
 }
@@ -1412,7 +1531,7 @@ function openPanel(L) {
         onDecorate: mineToo ? startDecor : null,
         live, others:crowdInside, place:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
-        room: home ? (guestOf(state) ? sharedRoom(state) : ensureRoom(state)) : null, household: home && house ? household(state, homes.view) : null, area: type === 'lodge' ? L.id : null, house, arrive: at, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
+        room: home ? (guestOf(state) ? sharedRoom(state) : ensureRoom(state)) : null, household: home && house ? household(state, homes.view) : null, car: home && house && !state.carPark ? myCar(state) : null, area: type === 'lodge' ? L.id : null, house, arrive: at, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
           return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
@@ -1627,7 +1746,7 @@ const camTarget = new THREE.Vector3(), camDesired = new THREE.Vector3();
 const sightBlocks = viewBlocks(world.locations);
 let camTouched = -1e9, sightTimer = 0, swingTo = null, wasInside = false;
 function clearTheView(dt) {
-  if (!state || cam.free || mapMode || state.away) { swingTo = null; return; }
+  if (!state || cam.free || mapMode || state.away || riding?.wheel) { swingTo = null; return; }
   const steering = Math.hypot(joy.x, joy.y) > 0.05 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => keys.has(k));
   const out = wasInside && !interior; wasInside = !!interior;
   if (interior || drag || steering || performance.now() - camTouched < 4000) { swingTo = null; return; }
@@ -1643,8 +1762,8 @@ function clearTheView(dt) {
 const camOffset = new THREE.Vector3();
 function updateCamera(snap = false, dt = 1 / 60) {
   camTarget.copy(cam.free ? freeTarget : player.position).y += 1.7;
-  const cp = Math.cos(cam.pitch);
-  camDesired.set(camTarget.x + Math.sin(cam.yaw) * cp * cam.dist, camTarget.y + Math.sin(cam.pitch) * cam.dist, camTarget.z + Math.cos(cam.yaw) * cp * cam.dist);
+  const cp = Math.cos(cam.pitch), reach = cam.dist + (riding?.wheel && !cam.free ? 4.5 : 0);
+  camDesired.set(camTarget.x + Math.sin(cam.yaw) * cp * reach, camTarget.y + Math.sin(cam.pitch) * reach, camTarget.z + Math.cos(cam.yaw) * cp * reach);
   // Ease the angle and distance only. Trailing behind the player shook the whole view when frames were uneven.
   camDesired.sub(camTarget);
   if (snap) camOffset.copy(camDesired); else camOffset.lerp(camDesired, 1 - 0.8 ** (60 * dt));
@@ -1718,7 +1837,7 @@ function arriveOnCampus(L) {
   panelOpen = false;
   $('panel').classList.add('hidden');
   player.position.set(L.doorPoint.x, 0, L.doorPoint.z);
-  updateCamera(true);
+  paintParked(); updateCamera(true);
 }
 
 // A dialogue box for campus characters and events: a portrait, what they say, and choices.
@@ -1881,6 +2000,7 @@ async function rideKeke(dest, mode = 'keke', { automatic = false, home = false }
   if (mode === 'okada' && Math.random() < 0.25) { state.hygiene = clamp(state.hygiene - 5, 0, 100); state.fun = clamp((state.fun ?? 70) + 5, 0, 100); notify('The okada man was flying! You held on tight. Dust everywhere, but it was fun.', 'warn'); }
   busy = false;
   let arrivedAt = name;
+  if (mode === 'car') { const said = tripDone(state); if (said) toast(said, 'warn'); state.carPark = null; triedPark = ''; }
   if (A) {
     state.away = A.id; delete state.inspect;
     openArea(A.id, home || A.id === state.residence ? 'home' : null);
@@ -1899,7 +2019,7 @@ async function rideKeke(dest, mode = 'keke', { automatic = false, home = false }
       if (g.msg) { const seen = mamaStatus(state).here; setTimeout(() => (seen ? showMamaPass(g.msg) : toast(`At the gate: ${g.msg}`, 'good')), 1200); }
     }
     delete state.inspect; arriveOnCampus(into);
-    arrivedAt = into.name;
+    arrivedAt = into.name; if (mode === 'car') bringCar();
   }
   renderHud();
   fade(false);
@@ -1945,8 +2065,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v46';
+const NEWS_VERSION = 'v47';
 const WHATS_NEW = [
+  ['🚗 Cars', 'Five cars to buy, from a tokunbo Golf to a G-Wagon, in eight colours. Walk up to your parked car and drive it round campus yourself. Everybody can see what you drive.'],
   ['🛋️ Decorate your home', 'Go home and tap Decorate. Drag anything to move it, turn it, store it or sell it, and shop for sofas, rugs, a TV, an AC, a game console and more. Your things come with you when you move house.'],
   ['❤️ Dating', 'For players 18 and older. Open the Dating app to switch it on, ask someone out, go on dates and send gifts. You can end it or switch it off at any time.'],
   ['🏠 Real roommates', 'Have a house off campus? Invite a real player to move in from the Housing app, or ask to move in with a friend. Everybody gets their own bed, and you can see each other at home.'],
@@ -2318,6 +2439,8 @@ function renderPhone() {
   } else if (phoneApp === 'news') {
     state.newsSeen = NEWS_VERSION;
     h = head("What's new") + WHATS_NEW.map(([t, d]) => `<div class="ph-row ph-news-item"><span><b>${t}</b><small>${d}</small></span></div>`).join('');
+  } else if (phoneApp === 'cars') {
+    h = carsApp(state, esc, head, { pick: carPick, paint: carPaint, drive: !!state.car && !state.away && !riding });
   } else if (phoneApp === 'agent') {
     h = agentApp(state, head, esc, { area: agentArea ?? (isOffCampus(state) ? state.residence : 'giri'), areas: AREAS, inspecting: state.inspect, hostels: world.locations.filter((L) => L.actions === 'hostel' && residenceAllowed(L.id, state.gender)) });
   } else if (phoneApp === 'house') {
@@ -2393,8 +2516,7 @@ function renderPhone() {
     const M = modes.find((x) => x.id === rideMode);
     h = head('Rides') + `<div class="ph-tabs">${modes.map((x) => `<button data-ride-mode="${x.id}" class="${x.id === rideMode ? 'on' : ''}" aria-pressed="${x.id === rideMode}">${x.icon} ${x.name}</button>`).join('')}</div>` +
       `<p class="ph-sub">${M.blurb} ${rideMode === 'okada' ? '' : from ? `You're in ${from.name}. Where on campus should we drop you?` : 'Pick a destination.'}</p>` +
-      (rideMode === 'car' && !state.car ? `<button class="ph-row ph-btn" data-life="car" ${state.money < CAR.price ? 'disabled' : ''}><span>🚗 Buy a ${CAR.name}<small>Drive anywhere and pay only for fuel</small></span><b>${fmtMoney(CAR.price)}</b></button>` : '') +
-      (rideMode === 'car' && state.car ? `<p class="ph-sub">You drive ${esc(carName(state))}.</p>` : '') +
+      (rideMode === 'car' ? `<button class="ph-row ph-btn" data-app="cars"><span>🚗 ${state.car ? `You drive ${esc(carName(state))}` : 'Buy a car'}<small>${state.car ? 'Garage, colours and other cars' : 'Drive anywhere and pay only for fuel'}</small></span><b>›</b></button>` : '') +
       dests.map((d) => { const q = tripQuote(d.id, rideMode); return `<button class="ph-row ph-btn" data-ride="${d.id}" data-mode="${rideMode}" ${q.ok ? '' : 'disabled'}><span>${esc(d.name)}<small>${q.ok ? `${q.mins} min${q.fuel ? ' · fuel' : ''}` : esc(q.reason)}</small></span><b>${q.ok ? fmtMoney(q.fare) : '—'}</b></button>`; }).join('') +
       '<p class="ph-sub">Prices and times are game estimates.</p>';
   } else if (phoneApp === 'wallet') {
@@ -2546,6 +2668,7 @@ function renderPhone() {
   renderedPhoneKey = renderKey;
   if (phoneApp === 'wardrobe' || phoneApp === 'style') drawFitting();
   if (phoneApp === 'wardrobe') paintShop(scr, state.appearance);
+  if (phoneApp === 'cars') drawCar($('car-preview'), carAngle);
   if (phoneApp === 'room') drawRoomPreview($('room-preview'), guestOf(state) ? sharedRoom(state) : ensureRoom(state), roomAngle);
   if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(renderKey !== lastMapKey), lastMapKey = renderKey;
   if (phoneApp === 'map' && mapTab === 'campus') {
@@ -3086,6 +3209,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (b.dataset.home) { const [op, name] = b.dataset.home.split(':'); return homeAct(op, name); }
   if (b.dataset.agentArea) { agentArea = b.dataset.agentArea; return renderPhone(); }
   if (b.dataset.agent) return agentClick(b.dataset.agent);
+  if (b.dataset.carDo) return carClick(b.dataset.carDo);
   if (phoneApp === 'house' && b.dataset.house) {
     if (occupied()) return taskNag();
     const msg = housingAction(state, b.dataset.house, panelOpen ? panelLoc?.id : null);
@@ -3266,7 +3390,7 @@ const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOn
   heard: hearPlayer, blocked: () => state?.blocked || [],
   self: () => {
     if (!state || document.hidden) return null;
-    const at=interior?.presence?.() || {x:player.position.x,z:player.position.z,r:player.rotation.y,ride:!!riding?.onboard,place:herePlace()};
+    const at=interior?.presence?.() || {x:player.position.x,z:player.position.z,r:player.rotation.y,ride:riding?.onboard ? riding.car ? rideCode(riding.car) : 1 : 0,place:herePlace()};
     return {...at,hidden:!!(state.unseen || at.hidden),look:state.appearance};
   } });
 // ---------- Roommates: real players in one house ----------
@@ -4297,7 +4421,7 @@ function loop() {
   if (state) {
     const day = campusNow();
     if (!interior) moveTraffic(dt, player, camera, day);
-    updateStreetKekes(dt, day);
+    updateStreetKekes(dt, day); endWheel();
     updateOutdoorChat(elapsed);
     mamaWatches(elapsed);
     live.tell();
@@ -4403,7 +4527,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));

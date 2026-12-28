@@ -29,7 +29,7 @@ export const HOUSE_PLANS = {
       stations: home([0.25, -3.7], [3, -3.8], [6.2, -4.4], true),
       people: [[0.35, -1.1, 180, 'stand', 'neighbour', 'phone'], [1.35, -0.8, 250, 'stand', 'neighbour', 'chat'], [-6.3, -3.6, 0, 'stand', 'neighbour'], [6.3, -4.75, 180, 'stand', 'cook'], [-1, 3.6, 200, 'stand', 'student', 'phone']],
     }],
-    yard: { gen: [7.9, 4.9], pay: [7.0, 3.8], bench: [6.4, 0.9], person: [5.6, 4.9] },
+    yard: { gen: [7.9, 4.9], pay: [7.0, 3.8], bench: [6.4, 0.9], person: [5.6, 4.9], car: [6.1, 2.3, 90] },
   },
   // One room, and nobody else in your toilet.
   selfcon: {
@@ -45,7 +45,7 @@ export const HOUSE_PLANS = {
       stations: home([-8.2, -3.6], [-6.7, -3.6], [-4.85, -4.4]),
       people: [[0.4, -3.7, 0, 'stand', 'neighbour'], [6.4, -3.7, 270, 'stand', 'student', 'phone'], [1.2, 3.2, 90, 'stand', 'student', 'chat']],
     }],
-    yard: { gen: [7.9, 4.9], pay: [7.0, 3.8], bench: [7.0, 0.9], person: [5.6, 4.9] },
+    yard: { gen: [7.9, 4.9], pay: [7.0, 3.8], bench: [7.0, 0.9], person: [5.6, 4.9], car: [6.7, 2.5, 90] },
   },
   // A bedroom and your own parlour.
   mini: {
@@ -61,7 +61,7 @@ export const HOUSE_PLANS = {
       stations: home([-8.2, -3.6], [-6.6, -3.6], [-3.1, -4.4]),
       people: [[4.6, -3.0, 0, 'stand', 'neighbour']],
     }],
-    yard: { gen: [8.3, 2.6], pay: [7.2, 2.2], bench: [8.6, -1.6, 270], person: [7.9, 4.6] },
+    yard: { gen: [8.3, 2.6], pay: [7.2, 2.2], bench: [8.6, -1.6, 270], person: [7.9, 4.6], car: [7.1, -2.1, 0] },
   },
   flat: {
     entrance: 6.5, sign: '2-bedroom flat',
@@ -76,7 +76,7 @@ export const HOUSE_PLANS = {
       stations: home([-3.7, -3.6], [-2.3, -3.6], [0.1, -4.4]),
       people: [[5.6, -3.4, 0, 'stand', 'neighbour']],
     }],
-    yard: { gen: [8.4, 1.6], pay: [7.4, 1.2], bench: [8.6, -1.8, 270], person: [8.4, 4.4] },
+    yard: { gen: [8.4, 1.6], pay: [7.4, 1.2], bench: [8.6, -1.8, 270], person: [8.4, 4.4], car: [6.9, -2.1, 0] },
   },
   // Upstairs and downstairs.
   duplex: {
@@ -105,7 +105,7 @@ export const HOUSE_PLANS = {
       stations: [bed, read, { id: 'toilet', label: 'Your toilet', pattern: 'toilet at your lodge', at: [-8.2, -3.6] }, { id: 'bath', label: 'Your bathroom', pattern: 'Bath at your lodge', at: [-6.6, -3.6] }],
       people: [],
     }],
-    yard: { gen: [8.4, 1.6], pay: [7.4, 1.2], bench: [8.6, -1.8, 270], person: [8.4, 4.4] },
+    yard: { gen: [8.4, 1.6], pay: [7.4, 1.2], bench: [8.6, -1.8, 270], person: [8.4, 4.4], car: [7.1, -2.1, 0] },
   },
 };
 // Where furniture goes when nobody shares your room: the bed takes the corner the roommate's bunk has in a hostel.

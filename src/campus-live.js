@@ -2,6 +2,8 @@
 // connection or no sign-in the game simply carries on by itself.
 import { makeCharacter, animateEmote, animateWalk, applyCharacterAppearance, resetEmote } from './character.js';
 import { makeKeke, makeLabel, capLabel } from './world.js';
+import { readRide } from './cars.js';
+import { CAR_SCALE, makeCar } from './car-models.js';
 import { normaliseAppearance } from './wardrobe.js';
 import { LIVE } from './move-home.js';
 
@@ -68,7 +70,7 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     const t = now();
     for (const id of m.gone || []) peers.delete(id);
     for (const w of m.who || []) { const p = peers.get(w.id) || { id: w.id, trail: [] }; peers.set(w.id, Object.assign(p, { name: w.name, look: w.look, worn: (p.worn || 0) + 1 })); }
-    for (const [id, x, z, r, ride] of m.at || []) { const p = peers.get(id); if (p) { follow(p.trail, { t, x, z, r }); p.ride = !!ride; } }
+    for (const [id, x, z, r, ride] of m.at || []) { const p = peers.get(id); if (p) { follow(p.trail, { t, x, z, r }); p.ride = Number(ride) || 0; } }
     if (m.online && m.online !== online) { online = m.online; changed(); }
 
     if (m.who || m.gone) changed();
@@ -80,7 +82,7 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
       const t = now(), s = joined && t - sentAt >= 200 ? self() : null;
       if (!s) return;
       sentAt = t;
-      const at = { t: 'at', x: +s.x.toFixed(2), z: +s.z.toFixed(2), r: +(s.r % (Math.PI * 2)).toFixed(2), ride: s.ride ? 1 : 0, place: s.place, hidden: !!s.hidden }, key = JSON.stringify(at);
+      const at = { t: 'at', x: +s.x.toFixed(2), z: +s.z.toFixed(2), r: +(s.r % (Math.PI * 2)).toFixed(2), ride: Number(s.ride) || 0, place: s.place, hidden: !!s.hidden }, key = JSON.stringify(at);
       if (key !== sentKey) { sentKey = key; ws.send(key); }
     },
     dressed() { const s = self(); if (!joined || !s) return; const look = lookOf(s), key = JSON.stringify(look); if (key !== sentLook) { sentLook = key; ws.send(JSON.stringify({ t: 'look', look })); } },
@@ -170,8 +172,16 @@ export function createCrowd(scene, scale=1, max=16) {
         const speed = b.last && dt > 0 ? Math.min(12, Math.hypot(at.x - b.last.x, at.z - b.last.z) / dt) : 0;
         b.last = at; b.pace += (speed - b.pace) * Math.min(1, dt * 8);
         m.position.x = at.x; m.position.z = at.z; m.rotation.y = at.r;
-        if (p.ride && !b.keke) { b.keke = makeKeke(); m.add(b.keke); }
-        if (b.keke) b.keke.visible = !!p.ride;
+        if (p.ride === 1 && !b.keke) { b.keke = makeKeke(); m.add(b.keke); }
+        if (b.keke) b.keke.visible = p.ride === 1;
+        // Driving: you see their car, not the driver standing in it.
+        const code = p.ride >= 2 ? p.ride : 0;
+        if ((b.drives || 0) !== code) {
+          if (b.car) { m.remove(b.car); b.car = null; }
+          const c = readRide(code); if (c) { b.car = makeCar(c.id, c.paint, CAR_SCALE); m.add(b.car); }
+          for (const o of m.children) if (o !== b.car && o !== b.label && o !== b.bubble && o !== b.keke) o.visible = !code;
+          b.drives = code;
+        }
         b.phase += dt * (2 + b.pace * 1.9);
         animateWalk(m, b.phase, p.ride || b.pace < .15 ? 0 : Math.min(1, b.pace / 4 + .35));
         showAct(b, m, p.act, now, camera);

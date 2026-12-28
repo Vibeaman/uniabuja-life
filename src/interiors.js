@@ -150,8 +150,8 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, visitor = false, env = null, sound = null } = {}) {
-  let plan = planFor(type, { room, area, visitor, house, household });
+export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, visitor = false, env = null, sound = null } = {}) {
+  let plan = planFor(type, { room, area, visitor, house, household, car });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
   const W = plan.w || PLAN_W, D = plan.d || PLAN_D, big = W > PLAN_W;
@@ -1377,7 +1377,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
     snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {
-      room = next; plan = planFor(type, { room, area, house, household }); houseFloor = null;
+      room = next; plan = planFor(type, { room, area, house, household, car }); houseFloor = null;
       refreshOwn(); stations = stationsOf(plan); if (!deco) stepClear();
     },
     dispose() {

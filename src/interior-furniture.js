@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { THING_MODELS } from './decor-models.js';
+import { makeCar } from './car-models.js';
 
 // Low-poly furniture for the building interiors. Each builder returns a group centred
 // on its footprint, standing on y = 0 and facing +z. Geometries and materials are cached
@@ -387,6 +388,7 @@ export function setScreens(on) {
   }
 }
 export function buildItem(kind, index = 0) {
+  if (kind.startsWith('car:')) return makeCar(kind.split(':')[1], kind.split(':')[2], 0.92);
   const g = new THREE.Group();
   seed = 1 + index * 7919 + kind.length * 31;
   (B[kind] || B.plant)(kit(g));

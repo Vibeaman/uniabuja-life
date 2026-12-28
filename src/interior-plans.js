@@ -37,6 +37,7 @@ export const FOOTPRINTS = {
 const OWN_SIZES = { bed: [1.35, 2.3], desk: [1.4, 0.7], seat: [0.6, 0.6], rug: [1.7, 1.35, false], light: [0.4, 0.4], plant: [0.45, 0.45], shelf: [1.1, 0.42], decor: [1.1, 0.1, false] };
 export function sizeOf(kind) {
   if (kind === 'own:armchair') return [0.9, 0.6];
+  if (kind.startsWith('car:')) return [1.75, 4.2];
   if (kind.startsWith('art:')) return [1.1, 0.1, false];
   if (kind.startsWith('x:')) return thingById(kind.slice(2))?.size || [0.5, 0.5, false];
   if (kind.startsWith('g:')) return GEAR_SIZES[kind.slice(2)] || [0.4, 0.4];
@@ -1025,7 +1026,7 @@ export function visitorPlan(plan) {
     stations: hall.stations.filter((s) => s.id === 'shop').map((s) => ({ ...s, label: 'Porter & hostel shop', pattern: 'Buy noodles|porter|visitors' })),
     people: [...hall.people, [1.2, 4.55, 0, 'stand', 'student', 'chat'], [1.9, 3.9, 230, 'stand', 'student', 'chat']] }] };
 }
-export function planFor(type, { room = null, area = null, visitor = false, house = null, household = null } = {}) {
+export function planFor(type, { room = null, area = null, visitor = false, house = null, household = null, car = null } = {}) {
   if (visitor && type === 'hostel') return visitorPlan(planFor(type));
   const own = type === 'lodge' && HOUSE_PLANS[house] ? house : null, solo = !!own;
   const base = (type === 'lodge' && area && townPlan(area, own ? HOUSE_PLANS[own] : PLANS.lodge, own || '')) || PLANS[type];
@@ -1044,6 +1045,9 @@ export function planFor(type, { room = null, area = null, visitor = false, house
       return { ...f, items, stations, people: [...(f.people || [])], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (solo ? 'Main bedroom' : type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
     }),
   };
+  // Your car stands in the compound when it is at home.
+  const spot = own && car && HOUSE_PLANS[own].yard.car;
+  if (spot) { const [ox, oz] = made.shift, [x, z, r] = spot; made.floors[0].items.push([`car:${car.id}:${car.paint}`, x + ox, z + oz, r, 'mycar']); made.floors[0].stations.push({ id: 'mycar', label: 'Your car', pattern: '^Drive', at: r ? [x + ox, z + oz + 1.35] : [x + ox - 1.4, z + oz] }); }
   const shared = own && room && household ? shareHouse(made, household, room) : made;
   return room && (own || type === 'hostel') ? placeThings(shared, room, base) : shared;
 }

@@ -4,6 +4,7 @@ import { hasPerk } from './perks.js';
 // Pure game logic with no DOM or 3D, so it can be tested in Node. Everything lives in plain
 // JSON on the save, keyed so a future multiplayer server could own the same state per player.
 import { logTx } from './ledger.js';
+import { CARS, buyACar, carTitle, garageWorth, myCar } from './cars.js';
 
 const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 
@@ -194,8 +195,8 @@ export function businessPayout(s, ctx = {}, rng = Math.random) {
 }
 
 // ---------- Getting around ----------
-export const CAR = { id: 'corolla', name: 'Tokunbo Toyota Corolla', price: 850000 };
-export const carName = (s) => (s.car === 'camry' ? "Daddy's Camry" : s.car ? 'Your Toyota Corolla' : null);
+export const CAR = CARS[1];
+export const carName = carTitle;
 export const RIDE_MODES = [
   { id: 'keke', name: 'Keke', icon: '🛺', blurb: 'The usual. Fair price, fair speed.' },
   { id: 'okada', name: 'Okada', icon: '🏍️', blurb: 'Outside Keke Park to town and back only. Runs 06:00–21:00.' },
@@ -237,20 +238,16 @@ function rawQuote(s, mode, base) {
   }
   if (mode === 'car') {
     if (!s.car) return { ok: false, reason: 'You do not have a car.' };
-    return { ok: true, fare: base.offCampus ? 400 : 150, mins: Math.max(2, Math.round(base.mins * 0.5)), fuel: true };
+    const c = myCar({ ...s }) || CAR;
+    return { ok: true, fare: (base.offCampus ? 400 : 150) * c.fuel, mins: Math.max(2, Math.round(base.mins * c.mins)), fuel: true };
   }
   return { ok: true, fare: base.fare, mins: base.mins };
 }
-export function buyCar(s) {
-  if (s.car) return { ok: false, msg: `You already drive ${carName(s)}.` };
-  if (s.money < CAR.price) return { ok: false, msg: `You need ${money(CAR.price)} for a ${CAR.name}.` };
-  s.money -= CAR.price; s.car = CAR.id;
-  return { ok: true, cost: CAR.price, msg: `You bought a ${CAR.name}! Pick “Drive” when you travel.` };
-}
+export const buyCar = (s, id = CAR.id) => buyACar(s, id);
 
 export function netWorth(s) {
   const biz = ownedBiz(s).reduce((a, id) => a + bizById(id).price * SELL_BACK, 0);
-  return Math.round((s.money || 0) + (s.savings || 0) + biz + (s.car === CAR.id ? CAR.price * 0.7 : 0) + [s.house, s.ownHome?.house].reduce((n, h) => n + (h?.owned ? (Number(h.price) || 0) * 0.9 : 0), 0));
+  return Math.round((s.money || 0) + (s.savings || 0) + biz + garageWorth(s) + [s.house, s.ownHome?.house].reduce((n, h) => n + (h?.owned ? (Number(h.price) || 0) * 0.9 : 0), 0));
 }
 
 // ---------- Campus keke (inside the school) ----------

@@ -8,7 +8,7 @@ const sections = [
   ['Your journey','#392b70','#70419b','stories memories album wrapped missions ladder cases games'],
   ['Your style','#49316d','#98456e','wardrobe style wallpaper']
 ];
-const art = {agent:'key', love:'heart', family:'house', memories:'books', players:'chats', wallpaper:'camera'};
+const art = {agent:'key', love:'heart', cars:'car', family:'house', memories:'books', players:'chats', wallpaper:'camera'};
 export const appArt = id => art[id] || id;
 export function phoneHeader(screen, id, iconSrc) {
   const [section, deep, mid] = sections.find(a => a[3].split(' ').includes(id)) || sections[0];

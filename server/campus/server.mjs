@@ -76,7 +76,7 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
       if (m.t === 'at' && num(m.x, 5000) && num(m.z, 5000) && num(m.r, 100)) {
         // Send a complete snapshot when crossing between coordinate systems.
         if (me.place !== cleanPlace(m.place)) for (const k of me.known.values()) k.worn=-1;
-        Object.assign(me, { x: round(m.x), z: round(m.z), r: round(m.r), ride: m.ride ? 1 : 0, place: cleanPlace(m.place), hidden: m.hidden === true }); me.seq++;
+        Object.assign(me, { x: round(m.x), z: round(m.z), r: round(m.r), ride: Number.isInteger(m.ride) && m.ride >= 0 && m.ride < 100 ? m.ride : m.ride ? 1 : 0, place: cleanPlace(m.place), hidden: m.hidden === true }); me.seq++;
       } else if (m.t === 'look') { me.look = cleanLook(m.look); me.worn++; }
       else if (m.t === 'block' && Array.isArray(m.names)) me.blocked = new Set(m.names.map(cleanName).filter(Boolean).slice(0, 200));
       else if (m.t === 'act') act(me, m);
