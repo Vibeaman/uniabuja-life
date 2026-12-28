@@ -4189,7 +4189,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { rideKeke, mama, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));

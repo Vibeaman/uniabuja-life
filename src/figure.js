@@ -146,7 +146,7 @@ export function skirt(ph, from, to, hem, flat = .84) {
       const k = Math.max(0, Math.min(1, (1.03 - y) / .16));
       rings.push(b ? [y, b[0], b[1]] : [y, mix(ph.hip * 1.035, mix(wide, foot, t), k), mix(ph.seat * 1.04 + ph.glute * .3, mix(deep, Math.max(deep, foot * flat), t), k)]);
     }
-    return weave(sculpt(rings, 26), to);
+    return hemmed(weave(sculpt(rings, 26), to), to);
   });
 }
 export function physique(gender, id) {
@@ -190,6 +190,18 @@ export function strap(ph, x, width, low = 1.3, lift = .009) {
     return g;
   });
 }
+const hemmed = (g, to) => { g.userData.hem = to; return g; };
+// The same skirt when its wearer sits: over the lap, round the knees and down to the hem.
+export function lap(ph, hem) {
+  return once(['lap', ph.key, hem].join(), () => {
+    const wide = ph.hx + .112 * ph.thigh + .014, deep = .118 * ph.thigh + .014, knee = .5, long = hem < .45;
+    const over = sculpt([[-.1, 0, 0], [-.1, Math.max(wide, ph.hip * 1.03), deep * 1.02], [.06, Math.max(wide, ph.hip * 1.03), deep * 1.02], [.26, wide, deep * .96], [knee, wide * .97, deep * .82], [knee + .07, wide * .92, deep * .7], [knee + .1, wide * .8, deep * .45], [knee + .105, 0, 0]], 26, .8);
+    over.rotateX(Math.PI / 2).translate(0, 1, 0);
+    const parts = [over];
+    if (long) parts.push(sculpt([[Math.max(.56, .5 + hem), wide * 1.02, .125, knee + .01], [.74, wide * .98, .118, knee], [.92, wide * .95, .108, knee], [1 + deep * .55, wide * .86, .09, knee], [1 + deep * .6, 0, 0, knee]], 26, .8));
+    return weave(mergeGeometries(parts), .5);
+  });
+}
 // Prints keep the same size on a long gown as on a shirt.
 function weave(g, low) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setY(i, (p.getY(i) - low) / .66); return g; }
 // Half-width, half-depth and centre of the torso at a height.
@@ -215,11 +227,11 @@ export function flared(ph, from, to, r, curve = 1, pleats = 0) {
       if (y > .96) { const [w, d, z] = girth(ph, y), k = Math.max(0, (1.08 - y) / .12); rings.push([y, mix(w + .012, Math.max(w + .012, wide), Math.min(1, k)), mix(d + .012, Math.max(d + .012, deep), Math.min(1, k)), z]); }
       else rings.push([y, mix(wide, Math.max(wide, r), t), mix(deep, Math.max(deep, r * .9), t)]);
     }
-    const g = weave(sculpt(rings, pleats ? pleats * 2 : 32), to);
+    const g = hemmed(weave(sculpt(rings, pleats ? pleats * 2 : 32), to), to);
     if (pleats) { // every other seam sits in, more towards the hem
       const p = g.attributes.position, seg = pleats * 2 + 1;
       for (let i = 0; i < p.count; i++) if (i % seg % 2) { const t = 1 - Math.floor(i / seg) / 16, f = 1 - .1 * Math.sqrt(t); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); }
-      const flat = g.toNonIndexed(); flat.computeVertexNormals(); return flat;
+      const flat = g.toNonIndexed(); flat.computeVertexNormals(); return hemmed(flat, to);
     }
     return g;
   });

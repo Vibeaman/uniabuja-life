@@ -4,7 +4,7 @@ import { cloth } from './surface-detail.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { colourOf, itemOf } from './wardrobe.js';
-import { figure, physique, skirt, strip, strap, torsoZ } from './figure.js';
+import { figure, physique, lap, skirt, strip, strap, torsoZ } from './figure.js';
 import { fabricTexture } from './fabric.js';
 import { TOPS, BOTTOMS, FULLS, SHOES, BAGS, pieces } from './fashion.js';
 
@@ -276,6 +276,23 @@ export function setClothes(ch, a) {
     }
     if (a.tattoo === 'neck') put(N, tube(0.066, 0.075, 0.1), M.ink, 0, 1.69, 0);
   }
+  seatSkirts(ch, F, put);
+}
+
+// A skirt hangs straight down, so on a chair the legs would come out through the front of it. While its
+// wearer sits it is swapped for the same cloth laid over the lap. Checked as each picture is drawn,
+// because many different poses sit people down and stand them up.
+export const isSeated = (ch) => { const l = ch.userData.limbs.legL.rotation.x, k = ch.userData.joints.kneeL.rotation.x; return l < -1 && l > -2 && k > .9 && k < 2.1; };
+function seatSkirts(ch, F, put) {
+  const g = ch.userData.parts.frontG, hung = g.children.filter((o) => o.geometry?.userData.hem < .72);
+  ch.userData.skirts = hung; ch.userData.lap = null;
+  if (!hung.length) return;
+  const low = hung.reduce((a, o) => (o.geometry.userData.hem < a.geometry.userData.hem ? o : a));
+  const cover = ch.userData.lap = put(g, lap(F, low.geometry.userData.hem), low.material, 0, 0, 0);
+  cover.visible = false;
+  const swap = () => { const sit = isSeated(ch); if (cover.visible === sit) return; cover.visible = sit; for (const o of hung) o.visible = !sit; };
+  ch.userData.seatSkirt = swap;
+  if (!ch.userData.seatHook) { ch.userData.seatHook = 1; const up = ch.updateMatrixWorld.bind(ch); ch.updateMatrixWorld = (f) => { if (ch.userData.lap) ch.userData.seatSkirt(); up(f); }; }
 }
 
 // Football jersey number on the back.
