@@ -71,9 +71,11 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
         players.get(name)?.ws.close(4009, 'elsewhere');
         me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500) };
         players.set(name, me);
-        return send(ws, { t: 'in', name, online: online() });
+        return send(ws, { t: 'in', name, online: online(), fastMail:true });
       }
       if (m.t === 'at' && num(m.x, 5000) && num(m.z, 5000) && num(m.r, 100)) {
+        // Send a complete snapshot when crossing between coordinate systems.
+        if (me.place !== cleanPlace(m.place)) for (const k of me.known.values()) k.worn=-1;
         Object.assign(me, { x: round(m.x), z: round(m.z), r: round(m.r), ride: m.ride ? 1 : 0, place: cleanPlace(m.place), hidden: m.hidden === true }); me.seq++;
       } else if (m.t === 'look') { me.look = cleanLook(m.look); me.worn++; }
       else if (m.t === 'block' && Array.isArray(m.names)) me.blocked = new Set(m.names.map(cleanName).filter(Boolean).slice(0, 200));
@@ -87,6 +89,10 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
   function act(me, m) {
     const to = players.get(cleanName(m.to));
     if (!me.mayAct()) return;
+    if (m.kind === 'mail') {
+      if (to && to!==me && !apart(me,to)) send(to.ws,{t:'mail'});
+      return;
+    }
     if (m.kind === 'cash') { if (to && to !== me && !apart(me, to)) send(to.ws, { t: 'hey', from: me.name, kind: 'cash' }); return; }
     if (!KINDS.includes(m.kind) || me.hidden) return;
     for (const p of players.values()) if (p.known.has(me.id) && !apart(me, p)) send(p.ws, { t: 'act', id: me.id, kind: m.kind });
@@ -96,7 +102,12 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
   function write(me, m) {
     const to = players.get(cleanName(m.to)), text = cleanText(m.text);
     if (!text || to === me) return 'empty';
-    if (!me.mayWrite()) return 'slow';
+    if (!me.mayWrite()) {
+      // A persisted burst may exceed the legacy relay limit. Wake the
+      // recipient's mailbox instead of waiting for its next periodic sync.
+      if (m.ticket) act(me,{kind:'mail',to:m.to});
+      return 'slow';
+    }
     // Someone who blocked you, or is hidden and has not written to you, looks the same as someone who is offline.
     if (!to || apart(me, to) || (to.hidden && !to.talked.has(me.name))) return 'away';
     if (!me.talked.has(to.name) && !to.talked.has(me.name)) {
@@ -105,7 +116,10 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
       me.strangers.push(now);
     }
     me.talked.add(to.name);
-    send(to.ws, { t: 'dm', from: me.name, text });
+    // The sender is always the verified socket owner. A receipt only links
+    // this live copy to the matching message on the recipient's next sync.
+    const ticket=typeof m.ticket==='string' && /^[0-9a-f-]{36}$/.test(m.ticket) ? m.ticket : null;
+    send(to.ws, { t: 'dm', from: me.name, text, ...(ticket ? {ticket} : {}) });
     return '';
   }
 
@@ -124,11 +138,11 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
         me.known.set(p.id, { worn: p.worn, seq: p.seq });
       }
       for (const id of me.known.keys()) if (!here.has(id)) { me.known.delete(id); (m.gone ||= []).push(id); }
-      if (m.who) m.place = me.place;
+      if (me.lastPlace !== me.place || m.who) m.place = me.place;
       if (beat % 25 === 0) m.online = all.length;
-      if (m.who || m.at || m.gone || m.online) {
+      if (m.place || m.at || m.gone || m.online) {
         // A stalled phone misses this one, so tell it everything again next time.
-        if (me.ws.bufferedAmount < 65536) send(me.ws, m); else me.known.clear();
+        if (me.ws.bufferedAmount < 65536) { send(me.ws, m); me.lastPlace=me.place; } else me.known.clear();
       }
     }
   }, tick);

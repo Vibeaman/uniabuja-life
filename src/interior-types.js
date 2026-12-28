@@ -1,0 +1,1 @@
+export const interiorTypes = new Set(["hostel","faculty","library","market","cafeteria","health","senate","sug","lodge","sports","gate","keke","ict","halls","press","snooker","minimart","cyber","privatehostel","square","mosque"]);

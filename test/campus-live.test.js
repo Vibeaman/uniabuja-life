@@ -98,3 +98,53 @@ test('flooding is slowed, strangers are limited, and hidden players are left alo
   for (let i = 0; i < 12; i++) { let w; do { w = await s.write('friend' + i, 'buy'); if (w === 'slow') await nap(400); } while (w === 'slow'); out.push(w); }
   assert.equal(out.filter((w) => w === '').length, 10); assert.equal(out.at(-1), 'strangers');
 });
+
+test('public areas show motion only on the same floor, with no stale peers after a switch',async t=>{
+  const {player}=await campus(t);
+  const ada=player('ada',{place:'in:library:f0'}), bola=player('bola',{place:'in:library:f1',x:3});
+  await nap(500);
+  assert.equal(names(ada),'');
+  ada.me.place='in:library:f1';
+  await nap(500);
+  assert.equal(names(ada),'bola');
+  assert.equal([...ada.peers.values()][0].trail.at(-1).x,3);
+  bola.me.x=7; await nap(500);
+  assert.equal([...ada.peers.values()][0].trail.at(-1).x,7);
+  ada.act('mail','bola');await nap(100);
+  assert.deepEqual(bola.got,[{t:'mail'}]);
+  ada.me.place='campus';await nap(500);
+  assert.equal(ada.place,'campus');
+  assert.equal(names(ada),'');assert.equal(names(bola),'');
+});
+
+test('indoor presence conceals bedrooms, private facilities and lecture scenes',async()=>{
+  const {indoorPresence}=await import('../src/campus-live.js');
+  const presence=(name,privateScene=false)=>indoorPresence('in:hostel',1,[{name,rect:[0,0,4,4]}],{x:1,z:2},1,privateScene);
+  assert.deepEqual(presence('Common room'),{x:1,z:2,r:1,place:'in:hostel:f1'});
+  for(const name of ['Room 101','Room A','Your room','Toilets','Bathroom','Showers','Changing room','Ward','Ablution room']){
+    assert.deepEqual(presence(name),{place:'private',hidden:true,x:0,z:0,r:0});
+  }
+  assert.ok(presence('Hall',true).hidden);
+});
+
+test('the lightweight entrance list matches every building layout',async()=>{
+  const {interiorTypes}=await import('../src/interior-types.js');
+  const {PLANS}=await import('../src/interior-plans.js');
+  assert.deepEqual(interiorTypes,new Set(Object.keys(PLANS)));
+});
+
+test('committed messages arrive over the socket without a receiving database request',async t=>{
+  const {player}=await campus(t),a=player('ada'),b=player('bola'),c=player('chidi');
+  await nap(450);
+  const ticket=crypto.randomUUID();
+  const start=performance.now();
+  a.deliver('bola',{ticket,text:'Meet at the gate'});
+  while(!b.got.length && performance.now()-start<1000) await nap(5);
+  t.diagnostic('Local socket delivery observed within '+Math.ceil(performance.now()-start)+' ms');
+  assert.deepEqual(b.got,[{t:'dm',from:'ada',ticket,text:'Meet at the gate'}]);
+  assert.equal(c.got.length,0);
+  b.no.push('ada'); b.reblock(); await nap(100);
+  a.deliver('bola',{ticket:crypto.randomUUID(),text:'blocked'});
+  await nap(100);
+  assert.equal(b.got.length,1);
+});

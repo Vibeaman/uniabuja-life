@@ -2,19 +2,35 @@
 export const QUICK = [500, 1000, 5000, 10000], SEND_MIN = 100, SEND_MAX = 50000, SEND_DAY = 100000;
 const KEEP = 60, PEOPLE = 40;
 const cash = (n) => '₦' + n.toLocaleString('en-NG');
-export const WHY = { away: 'They are not online right now, so this was not delivered.', slow: 'You are sending too fast. Wait a moment.', strangers: 'You have messaged many new people. Take a short break.', lost: 'Not sent. You are not connected right now.', empty: 'Write something first.' };
+export const WHY = { uncertain:'Delivery unconfirmed. Check your chat before sending again.', unavailable:'This player is unavailable.', away: 'They are not online right now, so this was not delivered.', slow: 'You are sending too fast. Wait a moment.', strangers: 'You have messaged many new people. Take a short break.', lost: 'Not sent. You are not connected right now.', empty: 'Write something first.' };
 
-// Conversations stay on this device, one set for each username.
+// Cache the latest lines per username. Older local-only conversations are never uploaded.
 export function createInbox(storage, now = Date.now) {
-  let me = null, all = {};
+  let me = null, all = Object.create(null);
   const key = () => 'uniabuja:dm:' + me;
   const keep = () => { try { storage.setItem(key(), JSON.stringify(all)); } catch { /* full or blocked: this visit only */ } };
   const last = (c) => c.log.at(-1)?.at || 0;
   return {
-    use(name) { if (!name || name === me) return; me = name; try { all = JSON.parse(storage.getItem(key())) || {}; } catch { all = {}; } if (typeof all !== 'object' || Array.isArray(all)) all = {}; },
-    add(who, text, mine, failed = '') {
-      const c = all[who] ||= { log: [], unread: 0 }, line = { text: String(text), mine: mine ? 1 : 0, at: now(), ...(failed ? { failed } : {}) };
-      c.log.push(line); c.log.splice(0, c.log.length - KEEP); if (!mine) c.unread++;
+    use(name) { if (!name || name === me) return; me = name; try { all = JSON.parse(storage.getItem(key())) || {}; } catch { all = {}; } all = Object.assign(Object.create(null), typeof all==='object' && !Array.isArray(all) ? all : {}); },
+    get name() { return me; },
+    merge(row) {
+      const log=all[row.who]?.log;
+      const old=log?.find(m=>(row.id && m.id===row.id) ||
+        (row.ticket && Boolean(m.mine)===Boolean(row.mine) && m.ticket===row.ticket));
+      if (old?.id || (old && !row.id)) return false;
+      if (log?.length>=KEEP && row.at<log[0].at) return false;
+      if (old) {
+        Object.assign(old,{id:row.id,at:row.at,text:row.text});
+        delete old.failed;
+        delete old.pending;
+        log.sort((a,b)=>a.at-b.at);
+        keep();
+      } else this.add(row.who,row.text,row.mine,'',{id:row.id,at:row.at,ticket:row.ticket});
+      return !old;
+    },
+    add(who, text, mine, failed = '', extra={}) {
+      const c = all[who] ||= { log: [], unread: 0 }, line = { text: String(text), mine: mine ? 1 : 0, at: now(), ...extra, ...(failed ? { failed } : {}) };
+      c.log.push(line); if (extra.id) c.log.sort((a,b)=>a.at-b.at); c.log.splice(0, c.log.length - KEEP); if (!mine) c.unread=Math.min(KEEP,c.unread+1);
       for (const old of Object.entries(all).sort((a, b) => last(b[1]) - last(a[1])).slice(PEOPLE)) delete all[old[0]];
       keep(); return line;
     },
@@ -72,7 +88,8 @@ export function threadView({ esc, name, blocked, paying }) {
   return `<div class="ph-head"><button class="ph-back" data-app="players" aria-label="Back to Players">‹</button><b>@${n}</b></div>` +
     `<div class="ph-chips pl-do"><button data-pl="wave">👋 Wave</button><button data-pl="pay" aria-expanded="${!!paying}">₦ Send cash</button><button data-pl="safety">Block or report</button></div>` +
     (paying ? `<form class="pl-pay" data-pay><b>Send spending cash to @${n}</b><div class="ph-chips">${QUICK.map((q) => `<button type="button" data-amount="${q}">${cash(q)}</button>`).join('')}</div><label>Amount<input inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="${SEND_MIN} to ${SEND_MAX.toLocaleString('en-NG')}" required></label><button class="pl-go">Send cash</button><small>It leaves your cash now and cannot be taken back.</small></form>` : '') +
+    '<small class="ph-sub">New chats can sync across devices for 30 days. Keep personal details private.</small>' +
     '<div class="player-log pl-log" role="log" aria-label="Messages"></div><p class="ph-sub" data-note role="status"></p>' +
     '<form class="message-form" data-write><input aria-label="Message" placeholder="Write a message…" autocomplete="off" maxlength="200" enterkeyhint="send" required><button>Send</button></form>';
 }
-export const linesHtml = (esc, log, name) => (log.length ? log.map((m) => `<div class="bub ${m.mine ? 'me' : 'them'}${m.failed ? ' lost' : ''}">${esc(m.text)}<small>${when(m.at)}${m.failed ? ' · Not delivered' : ''}</small></div>`).join('') : `<p class="ph-sub">Say hello to @${esc(name)}.</p>`);
+export const linesHtml = (esc, log, name) => (log.length ? log.map((m) => `<div class="bub ${m.mine ? 'me' : 'them'}${m.failed ? ' lost' : ''}">${esc(m.text)}<small>${when(m.at)}${m.failed==='uncertain' ? ' · Unconfirmed' : m.failed ? ' · Not delivered' : m.pending ? ' · Sending…' : ''}</small></div>`).join('') : `<p class="ph-sub">Say hello to @${esc(name)}.</p>`);

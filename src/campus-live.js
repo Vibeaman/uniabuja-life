@@ -34,7 +34,7 @@ export function follow(trail, at) {
 // token() → sign-in token. self() → { x, z, r, ride, place, hidden, look } or null when there is nobody to show.
 export function createLive({ url, token, self, changed = () => {}, heard = () => {}, blocked = () => [], Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, patience = 8000 }) {
   const peers = new Map();
-  let place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
+  let fastMail=false, place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
   const lookOf = (s) => { const look = {}; for (const [k, v] of Object.entries(normaliseAppearance(s.look))) if (typeof v === 'string') look[k] = v; return look; };
   const waiting = new Map(); let letter = 0;
   const clear = () => { for (const f of waiting.values()) f('lost'); waiting.clear(); peers.clear(); joined = false; online = null; changed(); };
@@ -60,16 +60,17 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
   }
   function again() { if (stopped || retry) return; retry = later(() => { retry = 0; open(); }, wait * (.7 + Math.random() * .6)); wait = Math.min(60000, wait * 1.8); }
   function hear(m) {
-    if (m.t === 'in') { joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
+    if (m.t === 'in') { fastMail=!!m.fastMail; joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
     if (m.t === 'dm-back') { waiting.get(m.n)?.(m.why); return waiting.delete(m.n); }
-    if (m.t === 'dm' || m.t === 'hey') return heard(m);
+    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey') return heard(m);
     if (m.t === 'act') { const p = peers.get(m.id); if (p) p.act = { kind: m.kind, at: now() }; return; }
+    if (m.place && place!==m.place) { peers.clear(); place=m.place; }
     const t = now();
     for (const id of m.gone || []) peers.delete(id);
     for (const w of m.who || []) { const p = peers.get(w.id) || { id: w.id, trail: [] }; peers.set(w.id, Object.assign(p, { name: w.name, look: w.look, worn: (p.worn || 0) + 1 })); }
     for (const [id, x, z, r, ride] of m.at || []) { const p = peers.get(id); if (p) { follow(p.trail, { t, x, z, r }); p.ride = !!ride; } }
     if (m.online && m.online !== online) { online = m.online; changed(); }
-    if (m.place) place = m.place;
+
     if (m.who || m.gone) changed();
   }
   return {
@@ -85,6 +86,10 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     dressed() { const s = self(); if (!joined || !s) return; const look = lookOf(s), key = JSON.stringify(look); if (key !== sentLook) { sentLook = key; ws.send(JSON.stringify({ t: 'look', look })); } },
     act(kind, to) { if (joined) ws.send(JSON.stringify({ t: 'act', kind, to })); return joined; },
     // Answers '' once the server has passed it on, or why not.
+    deliver(to,row) {
+      if (!joined || ws?.readyState!==1) return;
+      ws.send(JSON.stringify(fastMail ? {t:'dm',to,text:row.text,ticket:row.ticket} : {t:'act',kind:'mail',to}));
+    },
     write(to, text) {
       if (!joined) return Promise.resolve('lost');
       return new Promise((done) => { const n = ++letter; waiting.set(n, done); ws.send(JSON.stringify({ t: 'dm', to, text, n })); later(() => { if (waiting.delete(n)) done('lost'); }, 10000); });
@@ -114,27 +119,50 @@ export function showAct(b, mesh, a, now, camera) {
 }
 
 // Draws the players around you. Bodies are reused as people come and go.
-export function createCrowd(scene) {
+export function indoorPresence(place, floor, rooms, position, rotation, privateScene=false) {
+  const {x,z}=position;
+  const concealed=privateScene || rooms.some(room=>{
+    const [x1,z1,x2,z2]=room.rect;
+    return x>=x1 && x<=x2 && z>=z1 && z<=z2 &&
+      (room.own || /toilet|bath|shower|changing|bedroom|^room (?:\d+|[ab])$|your room|ablution|neighbour.s room|tenant.s room|ward\b/i.test(room.name));
+  });
+  // Never transmit a private location, even to the presence service.
+  if (concealed) return {place:'private',hidden:true,x:0,z:0,r:0};
+  return {place:place+':f'+floor,x,z,r:rotation};
+}
+
+export function createCrowd(scene, scale=1, max=16) {
   const bodies = new Map(), spare = [];
+  let lastPlace;
   const undress = (b) => { b.mesh.visible = false; showAct(b, b.mesh, null, 0); if (b.label) { b.mesh.remove(b.label); b.label.material.map.dispose(); b.label.material.dispose(); b.label = null; } };
   return {
     bodies,
     update(live, dt, camera, you, show, now = performance.now()) {
-      for (const [id, b] of bodies) if (!show || !live.peers.has(id)) { undress(b); bodies.delete(id); spare.push(b); }
+      if (lastPlace!==live.place) {
+        for (const b of bodies.values()) { undress(b); spare.push(b); }
+        bodies.clear();
+        lastPlace=live.place;
+      }
+      let visible=live.peers;
+      if (show && visible.size>max) {
+        const distance=p=>{const at=p.trail.at(-1);return at?Math.hypot(at.x-you.x,at.z-you.z):Infinity;};
+        visible=new Map([...visible].sort((a,b)=>distance(a[1])-distance(b[1])).slice(0,max));
+      }
+      for (const [id, b] of bodies) if (!show || !visible.has(id)) { undress(b); bodies.delete(id); spare.push(b); }
       if (!show) return;
       let fresh = 1; // dressing someone takes a moment: one new person a frame
-      for (const p of live.peers.values()) {
+      for (const p of visible.values()) {
         if (!p.trail.length) continue;
         let b = bodies.get(p.id);
         if (!b || b.worn !== p.worn) {
           if (!fresh) { if (!b) continue; } else {
             fresh--;
-            if (!b) { b = spare.pop(); if (!b) { b = { mesh: makeCharacter(), phase: 0 }; scene.add(b.mesh); } bodies.set(p.id, b); b.last = null; b.pace = 0; }
+            if (!b) { b = spare.pop(); if (!b) { b = { mesh: makeCharacter(), phase: 0 }; b.mesh.scale.setScalar(scale); scene.add(b.mesh); } bodies.set(p.id, b); b.last = null; b.pace = 0; }
             applyCharacterAppearance(b.mesh, p.look); b.worn = p.worn; b.mesh.visible = true;
             if (!b.label) { b.label = makeLabel('@' + p.name, { size: 40, scale: .34, depthTest: true, bg: 'rgba(29,78,216,.88)' }); b.label.position.y = 2.6; b.mesh.add(b.label); }
           }
         }
-        const at = placeAt(p.trail, now - LATE), m = b.mesh; b.name = p.name;
+        const at = placeAt(p.trail, now - LATE), m = b.mesh; b.name = p.name; m.userData.liveName=p.name;
         const speed = b.last && dt > 0 ? Math.min(12, Math.hypot(at.x - b.last.x, at.z - b.last.z) / dt) : 0;
         b.last = at; b.pace += (speed - b.pace) * Math.min(1, dt * 8);
         m.position.x = at.x; m.position.z = at.z; m.rotation.y = at.r;
