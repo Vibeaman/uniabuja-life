@@ -18,7 +18,7 @@ const p2 = (n) => String(n).padStart(2, '0');
 const hm = (m) => `${p2(Math.floor(m / 60))}:${p2(m % 60)}`;
 let opayTab = 'all';
 
-export const CAMPUS_APPS = [['whatsapp', 'Class Group', '#25d366', '💬'], ['wallet', 'OPay', '#1dcf9f', '💚']];
+export const CAMPUS_APPS = [['whatsapp', 'Class Group', '#25d366', '💬'], ['wallet', 'OPay', '#1dcf9f', '💚'], ['love', 'Dating', '#e11d48', '❤️']];
 
 // ---------- OPay ----------
 function opay(s, head) {

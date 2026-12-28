@@ -57,7 +57,7 @@ export function socialActions(s, npc) {
     list.push({
       label: `❤️ Ask ${name} out`, mins: 10, emote: 'wave', rel: { name, pts: 0, title: npc.title },
       cond: (st) => canAsk(st, name),
-      condMsg: (st) => (st.partner ? `You are dating ${st.partner}.` : relOf(st, name).pts < CLOSE_PTS ? `Become close friends with ${name} first` : 'Give them some time.'),
+      condMsg: (st) => (st.partner || st.realLove ? `You are dating ${st.partner || '@' + st.realLove}.` : relOf(st, name).pts < CLOSE_PTS ? `Become close friends with ${name} first` : 'Give them some time.'),
       run: (st, ctx) => askOut(st, name, ctx.rng),
     });
   }
@@ -73,7 +73,7 @@ export const admirer = (s,name,r) => !s.partner && canDate(r) && r.pts >= FRIEND
 
 export function canAsk(s, name) {
   const r = s.rel?.[name];
-  return !s.partner && canDate(r) && r.pts >= CLOSE_PTS && r.done?.askout !== s.day && r.splitDay !== s.day;
+  return !s.partner && !s.realLove && canDate(r) && r.pts >= CLOSE_PTS && r.done?.askout !== s.day && r.splitDay !== s.day;
 }
 export function askOut(s, name, rng = Math.random) {
   if (!canAsk(s, name)) return {kind:'warn', msg:'You need to be single and close friends. Give them time after a breakup or invitation.'};

@@ -131,6 +131,9 @@ export function indoorPresence(place, floor, rooms, position, rotation, privateS
   return {place:place+':f'+floor,x,z,r:rotation};
 }
 
+// The player you are dating has a heart by their name.
+let heart = () => null;
+export const setHeart = (f) => { heart = f; };
 export function createCrowd(scene, scale=1, max=16) {
   const bodies = new Map(), spare = [];
   let lastPlace;
@@ -159,9 +162,10 @@ export function createCrowd(scene, scale=1, max=16) {
             fresh--;
             if (!b) { b = spare.pop(); if (!b) { b = { mesh: makeCharacter(), phase: 0 }; b.mesh.scale.setScalar(scale); scene.add(b.mesh); } bodies.set(p.id, b); b.last = null; b.pace = 0; }
             applyCharacterAppearance(b.mesh, p.look); b.worn = p.worn; b.mesh.visible = true;
-            if (!b.label) { b.label = makeLabel((p.away ? '' : '🟢 ') + '@' + p.name + (p.away ? ' · away' : ''), { size: 40, scale: .34, depthTest: true, bg: p.away ? 'rgba(71,85,105,.88)' : 'rgba(29,78,216,.88)' }); b.label.position.y = 2.6; b.mesh.add(b.label); }
+            if (!b.label) { b.heart = p.name === heart(); b.label = makeLabel((p.name === heart() ? '❤️ ' : p.away ? '' : '🟢 ') + '@' + p.name + (p.away ? ' · away' : ''), { size: 40, scale: .34, depthTest: true, bg: p.away ? 'rgba(71,85,105,.88)' : 'rgba(29,78,216,.88)' }); b.label.position.y = 2.6; b.mesh.add(b.label); }
           }
         }
+        if (b.label && b.heart !== (p.name === heart())) { b.mesh.remove(b.label); b.label.material.map.dispose(); b.label.material.dispose(); b.label = null; b.worn = null; } // dressed again next time, with or without the heart
         const at = placeAt(p.trail, now - LATE), m = b.mesh; b.name = p.name; b.away = !!p.away; m.userData.liveName=p.name;
         const speed = b.last && dt > 0 ? Math.min(12, Math.hypot(at.x - b.last.x, at.z - b.last.z) / dt) : 0;
         b.last = at; b.pace += (speed - b.pace) * Math.min(1, dt * 8);

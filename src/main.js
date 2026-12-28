@@ -5,7 +5,7 @@ import { expressionForMood, setExpression } from './face.js';
 import { portraits as FACES, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
-import { CAMPUS_URL, createCrowd, createLive, PHRASES, showAct } from './campus-live.js';
+import { CAMPUS_URL, createCrowd, setHeart, createLive, PHRASES, showAct } from './campus-live.js';
 import { createAround, createAway, statusText } from './away-sims.js';
 import { collectGift, giftsFor } from './gifts.js';
 import { aboutStudent, PING_EVERY } from './ping.js';
@@ -13,6 +13,7 @@ import { richApp, worthOf } from './rich-list.js';
 import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
+import { GIFTS as LOVE_GIFTS, SPOTS as LOVE_SPOTS, WHY_LOVE, applyLove, createLove, half, loveApp, payGift, wentOut } from './love.js';
 import { BEDS, WHY_HOME, applyHome, createHome, guestOf, homeApp, household, myHome, sharedRoom } from './roommates.js';
 import { INSPECT_FEE, agentApp, houseById, houseName, houseType, hostelQuote, isOffCampus, moveQuote, quoteLines, settleHouse, startHouse, takeHostel, takeHouse } from './houses.js';
 import { syncPerks } from './perks.js';
@@ -2447,6 +2448,8 @@ function renderPhone() {
       '<button class="ph-row ph-btn" data-bank="ask"><span>Ask home for money<small>Once every 3 days. No promises.</small></span><b>›</b></button>';
   } else if (phoneApp === 'gist') {
     h = gistApp(state, head, gistFeed(state), gistHeader(state).replace(/<h3 class="ph-section">Latest gist<\/h3>$/, ''), state.name, powerOn(state));
+  } else if (phoneApp === 'love') {
+    h = loveApp(state, esc, head, { view: love.view, off: love.off, canUse: accountRequired() && signedIn() && !!inbox.name });
   } else if (phoneApp === 'players') {
     h = playersHtml(head);
   } else if (phoneApp === 'chats') {
@@ -3060,6 +3063,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (b.disabled || busy) return;
   if (b.dataset.dead) return deadPhoneChoice(b.dataset.dead);
   if (b.dataset.gear && phoneDead(state)) return toast('Your phone is off, so you cannot order. Buy it at a shop, or charge first.', 'warn');
+  if (b.dataset.love) { const [op, x] = b.dataset.love.split(':'); return loveAct(op, x); }
   if (b.dataset.home) { const [op, name] = b.dataset.home.split(':'); return homeAct(op, name); }
   if (b.dataset.agentArea) { agentArea = b.dataset.agentArea; return renderPhone(); }
   if (b.dataset.agent) return agentClick(b.dataset.agent);
@@ -3257,21 +3261,21 @@ function homeChanged(view, old) {
     toast(r.moved === 'in' ? `🏠 You moved in with @${r.host}. Tap Home to go there.` : r.moved === 'with' ? `🏠 @${r.host} moved house, and you moved too.` : `🏠 You no longer live with @${r.host}. You are back in your own place.`, r.moved === 'out' ? 'warn' : 'good', 'house');
     save(); cloud.push(); renderHud();
   } else if (old) for (const m of view.mates) if (!old.mates.some((x) => x.name === m.name)) toast(`🏠 @${m.name} moved in with you!`, 'good', 'house');
-  for (const a of view.asks) if (!old?.asks.some((x) => x.name === a.name)) homeToast(`🏠 @${a.name} ${a.kind === 'invited' ? 'wants you to move in' : 'wants to live with you'}. Tap to answer.`, 'good');
+  for (const a of view.asks) if (!old?.asks.some((x) => x.name === a.name)) toastTo('house', `🏠 @${a.name} ${a.kind === 'invited' ? 'wants you to move in' : 'wants to live with you'}. Tap to answer.`, 'good');
   // Beds and people changed while you are standing in the house: draw it again.
   if (atHome && !busy && !taskActive() && (r || (old && people(old) !== people(view)))) openArea(state.away, state.away === state.residence ? 'home' : null);
   if (phoneApp === 'house' && !$('phone-screen').contains(document.activeElement?.closest?.('input'))) { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; }
 }
 // An invitation waiting for an answer comes first in the app.
 const houseApps = (housing, real) => (homes.view?.asks.length ? real + housing : housing + real);
-function homeToast(msg, kind) { toast(msg, kind, 'house'); const el = $('toasts').lastElementChild; el.style.cursor = 'pointer'; el.addEventListener('click', (e) => { if (!e.target.closest('button')) { el.remove(); openPhone('house'); } }); }
+function toastTo(app, msg, kind) { toast(msg, kind, app); const el = $('toasts').lastElementChild; el.style.cursor = 'pointer'; el.addEventListener('click', (e) => { if (!e.target.closest('button')) { el.remove(); openPhone(app); } }); }
 $('phone-screen').addEventListener('submit', (e) => {
-  const f = e.target.closest('[data-home-form]'); if (!f) return;
+  const f = e.target.closest('[data-home-form],[data-love-form]'); if (!f) return;
   e.preventDefault();
   const name = f.querySelector('input').value.trim().replace(/^@/, '').toLowerCase();
   if (!/^[a-z][a-z0-9_]{2,19}$/.test(name)) return toast('Usernames have 3 to 20 letters, numbers or underscores.', 'warn');
   if (name === inbox.name) return toast('That is you.', 'warn');
-  document.activeElement?.blur(); sendHome(f.dataset.homeForm, name);
+  document.activeElement?.blur(); f.dataset.homeForm ? sendHome(f.dataset.homeForm, name) : sendLove('ask', name);
 });
 async function homeAct(op, name) {
   if (op === 'leave' || op === 'remove') return showDialog({ title: op === 'leave' ? 'Move out?' : `Ask @${name} to leave?`, sub: 'Roommates', accent: '#0f766e', line: op === 'leave' ? 'You will go back to your own place.' : 'They will go back to their own place. You can invite them again later.', closeLabel: 'Cancel', closeSmall: 'Change nothing',
@@ -3291,7 +3295,55 @@ function roommateCard(name) {
   const mine = isOffCampus(state);
   return { label: mine ? '🏠 Ask them to move in with you' : '🏠 Ask to move in with them', small: mine ? 'They get their own bed in your house' : 'If they have a house off campus', run: () => { sendHome(mine ? 'invite' : 'ask', name); return {}; } };
 }
-setInterval(() => { if (state && !document.hidden) homes.sync(); }, 5000);
+setInterval(() => { if (state && !document.hidden) { homes.sync(); love.sync(); } }, 5000);
+// ---------- Dating: real players, 18 and older ----------
+const love = createLove({ call: (params) => accountCall('campus_love_v1', params), changed: loveChanged,
+  self: () => (state && accountRequired() && signedIn() && inbox.name && !cloud.frozen ? { id: accountId(), seen: state.loveSeen || null } : null) });
+function loveChanged(view, old) {
+  const news = applyLove(state, view);
+  for (const n of news) { if (n.pay?.cost) logTx(n.pay.label, -n.pay.cost, 'fun'); toastTo('love', n.msg, n.kind); }
+  for (const n of view.asks) if (!old?.asks.includes(n)) toastTo('love', `💌 @${n} wants to date you. Tap to answer.`, 'good');
+  if (view.with?.date && !view.with.date.mine && view.with.date.spot !== old?.with?.date?.spot) toastTo('love', `💌 @${view.with.name} wants to take you out. Tap to answer.`, 'good');
+  if (news.length) { save(); cloud.push(); renderHud(); }
+  if (phoneApp === 'love' && !$('phone-screen').contains(document.activeElement?.closest?.('input'))) { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; }
+}
+const lovePay = (p) => { if (p.cost) logTx(p.label, -p.cost, 'fun'); audio.sfx.spend(); renderHud(); save(); cloud.push(); };
+async function loveAct(op, x) {
+  const sure = { end: ['End the relationship?', 'They will be told.', 'End it'], close: ['Switch dating off?', love.view?.with ? 'This also ends your relationship.' : 'Nobody will be able to ask you out.', 'Switch it off'] }[op];
+  if (sure) return showDialog({ title: sure[0], sub: 'Dating', accent: '#e11d48', line: sure[1], closeLabel: 'Cancel', closeSmall: 'Change nothing', options: [{ label: sure[2], small: 'It happens now', run: () => { sendLove(op); return {}; } }] });
+  return sendLove(op, x);
+}
+let loving = false;
+async function sendLove(op, x) {
+  if (love.off) return toast('Dating is not open yet. Try again later.', 'warn');
+  if (loving) return;
+  if ((op === 'ask' || op === 'accept') && state.partner) return toast(`You are dating ${state.partner}. End that first, in Friends.`, 'warn');
+  const price = op === 'gift' ? LOVE_GIFTS.find((g) => g[0] === x)[3] : op === 'date' ? half(x) : op === 'go' ? half(love.view.with.date.spot) : 0, spot = love.view?.with?.date?.spot, who = love.view?.with?.name;
+  if (price > state.money) return toast(`You need ${fmtMoney(price)} for this.`, 'warn');
+  loving = true;
+  let r; try { r = await love.act(op, ['gift', 'date', 'open'].includes(op) ? { item: x } : x ? { username: x } : {}); } finally { loving = false; }
+  if (r.why) return toast(WHY_LOVE[r.why] || WHY_LOVE.lost, 'warn');
+  if (op === 'gift') { lovePay(payGift(state, x)); toast(`Your gift is on its way to @${who}.`, 'good'); }
+  else if (op === 'go') { lovePay(wentOut(state, spot, who)); const g = LOVE_SPOTS.find((p) => p[0] === spot); toast(`${g[1]} You and @${who} went out: ${g[2]}.`, 'good'); }
+  else if (op === 'date') toast(`You asked @${who} on a date.`, 'good');
+  else if (op === 'accept') { toast(`❤️ You and @${x} are dating now!`, 'good'); }
+  else if (op === 'ask' && r.with?.name === x) toast(`❤️ @${x} had asked you too. You are dating now!`, 'good');
+  else if (op === 'ask') toast(`You asked @${x} out. Wait for their answer.`, 'good');
+}
+setHeart(() => love.view?.with?.name);
+// Adds "dating @someone" under a player's name, for people who use dating themselves.
+function showTaken(name) {
+  if (love.off || love.view?.me !== 'open') return;
+  love.act('look', { username: name }).then((r) => { const p = document.querySelector('#npc-dialog .gate-head p'); if (r.look?.with && p && document.getElementById('dlg-title')?.textContent === '@' + name) p.textContent += ` · ❤️ dating @${r.look.with}`; });
+}
+// Only adults who switched dating on see anything about it on another player's card.
+function loveCard(name) {
+  const v = love.view; if (love.off || v?.me !== 'open') return null;
+  if (v.with?.name === name) return { label: '❤️ Dates and gifts', small: `You are dating @${name}`, run: () => { setTimeout(() => openPhone('love')); return {}; } };
+  if (v.with) return null;
+  if (v.asks.includes(name)) return { label: '💌 They want to date you', small: 'Open Dating to answer', run: () => { setTimeout(() => openPhone('love')); return {}; } };
+  return { label: '❤️ Ask them out', small: 'Only if they have dating switched on', run: () => { sendLove('ask', name); return {}; } };
+}
 // ---------- Students whose players are away ----------
 const away = createAway({ door: (id) => locById(id)?.doorPoint || null, clear: (a, b) => navigator.clear(a, b), route: (a, b) => navigator.route(a, b),
   road: ({ x, z }) => nearestRoad(x, z).dist < 4.5 });
@@ -3337,7 +3389,8 @@ setInterval(() => {
   if (!state || document.hidden) return;
   // Opening a chat or a list asks again at once, so what it says is fresh.
   if (phoneApp === 'house' && asked !== 'house') homes.sync(true);
-  const page = phoneApp === 'house' ? 'house' : phoneApp === 'players' ? 'players:' + (talkTo || '') : phoneApp === 'crown' && richBoard ? 'crown' : '';
+  if (phoneApp === 'love' && asked !== 'love') love.sync(true);
+  const page = phoneApp === 'house' || phoneApp === 'love' ? phoneApp : phoneApp === 'players' ? 'players:' + (talkTo || '') : phoneApp === 'crown' && richBoard ? 'crown' : '';
   const fresh = page && page !== asked; asked = page;
   around.sync(fresh);
 }, 1500);
@@ -3444,9 +3497,10 @@ function meetAway(name) {
     options: [
       { label: '💬 Leave a message', small: 'It waits for them', run: () => { setTimeout(() => openThread(name)); return {}; } },
       { label: '₦ Send cash', small: 'They collect it when they return', run: () => { setTimeout(() => openThread(name, true)); return {}; } },
-      ...[roommateCard(name)].filter(Boolean),
+      ...[roommateCard(name), loveCard(name)].filter(Boolean),
       { label: 'Block or report', small: 'If they are bothering you', run: () => { setTimeout(() => keepSafe(name)); return {}; } },
     ] });
+  showTaken(name);
 }
 // The card you get by tapping a real player.
 function meetPlayer(name) {
@@ -3461,13 +3515,14 @@ function meetPlayer(name) {
       { label: '🗣️ Say something', small: 'Hi, how far, good morning…', run: () => { more = true; return { keep: true, msg: 'Pick what to say.' }; } },
       { label: '💬 Message', small: 'Only the two of you see it', run: () => { setTimeout(() => openThread(name)); return {}; } },
       { label: '₦ Send cash', small: 'From your spending cash', run: () => { setTimeout(() => openThread(name, true)); return {}; } },
-      ...[roommateCard(name)].filter(Boolean),
+      ...[roommateCard(name), loveCard(name)].filter(Boolean),
       { label: 'Block or report', small: 'If they are bothering you', run: () => { setTimeout(() => keepSafe(name)); return {}; } },
     ]) });
+  showTaken(name);
 }
 function setBlocked(name, on) {
   state.blocked = [...(state.blocked || []).filter((n) => n !== name), ...(on ? [name] : [])].slice(-200);
-  live.reblock(); save(); syncMail(true); homes.sync(true);
+  live.reblock(); save(); syncMail(true); homes.sync(true); if (love.view?.me === 'open') love.sync(true);
 }
 function keepSafe(name) {
   let reporting = false;
@@ -3667,7 +3722,7 @@ function startGame(s, pos, rot, fresh = false) {
   }
   paintOnline();
   live.retryNow();
-  syncMail(); setTimeout(() => homes.sync(true), 5000);
+  syncMail(); setTimeout(() => { homes.sync(true); love.sync(true); }, 5000);
   setTimeout(lookForGifts, 6000);
   setTimeout(() => loadRich(), 9000);
   setTimeout(sendCash, 5000);
@@ -4329,7 +4384,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));
