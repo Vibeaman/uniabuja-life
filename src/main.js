@@ -1929,8 +1929,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v44';
+const NEWS_VERSION = 'v45';
 const WHATS_NEW = [
+  ['❤️ Dating', 'For players 18 and older. Open the Dating app to switch it on, ask someone out, go on dates and send gifts. You can end it or switch it off at any time.'],
   ['🏠 Real roommates', 'Have a house off campus? Invite a real player to move in from the Housing app, or ask to move in with a friend. Everybody gets their own bed, and you can see each other at home.'],
   ['🔑 House hunting', 'Open House Agent on your phone. Inspect and rent a face-me-I-face-you, self-contain, mini flat, 2-bedroom flat or duplex in Giri, Iddo and Gwagwalada. Hostel students can move out too, and your furniture moves with you.'],
   ['🏠 Go home in one tap', 'Tap Home at the bottom, then walk, take a keke or drive.'],
