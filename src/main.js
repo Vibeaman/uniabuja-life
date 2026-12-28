@@ -50,8 +50,8 @@ import { contacts } from './phone-social.js';
 import { routeSeconds, startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
 import { mailbox } from './mail.js';
-import { createInbox, finishSend, forgetChats, linesHtml, playersView, startSend, threadView, WHY } from './players.js';
-import { createTalk, commentsView, feedView, groupTabs, groupView, linesView, roomOf, signInCard, threadScreen, whyText } from './campus-chat.js';
+import { createInbox, finishSend, forgetChats, linesHtml, startSend, threadView, WHY } from './players.js';
+import { createTalk, commentsView, crewHead, emptyRoom, feedView, foundList, groupTabs, groupView, linesView, makeForm, membersView, peopleList, roomOf, searchBar, sides, signInCard, threadScreen, whyText } from './campus-chat.js';
 import { COMPOSE, gistPosted, gistShowing, letter, writeCharacterMessage, ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
 import { dropCard, albumOf, ladderOf } from './collect.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
@@ -1695,11 +1695,11 @@ buildHud({ onSound: () => { audio.setMuted(!audio.isMuted()); renderSoundBtn?.()
 function renderHud() {
   paintHud(state);
   const alerts = unreadAlerts(state);
-  const unread = chatsWaiting() + alerts;
+  const unread = chatsWaiting() + alerts, dock = realWaiting() + (state.chatUnread || 0); // the bell counts alerts; the phone counts messages
   const bell = $('alert-count');
   if (bell) bell.textContent = alerts || '';
   if (phoneApp === 'messages' && (lastAlert !== state.inbox[0] || lastChats !== unread - alerts)) renderPhone();
-  const count = unread > 99 ? '99+' : unread ? String(unread) : '';
+  const count = dock > 99 ? '99+' : dock ? String(dock) : '';
   const badge = $('dock-unread');
   if (badge.textContent !== count) {
     badge.textContent = count;
@@ -2067,8 +2067,10 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v48';
+const NEWS_VERSION = 'v49';
 const WHATS_NEW = [
+  ['👥 Your own groups', 'Open Chats and tap New group. Name it, invite your friends by username, and chat. Only the people in it can read it.'],
+  ['🔎 Find any player', 'Search a username in Chats and message them. Real people and game characters now have their own sides.'],
   ['💬 Real group chat', 'Class Group is now a real chat. Talk to everybody in All campus, or to students in your own department. Your course rep’s messages are in their own tab.'],
   ['📰 Real Campus Gist', 'Write your own gist, like other people’s and comment on them. Tap ••• on anything to report it or block the person.'],
   ['🚗 Cars', 'Five cars to buy, from a tokunbo Golf to a G-Wagon, in eight colours. Walk up to your parked car and drive it round campus yourself. Everybody can see what you drive.'],
@@ -2329,7 +2331,9 @@ function openPhone(app = 'home') {
   dismissChoices();
   if (mapMode) exitMap();
   phoneApp = app;
-  if (app==='players') syncMail();
+  if (app === 'players' && !talkTo) { phoneApp = app = 'chats'; chatSide = 'real'; }
+  if (app === 'whatsapp' && roomFrom !== 'chats' && groupTab.startsWith('g:')) groupTab = 'all';
+  if (app==='players' || app==='chats') syncMail();
   setDock(app === 'room' ? 'home' : app === 'map' ? 'map' : 'phone');
   const phone = $('phone');
   if (phone.inert) { phone.getAnimations().forEach(a => a.cancel()); phone.inert = false; }
@@ -2413,7 +2417,7 @@ function renderPhone() {
     phoneDay = campusNow();
     const { next } = phoneDay;
     const seen = state.appsSeen || [];
-    const badge = { family: seen.includes('family') && state.family?.answered !== state.day ? 1 : 0, messages: unreadAlerts(state), whatsapp: (state.chatUnread || 0) + talk.unread().all + talk.unread().dept, gist: talk.unread().gist, chats: unreadChats(state), album: albumOf(state).last && state.albumSeen !== albumOf(state).last ? 1 : 0 };
+    const badge = { family: seen.includes('family') && state.family?.answered !== state.day ? 1 : 0, messages: unreadAlerts(state), whatsapp: (state.chatUnread || 0) + talk.unread().all + talk.unread().dept, gist: talk.unread().gist, chats: unreadChats(state) + inbox.unread + talk.unread().groups + talk.unread().asks, album: albumOf(state).last && state.albumSeen !== albumOf(state).last ? 1 : 0 };
     const icon = ([id, n, c]) => `<button class="ph-app" data-app="${id}" data-name="${esc(n.toLowerCase())}"><i aria-hidden="true" style="--app-color:${c}"><img src="${iconSrc(appArt(id))}" alt="" draggable="false" onerror="this.replaceWith(document.createTextNode('${APP_ICONS[id] || '📱'}'))"></i>${NEW_APPS.includes(id) && !seen.includes(id) && !badge[id] ? '<em class="ph-new">NEW</em>' : ''}<span>${esc(n)}</span>${badge[id] ? `<b class="ph-badge">${Math.min(99, badge[id])}</b>` : ''}</button>`;
     const favs = FAV_APPS.map((id) => APPS.find((a) => a[0] === id)).filter(Boolean), rest = APPS.filter((a) => !FAV_APPS.includes(a[0]));
     const pages = [];
@@ -2531,7 +2535,8 @@ function renderPhone() {
     groupDay = state.day;
     const tab = groupNow();
     if (tab === 'rep') state.chatUnread = 0;
-    h = head('Class Group') + groupTabs(tab, esc(state.deptCode), talk.unread(), state.chatUnread || 0) +
+    if (tab.startsWith('g:')) h = crewHead(esc, crewName(tab), crewOpen) + (crewOpen ? membersView({ esc, crew: crewOpen, friends: inbox.people().map((p) => p.name).filter((n) => !isBlocked(n)), draft: drafts.ask }) : groupView({ esc, tab, lines: talk.lines(tab), menu: talkMenu, draft: drafts[tab], canUse: canTalk(), off: talk.off }));
+    else h = head('Class Group') + groupTabs(tab, esc(state.deptCode), talk.unread(), state.chatUnread || 0) +
       (tab === 'rep' ? campusApp(phoneApp, state, () => '') : groupView({ esc, tab, deptName: state.dept, lines: talk.lines(roomOf(tab, state.deptCode)), menu: talkMenu, draft: drafts[tab], canUse: canTalk(), off: talk.off }));
   } else if (phoneApp === 'wallet-old') {
     h = head('Wallet') + `<div class="ph-bal">${fmtMoney(state.money)}<small>${backgroundOf(state).allowance ? `${esc(backgroundOf(state).from)}: +${fmtMoney(backgroundOf(state).allowance)} every 7 days` : 'No allowance. Hustle, jobs, businesses and NELFUND upkeep.'}</small></div>` +
@@ -2601,7 +2606,7 @@ function renderPhone() {
   } else if (phoneApp === 'players') {
     h = playersHtml(head);
   } else if (phoneApp === 'chats') {
-    h = chatsApp(state, head);
+    h = chatsHtml(head);
   } else if (phoneApp === 'games') {
     const people = contacts(state).filter((c) => !c.family).map((c) => c.name);
     h = gamesHome(state, head, people.length ? people : ['Your roommate'], ico);
@@ -2637,7 +2642,7 @@ function renderPhone() {
   } else if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) {
     h = head(phoneApp === 'money' ? 'OPay · Send' : 'Player account') + '<section class="home-life pay-players"></section>';
   } else if (phoneApp === 'online') {
-    h = head('Online') + walletEntry(true) + `<button class="ph-row ph-btn" data-app="players">Players · Message, wave and send cash ›</button><p class="ph-sub">Real players on campus have a blue @username. Tap them to say hi.</p><div class="ph-bal">${live.online ?? '—'}<small>${live.joined ? 'online now' : 'Not connected to other players'}</small></div>`;
+    h = head('Online') + walletEntry(true) + `<button class="ph-row ph-btn" data-app="players">Chats · Message, wave and send cash ›</button><p class="ph-sub">Real players on campus have a blue @username. Tap them to say hi.</p><div class="ph-bal">${live.online ?? '—'}<small>${live.joined ? 'online now' : 'Not connected to other players'}</small></div>`;
   } else if (LIFE_APPS.some(([id]) => id === phoneApp)) {
     state._muted = audio.isMuted();
     h = lifeApp(phoneApp, state, head);
@@ -2656,7 +2661,8 @@ function renderPhone() {
   if (phoneApp === 'style') paintPresets(scr);
   if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone,leave:askSignOut});
   if (phoneApp === 'players') disconnectChat = mountPlayers(scr);
-  if (phoneApp === 'whatsapp' && groupNow() !== 'rep') { const key = groupNow(); if (key !== shownRoom) requestAnimationFrame(() => { scr.scrollTop = scr.scrollHeight; }); shownRoom = key; } else shownRoom = '';
+  if (phoneApp === 'whatsapp' && roomFrom === 'chats' && !groupTab.startsWith('g:')) { const back = scr.querySelector('.ph-back'); if (back) back.dataset.app = 'chats'; }
+  if (phoneApp === 'whatsapp' && groupNow() !== 'rep' && !crewOpen) { const key = groupNow(); if (key !== shownRoom) requestAnimationFrame(() => { scr.scrollTop = scr.scrollHeight; }); shownRoom = key; } else shownRoom = '';
   const compose = scr.querySelector('#npc-compose');
   if (compose) {
     compose.onsubmit = e => {
@@ -3274,7 +3280,7 @@ $('phone-screen').addEventListener('click', (e) => {
     if (sr.rel || sr.msg) trackAll({ type: 'chat' });
     return;
   }
-  if (b.dataset.app) { if (b.dataset.app === 'chats') resetChat(); phoneApp = b.dataset.app; renderPhone(); }
+  if (b.dataset.app) { if (b.dataset.app === 'chats') { resetChat(); making = false; findText = ''; } if (b.dataset.app === 'whatsapp') { roomFrom = ''; if (groupTab.startsWith('g:')) groupTab = 'all'; } if (b.dataset.app === 'players') talkTo = null; phoneApp = b.dataset.app; if (phoneApp === 'players') { phoneApp = 'chats'; chatSide = 'real'; } renderPhone(); }
   else if (b.dataset.newsDismiss) { state.newsSeen = NEWS_VERSION; renderPhone(); }
   else if (b.dataset.wrapped) showWrapped(wrapped(state, Number(b.dataset.wrapped)), state.name);
   else if (b.dataset.roomTab) { roomCategory = b.dataset.roomTab; renderPhone(); }
@@ -3467,19 +3473,57 @@ const canTalk = () => accountRequired() && signedIn() && !!inbox.name;
 const talk = createTalk({ call: (params) => accountCall('campus_talk_v1', params), changed: talkChanged,
   self: () => (state && canTalk() && !cloud.frozen ? { id: accountId(), dept: state.deptCode, state } : null) });
 const drafts = {};
-let groupTab = 'all', talkMenu = null, shownRoom = '', posting = false, talkAt = 0;
+let groupTab = 'all', chatSide = 'real', roomFrom = '', crewOpen = null, making = false, findText = '', findTimer = 0, found = null, talkMenu = null, shownRoom = '', posting = false, talkAt = 0;
 const groupNow = () => (talk.off || !accountRequired() ? 'rep' : groupTab);
-const chatsWaiting = () => (state.chatUnread || 0) + unreadChats(state) + inbox.unread + talk.unread().dept + talk.unread().gist;
+const realWaiting = () => { const u = talk.unread(); return inbox.unread + u.dept + u.gist + u.groups + u.asks; };
+const chatsWaiting = () => (state.chatUnread || 0) + unreadChats(state) + realWaiting();
+const crewName = (tab) => talk.groups.find((g) => 'g:' + g.id === tab)?.name || crewOpen?.name || 'Group', crewId = () => Number(groupTab.slice(2));
+// Chats: real people on one side, the game's own characters on the other.
+const realList = () => (findText.length > 1 ? foundList(esc, findText, found) : peopleList({ esc, talk, dept: state.deptCode, deptName: state.dept, people: inbox.people().filter((p) => !isBlocked(p.name)), near: [...live.peers.values()].map((p) => p.name).filter((n) => !isBlocked(n)), on: (n) => statusOf(n)?.on }));
+function chatsHtml(head) {
+  const u = talk.unread(), top = accountRequired() ? sides(chatSide, inbox.unread + u.all + u.dept + u.groups + u.asks, unreadChats(state) + (state.chatUnread || 0)) : '';
+  if (chatSide === 'game' || !accountRequired()) return chatsApp(state, head, top + `<button class="ph-row ph-btn" data-app="whatsapp" data-rep><span>📋 Course rep’s messages<small>Tests, venues, dues and your checklist</small></span>${state.chatUnread ? `<em class="ph-count">${Math.min(99, state.chatUnread)}</em>` : '<b>›</b>'}</button>`);
+  if (!canTalk()) return head('Chats') + top + signInCard('Chat with real students');
+  if (making) return head('New group') + makeForm(esc, drafts.make || '');
+  return head('Chats') + top + searchBar(esc, findText) + `<div data-chat-list>${realList()}</div><p class="ph-sub">${esc(liveLine())}. Keep phone numbers, addresses and passwords to yourself.</p>`;
+}
+// Only the list is redrawn, so a search being typed is never lost.
+function paintChats() { if (phoneApp !== 'chats' || chatSide !== 'real' || making || !state) return; const list = $('phone-screen').querySelector('[data-chat-list]'); if (list) { const now = realList(); if (list.innerHTML !== now) list.innerHTML = now; } }
+$('phone-screen').addEventListener('input', (e) => {
+  if (!e.target.matches('[data-chat-find]')) { if (e.target.id === 'crew-name') drafts.make = e.target.value; return; }
+  const q = findText = e.target.value.trim().replace(/^@/, '').toLowerCase(); found = null; clearTimeout(findTimer); paintChats();
+  if (q.length > 1) findTimer = setTimeout(async () => { const r = await talk.find(q); if (q === findText) { found = r; paintChats(); } }, 350);
+});
+$('phone-screen').addEventListener('submit', async (e) => {
+  const f = e.target.closest('[data-crew-form]'); if (!f) return;
+  e.preventDefault(); const field = f.querySelector('input'), text = field.value.trim(), kind = f.dataset.crewForm, note = (t) => { const n = $('phone-screen').querySelector('[data-talk-note]'); if (n) n.textContent = t; };
+  if (!text || posting) return;
+  if (kind === 'ask') return inviteTo(text);
+  posting = true; let r; try { r = await talk.crew(kind, kind === 'make' ? { name: text } : { name: text, group: crewId() }); } finally { posting = false; }
+  if (r.why) return kind === 'make' ? note(whyText(r)) : toast(whyText(r), 'warn');
+  if (kind === 'rename') { crewOpen = r; toast('Group name changed.', 'good'); return renderPhone(); }
+  making = false; drafts.make = ''; openRoom('g:' + r.id); openCrew();
+});
+function openRoom(tab) { groupTab = tab; roomFrom = 'chats'; crewOpen = null; talkMenu = null; shownRoom = ''; findText = ''; if (phoneApp) { phoneApp = 'whatsapp'; renderPhone(); $('phone-screen').scrollTop = 0; } else openPhone('whatsapp'); askTalk(); }
+async function openCrew() { const id = crewId(); crewOpen = { name: crewName(groupTab) }; renderPhone(); const r = await talk.crew('members', { group: id }); if (crewId() !== id || !crewOpen) return; if (r.why) { crewOpen = null; toast(whyText(r), 'warn'); } else crewOpen = r; if (phoneApp === 'whatsapp') renderPhone(); }
+async function inviteTo(name) {
+  name = name.replace(/^@/, '').toLowerCase(); if (!/^[a-z][a-z0-9_]{2,19}$/.test(name)) return toast('Usernames have 3 to 20 letters, numbers or underscores.', 'warn');
+  const r = await talk.crew('ask', { group: crewId(), username: name }); if (r.why) return toast(whyText(r), 'warn');
+  crewOpen = r; toast(`Invitation sent to @${name}.`, 'good'); if (phoneApp === 'whatsapp') renderPhone();
+}
 const atBottom = (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 90;
 function talkChanged(what, more) {
   if (what === 'news') {
     const g = talk.unread().gist, d = talk.unread().dept;
     if (phoneOn() && g > (more?.gist?.n || 0) && phoneApp !== 'gist') toastTo('gist', g > 1 ? `💬 ${g} new comments on your gists. Tap to read.` : '💬 Someone commented on your gist. Tap to read.', '');
     if (phoneOn() && d && !more?.dept && !(phoneApp === 'whatsapp' && groupTab === 'dept')) toastTo('whatsapp', `💬 New messages from real students in ${state.deptCode}. Tap to read.`, '');
-    if (phoneApp === 'home') renderPhone();
+    const asks = talk.asks.filter((a) => !(more?.asks || []).some((x) => x.id === a.id)); if (more && phoneOn()) for (const a of asks.slice(0, 2)) toastTo('chats', `👥 @${a.who} invited you to the group “${a.name}”. Tap to answer.`, 'good');
+    if (more && phoneOn() && phoneApp !== 'chats') for (const x of talk.groups) if (x.n && !(more.groups || []).find((o) => o.id === x.id)?.n && !(phoneApp === 'whatsapp' && groupTab === 'g:' + x.id)) toastTo('chats', `💬 New messages in “${x.name}”. Tap to read.`, '');
+    if (phoneApp === 'home') renderPhone(); else paintChats();
     return renderHud();
   }
-  if (phoneOn()) paintTalk(what === 'room');
+  if (what === 'failed' && more && more === groupTab) { groupTab = 'all'; crewOpen = null; toast('You are not in that group any more.', 'warn'); talk.sync(true); if (phoneApp === 'whatsapp') { phoneApp = 'chats'; return renderPhone(); } return; }
+  if (phoneOn() && !(phoneApp === 'whatsapp' && crewOpen)) paintTalk(what === 'room');
 }
 // Redraws only the messages, so nothing you are typing is lost.
 function paintTalk(isNew = false) {
@@ -3487,7 +3531,7 @@ function paintTalk(isNew = false) {
   if (phoneApp === 'whatsapp' && groupNow() !== 'rep') {
     if (!log) return renderPhone();
     const low = atBottom(scr) || shownRoom !== groupNow() || log.querySelector('[role="status"]');
-    log.innerHTML = linesView(esc, talk.lines(roomOf(groupTab, state.deptCode)), talkMenu, groupTab === 'all' ? 'Nobody has said anything yet. Say good morning!' : 'No messages yet. You could be the first in your department.');
+    log.innerHTML = linesView(esc, talk.lines(roomOf(groupTab, state.deptCode)), talkMenu, emptyRoom(groupTab));
     if (low && !talkMenu) scr.scrollTop = scr.scrollHeight;
   } else if (phoneApp === 'gist' && talk.thread) {
     if (!log) return renderPhone();
@@ -3504,17 +3548,30 @@ function paintTalk(isNew = false) {
 function askTalk() {
   if (!state || document.hidden || !phoneOn() || !canTalk() || talk.off) return;
   talkAt = Date.now();
-  if (phoneApp === 'whatsapp' && groupNow() !== 'rep') talk.room(roomOf(groupTab, state.deptCode));
+  if (phoneApp === 'chats') { if (chatSide === 'real') talk.sync(true); }
+  else if (phoneApp === 'whatsapp' && groupNow() !== 'rep') talk.room(roomOf(groupTab, state.deptCode));
   else if (phoneApp === 'gist') talk.thread ? talk.loadThread() : talk.loadFeed();
 }
 let talkPage = '';
 setInterval(() => {
-  const page = phoneApp === 'whatsapp' ? 'w' + groupTab : phoneApp === 'gist' ? 'g' + (talk.thread?.id || '') : '';
+  const page = phoneApp === 'chats' ? 'c' : phoneApp === 'whatsapp' ? 'w' + groupTab : phoneApp === 'gist' ? 'g' + (talk.thread?.id || '') : '';
   if (page !== talkPage) { if (!page) { talkMenu = null; talk.open(0); } talkPage = page; if (page) return askTalk(); }
   if (page && Date.now() - talkAt > (page[0] === 'w' ? 4000 : 12000)) askTalk();
 }, 700);
 async function talkClick(what) {
   const [op, a, b] = what.split(':'), id = Number(a);
+  if (op === 'side') { chatSide = a; making = false; findText = ''; resetChat(); renderPhone(); $('phone-screen').scrollTop = 0; return askTalk(); }
+  if (op === 'chats') { making = false; crewOpen = null; phoneApp = 'chats'; chatSide = 'real'; renderPhone(); return askTalk(); }
+  if (op === 'make') { making = true; renderPhone(); return $('crew-name')?.focus(); }
+  if (op === 'room') return openRoom(a.replace('g-', 'g:'));
+  if (op === 'inside') { if (id) return openCrew(); crewOpen = null; shownRoom = ''; renderPhone(); return askTalk(); }
+  if (op === 'join' || op === 'refuse') { const r = await talk.crew(op, { group: id }); if (r.why) { toast(whyText(r), 'warn'); return talk.sync(true); } return op === 'join' ? openRoom('g:' + r.id) : paintChats(); }
+  if (op === 'ask') return inviteTo(a);
+  if (op === 'remove' || op === 'leave') {
+    const out = op === 'leave';
+    return showDialog({ title: out ? 'Leave this group?' : `Remove @${a}?`, sub: crewName(groupTab), accent: '#672459', line: out ? 'You will not see its messages any more. Someone in the group can invite you again after a week.' : 'They will not see its messages any more.', closeLabel: 'Cancel', closeSmall: 'Change nothing',
+      options: [{ label: out ? 'Leave the group' : 'Yes, remove them', small: 'It happens now', run: () => { talk.crew(op, { group: crewId(), username: a }).then((r) => { if (r.why) return toast(whyText(r), 'warn'); if (out) { groupTab = 'all'; crewOpen = null; chatSide = 'real'; openPhone('chats'); toast('You left the group.', 'good'); } else { crewOpen = r; openPhone('whatsapp'); } }); return {}; } }] });
+  }
   if (op === 'tab') { groupTab = a; talkMenu = null; talk.open(0); renderPhone(); return askTalk(); }
   if (op === 'menu') { talkMenu = id && talkMenu?.id !== id ? { id } : null; return paintTalk(); }
   if (op === 'why') { talkMenu = { id, report: true }; return paintTalk(); }
@@ -3614,8 +3671,8 @@ function crowdInside(place, open, now) {
 function paintStatus() {
   const scr = $('phone-screen'), line = scr.querySelector('[data-status]');
   if (phoneApp === 'players' && talkTo && line) { const s = statusOf(talkTo); line.textContent = statusText(s); line.classList.toggle('on', !!s?.on); }
-  else if (phoneApp === 'players' && !talkTo && !scr.contains(document.activeElement)) paintPlayers();
   else if (phoneApp === 'crown') { const y = scr.scrollTop; renderPhone(); scr.scrollTop = y; }
+  else paintChats();
 }
 // Somebody who was beside you has gone: their student takes over shortly after.
 let beside = new Set(), leftTimer = 0, leftAt = 0;
@@ -3631,7 +3688,7 @@ setInterval(() => {
   // Opening a chat or a list asks again at once, so what it says is fresh.
   if (phoneApp === 'house' && asked !== 'house') homes.sync(true);
   if (phoneApp === 'love' && asked !== 'love') love.sync(true);
-  const page = phoneApp === 'house' || phoneApp === 'love' ? phoneApp : phoneApp === 'players' ? 'players:' + (talkTo || '') : phoneApp === 'crown' && richBoard ? 'crown' : '';
+  const page = phoneApp === 'house' || phoneApp === 'love' ? phoneApp : phoneApp === 'players' || phoneApp === 'chats' ? 'players:' + (phoneApp === 'players' && talkTo || '') : phoneApp === 'crown' && richBoard ? 'crown' : '';
   const fresh = page && page !== asked; asked = page;
   around.sync(fresh);
 }, 1500);
@@ -3644,7 +3701,7 @@ function liveLine() {
 function paintOnline() {
   if (!state) return;
   if (live.name && live.joined && live.name!==inbox.name) { inbox.use(live.name); syncMail(); }
-  if (phoneApp === 'players' && !talkTo && !$('phone-screen').contains(document.activeElement)) paintPlayers();
+  paintChats();
   $('online').textContent = live.joined ? `${live.online} online` : 'Single-player mode';
   $('online').classList.toggle('off', !live.joined);
   noticeLeavers();
@@ -3719,7 +3776,7 @@ function hearPlayer(m) {
     if (!inbox.merge({who:m.from,text:m.text,ticket:m.ticket,at:Date.now(),mine:false})) return;
   } else inbox.add(m.from,m.text,false);
   const open = readingThread()===m.from;
-  if (open) { inbox.read(m.from); paintLines(); } else if (phoneOn() && phoneApp === 'players' && !talkTo && !$('phone-screen').contains(document.activeElement)) paintPlayers();
+  if (open) { inbox.read(m.from); paintLines(); } else if (phoneOn()) paintChats();
   if (phoneOn()) audio.sfx.waPop();
   if (!open && phoneOn() && !document.hidden) playerToast(`💬 @${m.from} sent you a message. Tap to read.`, m.from);
   renderHud();
@@ -3803,7 +3860,7 @@ const mail=mailbox({
   received(lines) {
     const reading=readingThread();
     if (reading) { inbox.read(talkTo); paintLines(); }
-    else if (phoneOn() && phoneApp==='players' && !talkTo && !$('phone-screen').contains(document.activeElement)) paintPlayers();
+    else if (phoneOn()) paintChats();
     const last=lines.filter(m=>m.who!==reading).at(-1);
     if(last && phoneOn()) {
       audio.sfx.waPop();
@@ -3823,7 +3880,7 @@ function syncMail(settings=false) {
 let mailCheck=0;
 setInterval(()=>{
   if (!state || document.hidden || !signedIn()) return;
-  const interval=phoneApp==='players' && phoneOn() ? 4000 : live.joined ? 30000 : 10000;
+  const interval=(phoneApp==='players' || phoneApp==='chats') && phoneOn() ? 4000 : live.joined ? 30000 : 10000;
   if (Date.now()-mailCheck>=interval) { mailCheck=Date.now(); syncMail(); }
 },2000);
 window.addEventListener('online',()=>syncMail());
@@ -3834,10 +3891,10 @@ document.addEventListener('visibilitychange',()=>{
   syncMail();
 });
 function openThread(name, pay = false) { talkTo = name; paying = pay; disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players') renderPhone(); else openPhone('players'); }
-const paintPlayers = () => { disconnectChat?.(); disconnectChat = null; renderPhone(); };
+const paintPlayers = () => { disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players' && !talkTo) { phoneApp = 'chats'; chatSide = 'real'; } renderPhone(); };
 function playersHtml(head) {
   if (talkTo) { if (phoneOn() && !document.hidden) inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying, status: statusOf(talkTo) }); }
-  return playersView({ esc, head, inbox, near: [...live.peers.values()].map((p) => p.name), line: liveLine(), ready: walletReady, canUse: signedIn() && !!inbox.name, status: statusOf });
+  return head('Chats');
 }
 function paintLines() { const log = $('phone-screen').querySelector('.pl-log'); if (log) { log.innerHTML = linesHtml(esc, inbox.log(talkTo), talkTo); log.lastElementChild?.scrollIntoView({ block: 'nearest' }); } }
 function mountPlayers(scr) {
@@ -4587,7 +4644,7 @@ function loop() {
       if (msgs.length) {
         state.chat = [...(state.chat || []), ...msgs].slice(-80);
         if (phoneApp === 'whatsapp' && groupNow() === 'rep') renderPhone();
-        else state.chatUnread = (state.chatUnread || 0) + msgs.length;
+        else state.chatUnread = (state.chatUnread || 0) + msgs.filter((m) => m.rep).length;
         if (phoneOn()) audio.sfx.waPop();
         if (phoneOn()) for (const m of msgs.filter((x) => x.rep).slice(-2)) toast(`💬 ${state.deptCode} class group · ${m.from}: ${m.text}`, m.kind === 'cancel' || m.kind === 'venue' ? 'warn' : '', 'whatsapp');
       }

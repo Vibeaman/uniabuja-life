@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInbox, finishSend, forgetChats, linesHtml, playersView, startSend, threadView } from '../src/players.js';
+import { createInbox, finishSend, forgetChats, linesHtml, startSend, threadView } from '../src/players.js';
 import { chatsApp, chatsClick, contacts, resetChat, writeCharacterMessage } from '../src/phone-social.js';
 import { newState } from '../src/game.js';
 
@@ -14,7 +14,7 @@ test('chats stay on the device, apart for each username, and can be cleared', ()
 });
 test('what people write can never become part of the page', () => {
   const bad = '<img src=x onerror=alert(1)>', all = createInbox(store()); all.use('ada'); const line = all.add('bola', bad, false);
-  for (const h of [linesHtml(esc, [line], 'bola'), playersView({ esc, head: () => '', inbox: all, near: [bad], line: '', ready: true, canUse: true }), threadView({ esc, name: bad, blocked: false, paying: true }), threadView({ esc, name: bad, blocked: true })]) assert.doesNotMatch(h, /<img/);
+  for (const h of [linesHtml(esc, [line], 'bola'), threadView({ esc, name: bad, blocked: false, paying: true }), threadView({ esc, name: bad, blocked: true })]) assert.doesNotMatch(h, /<img/);
 });
 test('sending cash: leaves once, comes back only on a clear no, and survives a dropped network', async () => {
   const s = { money: 10000 }, now = () => s; assert.match(startSend(s, 'bola', 50, 't'), /between/); assert.match(startSend(s, 'bola', 1.5, 't'), /between/); assert.match(startSend(s, 'bola', 20000, 't'), /only have/); assert.equal(s.money, 10000);
@@ -25,6 +25,6 @@ test('sending cash: leaves once, comes back only on a clear no, and survives a d
 });
 test('typed game conversations escape input, stay local and cannot farm social points', () => {
   const s = newState('Ada'), c = contacts(s)[0], social = s.social; resetChat();
-  assert.match(chatsApp(s, () => ''), /data-app="players"/); chatsClick({ dataset: { chatOpen: c.name } }, s); assert.equal(writeCharacterMessage(s, '  '), false); assert.equal(writeCharacterMessage(s, 'Thank you <img>'), true);
+  assert.match(chatsApp(s, () => '', 'SWITCH'), /^SWITCH.*not real players/s); chatsClick({ dataset: { chatOpen: c.name } }, s); assert.equal(writeCharacterMessage(s, '  '), false); assert.equal(writeCharacterMessage(s, 'Thank you <img>'), true);
   const html = chatsApp(s, () => ''); assert.match(html, /&lt;img&gt;/); assert.match(html, /npc-compose/); assert.equal(s.social, social); resetChat();
 });

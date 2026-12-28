@@ -62,10 +62,11 @@ export function todaysMessage(s, c) {
 const dm = (s) => (s.dm ??= { read: {}, log: {}, replied: {} });
 export function unreadChats(s) { const D = dm(s); return contacts(s).filter((c) => todaysMessage(s, c) && D.read[c.name] !== s.day).length; }
 let chatOpen = null, chatFilter = 'all';
-export function chatsApp(s, head) {
+// `top` is what main.js puts above the list: the Real people / Game characters switch.
+export function chatsApp(s, head, top = '') {
   const D = dm(s);
   if (chatOpen) {
-    const c = contacts(s).find((x) => x.name === chatOpen); if (!c) { chatOpen = null; return chatsApp(s, head); }
+    const c = contacts(s).find((x) => x.name === chatOpen); if (!c) { chatOpen = null; return chatsApp(s, head, top); }
     D.read[c.name] = s.day;
     const pr = presenceOf(c.name, s), msg = todaysMessage(s, c), log = (D.log[c.name] || []).filter((m) => m.day >= s.day - 2);
     let h = `<div class="ph-head chat-head"><button class="ph-back" data-chat-close="1" aria-label="Back">‹</button>${c.family ? `<span class="pface fam">${ico('house')}</span>` : face(c.name, 'sm')}<span><b>${esc(c.name)}</b><small>${c.family ? 'Family' : `${pr.online ? '<i class="dot-on"></i>Online now' : esc(pr.label)}`}</small></span></div>`;
@@ -79,7 +80,7 @@ export function chatsApp(s, head) {
   const all = contacts(s);
   const list = all.filter((c) => chatFilter === 'unread' ? todaysMessage(s, c) && D.read[c.name] !== s.day : chatFilter === 'online' ? presenceOf(c.name, s).online : true);
   const unread = unreadChats(s);
-  let h = head('Chats') + `<div class="ph-tabs chat-tabs"><button class="on">Chats${unread ? ` <em class="ph-count">${unread}</em>` : ''}</button><button data-app="whatsapp">Groups</button><button data-app="players">Players</button></div>` +
+  let h = head('Chats') + (top || '') +
     `<div class="ph-chips chat-filter">${[['all', 'All'], ['unread', `Unread${unread ? ' ' + unread : ''}`], ['online', '● Online']].map(([k, t]) => `<button data-chat-filter="${k}" class="${chatFilter === k ? 'on' : ''}" aria-pressed="${chatFilter === k}">${t}</button>`).join('')}</div>`;
   h += list.length ? list.map((c) => {
     const pr = presenceOf(c.name, s), msg = todaysMessage(s, c), un = msg && D.read[c.name] !== s.day;
@@ -87,7 +88,7 @@ export function chatsApp(s, head) {
       `<span class="chat-mid"><b>${esc(c.name)}</b><span>${esc(msg || (D.log[c.name]?.slice(-1)[0]?.text) || c.stage)}</span><small>📍 ${c.family ? 'Home' : esc(pr.online ? 'Online now' : pr.label)}</small></span>` +
       `<span class="chat-end"><small>${msg ? `${p2(8 + (hash(c.name) % 10))}:${p2(hash(c.name + 'm') % 60)}` : ''}</small>${un ? '<em class="ph-count">1</em>' : ''}</span></button>`;
   }).join('') : `<p class="ph-sub">${chatFilter === 'all' ? 'No chats yet. Talk to people around campus and they will start messaging you.' : 'Nobody here right now.'}</p>`;
-  return h + '<p class="ph-sub">These are game characters. Open Players to message real friends.</p>';
+  return h + '<p class="ph-sub">These are characters in the game, not real players.</p>';
 }
 // Returns { msg?, rel?: name, social? } or null.
 export function chatsClick(b, s, locFor) {
