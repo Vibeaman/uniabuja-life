@@ -2067,8 +2067,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v50';
+const NEWS_VERSION = 'v51';
 const WHATS_NEW = [
+  ['🫡 Course reps get paid', 'Win the class election and the faculty pays you for each day you post an update: ₦1,500 for Course Rep, ₦1,000 for Assistant, and a bonus every fifth update. Open Class Group, then Course rep.'],
   ['🔔 A quieter bell', 'Your alerts now keep only real news: money, tests, messages and invitations. No more alerts for reaching a place or changing your phone’s colour.'],
   ['👥 Your own groups', 'Open Chats and tap New group. Name it, invite your friends by username, and chat. Only the people in it can read it.'],
   ['🔎 Find any player', 'Search a username in Chats and message them. Real people and game characters now have their own sides.'],

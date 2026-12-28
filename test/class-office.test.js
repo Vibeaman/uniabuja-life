@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FACULTIES } from '../src/campus.js';
 import { newState, dynamicActions, perform, actionStatus } from '../src/game.js';
 import { chatFor, classTeam, classTerm, GRADUATION_DAY } from '../src/academics.js';
-import { classChoice, speechAction, titles } from '../src/class-office.js';
+import { PAY, classChoice, speechAction, titles } from '../src/class-office.js';
 import { campusApp, campusClick } from '../src/phone-campus.js';
 import { contacts } from '../src/phone-social.js';
 import { lifeApp } from '../src/phone-life.js';
@@ -94,4 +94,15 @@ test('won term expires on semester change or graduation even during offline catc
   s.day=GRADUATION_DAY;
   assert.equal(choose(s,'assistant').kind,'warn');
   assert.doesNotMatch(screen(s),/Run for/);
+});
+
+test('class leaders are paid once a day for the work, with a bonus every fifth update',()=>{
+  for(const [role,op] of [['rep','feedback'],['assistant','notes']]) {
+    const s=newState('Ada'),[daily,bonus]=PAY[role];campaign(s,role);const start=s.money;
+    assert.match(screen(newState('Tomi')),/₦1,500 for Course Rep/);
+    assert.equal(choose(s,'vote').kind,'good');assert.equal(s.money,start,'winning pays nothing');
+    for(let day=1;day<=5;day++){const r=choose(s,op);assert.equal(r.kind,'good');assert.equal(/bonus/.test(r.msg),day===5);assert.equal(choose(s,op).kind,'warn');s.day++;}
+    assert.equal(s.money,start+5*daily+bonus);assert.equal(s.classElection.paid,5*daily+bonus);assert.ok(screen(s).includes('5 more updates'));
+    s.day=29;assert.equal(choose(s,op).kind,'warn');assert.equal(s.money,start+5*daily+bonus,'no pay after the term');
+  }
 });

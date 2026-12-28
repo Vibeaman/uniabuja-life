@@ -2,8 +2,12 @@ import { classTerm, classTeam, semOf, SEM_DAYS, GRADUATION_DAY, notices, current
 import { timetable } from './campus.js';
 import { friendsCount } from './social.js';
 import { addClout } from './festivals.js';
+import { logTx } from './ledger.js';
 
 export const titles = { rep: 'Course Rep', assistant: 'Assistant Course Rep' };
+// Paid by the faculty for work done: something for each day's update, and a bonus for every fifth one.
+export const PAY = { rep: [1500, 5000], assistant: [1000, 3000] }, BONUS_EVERY = 5;
+const naira = n => '₦' + n.toLocaleString('en-NG');
 const enrolled = s => !s.graduated && s.day < GRADUATION_DAY;
 const local = s => !!s.faculty && s.here === s.faculty;
 const support = (s,c) => (c.role === 'rep' ? 20 : 25) + Math.min(12,friendsCount(s)*3)
@@ -51,7 +55,9 @@ export function classChoice(s,command,rng=Math.random) {
     post(s,duty[2],title);
     s.social = Math.min(100,(s.social||0)+4);
     addClout(s,2);
-    return success('Posted in Class Group. +4 social · +2 clout');
+    const [daily, bonus] = PAY[c.role], full = c.count % BONUS_EVERY === 0, pay = daily + (full ? bonus : 0);
+    s.money += pay; c.paid = (c.paid || 0) + pay; logTx(s, title + ' pay' + (full ? ' and bonus' : ''), pay, 'hustle');
+    return success(`Posted in Class Group. The faculty paid you ${naira(daily)}${full ? ` and a ${naira(bonus)} bonus` : ''}. +4 social · +2 clout`);
   }
   if (c.votes != null) return locked();
   if (op === 'pledge' && !c.pledge) {
@@ -94,6 +100,7 @@ export function electionPanel(s,esc) {
   let body;
   if (!c) {
     body = '<p>Stand for one post this semester. You need 51 of 100 simulated votes.</p>' +
+      `<p>💰 The job pays for each day you post an update: ${naira(PAY.rep[0])} for Course Rep, ${naira(PAY.assistant[0])} for Assistant. Every ${BONUS_EVERY}th update adds a bonus of ${naira(PAY.rep[1])} or ${naira(PAY.assistant[1])}.</p>` +
       button('rep','Run for Course Rep') + button('assistant','Run for Assistant Course Rep');
   } else if (c.votes == null) {
     const estimate = support(s,c);
@@ -107,9 +114,9 @@ export function electionPanel(s,esc) {
   } else {
     body = `<strong>${titles[c.role]} · ${c.votes}–${100-c.votes}</strong>` +
       (!c.won ? '<p>The incumbent won. Nominations reopen on Day '+(end+1)+'.</p>' :
-        `<p>You won! · ${c.count||0} duties completed</p>` +
+        `<p>You won! · ${c.count||0} duties completed${c.paid ? ` · ${naira(c.paid)} earned` : ''}</p><p>💰 Bonus of ${naira(PAY[c.role][1])} in ${BONUS_EVERY - (c.count||0) % BONUS_EVERY} more update${(c.count||0) % BONUS_EVERY === BONUS_EVERY - 1 ? '' : 's'}</p>` +
         (c.served === s.day ? '<p>✓ Posted today. Check back tomorrow.</p>' :
-          '<p>One class update today · +4 social and +2 clout</p>' +
+          `<p>One class update today · ${naira(PAY[c.role][0])}, +4 social and +2 clout</p>` +
           duties(s,c.role).map(([id,label,text])=>`<details><summary>${label}</summary><p>${esc(text)}</p>${button(id,'Post to Class Group')}</details>`).join('')));
   }
   return `<section class="home-life class-office"><header>CLASS LEADERSHIP · THROUGH DAY ${end}
