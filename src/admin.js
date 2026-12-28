@@ -53,7 +53,7 @@ const reports = (d) => `<section><h2>Reports</h2>${d.reports.length ? d.reports.
 export const waitFor = (sec) => { const m = Math.max(1, Math.ceil(num(sec) / 60)); return m < 60 ? `${m} minute${m === 1 ? '' : 's'}` : `${Math.ceil(m / 60)} hour${m <= 60 ? '' : 's'}`; };
 // What to say when the code did not open the page.
 export const refusal = (r) => (r?.why === 'shut' ? `Too many wrong codes. Try again in ${waitFor(r.wait)}.` : r?.why === 'no_code' ? 'No code has been chosen yet.' : `Wrong code. ${num(r?.left)} ${num(r?.left) === 1 ? 'try' : 'tries'} left before it locks.`);
-export const doorView = (msg = '') => `<form id="door" class="wait" novalidate><h1>Admin</h1><label>Your code<input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12" /></label><p id="door-said" role="alert">${esc(msg)}</p><button class="go">Open</button></form>`;
+export const doorView = (msg = '') => `<form id="door" class="wait" novalidate><h1>Game admin</h1><p>Only for the person who runs UniAbuja Life, the game. Players never need a code. <a href="/">Play the game</a></p><label>Admin code<input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12" /></label><p id="door-said" role="alert">${esc(msg)}</p><button class="go">Open</button></form>`;
 export const TABS = { overview: ['Overview', overview], players: ['Players', players], gifts: ['Gifts', gifts], reports: ['Reports', reports] };
 export function adminView(d, ui, now = Date.now()) {
   const n = num(d.counts.online);

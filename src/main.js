@@ -4012,7 +4012,7 @@ if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navi
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));
-const paintBegin = (signedIn) => { $('intro-begin').textContent = saved?.state ? 'Start a new student' : signedIn ? 'Create my student' : 'Create account'; };
+const paintBegin = (signedIn) => { $('intro-begin').textContent = saved?.state ? 'Start a new student' : signedIn ? 'Create my student' : 'Play the game'; };
 if (saved?.state) $('intro-begin').classList.add('second');
 paintBegin(true);
 $('intro-begin').onclick = connectIntro($('intro-account'),$('account-dialog'),esc,beginNew,paintBegin,async()=>['restored','asking'].includes(await cloud.start()));

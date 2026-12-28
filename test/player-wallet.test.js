@@ -143,7 +143,7 @@ test('game account registration opens a tour, returning players see a profile an
   await new Promise(resolve=>setImmediate(resolve));
   // Earlier PKCE tests leave a mock session in memory.
   if(root.innerHTML.includes('data-do="logout"')) await click('logout');
-  check(/Welcome to campus/);
+  check(/Sign in to your game/);
   assert.doesNotMatch(root.innerHTML,/email|team|type="email"/i);
   close();await googleReturn(login,'new');
   close=open();await new Promise(resolve=>setImmediate(resolve));
@@ -273,7 +273,7 @@ test('a lost connection keeps the sign-in, a refused token ends it',async t=>{
   assert.match(p.root.innerHTML,/Try again/);
   assert.ok(p.wallet.signedIn());
   (await p.open(async()=>{throw refused(400);}))();
-  assert.match(p.root.innerHTML,/Welcome to campus/);
+  assert.match(p.root.innerHTML,/Sign in to your game/);
   assert.equal(p.shared.size,0);
 });
 
@@ -305,7 +305,7 @@ test('an expired session renews quietly, but never switches to an account from a
   assert.equal(renewals,1);
   p.shared.set('uniabuja:session',keep('other','two'));
   (await p.open(request))();
-  assert.match(p.root.innerHTML,/Welcome to campus/);
+  assert.match(p.root.innerHTML,/Sign in to your game/);
   assert.equal(renewals,1);
   assert.equal(p.shared.get('uniabuja:session'),keep('other','two'));
 });

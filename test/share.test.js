@@ -16,10 +16,16 @@ test('Google can find the game, and only at its new address', () => {
   assert.equal(read('public/googlebf80e4c4ce9e7927.html'), 'google-site-verification: googlebf80e4c4ce9e7927.html'); // stays, or Google forgets who owns the site
 });
 test('the builder is credited on the page and to search engines', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), who = JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]).author;
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), who = JSON.parse([...html.matchAll(/ld\+json">([\s\S]*?)<\/script>/g)][1][1]).author;
   for (const link of ['https://www.instagram.com/vibeamann/', 'https://x.com/0xvibeaman']) { assert.ok(who.sameAs.includes(link)); assert.ok(html.includes(`<a href="${link}" target="_blank" rel="me noopener">`)); }
 });
 test('the about page is light, names the game and links to privacy, as Google asks', () => {
   const html = readFileSync(new URL('../public/about.html', import.meta.url), 'utf8');
   assert.match(html, /<h1>UniAbuja Life<i>:<\/i> <span>Main Campus<\/span><\/h1>/); assert.match(html, /href="\/privacy\.html"/); assert.doesNotMatch(html, /<script/); assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /href="\/about\.html"/);
+});
+
+test('nobody can mistake the game for the university or a login page', () => {
+  const page = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.match(page('index.html'), /This is a game<\/b>[^<]*not the University of Abuja/); assert.match(page('src/player-wallet.js'), /game by Vibeaman, not the university/);
+  assert.match(page('public/about.html'), /We never ask for your portal login/); assert.match(page('index.html'), /href="\/favicon\.ico"/); assert.doesNotMatch(page('index.html'), /type="password"/);
 });

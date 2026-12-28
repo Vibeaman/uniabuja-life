@@ -363,3 +363,8 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 /* Privacy and terms */
 .intro-legal { display: flex; gap: 18px; margin: 0; font-size: 13.5px; } .intro-legal a { display: inline-flex; align-items: center; min-height: 40px; color: #d9eadf; text-underline-offset: 3px; } #intro.signing .intro-legal { display: none; }
 @media (min-width: 901px) { .intro-legal { position: fixed; top: 66px; right: 44px; } .intro-legal a { color: #fff; text-shadow: 0 1px 4px #04180f; } }
+
+.intro-notice { max-width: 40ch; margin: 0 0 18px; padding-left: 12px; border-left: 4px solid #f6b800; color: #fff; font-size: 15px; line-height: 1.4; }
+#intro.signing .intro-notice { display: none; }
+@media (max-height: 480px) { .intro-notice { margin-bottom: 10px; font-size: 13.5px; } }
+@media (max-height: 480px) and (min-width: 600px) { .wordmark + .intro-tag { display: none; } .intro-notice { margin-top: 14px; } }

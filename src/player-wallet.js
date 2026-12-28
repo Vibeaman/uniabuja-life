@@ -206,8 +206,9 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     if (walletReady && defaults && !LIVE.includes(location.origin)) {
       return draw('<article><strong>Player accounts</strong><p>Use the live game for sign-in. Preview links cannot return to this browser address.</p></article>');
     }
-    draw(`<article class="campus-welcome"><span>${signup?'STEP 1 OF 6':'🎓 UNIABUJA LIFE'}</span><strong>${signup?'First, your account':'Welcome to campus'}</strong>
-      <p>${signup?'Sign up or sign in, then you’ll create your student.':'Create your player account or sign in to continue.'} Your student is saved to your account, so you can play on any phone.</p>
+    draw(`<article class="campus-welcome"><span>${signup?'STEP 1 OF 6':'🎓 UNIABUJA LIFE'}</span><strong>${signup?'First, save your game':'Sign in to your game'}</strong>
+      <p>Use a Google account to keep your student safe and play on any phone.${signup?' Next, you’ll create your student.':''}</p>
+      <p><b>UniAbuja Life is a game by Vibeaman, not the university.</b> We never ask for your student portal login, matric number, bank details or any password. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
       ${quick?'<small>Signing in leaves this chat. Copy your room invite first so you can rejoin.</small>':''}
       ${google ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
       </article>`);
