@@ -34,7 +34,7 @@ export function follow(trail, at) {
 // token() → sign-in token. self() → { x, z, r, ride, place, hidden, look } or null when there is nobody to show.
 export function createLive({ url, token, self, changed = () => {}, heard = () => {}, blocked = () => [], Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, patience = 8000 }) {
   const peers = new Map();
-  let place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
+  let fastMail=false, place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
   const lookOf = (s) => { const look = {}; for (const [k, v] of Object.entries(normaliseAppearance(s.look))) if (typeof v === 'string') look[k] = v; return look; };
   const waiting = new Map(); let letter = 0;
   const clear = () => { for (const f of waiting.values()) f('lost'); waiting.clear(); peers.clear(); joined = false; online = null; changed(); };
@@ -60,7 +60,7 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
   }
   function again() { if (stopped || retry) return; retry = later(() => { retry = 0; open(); }, wait * (.7 + Math.random() * .6)); wait = Math.min(60000, wait * 1.8); }
   function hear(m) {
-    if (m.t === 'in') { joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
+    if (m.t === 'in') { fastMail=!!m.fastMail; joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
     if (m.t === 'dm-back') { waiting.get(m.n)?.(m.why); return waiting.delete(m.n); }
     if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey') return heard(m);
     if (m.t === 'act') { const p = peers.get(m.id); if (p) p.act = { kind: m.kind, at: now() }; return; }
@@ -86,6 +86,10 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     dressed() { const s = self(); if (!joined || !s) return; const look = lookOf(s), key = JSON.stringify(look); if (key !== sentLook) { sentLook = key; ws.send(JSON.stringify({ t: 'look', look })); } },
     act(kind, to) { if (joined) ws.send(JSON.stringify({ t: 'act', kind, to })); return joined; },
     // Answers '' once the server has passed it on, or why not.
+    deliver(to,row) {
+      if (!joined || ws?.readyState!==1) return;
+      ws.send(JSON.stringify(fastMail ? {t:'dm',to,text:row.text,ticket:row.ticket} : {t:'act',kind:'mail',to}));
+    },
     write(to, text) {
       if (!joined) return Promise.resolve('lost');
       return new Promise((done) => { const n = ++letter; waiting.set(n, done); ws.send(JSON.stringify({ t: 'dm', to, text, n })); later(() => { if (waiting.delete(n)) done('lost'); }, 10000); });

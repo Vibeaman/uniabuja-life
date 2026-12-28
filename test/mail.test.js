@@ -50,3 +50,31 @@ test('only a missing migration or legacy account falls back to live messaging',a
     assert.equal(a.fallback,fallback);
   }
 });
+
+test('live text and a history sync in either order count as one unread message',()=>{
+  const line={who:'bola',text:'At the gate',ticket:'receipt',mine:false,at:22};
+  for(const first of [true,false]){
+    const p=phone('ada',async()=>{}),stored={...line,id:'77',at:20};
+    assert.equal(p.inbox.merge(first?line:stored),true);
+    assert.equal(p.inbox.merge(first?stored:line),false);
+    assert.equal(p.inbox.merge(stored),false);
+    assert.equal(p.inbox.unread,1);
+    assert.equal(p.inbox.log('bola').length,1);
+    assert.equal(p.inbox.log('bola')[0].id,'77');
+  }
+});
+
+test('a slow history fetch does not hold up a new send', async()=>{
+  let resolve;
+  const wait=new Promise(done=>{resolve=done;});
+  const p=phone('ada',async params=>params.operation==='sync'?wait:
+    {who:'bola',mine:true,id:'11',at:6,text:'Hi',ticket:'one'});
+  const syncing=p.mail.sync();
+  try {
+    assert.equal(await Promise.race([p.mail.send('bola','Hi','one'),
+      new Promise(done=>setTimeout(()=>done('late'),500))]),'');
+  } finally {
+    resolve({name:'ada',lines:[]});
+    await syncing;
+  }
+});

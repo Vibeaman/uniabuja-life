@@ -132,3 +132,19 @@ test('the lightweight entrance list matches every building layout',async()=>{
   const {PLANS}=await import('../src/interior-plans.js');
   assert.deepEqual(interiorTypes,new Set(Object.keys(PLANS)));
 });
+
+test('committed messages arrive over the socket without a receiving database request',async t=>{
+  const {player}=await campus(t),a=player('ada'),b=player('bola'),c=player('chidi');
+  await nap(450);
+  const ticket=crypto.randomUUID();
+  const start=performance.now();
+  a.deliver('bola',{ticket,text:'Meet at the gate'});
+  while(!b.got.length && performance.now()-start<1000) await nap(5);
+  t.diagnostic('Local socket delivery observed within '+Math.ceil(performance.now()-start)+' ms');
+  assert.deepEqual(b.got,[{t:'dm',from:'ada',ticket,text:'Meet at the gate'}]);
+  assert.equal(c.got.length,0);
+  b.no.push('ada'); b.reblock(); await nap(100);
+  a.deliver('bola',{ticket:crypto.randomUUID(),text:'blocked'});
+  await nap(100);
+  assert.equal(b.got.length,1);
+});

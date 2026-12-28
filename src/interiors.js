@@ -704,7 +704,7 @@ export function mountInterior(host, type, { live, place, onPlayer, onStation, on
     if (attendingClass) return [];
     const objs = [floors[me.floor].g, me.floor === 0 ? mat3 : null, ground, pave].filter(Boolean);
     if (peers) for (const b of peers.bodies.values()) objs.push(b.mesh);
-    return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.userData.station && !h.object.parent?.userData.station) && visibleChain(h.object));
+    return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.userData.station && !h.object.parent?.userData.station && !h.object.parent?.userData.liveName) && visibleChain(h.object));
   }
   const visibleChain = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   const tagOf = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.liveName || p.userData.npc || p.userData.station || p.userData.stairs || p.userData.exit || p.userData.floorSlab) return p.userData; } return {}; };
@@ -723,7 +723,11 @@ export function mountInterior(host, type, { live, place, onPlayer, onStation, on
     }
     if (!hits.length) return;
     const h = firstUseful(hits), t = tagOf(h.object);
-    if (t.liveName) return onPlayer?.(t.liveName);
+    if (t.liveName) {
+      const name=t.liveName;
+      if (pending || me.path.length) return redirectApproach(()=>onPlayer?.(name));
+      return onPlayer?.(name);
+    }
     if (t.exit) return exitBuilding();
     if (t.npc) return talkTo(t.npc);
     if (t.station && stationAt(t.station)) return goStation(stationAt(t.station), t.fixture);

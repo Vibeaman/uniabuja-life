@@ -71,7 +71,7 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
         players.get(name)?.ws.close(4009, 'elsewhere');
         me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500) };
         players.set(name, me);
-        return send(ws, { t: 'in', name, online: online() });
+        return send(ws, { t: 'in', name, online: online(), fastMail:true });
       }
       if (m.t === 'at' && num(m.x, 5000) && num(m.z, 5000) && num(m.r, 100)) {
         // Send a complete snapshot when crossing between coordinate systems.
@@ -102,7 +102,12 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
   function write(me, m) {
     const to = players.get(cleanName(m.to)), text = cleanText(m.text);
     if (!text || to === me) return 'empty';
-    if (!me.mayWrite()) return 'slow';
+    if (!me.mayWrite()) {
+      // A persisted burst may exceed the legacy relay limit. Wake the
+      // recipient's mailbox instead of waiting for its next periodic sync.
+      if (m.ticket) act(me,{kind:'mail',to:m.to});
+      return 'slow';
+    }
     // Someone who blocked you, or is hidden and has not written to you, looks the same as someone who is offline.
     if (!to || apart(me, to) || (to.hidden && !to.talked.has(me.name))) return 'away';
     if (!me.talked.has(to.name) && !to.talked.has(me.name)) {
@@ -111,7 +116,10 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
       me.strangers.push(now);
     }
     me.talked.add(to.name);
-    send(to.ws, { t: 'dm', from: me.name, text });
+    // The sender is always the verified socket owner. A receipt only links
+    // this live copy to the matching message on the recipient's next sync.
+    const ticket=typeof m.ticket==='string' && /^[0-9a-f-]{36}$/.test(m.ticket) ? m.ticket : null;
+    send(to.ws, { t: 'dm', from: me.name, text, ...(ticket ? {ticket} : {}) });
     return '';
   }
 

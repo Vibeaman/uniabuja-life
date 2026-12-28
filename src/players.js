@@ -15,8 +15,9 @@ export function createInbox(storage, now = Date.now) {
     get name() { return me; },
     merge(row) {
       const log=all[row.who]?.log;
-      const old=log?.find(m=>m.id===row.id || (row.mine && m.mine && m.ticket===row.ticket));
-      if (old?.id) return false;
+      const old=log?.find(m=>(row.id && m.id===row.id) ||
+        (row.ticket && Boolean(m.mine)===Boolean(row.mine) && m.ticket===row.ticket));
+      if (old?.id || (old && !row.id)) return false;
       if (log?.length>=KEEP && row.at<log[0].at) return false;
       if (old) {
         Object.assign(old,{id:row.id,at:row.at,text:row.text});

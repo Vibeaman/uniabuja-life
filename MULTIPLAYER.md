@@ -6,7 +6,7 @@ The campus simulation runs in each browser and saves to `localStorage`. Player c
 
 `server/campus` is a small WebSocket server. Signed-in players with a username see each other outdoors, with their clothes, steps and keke rides. Common areas and town streets show nearby players on the same floor. Bedrooms, washrooms, changing areas and the separate lecture scene hide the avatar and its coordinates. `src/campus-live.js` is the game's side.
 
-- It holds usernames, clothes and positions in memory only. Supabase confirms each sign-in. It also relays legacy live chats and signals new mail. Saves, money and email addresses stay off the presence server.
+- It holds usernames, clothes and positions in memory only. Supabase confirms each sign-in. It also relays live chat text after the database confirms a send. The recipient merges the live copy with account history using the sender and message ticket. Saves, money and email addresses stay off the presence server.
 - With no server, no connection or no sign-in, the game is single-player as before. It reconnects by itself.
 - Players can hide themselves under ••• → Players.
 - Everyone must be on one copy of the server, so keep a single replica.

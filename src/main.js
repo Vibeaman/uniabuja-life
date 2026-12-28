@@ -3186,11 +3186,13 @@ function hearPlayer(m) {
   if (m.t==='mail') return syncMail();
   if (!state || isBlocked(m.from)) return;
   if (m.t === 'hey') return m.kind === 'cash' ? lookForGifts() : HEARD[m.kind] && playerToast(HEARD[m.kind].replace('@', '@' + m.from) + (/[?!]$/.test(HEARD[m.kind]) ? ' ' : '. ') + 'Tap to reply.', m.from);
-  inbox.add(m.from, m.text, false);
-  const open = phoneApp === 'players' && talkTo === m.from;
-  if (open) { inbox.read(m.from); paintLines(); } else if (phoneApp === 'players' && !talkTo) paintPlayers();
+  if (m.ticket) {
+    if (!inbox.merge({who:m.from,text:m.text,ticket:m.ticket,at:Date.now(),mine:false})) return;
+  } else inbox.add(m.from,m.text,false);
+  const open = readingThread()===m.from;
+  if (open) { inbox.read(m.from); paintLines(); } else if (phoneOn() && phoneApp === 'players' && !talkTo && !$('phone-screen').contains(document.activeElement)) paintPlayers();
   if (phoneOn()) audio.sfx.waPop();
-  if (!open) playerToast(`💬 @${m.from} sent you a message. Tap to read.`, m.from);
+  if (!open && phoneOn() && !document.hidden) playerToast(`💬 @${m.from} sent you a message. Tap to read.`, m.from);
   renderHud();
 }
 function greet(kind, name) {
@@ -3238,22 +3240,25 @@ function keepSafe(name) {
 // ---------- Messages with real players ----------
 const inbox = createInbox(localStorage);
 let talkTo = null, paying = false;
+const readingThread=()=>!document.hidden && phoneOn() && phoneApp==='players' &&
+  talkTo && $('phone-screen').querySelector('.pl-log') ? talkTo : null;
 const mail=mailbox({
   call: params=>accountCall('campus_mail_v1',params),
   player:()=>state && signedIn() && accountRequired() ? accountId() : null,
   inbox, prefs:()=>({blocked_names:state.blocked||[],invisible:!!state.unseen}),
   apply(data) {
     if (JSON.stringify(data.blocked)!==JSON.stringify(state.blocked||[])) {
+      const wasBlocked=talkTo && isBlocked(talkTo);
       state.blocked=data.blocked;
       live.reblock();
-      if (phoneApp==='players' && talkTo && isBlocked(talkTo)) paintPlayers();
+      if (phoneApp==='players' && talkTo && wasBlocked!==isBlocked(talkTo)) paintPlayers();
     }
     state.unseen=data.hidden;
   },
   received(lines) {
-    const reading=phoneApp==='players' && talkTo;
+    const reading=readingThread();
     if (reading) { inbox.read(talkTo); paintLines(); }
-    else if (phoneApp==='players' && !$('phone-screen').contains(document.activeElement)) paintPlayers();
+    else if (phoneOn() && phoneApp==='players' && !talkTo && !$('phone-screen').contains(document.activeElement)) paintPlayers();
     const last=lines.filter(m=>m.who!==reading).at(-1);
     if(last && phoneOn()) {
       audio.sfx.waPop();
@@ -3261,19 +3266,32 @@ const mail=mailbox({
     }
     renderHud();
   },
-  notify:to=>live.act('mail',to),
+  notify:(to,row)=>live.deliver(to,row),
   legacy:(to,text)=>live.write(to,text),
 });
 function syncMail(settings=false) {
   if (!state || (!settings && document.hidden) || !CAMPUS_URL) return;
   return mail.sync(settings);
 }
-setInterval(()=>syncMail(),30000);
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncMail(); });
+// The socket is the fast path. Catch missed deliveries more often during
+// conversations, and stop polling in the background.
+let mailCheck=0;
+setInterval(()=>{
+  if (!state || document.hidden || !signedIn()) return;
+  const interval=phoneApp==='players' && phoneOn() ? 4000 : live.joined ? 30000 : 10000;
+  if (Date.now()-mailCheck>=interval) { mailCheck=Date.now(); syncMail(); }
+},2000);
+window.addEventListener('online',()=>syncMail());
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden || !state) return;
+  const thread=readingThread();
+  if (thread) { inbox.read(thread); paintLines(); }
+  syncMail();
+});
 function openThread(name, pay = false) { talkTo = name; paying = pay; disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players') renderPhone(); else openPhone('players'); }
 const paintPlayers = () => { disconnectChat?.(); disconnectChat = null; renderPhone(); };
 function playersHtml(head) {
-  if (talkTo) { inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying }); }
+  if (talkTo) { if (phoneOn() && !document.hidden) inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying }); }
   return playersView({ esc, head, inbox, near: [...live.peers.values()].map((p) => p.name), line: liveLine(), ready: walletReady, canUse: signedIn() && !!inbox.name });
 }
 function paintLines() { const log = $('phone-screen').querySelector('.pl-log'); if (log) { log.innerHTML = linesHtml(esc, inbox.log(talkTo), talkTo); log.lastElementChild?.scrollIntoView({ block: 'nearest' }); } }

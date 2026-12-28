@@ -1,4 +1,4 @@
-// Supabase stores the messages. Railway only gives the recipient a nudge to sync.
+// Supabase stores messages. Railway pushes the committed text straight to the recipient.
 // A missing migration keeps the previous live-only path. Never resend via a second
 // transport after a timeout, since the first request may already have committed.
 export function mailbox({call, player, inbox, prefs, apply, received, notify, legacy}) {
@@ -41,7 +41,7 @@ export function mailbox({call, player, inbox, prefs, apply, received, notify, le
   async function send(to,text,ticket) {
     const id=player();
     if (!id) return 'lost';
-    if (!inbox.name || active) await sync();
+    if (!inbox.name) await sync();
     if (player()!==id) return 'lost';
     if (unavailable) return legacy(to,text);
     const params={operation:'send',username:to,message_text:text,request_id:ticket};
@@ -52,7 +52,7 @@ export function mailbox({call, player, inbox, prefs, apply, received, notify, le
         if (row.why==='legacy') return legacy(to,text);
         if (row.why) return row.why;
         inbox.merge(row);
-        try { notify(to); } catch { /* Saved already. Polling also checks for new mail. */ }
+        try { notify(to,row); } catch { /* Saved already. Polling also checks for new mail. */ }
         return '';
       } catch(e) {
         if (e.missing) return legacy(to,text);
