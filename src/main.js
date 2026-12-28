@@ -2067,8 +2067,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v53';
+const NEWS_VERSION = 'v54';
 const WHATS_NEW = [
+  ['🎲 Really playing', 'Activities now happen for real: sit at the Ludo board, move chess pieces, play Whot, table tennis, snooker and FIFA with other students, join the five-a-side, gist in a circle and more. New: chess and Whot in the hostel, chess and draughts at the SUG.'],
   ['🧕🏾 New hijabs', 'Redesigned to fall and fold like real cloth. Choose Wrapped, Over the shoulder, Pull-on or a long Khimar, each in its own colour. Phone → Wardrobe → Extras, or Face & Hair.'],
   ['🛏️ Bigger, easier hostels', 'Every campus hostel is more than twice the size. Inside any building, tap a room’s name to go there, My room to go straight to your bed, and the green Go outside button to leave.'],
   ['🫡 Course reps get paid', 'Win the class election and the faculty pays you for each day you post an update: ₦1,500 for Course Rep, ₦1,000 for Assistant, and a bonus every fifth update. Open Class Group, then Course rep.'],

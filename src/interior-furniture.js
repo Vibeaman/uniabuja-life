@@ -272,11 +272,9 @@ rope(k) { for (const x of [-0.72, 0.72]) { k.box(0.24, 0.04, 0.24, x, 0.02, 0, M
   },
   snooker(k) {
     k.box(3.0, 0.2, 1.6, 0, 0.72, 0, '#5b3a1e'); k.box(2.7, 0.04, 1.3, 0, 0.83, 0, '#15803d'); legs(k, 2.6, 1.2, 0.62, '#3f2a14');
-    const balls = ['#dc2626', '#dc2626', '#dc2626', '#facc15', '#2563eb', '#111827', '#ec4899', '#16a34a', WHITE];
-    balls.forEach((c, i) => k.ball(0.035, -0.6 + (i % 3) * 0.08 + (i > 5 ? 1.2 : 0), 0.885, -0.15 + Math.floor(i / 3) * 0.12, c));
-    k.box(1.4, 0.025, 0.025, 0.4, 0.9, 0.5, '#d6b88a');
+    for (const x of [-1.35, 0, 1.35]) for (const z of [-0.66, 0.66]) k.cyl(0.05, 0.006, x, 0.852, z, BLACK); // pockets; scenes.js puts the balls on
   },
-  tabletennis(k) { k.box(2.7, 0.06, 1.5, 0, 0.76, 0, '#166534'); k.box(2.7, 0.065, 0.02, 0, 0.765, 0, WHITE); k.box(0.02, 0.15, 1.6, 0, 0.85, 0, '#e5e7eb', { transparent: true, opacity: 0.7 }); legs(k, 2.3, 1.2, 0.76, BLACK); k.ball(0.03, 0.5, 0.82, 0.3, '#f97316'); k.box(0.15, 0.02, 0.25, -1.0, 0.8, 0.4, '#dc2626'); },
+  tabletennis(k) { k.box(2.7, 0.06, 1.5, 0, 0.76, 0, '#166534'); k.box(2.7, 0.065, 0.02, 0, 0.765, 0, WHITE); k.box(0.02, 0.15, 1.6, 0, 0.85, 0, '#e5e7eb', { transparent: true, opacity: 0.7 }); legs(k, 2.3, 1.2, 0.76, BLACK); },
   conftable(k) {
     k.box(4.4, 0.07, 1.2, 0, 0.76, 0, DARKWOOD); for (const x of [-1.8, 1.8]) k.box(0.1, 0.74, 0.8, x, 0.37, 0, DARKWOOD);
     for (let x = -1.6; x <= 1.61; x += 0.8) { chairAt(k, x, 0.85, 1, BLACK, BLACK); chairAt(k, x, -0.85, 0, BLACK, BLACK); k.box(0.25, 0.01, 0.2, x, 0.8, 0.35, WHITE); k.cyl(0.03, 0.12, x + 0.2, 0.86, -0.35, '#7dd3fc', 0.03, 8, GLASS); }

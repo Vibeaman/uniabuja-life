@@ -202,6 +202,8 @@ export const ACTIONS = {
     { label: 'Buy noodles at hostel shop', visitors: true, mins: 10, cost: 600, pantry: 1, msg: 'You bought a pack of noodles.' },
     { label: 'Gist with roommates', mins: 60, fx: { social: 15, fun: 8 }, msg: 'Your roommates had gist for days.' },
     { label: 'Play Ludo with roommates', mins: 45, fx: { fun: 20, social: 5 }, msg: 'You won two games and somebody accused you of cheating.' },
+    { label: 'Play chess with a friend', mins: 45, fx: { fun: 16, social: 6, knowledge: 1 }, msg: 'Checkmate! You did not see it coming, but neither did they.' },
+    { label: 'Play Whot with roommates', mins: 30, fx: { fun: 18, social: 7 }, msg: '"Pick two!" The whole room shouted when you called check up.' },
     { label: 'Watch Nollywood on your phone', home: true, mins: 60, fx: { fun: 15, energy: -2 }, msg: 'Another village people movie. The twist was wild.' },
     { label: 'Hostel jam session (Fri & Sat nights)', mins: 120, hours: [20, 24], cond: (s) => [4, 5].includes((s.day - 1) % 7), condMsg: () => 'Only on Friday and Saturday nights', fx: { fun: 35, social: 15, energy: -8 }, msg: 'Afrobeats, a speaker and the whole floor dancing in the corridor.' },
     { label: 'Read at your reading table', home: true, read: true, seconds: 180, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'Quiet hours at your reading table. A whole chapter done.' },
@@ -228,6 +230,8 @@ export const ACTIONS = {
   sug: [
     { label: 'Attend SUG meeting', mins: 60, hours: [16, 20], fx: { social: 20 }, msg: 'Heated debate about hostel water supply.' },
     { label: 'Play table tennis', mins: 60, hours: [8, 22], fx: { social: 10, energy: -5, fun: 15 }, msg: 'You won two out of three games.' },
+    { label: 'Play chess in the games room', mins: 45, hours: [8, 22], fx: { fun: 15, social: 7, knowledge: 1 }, msg: 'Your knight did all the work. Two people asked for a rematch.' },
+    { label: 'Play draughts in the games room', mins: 30, hours: [8, 22], fx: { fun: 14, social: 7 }, msg: 'Jump, jump, crown! You cleared the board.' },
     { label: 'Movie night at the SUG', mins: 120, hours: [19, 23], cost: 300, fx: { fun: 25, social: 5 }, msg: 'Projector, plastic chairs and popcorn. The whole hall screamed at the jump scare.' },
     { label: 'Departmental dinner night', mins: 180, hours: [18, 23], cost: 3000, cond: (s) => [20, 21].includes(s.day % 28), condMsg: () => 'Departmental dinner holds on Day 20–21 of each semester', fx: { fun: 45, social: 25, hunger: 40, energy: -8 }, msg: 'Dinner outfits, awards and a DJ. Your class won "Most Lively Department".' },
     { label: 'Vote in SUG elections', mins: 45, hours: [9, 17], cond: (s) => s.day % 14 === 10 && s.votedDay !== s.day, condMsg: () => 'Only during SUG election week (Day 10, 24, ...)', vote: true, fx: { social: 10 }, msg: 'You voted. Your candidate promised constant light and water.' },

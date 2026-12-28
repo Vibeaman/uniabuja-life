@@ -121,6 +121,8 @@ export function football(g, players, scale) {
   players.forEach((p, i) => { p.team = i < 3 ? 0 : 1; p.home = { x: p.x, z: p.z }; });
   return {
     ball,
+    // Someone can join a side for a while, and leave again.
+    join: (p) => players.push(p), leave: (p) => { const i = players.indexOf(p); if (i >= 0) players.splice(i, 1); },
     update(dt, t) {
       let scored = null;
       B.x += B.vx * dt; B.z += B.vz * dt; B.vx *= Math.pow(0.55, dt); B.vz *= Math.pow(0.55, dt); B.cool -= dt;

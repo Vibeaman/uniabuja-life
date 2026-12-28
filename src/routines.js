@@ -113,6 +113,7 @@ export function makeRoutine(player, box) {
   let current = null, lastPixelFrame = -1;
   function finish() {
     if (!current) return;
+    current.scene?.dispose();
     joints.forEach((joint,i) => joint.rotation.copy(current.rotations[i]));
     rig.position.copy(current.position); bagG.visible = current.bag;
     player.rotation.y = current.yaw;
@@ -120,15 +121,23 @@ export function makeRoutine(player, box) {
     for (const g of Object.values(props)) g.visible = false;
     current = null;
   }
-  function start(kind, until, fixture) {
+  // `scene` (scenes.js) moves the whole body, its props and the friends taking part.
+  function start(kind, until, fixture, scene) {
     finish();
     current = { kind, until, fixture, started: Date.now(), yaw: player.rotation.y,
       rotations: joints.map(j => j.rotation.clone()), position: rig.position.clone(), bag: bagG.visible };
+    if (scene) { current.scene = scene; current.last = Date.now(); if (scene.layout.sit) bagG.visible = false; return; }
     if (props[kind]) props[kind].visible = true;
     if (['bath','sleep','toilet','pray'].includes(kind) || (kind === 'study' && fixture) || ['sofa','dining-seat'].includes(fixture?.[0])) bagG.visible = false;
   }
   function update(now) {
     if (!current || now >= current.until) { finish(); return false; }
+    if (current.scene) {
+      const t = Math.max(0, (now - current.started) / 1000), dt = Math.min(.1, Math.max(0, (now - current.last) / 1000)); current.last = now;
+      const from = player.position.clone(); current.scene.update(t, dt, player);
+      player.position.lerpVectors(from, player.position.clone(), THREE.MathUtils.smoothstep(Math.min(t, (current.until - now) / 1000), 0, .6));
+      return true;
+    }
     const { kind, fixture: f } = current;
     const t = Math.max(0, (now - current.started)/1000), wave = Math.sin(t*3), breath = Math.sin(t*1.7);
     const h = rig.scale.y, scale = player.scale.y * h;
@@ -246,5 +255,8 @@ export function makeRoutine(player, box) {
     const fit = 1.2 / (Math.tan(halfFov) * Math.min(1, camera.aspect));
     return THREE.MathUtils.lerp(distance, Math.max(distance, fit), current.blend);
   }
-  return { start, update, finish, frameBed, active: () => !!current && Date.now() < current.until };
+  // What the camera should look at during a scene: between you and the board, ball or friends.
+  function focus() { const L = current?.scene?.layout; if (!L || L.track || L.match) return null; if (L.x === undefined) return { x: player.position.x, z: player.position.z, sit: false };
+    return { x: (player.position.x + L.x) / 2, z: (player.position.z + L.z) / 2, sit: L.sit }; }
+  return { start, update, finish, focus, frameBed, active: () => !!current && Date.now() < current.until };
 }

@@ -124,6 +124,7 @@ export function setBody(ch, bodyId = 'average', heightId = 'average', gender = '
 
 export function applyCharacterAppearance(ch, input) {
   const a = normaliseAppearance(input);
+  ch.userData.look = a;
   const p = ch.userData.appearanceParts;
   if (!p) return;
   p.skinM.color.set(SKIN_TONES.find((t) => t.id === a.skin).color);

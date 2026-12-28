@@ -149,7 +149,7 @@ export const PLANS = {
           stairsUp(),
         ],
         stations: [
-          { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|jam session|Campaign|Nollywood', at: [-7.4, 5.4] },
+          { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|chess|Whot|jam session|Campaign|Nollywood', at: [-7.4, 5.4] },
           { id: 'shop', label: 'Hostel shop', pattern: 'Buy noodles', at: [-2.9, 3.9] },
           { id: 'cook', label: 'Kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [11.4, 3.7] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [-8.0, -5.2] },
@@ -179,7 +179,7 @@ export const PLANS = {
         ],
         stations: [
           ...ownStations(-13, 1.5, null, { bed: 'bed', read: 'read' }, { bed: 'Your bed', bedPattern: 'Sleep|nap' }, false, HOSTEL_GROW),
-          { id: 'roommates', label: 'Room 102 · roommates', pattern: 'Gist|Ludo|jam session', at: [0, 4.6] },
+          { id: 'roommates', label: 'Room 102 · roommates', pattern: 'Gist|Ludo|chess|Whot|jam session', at: [0, 4.6] },
           { id: 'bath', label: 'Upstairs bathroom', pattern: 'bath|toilet', at: [0, -5.6] },
         ],
         people: [[3.2, 8.2, 0, 'sit'], [-0.9, 5.4, 90, 'stand'], [8.4, 5.6, 180, 'stand'], [-10.0, -5.0, 0, 'stand']],
@@ -485,7 +485,7 @@ export const PLANS = {
         stations: [
           { id: 'meeting', label: 'Meeting hall', pattern: 'Attend|meeting|rally|office hours|dinner|Movie', at: [-7.2, 0] },
           { id: 'vote', label: 'Ballot box', pattern: 'Vote', at: [-7.2, -4.8] },
-          { id: 'tennis', label: 'Games room', pattern: 'tennis|Design|shift|Date', at: [4.4, 4.0] },
+          { id: 'tennis', label: 'Games room', pattern: 'tennis|chess|draughts|Design|shift|Date', at: [4.4, 4.0] },
           { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [0, -3.6] },
         ],
         people: [[-8.4, 0.6, 90, 'stand', 'leader'], [-6.6, -2.8, 270, 'sit'], [-5.4, 3.6, 270, 'sit'], [-4.2, -3.8, 270, 'sit'], [6.2, 2.4, 0, 'stand'], [6.2, 5.6, 180, 'stand'], [8.2, 0.55, 0, 'sit']],

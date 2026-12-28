@@ -6,6 +6,7 @@ import { fullMessage, lecturerFor, studentSeat, aislePath } from './lecture-seat
 import { routeSeconds } from './realtime.js';
 import * as THREE from 'three';
 import { cameraWalls, positionFollowCamera } from './indoor-view.js';
+import { createScene, kitFor, planScene, sceneFor, TABLE_GAMES } from './scenes.js';
 import { roomStation, diningSeat, makeRoutine, fixtureFor, routineKind } from './routines.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLANS, INTERIORS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, doorsOf, nextRooms } from './interior-plans.js';
@@ -382,10 +383,10 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     if (!fi && type === 'library') rows.push([-3, 0, 270, 'stand', 'lecturer']);
     if (!fi && type === 'senate') rows.push([1.9, 1.2, 180, 'stand', 'lecturer', 'idle'],
       [1.8, 3, 180, 'stand'], [.6, 3, 180, 'stand'], [-.6, 3, 180, 'stand']);
-    const people = rows.map(([x, z, rot, pose, role, act, kit], i) => {
+    const person = ([x, z, rot, pose, role, act, kit], i, own) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const { gender: kitGender, ...look } = kit || {};
-      const id = `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : kitGender || genderOf(id);
+      const id = own || `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : kitGender || genderOf(id);
       const ch = makeCharacter();
       applyCharacterAppearance(ch, { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...look });
       if (pose === 'pray' || pose === 'kneel') posePrayer(ch, pose === 'pray' ? 0 : null);
@@ -398,12 +399,29 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       if (r === 'mamagate') { applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance)); if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE; }
       ch.userData.npc = { id, gender, name: r === 'mamagate' ? MAMA.name : seededName(id, gender), role: r, title: ROLES[r].title, floor: fi, index: i };
       g.add(ch);
-      return { ch, x, z, rot, pose, visitor: i >= visitors, stroll: floor.strollers?.[i - firstStroller], phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y };
-    });
+      return { ch, x, z, rot, pose, visitor: !own && i >= visitors, stroll: floor.strollers?.[i - firstStroller], phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y, look: kit };
+    };
+    // Someone at a computer sits on its chair, facing the screen.
+    for (const r of rows) if (r[3] === 'sit') { const d = floor.items.find((i) => i[0] === 'pcdesk' && Math.hypot(i[1] - r[0], i[2] - r[1]) < .75); if (d) { const a = (d[3] || 0) * Math.PI / 180; r[0] = d[1] - Math.sin(a) * .3; r[1] = d[2] - Math.cos(a) * .3; r[2] = d[3] || 0; r[5] ??= 'write'; } }
+    const people = rows.map((r, i) => person([...r], i)), nav = buildNav(plan, fi);
     mergeStatic(st, own); mergeStatic(headers, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
     freezeStatic(g);
     for (const p of people) p.ch.traverse((c) => { c.matrixAutoUpdate = true; });
     // A live five-a-side match on the sports complex pitch.
+    // Games already going on when you walk in: Ludo in the common room, chess, table tennis, snooker.
+    const live = []; let tables = 0, cues = 0;
+    for (const it of floor.items) {
+      const act = it[0] === 'gametable' ? (type === 'hostel' ? 'ludo' : ['chess', 'draughts', 'ayo'][tables++ % 3]) : it[0] === 'tabletennis' ? 'tennis' : it[0] === 'snooker' ? 'pool' : null;
+      const L = act && planScene(act, { floor, nav, from: { x: it[1], z: it[2] }, item: it, alone: true }); if (!L) continue;
+      const seats = L.seats; L.seats = act === 'pool' && cues++ > 1 ? [] : act === 'ludo' ? seats.slice(0, -1) : seats;
+      const cast = L.seats.map((s, k) => {
+        let p = people.find((q) => !q.staged && !q.stroll && q.role !== 'seller' && ['sit', 'stand'].includes(q.pose) && Math.hypot(q.x - s.x, q.z - s.z) < 1.3);
+        if (!p) { p = person([s.x, s.z, s.rot * 180 / Math.PI, L.sit ? 'sit' : 'stand', 'student'], people.length + k * 5, `${type}:${area || ''}:${fi}:${act}${it[1]},${it[2]}:${k}`); people.push(p); }
+        p.staged = true; p.act = 'scene'; p.x = s.x; p.z = s.z; p.rot = s.rot * 180 / Math.PI; return p;
+      });
+      const S = createScene(L, { parent: g, scale: SCALE, makePerson: (k) => cast[k].ch }); for (const s of seats.slice(L.seats.length)) if (s.stool) S.stool(s);
+      live.push({ S, cast, it, act, from: Math.random() * 40 });
+    }
     const players = people.filter((p) => p.act === 'play');
     const match = players.length >= 2 ? football(g, players, SCALE) : null;
     for (const m of markers.values()) m.traverse((c) => { c.matrixAutoUpdate = true; });
@@ -422,7 +440,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     });
     const ownG = new THREE.Group(); g.add(ownG);
     scene.add(g);
-    return { g, full, low, headers, markers, people, lamps, spots, traffic, vehicles, ownG, match, nav: buildNav(plan, fi) };
+    return { g, full, low, headers, markers, people, lamps, spots, traffic, vehicles, ownG, match, live, nav };
   });
 
   // ---------- the player's own room (rebuilt when they redecorate) ----------
@@ -552,6 +570,35 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const stationAt = (id, floor = me.floor) => stations.find(s => s.id === id && s.floor === floor);
   let selected = null, pending = null;
   const routine = makeRoutine(player, box);
+  // ---------- Activities with other people and props (scenes.js) ----------
+  // Works out where an activity will happen. A free table is taken first; otherwise you join one in use.
+  function stageFor(label, target, from) {
+    const act = sceneFor(label); if (!act) return null;
+    const fi = target ? target.floor : me.floor, floor = plan.floors[fi], F = floors[fi], within = (p) => floor.rooms.find((r) => p.x >= r.rect[0] && p.x <= r.rect[2] && p.z >= r.rect[1] && p.z <= r.rect[3]), room = within(from);
+    const mine = F.live.filter((a) => within({ x: a.it[1], z: a.it[2] }) === room && (a.act === act || TABLE_GAMES[act] && TABLE_GAMES[a.act])), game = mine.find((a) => !a.cast.length) || mine.find((a) => a.act === act) || mine[0];
+    const busy = (x, z, r = .6) => F.people.some((p) => p.ch.visible && !game?.cast.includes(p) && Math.hypot(p.ch.position.x - x, p.ch.position.z - z) < r);
+    const layout = planScene(act, { floor, nav: F.nav, from, station: target, item: game?.it, busy, match: F.match?.ball.visible ? F.match : null });
+    return layout && { layout, game };
+  }
+  function perform({ layout, game }, action, until) {
+    const F = floors[me.floor], act = layout.act, hidden = [];
+    // Joining a game that is on: the same people play on, with you in one of the seats.
+    if (game) { game.S.group.visible = false; hidden.push(() => { game.S.group.visible = true; }); }
+    const names = [], S = createScene(layout, { parent: F.g, scale: SCALE, makePerson: (k) => {
+      const known = game?.cast.filter((_, i) => i !== layout.mine)[k > layout.mine && layout.mine >= 0 ? k - 1 : k]?.npc, id = known?.id || `${type}:${area || ''}:friend:${act}:${layout.mine === 0 ? k : k + 5}`, g = known?.gender || (type === 'hostel' && gender && !visitor ? gender : genderOf(id)), ch = makeCharacter();
+      applyCharacterAppearance(ch, known ? game.cast.find((p) => p.npc === known).ch.userData.look || npcLook(g, lookSeed(id)) : { ...npcLook(g, lookSeed(id)), ...kitFor(act) }); names.push(known?.name || seededName(id, g)); return ch;
+    } });
+    const end = S.dispose; S.dispose = () => { end(); hidden.forEach((f) => f()); };
+    routine.start('scene', until, null, S);
+    // Something done with your hands is seen from the front.
+    if (layout.approach && layout.x === undefined && !layout.match && !layout.track) { zoomed = false; camYaw = player.rotation.y + 2.25; }
+    const seat = layout.seats[layout.mine]; if (seat?.rot != null && (layout.sit || act === 'tennis' || act === 'pool' || act === 'dance' || act === 'football')) { zoomed = false; 
+      // Look from somewhere inside the room, so no wall stands in the way.
+      const base = act === 'tennis' ? 1.25 : layout.sit ? .62 : .5, open = (y) => F.nav.clear(layout, { x: layout.x - Math.sin(seat.rot + y) * 2.8, z: layout.z - Math.cos(seat.rot + y) * 2.8 });
+      camYaw = seat.rot + (layout.sit ? base : [base, -base, 1.4, -1.4, 2.4, -2.4, Math.PI].find(open) ?? base); }
+    const two = names.map((n) => n.split(' ')[0]), who = two.length > 1 ? `${two.slice(0, -1).join(', ')} and ${two.at(-1)}` : two[0];
+    status.textContent = who ? `${action.label.replace(/ with (your )?(roommates|friends|a friend).*$/i, '')} · with ${who}` : action.label;
+  }
   function cancelApproach() {
     if (pending) { pending(false); pending = null; }
   }
@@ -708,14 +755,14 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     stage.classList.toggle('closeup', on); placeCamera();
   }
   viewBtn.onclick = () => setInside(!inside);
-  zoomIn.onclick = () => { if (inside) camDist = Math.max(2.2, camDist - 0.7); else zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
+  zoomIn.onclick = () => { if (inside) { zoomed = true; camDist = Math.max(2.2, camDist - 0.7); } else zoom = Math.min(2.6, zoom * 1.25); placeCamera(); };
   zoomOut.onclick = () => { if (inside) camDist = Math.min(MAX_DIST, camDist + 0.7); else zoom = Math.max(0.8, zoom / 1.25); placeCamera(); };
   turn.onclick = () => { if (inside) camYaw += Math.PI / 2; else az += Math.PI / 2; placeCamera(); };
   topView.onclick = () => { top = !top; topView.classList.toggle('active', top); placeCamera(); };
   canvas.onwheel = (e) => {
     e.preventDefault();
     if (deco) { deco.zoom = Math.max(0.6, Math.min(2.2, deco.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); return placeCamera(); }
-    if (inside) camDist = Math.max(2.2, Math.min(MAX_DIST, camDist * (e.deltaY < 0 ? 0.9 : 1.1)));
+    if (inside) { zoomed = true; camDist = Math.max(2.2, Math.min(MAX_DIST, camDist * (e.deltaY < 0 ? 0.9 : 1.1))); }
     else zoom = Math.max(0.8, Math.min(2.6, zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
     placeCamera();
   };
@@ -736,10 +783,12 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const headV = new THREE.Vector3();
   const wallRects = cameraWalls(plan, INNER_H, OUT_H);
   let orbitPitch = camPitch;
+  let zoomed = false; // you zoomed yourself during a game
   function followCamera(dt, walking) {
     if (walking && !down && !pinch) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
     headV.set(player.position.x, .94, player.position.z);
-    const distance = routine.frameBed(headV, camDist, pcam);
+    const focus = routine.focus(); if (focus) headV.set(focus.x, focus.sit ? .8 : .9, focus.z);
+    const distance = routine.frameBed(headV, focus ? Math.min(camDist, zoomed ? 9 : focus.sit ? 2.5 : 3.4) : camDist, pcam);
     orbitPitch = positionFollowCamera(pcam, headV, wallRects[me.floor], camYaw, camPitch, distance, orbitPitch, dt);
     // Looking in through the front door, cut away the foreground facade so the
     // door frame doesn't fill the sides of the screen on portrait phones.
@@ -765,7 +814,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && fingers.size === 2) {
       const k = spread() / pinch.d;
-      if (inside) camDist = Math.max(2.2, Math.min(MAX_DIST, pinch.camDist / k)); else zoom = Math.max(0.8, Math.min(2.6, pinch.zoom * k));
+      if (inside) { zoomed = true; camDist = Math.max(2.2, Math.min(MAX_DIST, pinch.camDist / k)); } else zoom = Math.max(0.8, Math.min(2.6, pinch.zoom * k));
       placeCamera(); return;
     }
     if (!down) { hover(e); return; }
@@ -1296,6 +1345,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
         f.lamps.forEach((L, i) => { if (near[i]) { L.light.position.set(near[i].x, near[i].y, near[i].z); L.bulb.position.copy(L.light.position); } });
       }
     }
+    for (const a of f.live) if (a.S.group.visible && Math.hypot(a.it[1] - me.x, a.it[2] - me.z) < 14) { const on = !a.cast.length || a.cast.every((p) => p.ch.visible); if (on) a.S.update(t + a.from, dt); }
     for (const p of f.people) {
       if (p.stroll && !attendingStroll(p)) { const at = strollAt(p.stroll, t - (p.lost || 0)); p.ch.position.set(at.x, 0.04, p.z); p.ch.rotation.y = at.dir * Math.PI / 2; }
       // People far down the street are not drawn, which keeps phones fast.
@@ -1307,6 +1357,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       }
       if (p.stroll) { if (attending(p, dt)) p.lost = (p.lost || 0) + dt; else animateWalk(p.ch, (t + p.phase) * 8, 0.85); continue; }
       if (p.arrival) { fileIn(p, dt); continue; }
+      if (p.staged) continue; // moved by the game they are playing
       if (!p.ch.visible || p.act === 'play') continue;
       if (attending(p, dt)) continue;
       // Everyone praying follows the same clock, so the rows move together behind the imam.
@@ -1351,18 +1402,19 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       if (target && !fits(target)) { target = stations.find((x) => x.pattern === target.pattern && fits(x)) || target; preferred = null; }
       if (!target) { selected = null; return Promise.resolve(true); }
       if (disposed || routine.active()) return Promise.resolve(false);
+      const staged = action.lecture || action.gst ? null : stageFor(label, target, target.approach);
       held.clear(); cancelApproach();
-      selected = { ...target, fixture: preferred?.fixture };
+      selected = { ...target, fixture: preferred?.fixture, staged };
       const floor = plan.floors[target.floor], kind = routineKind(action);
-      const dining = (kind === 'eat' && ['food','snack','cook','dine'].includes(target.id)) ||
-        (kind === 'talk' && target.id === 'dine');
+      const dining = !staged && (kind === 'eat' && ['food','snack','cook','dine'].includes(target.id) ||
+        kind === 'talk' && target.id === 'dine');
       const F = floors[target.floor];
       if (dining) {
         selected.seat = diningSeat(floor, selected, me.floor === target.floor ? me : landing(plan), F.nav,
           (x,z) => F.people.some(p => p.ch.visible && Math.hypot(p.ch.position.x-x,p.ch.position.z-z) < .6));
       }
-      const item = selected.seat?.fixture || fixtureFor(floor, selected, kind);
-      let approach = selected.seat?.approach || target.approach;
+      const item = staged ? null : selected.seat?.fixture || fixtureFor(floor, selected, kind);
+      let approach = staged?.layout.approach || selected.seat?.approach || target.approach;
       if ((action.lecture || action.gst) && type === 'faculty') approach = {x:.85,z:3};
       if (item?.[0] === 'sofa') {
         // Approach from the aisle between the door and the coffee table.
@@ -1396,7 +1448,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       if (disposed) return;
       yields = idle && !lesson;
       held.clear(); me.path = []; me.after = null; endGesture();
-      const kind = routineKind(action);
+      const kind = routineKind(action), staged = action.lecture || action.gst ? null : selected?.staged || stageFor(action.label, null, { x: me.x, z: me.z });
       const fixture = selected?.seat?.fixture || fixtureFor(plan.floors[me.floor], selected, kind);
       if (action.lecture || action.gst) {
         hall ??= lectureRoom({scene,box,mergeStatic,own,scale:SCALE,textSprite});
@@ -1410,6 +1462,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
         status.textContent = lecturerFor(lesson.code).name + ' · ' + lesson.code;
         return;
       }
+      if (staged) return perform(staged, action, until);
       routine.start(kind, until, fixture);
       status.textContent = action.label;
     },
