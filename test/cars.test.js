@@ -40,3 +40,9 @@ for (const house of Object.keys(HOUSE_PLANS)) test(`${house}: the car fits in th
   const s = f.stations.find((x) => x.id === 'mycar'), nav = buildNav(plan, 0); assert.ok(nav.walkable({ x: s.at[0], z: s.at[1] })); assert.ok(nav.path(entryPoint(plan), { x: s.at[0], z: s.at[1] })); assert.ok(ACTIONS['area-' + area].some((a) => new RegExp(s.pattern).test(a.label)));
 });
 test('the Cars app offers the right buttons', () => { const s = student({ money: 700000 }), head = (t) => t, esc = String; assert.match(carsApp(s, esc, head, { pick: 'golf' }), /buy:golf" >/); assert.match(carsApp(s, esc, head, { pick: 'gwagon' }), /buy:gwagon" disabled/); buyACar(s, 'golf'); const h = carsApp(s, esc, head, { pick: 'golf', paint: 'red', drive: true }); assert.match(h, /sell:golf/); assert.match(h, /spray:golf/); assert.match(h, /data-car-do="here"/); });
+test('nobody drives without a car of their own', () => {
+  const base = { fare: 600, mins: 35, offCampus: true }, drives = Object.entries(ACTIONS).flatMap(([, l]) => l).filter((a) => a.mode === 'car'); assert.ok(drives.length >= 4);
+  for (const car of [null, undefined, true, 'spaceship']) { const s = student({ car, minutes: 720 }); assert.equal(rideQuote(s, 'car', base).ok, false); for (const a of drives) { assert.ok(!a.show(s), a.label); assert.ok(!a.cond(s)); } }
+  const s = student({ car: 'golf', minutes: 720 }); assert.ok(rideQuote(s, 'car', base).ok); assert.ok(drives.every((a) => a.show(s) && a.cond(s)));
+  const sold = student({ car: 'golf', minutes: 720 }); assert.ok(sellCar(sold, 'golf').ok); assert.equal(rideQuote(sold, 'car', base).ok, false);
+});

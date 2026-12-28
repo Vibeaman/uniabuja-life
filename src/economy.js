@@ -237,8 +237,8 @@ function rawQuote(s, mode, base) {
     return { ok: true, fare: Math.max(100, Math.round(base.fare * 0.5 / 50) * 50), mins: Math.round(base.mins * 1.7) };
   }
   if (mode === 'car') {
-    if (!s.car) return { ok: false, reason: 'You do not have a car.' };
-    const c = myCar({ ...s }) || CAR;
+    const c = myCar({ ...s }); // only a car you really have
+    if (!c) return { ok: false, reason: 'You do not have a car.' };
     return { ok: true, fare: (base.offCampus ? 400 : 150) * c.fuel, mins: Math.max(2, Math.round(base.mins * c.mins)), fuel: true };
   }
   return { ok: true, fare: base.fare, mins: base.mins };

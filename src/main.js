@@ -826,7 +826,7 @@ function openOffCampus() {
   showTrip({ icon: '📍', title: 'Off campus', sub: 'Pick where you are going', blurb: '', choosingArea: true, rows: dests.map((d) => ({ icon: d.icon, name: d.name + (d.id === state.residence ? ' (home)' : ''), mins: AREAS.find((x) => x.id === d.id)?.mins || 0, price: 'Choose ›', ok: true, go: () => openAreaTrip(d) })) });
 }
 function openAreaTrip(d) {
-  const rows = availableRides().filter((m) => m.id !== 'car' || state.car).map((m) => {
+  const rows = availableRides().map((m) => {
     const outsideReturn = state.away && m.id === 'okada';
     const dest = outsideReturn ? 'outside-park' : d.id;
     const q = tripQuote(dest, m.id);
@@ -854,7 +854,7 @@ function goHomeSheet() {
     if (drive) rows.push({ icon: '🚗', name: 'Drive', seconds: drive.seconds, price: drive.fare ? `₦${drive.fare} fuel` : '—', ok: drive.ok, note: drive.reason, go: () => walkTo(L.doorPoint, L, { car: true }) });
     if (q) rows.push({ icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) });
   }
-  const dest = state.residence, modes = [...(L && !state.away ? [] : [['keke', '🛺', 'Keke']]), ...(L && !state.away ? [] : [['car', '🚗', 'Drive']]), ...(L && !state.away ? [] : [...(!state.away && atOutsidePark() ? [['okada', '🏍️', 'Okada']] : []), ['foot', '🚶', 'Walk']])];
+  const dest = state.residence, modes = [...(L && !state.away ? [] : [['keke', '🛺', 'Keke']]), ...((L && !state.away) || !myCar(state) ? [] : [['car', '🚗', 'Drive']]), ...(L && !state.away ? [] : [...(!state.away && atOutsidePark() ? [['okada', '🏍️', 'Okada']] : []), ['foot', '🚶', 'Walk']])];
   for (const [mode, icon, name] of modes) {
     const q = tripQuote(dest, mode), rich = state.money >= (q.fare || 0);
     rows.push({ icon, name, mins: q.mins || 0, price: q.ok ? (q.fare ? fmtMoney(q.fare) : 'Free') : '—', ok: !!q.ok && rich, note: q.ok ? `You need ${fmtMoney(q.fare)}` : mode === 'foot' ? 'Too far to walk in the dark' : q.reason, go: () => rideKeke(dest, mode, { home: true }) });
@@ -1969,7 +1969,7 @@ function atOutsidePark() {
   return !state.away && Math.hypot(player.position.x - door.x, player.position.z - door.z) < 3.2;
 }
 function availableRides() {
-  return RIDE_MODES.filter(m => m.id !== 'okada' || state.away || atOutsidePark());
+  return RIDE_MODES.filter(m => m.id === 'car' ? !!myCar(state) : m.id !== 'okada' || state.away || atOutsidePark());
 }
 // Fare and time for a trip by keke, okada, bus or your own car.
 function tripQuote(dest, mode = 'keke') {
@@ -2522,6 +2522,7 @@ function renderPhone() {
       `<p class="ph-sub">${M.blurb} ${rideMode === 'okada' ? '' : from ? `You're in ${from.name}. Where on campus should we drop you?` : 'Pick a destination.'}</p>` +
       (rideMode === 'car' ? `<button class="ph-row ph-btn" data-app="cars"><span>🚗 ${state.car ? `You drive ${esc(carName(state))}` : 'Buy a car'}<small>${state.car ? 'Garage, colours and other cars' : 'Drive anywhere and pay only for fuel'}</small></span><b>›</b></button>` : '') +
       dests.map((d) => { const q = tripQuote(d.id, rideMode); return `<button class="ph-row ph-btn" data-ride="${d.id}" data-mode="${rideMode}" ${q.ok ? '' : 'disabled'}><span>${esc(d.name)}<small>${q.ok ? `${q.mins} min${q.fuel ? ' · fuel' : ''}` : esc(q.reason)}</small></span><b>${q.ok ? fmtMoney(q.fare) : '—'}</b></button>`; }).join('') +
+      (myCar(state) ? '' : '<button class="ph-row ph-btn" data-app="cars"><span>🚗 Want to drive?<small>Buy your own car first</small></span><b>›</b></button>') +
       '<p class="ph-sub">Prices and times are game estimates.</p>';
   } else if (phoneApp === 'wallet') {
     const R = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);

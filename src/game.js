@@ -7,6 +7,7 @@ import { townPlaces } from './towns.js';
 import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
 import { FACULTIES, AREAS, lectureNow } from './campus.js';
+import { myCar } from './cars.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
 import { sickDay, sickMult, sickCap, cure } from './campus-life3.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
@@ -147,13 +148,13 @@ export function advance(s, mins, mode = {}, notify = () => {}) {
 
 // Keke, okada, bus and your own car for one trip. Prices and times are game estimates.
 function rideVariants(to, A, dest) {
-  const probe = { minutes: 720, car: true }, base = { fare: A.fare, mins: A.mins, offCampus: true };
+  const probe = { minutes: 720, car: 'corolla' }, base = { fare: A.fare, mins: A.mins, offCampus: true };
   return RIDE_MODES.filter((M) => M.id !== 'bus' || A.id === 'gwagwalada').map((M) => {
     const q = rideQuote(probe, M.id, base), verb = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive' }[M.id];
     const outsideReturn = M.id === 'okada' && dest === 'keke';
     return { label: outsideReturn ? 'Okada to Outside Keke Park' : `${verb} ${to}`, mins: q.mins, cost: q.fare, ride: outsideReturn ? 'outside-park' : dest, mode: M.id,
       ...(M.id === 'okada' ? { hours: [6, 21] } : M.id === 'bus' ? { hours: [6, 20] } : {}),
-      ...(M.id === 'car' ? { cond: (s) => !!s.car, condMsg: () => 'You need a car (Rides app)' } : {}) };
+      ...(M.id === 'car' ? { show: (s) => !!myCar(s), cond: (s) => !!myCar(s), condMsg: () => 'You need a car (Cars app)' } : {}) };
   });
 }
 
