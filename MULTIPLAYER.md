@@ -4,9 +4,9 @@ The campus simulation runs in each browser and saves to `localStorage`. Player c
 
 ## Real players on campus
 
-`server/campus` is a small WebSocket server. Signed-in players with a username see each other outdoors, with their clothes, steps and keke rides. In a building or off campus they are told who else is there. `src/campus-live.js` is the game's side.
+`server/campus` is a small WebSocket server. Signed-in players with a username see each other outdoors, with their clothes, steps and keke rides. Common areas and town streets show nearby players on the same floor. Bedrooms, washrooms, changing areas and the separate lecture scene hide the avatar and its coordinates. `src/campus-live.js` is the game's side.
 
-- It holds usernames, clothes and positions in memory only. Supabase confirms each sign-in. Saves, money, emails and messages never pass through it.
+- It holds usernames, clothes and positions in memory only. Supabase confirms each sign-in. It also relays legacy live chats and signals new mail. Saves, money and email addresses stay off the presence server.
 - With no server, no connection or no sign-in, the game is single-player as before. It reconnects by itself.
 - Players can hide themselves under ••• → Players.
 - Everyone must be on one copy of the server, so keep a single replica.
@@ -20,8 +20,11 @@ Try it locally: `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… ORIGINS=http://lo
 Tap a player (or walk up to one) to wave, say a set phrase, message, send cash, block or report. Phone → Players holds the chats.
 
 - Waves and phrases are shown to everyone near. Only set phrases are public; typed messages go to one person.
-- Messages pass through the campus server and are not kept there. Each player's copy stays in their browser. Both must be online, and the sender is told when it was not delivered.
-- Blocking is enforced by the server: neither sees or can message the other, and the blocked player is not told. Limits: about one message every 1.5 seconds and ten new people in ten minutes.
+- Apply `supabase/migrations/202612280002_messages.sql` after the wallet migrations. Check `supabase/tests/messages.sql` on staging with three unused verified users. It rolls back its test data.
+- Deploy the Railway server and the client with the updated privacy notice. Both players must have opened the upgraded game with their usernames for offline mail. Earlier versions and missing migrations use live-only chat. Previous browser conversations stay local.
+- Supabase returns the latest 120 messages across conversations on a new device and subsequent pages in order. Each device caches up to 60 lines per chat for 40 contacts. Unread counts are per device. Mail older than 30 days is excluded and pruned in batches on sends.
+- To check the rollout, have two test users join the same library floor, wave, take the stairs and return. Close one game, send a message, then sign into the recipient on another device. Confirm it arrives once. Test block and unblock before trying a second message.
+- Blocking is enforced by the server: neither sees or can message the other, and the blocked player is not told. The mailbox allows eight messages per ten seconds and ten distinct recipients per ten minutes.
 - Cash uses `campus_send_v1` (₦100 to ₦50,000 each, ₦100,000 a day) and arrives as a gift to collect. Apply `supabase/migrations/202612270004_players.sql` after the rich list.
 - Reports: `select * from campus_reports.latest;` in the SQL editor. Look at it often.
 

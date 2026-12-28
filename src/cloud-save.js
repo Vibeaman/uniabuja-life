@@ -5,6 +5,11 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'three/examples/jsm
 import { readSave, toBytes, toText } from './move-home.js';
 
 const SAVE = 'uniabuja-life-v1', META = 'uniabuja:cloud', SPARE = 'uniabuja-life-v1:before-cloud';
+export function savedWhen(value) {
+  const date = new Date(value);
+  if (!value || !Number.isFinite(date.getTime())) return 'Time unknown';
+  return date.toLocaleString('en-NG', { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
 export const EVERY = 60000;
 export const packSave = (raw) => toText(deflateSync(strToU8(raw), { level: 9 }));
 export function unpackSave(body) { try { const raw = strFromU8(inflateSync(toBytes(body), { out: new Uint8Array(8e6) })); return readSave(raw) ? raw : null; } catch { return null; } }
@@ -36,9 +41,11 @@ export function createCloud({ call, player, storage, ask, reload, changed = () =
     return null;
   }
   // Swap in the account's student. Whatever was here is kept as a spare.
-  async function take() {
+  async function take(expected) {
+    const owner=player();
     const r = await call({ operation: 'load' }), raw = r.body && unpackSave(r.body);
-    if (!raw) throw Error('unreadable');
+    if (!raw || player()!==owner) throw Error('unreadable');
+    if (expected && r.revision!==expected.revision) return start();
     const here = storage.getItem(SAVE);
     frozen = true; // the running game must not write its old student back on the way out
     if (here) storage.setItem(SPARE, here);
@@ -49,12 +56,23 @@ export function createCloud({ call, player, storage, ask, reload, changed = () =
   function choose(L, cloud) {
     if (asking) return Promise.resolve('asking');
     asking = true;
-    const when = cloud.saved_at ? new Date(cloud.saved_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    set('choosing');
+    const owner = player();
+    const chooseAgain = done => {
+      asking = false;
+      if (player() !== owner) { set('offline'); done('offline'); return; }
+      start().then(done);
+    };
     const same = L.save.state.sid === cloud.student;
     return new Promise((done) => ask(same ? 'You also played on another device' : 'Which student is yours?',
-      same ? 'Both have moved on since they were last together. Pick the one to carry on with.' : 'This browser and your account have different students. An account keeps one.', [
-        [`${cloud.label} · in your account${when ? `, saved ${when}` : ''}`, () => { asking = false; take().then(done, () => { frozen = false; set('offline'); done('offline'); }); }],
-        [`${labelOf(L.save)} · in this browser`, () => { asking = false; const l = local(); store(l, cloud.revision).then((again) => done(again ? choose(l, again) : 'kept'), () => { set('offline'); done('offline'); }); }],
+      same ? 'Both copies changed. Choose which progress to keep on both devices. Times are shown in your local time.' : 'These are different students. Choose which one to keep on this device and in your account.', [
+        [`${cloud.label} · in your account\n${savedWhen(cloud.saved_at)}`, () => {
+          if (player() !== owner || local()?.save.state.sid !== L.save.state.sid) return chooseAgain(done);
+          asking = false; take(cloud).then(done, () => { frozen = false; set('offline'); done('offline'); }); }],
+        [`${labelOf(L.save)} · This device\n${savedWhen(L.save.at)}`, () => {
+          const l = local();
+          if (player() !== owner || l?.save.state.sid !== L.save.state.sid) return chooseAgain(done);
+          asking = false; store(l, cloud.revision).then((again) => done(again ? choose(l, again) : 'kept'), () => { set('offline'); done('offline'); }); }],
       ]));
   }
   // On opening the game: bring this browser and the account together.
@@ -114,7 +132,7 @@ export function createCloud({ call, player, storage, ask, reload, changed = () =
     },
     line() {
       const s = player() ? state : 'signed-out', ago = Math.floor((now() - savedAt) / 60000);
-      return { 'signed-out': 'Sign in to keep your student on any phone', checking: 'Checking your account…', offline: 'Not saved to your account yet. Will try again', idle: 'Saved in this browser',
+      return { 'signed-out': 'Sign in to keep your student on any phone', checking: 'Checking your account…', choosing: 'Choose which save to keep', offline: 'Not saved to your account yet. Will try again', idle: 'Saved in this browser',
         saved: `Saved to your account${ago < 1 ? '' : ago < 60 ? ` · ${ago} min ago` : ''}` }[s];
     },
   };

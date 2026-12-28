@@ -1,5 +1,5 @@
 import { WALL, wallPieces } from './interior-plans.js';
-import { generatorOn, homePower, hasGear } from './upkeep.js';
+export { indoorPower } from './indoor-power.js';
 
 // wallPieces already contains the perimeter, including the solid upper floors.
 // Keep the actual entrance open to the sightline just like the interior doorways.
@@ -32,13 +32,7 @@ export function clearPitch(walls, x, z, yaw, pitch, distance) {
   return pitch;
 }
 
-export function indoorPower(state, grid, home) {
-  const mains = home ? homePower(state,grid) : grid;
-  const generator = !mains && home && generatorOn(state);
-  const power = mains || generator;
-  const lamp = !power && home && hasGear(state,'lamp') && state.lampCharge > 0;
-  return { minutes: state.minutes, power, generator, lamp };
-}
+
 
 // Return the pitch for the next frame. Lift immediately for clearance and
 // ease back to the chosen angle when the player walks out into open space.
