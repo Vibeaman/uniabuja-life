@@ -148,7 +148,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { live, place, onPlayer, onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, visitor = false, env = null, sound = null } = {}) {
+export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, visitor = false, env = null, sound = null } = {}) {
   let plan = planFor(type, { room, area, visitor });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -460,6 +460,18 @@ export function mountInterior(host, type, { live, place, onPlayer, onStation, on
   if (appearance) applyCharacterAppearance(player, appearance);
   const peers=live && createCrowd(scene,SCALE,8);
   const presence=()=>indoorPresence(place,me.floor,plan.floors[me.floor].rooms,player.position,player.rotation.y,!!attendingClass);
+  // Open floor in the shared rooms downstairs, where students whose players are away can stand.
+  let openFloor=null;
+  function openSpots() {
+    if (openFloor) return openFloor;
+    openFloor=[];
+    const {rooms}=plan.floors[0], {nav}=floors[0];
+    for (let x=-W/2+1;x<W/2-1;x+=1.3) for (let z=-D/2+1;z<D/2-1;z+=1.3) {
+      if (Math.hypot(x-plan.entrance,z-D/2)<2.5 || !nav.walkable({x,z}) || ![[.4,0],[-.4,0],[0,.4],[0,-.4]].every(([a,b])=>nav.walkable({x:x+a,z:z+b}))) continue;
+      if (!indoorPresence(place,0,rooms,{x,z},0).hidden) openFloor.push({x,z});
+    }
+    return openFloor;
+  }
   player.scale.setScalar(SCALE); scene.add(player);
   const youTag = textSprite('You', { bg: 'rgba(22,101,52,.92)', h: 0.32 }); youTag.position.y = 2.25 / SCALE; youTag.scale.multiplyScalar(1 / SCALE); player.add(youTag);
   const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); scene.add(lantern);
@@ -1103,7 +1115,8 @@ export function mountInterior(host, type, { live, place, onPlayer, onStation, on
     }
     if (peers) {
       const at=presence();
-      peers.update(live,dt,activeCam(),player.position,!at.hidden && live.place===at.place,now);
+      const crowd=others ? others(at.place,!at.hidden && me.floor===0 ? openSpots() : [],now) : live;
+      peers.update(crowd,dt,activeCam(),player.position,!at.hidden && crowd.place===at.place,now);
     }
     youTag.visible = !inside && !acting;
     if (attendingClass) {

@@ -6,6 +6,7 @@ import { portraits as FACES, presetButtons, paintPresets, wearing } from './face
 import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
 import { CAMPUS_URL, createCrowd, createLive, PHRASES, showAct } from './campus-live.js';
+import { createAround, createAway, statusText } from './away-sims.js';
 import { collectGift, giftsFor } from './gifts.js';
 import { aboutStudent, PING_EVERY } from './ping.js';
 import { richApp, worthOf } from './rich-list.js';
@@ -1334,7 +1335,7 @@ function openPanel(L) {
     loadInteriors().then(({ mountInterior }) => {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
       interior = mountInterior($('panel-interior'), type, {
-        live, place:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
+        live, others:crowdInside, place:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
         room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
@@ -1852,8 +1853,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v40';
+const NEWS_VERSION = 'v41';
 const WHATS_NEW = [
+  ['🟢 Active or away', 'When players leave, their students stay on campus for up to 3 days, living their own day. A grey “away” tag means nobody is playing them right now. Leave a message and they get it when they return. Chats and Campus Ballers show who is active.'],
   ['💬 Talk to real players', 'Tap a student with a blue @username to wave, say hi, message them or send them cash. Your chats are on your phone, under Players.'],
   ['👑 Campus Ballers', 'See the richest real students on campus and where you stand. Open Ballers on your phone. You can take yourself off it there.'],
   ['👥 Real players on campus', 'Other students now walk around with you. Look for a blue @username. See who is online, or hide yourself, under ••• and Players.'],
@@ -2339,7 +2341,7 @@ function renderPhone() {
   } else if (phoneApp === 'album') {
     h = albumApp(state, head);
   } else if (phoneApp === 'crown') {
-    h = richApp(state, head, esc, { signedIn: accountRequired() && signedIn(), board: richBoard, failed: richFailed });
+    h = richApp(state, head, esc, { signedIn: accountRequired() && signedIn(), board: richBoard, failed: richFailed, status: statusOf });
     if (Date.now() - richAt > 30000) loadRich();
   } else if (phoneApp === 'ladder') {
     h = ladderApp(state, head, state.name);
@@ -3110,6 +3112,55 @@ const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOn
     const at=interior?.presence?.() || {x:player.position.x,z:player.position.z,r:player.rotation.y,ride:!!riding?.onboard,place:herePlace()};
     return {...at,hidden:!!(state.unseen || at.hidden),look:state.appearance};
   } });
+// ---------- Students whose players are away ----------
+const away = createAway({ door: (id) => locById(id)?.doorPoint || null, clear: (a, b) => navigator.clear(a, b), route: (a, b) => navigator.route(a, b),
+  road: ({ x, z }) => nearestRoad(x, z).dist < 4.5 });
+const around = createAround({ call: (params, options) => accountCall('campus_around_v1', params, options), away, changed: paintStatus,
+  self: () => {
+    if (!state || !accountRequired() || !signedIn()) return null;
+    const look = {}; for (const [k, v] of Object.entries(state.appearance || {})) if (typeof v === 'string') look[k] = v;
+    return { id: accountId(), unseen: !!state.unseen, card: { home: state.residence, faculty: state.faculty, dept: state.deptCode, look } };
+  },
+  names: () => [...new Set([talkTo, ...(phoneApp === 'crown' ? richBoard?.top || [] : []).map((p) => p.username), ...inbox.people().map((p) => p.name), ...[...live.peers.values()].map((p) => p.name)])].filter((n) => /^[a-z][a-z0-9_]{2,19}$/.test(n || '')) });
+const statusOf = (name) => ([...live.peers.values()].some((p) => p.name === name) ? { on: true, ago: 0 } : isBlocked(name) ? null : around.of(name));
+const notAway = (name) => name === inbox.name || name === live.name || isBlocked(name) || [...live.peers.values()].some((p) => p.name === name);
+const together = { place: '', peers: new Map() };
+function gather(place, real) {
+  together.place = place; together.peers.clear();
+  if (real) for (const [id, p] of live.peers) together.peers.set(id, p);
+  for (const p of away.peers.values()) together.peers.set(p.id, p);
+  return together;
+}
+function crowdOutside() { if (state.away) away.clear(); else away.update(player.position, notAway); return gather('campus', live.place === 'campus'); }
+function crowdInside(place, open, now) {
+  const id = /^in:([a-z0-9-]+)(?::f0)?$/.exec(place)?.[1];
+  if (id && open.length) away.inside(id, open, notAway, now); else away.clear();
+  return gather(place, live.place === place);
+}
+function paintStatus() {
+  const scr = $('phone-screen'), line = scr.querySelector('[data-status]');
+  if (phoneApp === 'players' && talkTo && line) { const s = statusOf(talkTo); line.textContent = statusText(s); line.classList.toggle('on', !!s?.on); }
+  else if (phoneApp === 'players' && !talkTo && !scr.contains(document.activeElement)) paintPlayers();
+  else if (phoneApp === 'crown') { const y = scr.scrollTop; renderPhone(); scr.scrollTop = y; }
+}
+// Somebody who was beside you has gone: their student takes over shortly after.
+let beside = new Set(), leftTimer = 0, leftAt = 0;
+function noticeLeavers() {
+  const now = new Set([...live.peers.values()].map((p) => p.name)), gone = [...beside].some((n) => !now.has(n));
+  beside = now;
+  if (!gone || leftTimer || Date.now() - leftAt < 60000) return;
+  leftTimer = setTimeout(() => { leftTimer = 0; leftAt = Date.now(); around.sync('list'); }, 2500);
+}
+let asked = '';
+setInterval(() => {
+  if (!state || document.hidden) return;
+  // Opening a chat or a list asks again at once, so what it says is fresh.
+  const page = phoneApp === 'players' ? 'players:' + (talkTo || '') : phoneApp === 'crown' && richBoard ? 'crown' : '';
+  const fresh = page && page !== asked; asked = page;
+  around.sync(fresh);
+}, 1500);
+document.addEventListener('visibilitychange', () => { if (!state) return; if (document.hidden) around.leave(); else around.sync(true); });
+addEventListener('pagehide', () => { if (state) around.leave(); });
 function liveLine() {
   if (live.joined) return state.unseen ? 'You are hidden from others' : live.online > 1 ? `${live.online} online now` : 'Only you right now';
   return !signedIn() ? 'Sign in to see other players' : live.why === 'username' ? 'Choose a username to join them' : live.why === 'elsewhere' ? 'You are playing on another device' : 'Playing alone for now. Trying to connect';
@@ -3120,6 +3171,7 @@ function paintOnline() {
   if (phoneApp === 'players' && !talkTo && !$('phone-screen').contains(document.activeElement)) paintPlayers();
   $('online').textContent = live.joined ? `${live.online} online` : 'Single-player mode';
   $('online').classList.toggle('off', !live.joined);
+  noticeLeavers();
   // Inside a building or off campus you hear who else is there.
   const place = herePlace();
   if (place !== greetedAt) { greetedAt = place; greeted.clear(); }
@@ -3134,8 +3186,8 @@ function askPlayers() {
   const near = [...live.peers.values()].map((p) => '@' + p.name);
   showDialog({ title: 'Players', sub: liveLine(), accent: '#1d4ed8', line: near.length ? `Near you: ${near.slice(0, 8).join(', ')}${near.length > 8 ? ` and ${near.length - 8} more` : ''}` : 'Nobody is near you right now. Real players have a blue @username over their head.', closeLabel: 'Close', closeSmall: 'Back to campus',
     options: [{ label: '💬 Messages', small: inbox.unread ? `${inbox.unread} unread` : 'Chat with real players', run: () => { setTimeout(() => { talkTo = null; openPhone('players'); }); return {}; } }, state.unseen
-      ? { label: 'Show me to others', small: 'They see your username, clothes and where you are', run: () => { state.unseen = false; save(); syncMail(true); toast('Other players can see you now.', 'good'); return {}; } }
-      : { label: 'Hide me', small: 'You still see everyone else', run: () => { state.unseen = true; save(); syncMail(true); toast('You are hidden from other players.'); return {}; } }] });
+      ? { label: 'Show me to others', small: 'They see your username, clothes and where you are', run: () => { state.unseen = false; save(); syncMail(true); around.sync(true); toast('Other players can see you now.', 'good'); return {}; } }
+      : { label: 'Hide me', small: 'Also hides your student and when you were last on while you are away', run: () => { state.unseen = true; save(); syncMail(true); around.sync(true); toast('You are hidden from other players.'); return {}; } }] });
 }
 // ---------- Campus Ballers (rich list) ----------
 let richBoard = null, richFailed = false, richAt = 0;
@@ -3178,7 +3230,7 @@ async function lookForGifts() {
 }
 setInterval(lookForGifts, 60000);
 // ---------- Meeting real players ----------
-const realPeople = () => [...crowd.bodies.values()].filter((b) => b.mesh.visible && b.name).map((b) => ({ mesh: b.mesh, name: '@' + b.name, real: b.name, chatCooldown: 0 }));
+const realPeople = () => [...crowd.bodies.values()].filter((b) => b.mesh.visible && b.name).map((b) => ({ mesh: b.mesh, name: '@' + b.name, real: b.name, away: b.away, chatCooldown: 0 }));
 const isBlocked = (name) => !!state.blocked?.includes(name);
 const HEARD = { wave: '👋 @ waved at you', hi: '@ says hi', howfar: '@ says: How far?', morning: '@ says good morning', class: '@ says: Let’s go to class', welldone: '@ says well done', bye: '@ says: See you later' };
 function playerToast(msg, name) { toast(msg); const el = $('toasts').lastElementChild; el.style.cursor = 'pointer'; el.addEventListener('click', (e) => { if (!e.target.closest('button')) { el.remove(); openThread(name); } }); }
@@ -3203,10 +3255,21 @@ function greet(kind, name) {
 }
 let myAct = null;
 const mySelf = {};
+// Their player is away. A wave would go unseen, but a message or cash waits for them.
+function meetAway(name) {
+  const p = away.people.find((x) => x.name === name), s = around.of(name) || (p && { on: false, ago: p.ago });
+  showDialog({ title: '@' + name, sub: `Away · ${statusText(s && { ...s, on: false })}`, accent: '#475569', line: 'Their player is not here right now, so this student is living their own day. Leave a message and they will get it when they come back.', closeLabel: 'Close', closeSmall: 'Keep walking',
+    options: [
+      { label: '💬 Leave a message', small: 'It waits for them', run: () => { setTimeout(() => openThread(name)); return {}; } },
+      { label: '₦ Send cash', small: 'They collect it when they return', run: () => { setTimeout(() => openThread(name, true)); return {}; } },
+      { label: 'Block or report', small: 'If they are bothering you', run: () => { setTimeout(() => keepSafe(name)); return {}; } },
+    ] });
+}
 // The card you get by tapping a real player.
 function meetPlayer(name) {
   if (occupied()) return taskNag();
   pauseAuto(); stopTravel();
+  if (!live.peers.size || ![...live.peers.values()].some((p) => p.name === name)) { if (away.people.some((p) => p.name === name)) return meetAway(name); }
   let more = false;
   const say = (kind) => { const no = greet(kind, name); return no ? { keep: true, msg: no, kind: 'bad' } : { msg: kind === 'wave' ? `You waved at @${name}.` : `You said “${PHRASES[kind]}”` }; };
   showDialog({ title: '@' + name, sub: 'A real player', accent: '#1d4ed8', line: 'What would you like to do?', closeLabel: 'Close', closeSmall: 'Keep walking',
@@ -3291,8 +3354,8 @@ document.addEventListener('visibilitychange',()=>{
 function openThread(name, pay = false) { talkTo = name; paying = pay; disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players') renderPhone(); else openPhone('players'); }
 const paintPlayers = () => { disconnectChat?.(); disconnectChat = null; renderPhone(); };
 function playersHtml(head) {
-  if (talkTo) { if (phoneOn() && !document.hidden) inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying }); }
-  return playersView({ esc, head, inbox, near: [...live.peers.values()].map((p) => p.name), line: liveLine(), ready: walletReady, canUse: signedIn() && !!inbox.name });
+  if (talkTo) { if (phoneOn() && !document.hidden) inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying, status: statusOf(talkTo) }); }
+  return playersView({ esc, head, inbox, near: [...live.peers.values()].map((p) => p.name), line: liveLine(), ready: walletReady, canUse: signedIn() && !!inbox.name, status: statusOf });
 }
 function paintLines() { const log = $('phone-screen').querySelector('.pl-log'); if (log) { log.innerHTML = linesHtml(esc, inbox.log(talkTo), talkTo); log.lastElementChild?.scrollIntoView({ block: 'nearest' }); } }
 function mountPlayers(scr) {
@@ -3980,7 +4043,7 @@ function loop() {
     updateOutdoorChat(elapsed);
     live.tell();
     if (!interior) showAct(mySelf, player, myAct, performance.now(), camera);
-    crowd.update(live, elapsed, camera, player.position, !interior && !state.away && live.place==='campus');
+    if (!interior) crowd.update(crowdOutside(), elapsed, camera, player.position, !state.away); else crowd.update(live, elapsed, camera, player.position, false);
     if (!interior) rainEffect(dt, player.position, day.rain && !mapMode && !state.away);
     if ((phoneApp === 'timetable' || phoneApp === 'map' && mapTab === 'campus') && phoneDay !== day) renderPhone();
     if (phoneApp === 'home' && phoneDay !== day) {
@@ -4079,7 +4142,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));

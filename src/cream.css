@@ -368,3 +368,9 @@ body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-
 #intro.signing .intro-notice { display: none; }
 @media (max-height: 480px) { .intro-notice { margin-bottom: 10px; font-size: 13.5px; } }
 @media (max-height: 480px) and (min-width: 600px) { .wordmark + .intro-tag { display: none; } .intro-notice { margin-top: 14px; } }
+
+/* Active or away, in chats and Campus Ballers */
+.pl-dot { position: relative; } .pl-dot.on::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #16a34a; border: 2px solid #fff; }
+#phone #phone-screen .pl-status { margin: -4px 0 8px; font-size: 13.5px; color: var(--cr-muted); } #phone #phone-screen .pl-status:empty { display: none; }
+#phone #phone-screen .rl-name small { display: block; font-size: 12px; font-weight: 500; color: inherit; opacity: .75; } #phone #phone-screen .rl-podium .rl-name small { font-size: 11px; }
+#phone #phone-screen :is(.pl-status.on, .rl-name small.on)::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #16a34a; }

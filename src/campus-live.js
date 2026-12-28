@@ -145,7 +145,7 @@ export function createCrowd(scene, scale=1, max=16) {
       }
       let visible=live.peers;
       if (show && visible.size>max) {
-        const distance=p=>{const at=p.trail.at(-1);return at?Math.hypot(at.x-you.x,at.z-you.z):Infinity;};
+        const distance=p=>{const at=p.trail.at(-1);return at?Math.hypot(at.x-you.x,at.z-you.z)+(p.away?1000:0):Infinity;}; // people who are really here come first
         visible=new Map([...visible].sort((a,b)=>distance(a[1])-distance(b[1])).slice(0,max));
       }
       for (const [id, b] of bodies) if (!show || !visible.has(id)) { undress(b); bodies.delete(id); spare.push(b); }
@@ -159,10 +159,10 @@ export function createCrowd(scene, scale=1, max=16) {
             fresh--;
             if (!b) { b = spare.pop(); if (!b) { b = { mesh: makeCharacter(), phase: 0 }; b.mesh.scale.setScalar(scale); scene.add(b.mesh); } bodies.set(p.id, b); b.last = null; b.pace = 0; }
             applyCharacterAppearance(b.mesh, p.look); b.worn = p.worn; b.mesh.visible = true;
-            if (!b.label) { b.label = makeLabel('@' + p.name, { size: 40, scale: .34, depthTest: true, bg: 'rgba(29,78,216,.88)' }); b.label.position.y = 2.6; b.mesh.add(b.label); }
+            if (!b.label) { b.label = makeLabel((p.away ? '' : '🟢 ') + '@' + p.name + (p.away ? ' · away' : ''), { size: 40, scale: .34, depthTest: true, bg: p.away ? 'rgba(71,85,105,.88)' : 'rgba(29,78,216,.88)' }); b.label.position.y = 2.6; b.mesh.add(b.label); }
           }
         }
-        const at = placeAt(p.trail, now - LATE), m = b.mesh; b.name = p.name; m.userData.liveName=p.name;
+        const at = placeAt(p.trail, now - LATE), m = b.mesh; b.name = p.name; b.away = !!p.away; m.userData.liveName=p.name;
         const speed = b.last && dt > 0 ? Math.min(12, Math.hypot(at.x - b.last.x, at.z - b.last.z) / dt) : 0;
         b.last = at; b.pace += (speed - b.pace) * Math.min(1, dt * 8);
         m.position.x = at.x; m.position.z = at.z; m.rotation.y = at.r;

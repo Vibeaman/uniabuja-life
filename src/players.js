@@ -1,4 +1,5 @@
 // Talking to real players: the list of chats, one conversation, and sending cash.
+import { statusText } from './away-sims.js';
 export const QUICK = [500, 1000, 5000, 10000], SEND_MIN = 100, SEND_MAX = 50000, SEND_DAY = 100000;
 const KEEP = 60, PEOPLE = 40;
 const cash = (n) => '₦' + n.toLocaleString('en-NG');
@@ -73,19 +74,19 @@ export async function finishSend(current, call) {
 
 // ---------- Screens ----------
 const when = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-export function playersView({ esc, head, inbox, near, line, ready, canUse }) {
+export function playersView({ esc, head, inbox, near, line, ready, canUse, status = () => null }) {
   let h = head('Players') + `<p class="ph-sub">${esc(line)}</p>`;
   if (!canUse) return h + `<button class="ph-row ph-btn" data-app="account"><span>${ready ? 'Sign in and choose a username' : 'Player account'}</span><b>›</b></button>`;
-  const row = (name, text, unread = 0) => `<button class="pl-row" data-player="${esc(name)}"><span class="pl-dot" aria-hidden="true">${esc(name[0].toUpperCase())}</span><span><b>@${esc(name)}</b><small>${esc(text)}</small></span>${unread ? `<em class="ph-count">${unread}</em>` : '<i>›</i>'}</button>`;
+  const row = (name, text, unread = 0) => `<button class="pl-row" data-player="${esc(name)}"><span class="pl-dot${status(name)?.on ? ' on' : ''}" aria-hidden="true">${esc(name[0].toUpperCase())}</span><span><b>@${esc(name)}</b><small>${esc(text)}</small>${status(name) ? `<small class="pl-on">${statusText(status(name))}</small>` : ''}</span>${unread ? `<em class="ph-count">${unread}</em>` : '<i>›</i>'}</button>`;
   const people = inbox.people(), known = new Set(people.map((p) => p.name)), others = near.filter((n) => !known.has(n));
   if (others.length) h += '<h3 class="ph-section">Near you</h3>' + others.map((n) => row(n, 'Say hello')).join('');
   h += '<h3 class="ph-section">Chats</h3>' + (people.length ? people.map((p) => row(p.name, p.text, p.unread)).join('') : '<p class="ph-sub">No chats yet. Find a real player on campus, or open Campus Ballers, and tap their name.</p>');
   return h + '<form class="message-form" data-find><input aria-label="Player username" placeholder="Find @username" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="21" required><button>Open</button></form><p class="ph-sub">Real people. Keep phone numbers, addresses and passwords to yourself. You can block or report anyone from their chat.</p>';
 }
-export function threadView({ esc, name, blocked, paying }) {
+export function threadView({ esc, name, blocked, paying, status = null }) {
   const n = esc(name);
   if (blocked) return `<div class="ph-head"><button class="ph-back" data-app="players" aria-label="Back to Players">‹</button><b>@${n}</b></div><p class="ph-sub">You blocked @${n}. You cannot see or message each other.</p><button class="ph-row ph-btn" data-pl="unblock"><span>Unblock</span><b>›</b></button>`;
-  return `<div class="ph-head"><button class="ph-back" data-app="players" aria-label="Back to Players">‹</button><b>@${n}</b></div>` +
+  return `<div class="ph-head"><button class="ph-back" data-app="players" aria-label="Back to Players">‹</button><b>@${n}</b></div><p class="pl-status${status?.on ? ' on' : ''}" data-status>${statusText(status)}</p>` +
     `<div class="ph-chips pl-do"><button data-pl="wave">👋 Wave</button><button data-pl="pay" aria-expanded="${!!paying}">₦ Send cash</button><button data-pl="safety">Block or report</button></div>` +
     (paying ? `<form class="pl-pay" data-pay><b>Send spending cash to @${n}</b><div class="ph-chips">${QUICK.map((q) => `<button type="button" data-amount="${q}">${cash(q)}</button>`).join('')}</div><label>Amount<input inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="${SEND_MIN} to ${SEND_MAX.toLocaleString('en-NG')}" required></label><button class="pl-go">Send cash</button><small>It leaves your cash now and cannot be taken back.</small></form>` : '') +
     '<small class="ph-sub">New chats can sync across devices for 30 days. Keep personal details private.</small>' +
