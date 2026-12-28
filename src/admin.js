@@ -1,0 +1,69 @@
+// What the owner's page shows. Everything here may have been typed by a player, so every word goes through esc.
+export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const num = (n) => Number(n) || 0;
+export const cash = (n) => '₦' + num(n).toLocaleString('en-NG');
+export const shortCash = (n) => { n = num(n); for (const [v, u] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M']]) if (n >= v) return `₦${+(n / v).toFixed(2)}${u}`; return cash(n); };
+export const MAX_GIFT = 1e12;
+// "5m", "2.5 billion", "₦40,000" or "750000": the whole amount, or 0 when it cannot be read.
+export function readAmount(raw) {
+  const m = String(raw).toLowerCase().replace(/[₦,\s]/g, '').match(/^(\d+(?:\.\d+)?)(k|thousand|m|million|b|billion|t|trillion)?$/);
+  if (!m) return 0;
+  const n = +(+m[1] * ({ k: 1e3, t: m[2] === 'thousand' ? 1e3 : 1e12, m: 1e6, b: 1e9 }[m[2]?.[0]] || 1)).toFixed(4);
+  return Number.isSafeInteger(n) && n >= 1 && n <= MAX_GIFT ? n : 0;
+}
+export function played(sec) { const m = Math.round(num(sec) / 60), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : m ? `${m}m` : num(sec) ? 'under 1m' : '0m'; }
+export function ago(at, now) {
+  if (!at) return 'never';
+  const m = Math.floor((now - new Date(at)) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : m < 2880 ? 'yesterday' : `${Math.floor(m / 1440)} days ago`;
+}
+const date = (at) => (at ? new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' }) : '');
+const lastOn = (p) => (!p.seen ? p.saved : !p.saved || p.seen > p.saved ? p.seen : p.saved);
+export const worthNow = (p) => p.worth ?? (p.about?.m === undefined ? null : num(p.about.m) + num(p.about.s));
+const who = (p) => p.about?.n || (p.label || '').split(' · ')[0] || '';
+const open = (name, html = '@' + esc(name)) => `<button class="name" data-player="${esc(name)}">${html}</button>`;
+
+export const SPANS = { today: 'Today', week: '7 days', total: 'All time' };
+export const SORTS = {
+  seen: ['Last on', (a, b) => b.online - a.online || new Date(lastOn(b) || 0) - new Date(lastOn(a) || 0)], rich: ['Richest', (a, b) => (worthNow(b) ?? -1) - (worthNow(a) ?? -1)],
+  time: ['Most time played', (a, b) => b.total - a.total], fresh: ['Newest', (a, b) => new Date(b.joined) - new Date(a.joined)],
+};
+export const mostOnline = (players, span) => players.filter((p) => p[span] > 0).sort((a, b) => b[span] - a[span]);
+
+function overview(d, ui, now) {
+  const on = d.players.filter((p) => p.online), c = d.counts, top = mostOnline(d.players, ui.span).slice(0, 10), most = top[0]?.[ui.span] || 1;
+  const fact = (n, t) => `<div><dt>${t}</dt><dd>${n}</dd></div>`;
+  return `<section><h2>Online now</h2>${on.length ? `<ul class="rows">${on.map((p) => `<li>${open(p.username, `<b>@${esc(p.username)}</b><small>${esc([who(p), p.about?.p].filter(Boolean).join(', '))}</small>`)}<em>${p.today >= 60 ? `${played(p.today)}<small>today</small>` : 'Just joined'}</em></li>`).join('')}</ul>` : '<p class="none">Nobody is playing right now. Players show here within a minute of opening the game.</p>'}</section>
+  <section><h2>Most online</h2><div class="pick" role="group" aria-label="Time">${Object.entries(SPANS).map(([k, t]) => `<button data-span="${k}" aria-pressed="${k === ui.span}">${t}</button>`).join('')}</div>
+  ${top.length ? `<ol class="rows time">${top.map((p, i) => `<li><i>${i + 1}</i>${open(p.username, `<b>@${esc(p.username)}</b><span class="bar"><span style="width:${Math.max(2, Math.round((p[ui.span] / most) * 100))}%"></span></span>`)}<em>${played(p[ui.span])}</em></li>`).join('')}</ol>` : '<p class="none">No playing time counted yet. Counting began when this page was switched on.</p>'}</section>
+  <section><h2>The numbers</h2><dl class="facts">${fact(num(c.players).toLocaleString('en-NG'), 'Players')}${fact(num(c.played_today), 'Played today')}${fact(num(c.new_today), 'New today')}${fact(num(c.new_week), 'New in 7 days')}${fact(num(c.saved), 'Saved a student')}${fact(shortCash(c.worth), 'Money in the game')}</dl></section>
+  <section><h2>Day by day</h2>${d.days.length ? `<table><thead><tr><th>Day</th><th>Players</th><th>Time played</th></tr></thead><tbody>${d.days.map((x) => `<tr><td>${esc(new Date(x.day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${num(x.players)}</td><td>${played(x.seconds)}</td></tr>`).join('')}</tbody></table>` : '<p class="none">The first day will show here once someone plays.</p>'}</section>`;
+}
+export function playerRows(d, ui, now) {
+  const q = ui.find.trim().toLowerCase().replace(/^@/, '');
+  const list = d.players.filter((p) => !q || p.username.includes(q) || who(p).toLowerCase().includes(q)).sort(SORTS[ui.sort][1]);
+  if (!list.length) return `<p class="none">No player matches “${esc(ui.find)}”.</p>`;
+  return `<ul class="rows">${list.map((p) => `<li>${open(p.username, `<b>@${esc(p.username)}${p.online ? ' <span class="on">online</span>' : ''}</b><small>${esc([who(p), ui.sort === 'fresh' ? 'joined ' + ago(p.joined, now) : p.online ? p.about?.p : 'on ' + ago(lastOn(p), now)].filter(Boolean).join(', '))}</small>`)}<em>${ui.sort === 'time' ? played(p.total) : worthNow(p) === null ? '' : shortCash(worthNow(p))}</em></li>`).join('')}</ul>`;
+}
+const players = (d, ui, now) => `<section><h2>Players</h2><div class="find"><label>Find a player<input id="find" type="search" autocomplete="off" autocapitalize="none" value="${esc(ui.find)}" placeholder="Username or student name" /></label><label>Order<select id="sort">${Object.entries(SORTS).map(([k, [t]]) => `<option value="${k}"${k === ui.sort ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div><div id="found">${playerRows(d, ui, now)}</div></section>`;
+const gifts = (d) => `<section><h2>Gifts and cash sent</h2><p class="hint">To give someone money, open their name under Players. You can take back a gift until they collect it.</p>${d.gifts.length ? `<ul class="rows">${d.gifts.map((g) => `<li>${open(g.to, `<b>${cash(g.amount)} to @${esc(g.to)}</b><small>${g.player ? `from @${esc(g.from || 'a deleted player')}, ` : ''}${date(g.given)}. ${g.collected ? 'Collected' : 'Waiting for them'}${g.note ? `. “${esc(g.note)}”` : ''}</small>`)}${!g.collected && !g.player ? `<button class="quiet" data-cancel="${esc(g.id)}">Take back</button>` : ''}</li>`).join('')}</ul>` : '<p class="none">No gifts yet.</p>'}</section>`;
+const WHY = { harassment: 'Harassment', sexual: 'Sexual messages', scam: 'Scam', other: 'Something else' };
+const reports = (d) => `<section><h2>Reports</h2>${d.reports.length ? d.reports.map((r) => `<article><p><b>${esc(WHY[r.reason] || r.reason)}</b> by ${r.about ? open(r.about) : 'a deleted player'}</p><p class="hint">Reported by @${esc(r.by || 'a deleted player')}, ${date(r.at)}</p>${r.messages ? `<details><summary>Read the messages</summary><pre>${esc(r.messages)}</pre></details>` : ''}</article>`).join('') : '<p class="none">Nobody has been reported.</p>'}</section>`;
+
+export const TABS = { overview: ['Overview', overview], players: ['Players', players], gifts: ['Gifts', gifts], reports: ['Reports', reports] };
+export function adminView(d, ui, now = Date.now()) {
+  const n = num(d.counts.online);
+  return `<header><div><h1>${n}<span>${n === 1 ? 'player' : 'players'} online now</span></h1><p id="fresh">${ui.stale ? 'No connection. Showing the last numbers' : 'Updated'} ${date(d.at)}</p></div></header>
+  <nav aria-label="Admin">${Object.entries(TABS).map(([k, [t]]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ''}>${t}${k === 'reports' && d.reports.length ? ` (${d.reports.length})` : ''}</button>`).join('')}</nav><main>${TABS[ui.tab][1](d, ui, now)}</main>`;
+}
+export function playerView(p, now = Date.now()) {
+  const a = p.about || {}, row = (t, v) => (v === '' || v === undefined || v === null ? '' : `<div><dt>${t}</dt><dd>${v}</dd></div>`), known = a.m !== undefined;
+  return `<div class="top"><h2>@${esc(p.username)}</h2><button class="quiet" data-close>Close</button></div>
+  <p class="hint">${p.online ? `<span class="on">online</span> ${esc(a.p)}` : `Last on ${ago(lastOn(p), now)}`}</p>
+  <form id="gift" novalidate><h3>Give money</h3><label>Amount<input id="amount" inputmode="text" autocomplete="off" autocapitalize="none" placeholder="5m or 40,000" /></label><p id="reads" class="hint" aria-live="polite">You can write 500k, 5m or 2b.</p>
+  <label>Message (you can leave it empty)<input id="note" maxlength="120" autocomplete="off" placeholder="Well done!" /></label><p id="gift-said" role="alert"></p><button id="give">Continue</button></form>
+  <h3>Their student</h3><dl class="info">${row('Name', esc(who(p)))}${known ? row('Studies', esc([a.d, a.l ? a.l + ' Level' : ''].filter(Boolean).join(', '))) + row('Faculty', esc(a.f)) + row('Day', num(a.y)) + row('Cash', cash(a.m)) + row('Savings', cash(a.s)) : ''}${row('Total worth', p.worth === null || p.worth === undefined ? '' : cash(p.worth))}${row('Gifts collected', p.gifted ? cash(p.gifted) : '')}</dl>
+  ${known ? '' : `<p class="hint">${p.label ? 'Their course, level and cash show here the next time they play.' : 'They have not saved a student yet.'}</p>`}
+  <h3>Playing</h3><dl class="info">${row('Today', played(p.today))}${row('7 days', played(p.week))}${row('All time', played(p.total))}${row('Joined', date(p.joined))}${row('Reports', p.reports ? num(p.reports) : '')}</dl>
+  ${p.worth === null || p.worth === undefined ? '' : `<h3>Campus Ballers</h3><p class="hint">${p.allowed === false ? 'You have taken them off the list.' : p.shown === false ? 'They took themselves off the list.' : 'They can be ranked.'}</p><button class="quiet" data-list="${p.allowed === false ? 'list_on' : 'list_off'}">${p.allowed === false ? 'Put back on the list' : 'Take off the list'}</button>`}`;
+}

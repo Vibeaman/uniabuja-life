@@ -8,6 +8,7 @@ import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
 import { CAMPUS_URL, createCrowd, createLive, PHRASES, showAct } from './campus-live.js';
 import { collectGift, giftsFor } from './gifts.js';
+import { aboutStudent, PING_EVERY } from './ping.js';
 import { richApp, worthOf } from './rich-list.js';
 import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
@@ -3141,6 +3142,15 @@ async function loadRich(show = null) {
 }
 $('phone-screen').addEventListener('click', (e) => { const b = e.target.closest('[data-rich]'); if (b) { b.disabled = true; loadRich({ show: true, hide: false }[b.dataset.rich] ?? null); } });
 setInterval(() => { if (state && !document.hidden) loadRich(); }, 300000);
+// ---------- Still here ----------
+let pingAt = 0;
+function stillHere() {
+  if (!state || document.hidden || !accountRequired() || !signedIn() || Date.now() - pingAt < PING_EVERY - 5000) return;
+  pingAt = Date.now();
+  const place = state.away ? AREAS.find((a) => a.id === state.away)?.name || 'Off campus' : panelOpen && panelLoc ? panelLoc.name : 'On campus';
+  accountCall('campus_ping_v1', { about: aboutStudent(state, { faculty: FACULTIES[state.faculty]?.name, level: levelOf(state.day || 1), place }) }).catch(() => {}); // offline, or not set up yet
+}
+setInterval(stillHere, 15000);
 // ---------- Gifts ----------
 let giftOpen = false;
 const giftCall = (params) => accountCall('campus_gifts_v1', params);

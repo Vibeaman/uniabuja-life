@@ -60,3 +60,14 @@ This stops silly totals, not careful cheating. Do not give real prizes from this
 On the live addresses the game uses `directLoginUrl`: Google returns an ID token straight to the game (`https://uniabujalife.xyz/`), and the game hands it to Supabase with a one-use nonce. Google's screen then names our own address. Test projects still go through Supabase.
 
 The Google client "UniAbuja Life Web" must list `https://uniabujalife.xyz/` and `https://uniabuja-life.vercel.app/` (with the final slash) as authorised redirect URIs. Google shows the app's name and logo only after brand verification, which needs the start page to link to `privacy.html`. Its home page there is `about.html`: the start page draws the 3D campus, which freezes Google's checker because it has no graphics card.
+
+## Admin page
+
+`/admin.html` shows who is online, time played, every player's game info, gifts and reports, and gives money (₦1 to ₦1 trillion at a time). It uses the sign-in the game keeps in that browser. The database checks every request against `campus_admin.admins`, so the page's address does not need to be secret.
+
+Apply `supabase/migrations/202612280001_admin.sql` once, then name the owner:
+
+    select campus_admin.add('username');
+    select campus_admin.remove('username');
+
+The game checks in once a minute through `campus_ping_v1` while it is on screen. Time is measured by the server. `campus_admin.log` keeps every gift and change made from the page.

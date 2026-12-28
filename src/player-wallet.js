@@ -25,7 +25,8 @@ const errors = {
   unknown_player:'No player has that username.', username_unavailable:'That username is taken.',
   same_player:'Choose another player.', insufficient_balance:'Your online balance is too low.',
   ticket_mismatch:'Transfer details changed. Check your activity.', invalid_transfer:'Check the amount.',
-  verified_account_required:'Sign in with Google to continue.'
+  verified_account_required:'Sign in with Google to continue.',
+  not_admin:'This account is not an admin.', invalid_gift:'Check the amount.', too_late:'They have already collected it.', not_ranked:'They are not on Campus Ballers yet.'
 };
 let session;
 const proofKey='uniabuja:link-proof';
