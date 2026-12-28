@@ -175,7 +175,7 @@ export const LOCATIONS = [
     blurb: 'Football, jogging and inter-faculty matches.' },
   { id: 'agric', ...at('agric'), name: 'Faculty of Agriculture', actions: 'faculty', h: 9, color: '#f1f8e0', roof: 0x689f38, blurb: FAC_BLURB },
   { id: 'vet', ...at('vet'), name: 'Faculty of Veterinary Medicine', actions: 'faculty', h: 9, color: '#eef7f6', roof: 0x00796b, blurb: FAC_BLURB },
-  { id: 'healthsci', ...at('healthsci'), name: 'Faculty of Health Sciences', actions: 'faculty', h: 10, color: '#f3f7fb', roof: 0x0277bd, blurb: FAC_BLURB },
+  { id: 'healthsci', ...at('healthsci'), name: 'College of Health Sciences', actions: 'faculty', h: 10, color: '#f3f7fb', roof: 0x0277bd, blurb: FAC_BLURB },
   { id: 'convocation', ...at('convocation'), name: 'Convocation Square', actions: 'square', h: 6, kind: 'square', roof: 0x22c55e,
     blurb: 'The big paved square with covered grandstands and a raised stage where matriculation, convocation, shows and big parties happen.' },
   { id: 'ict', ...at('ict'), name: 'ICT Centre', actions: 'ict', h: 9, color: '#e8f1fb', roof: 0x0d47a1,

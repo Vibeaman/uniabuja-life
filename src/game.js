@@ -6,14 +6,14 @@ import { charge, chargeEverything } from './battery.js';
 import { townPlaces } from './towns.js';
 import { feelingsMoodBonus } from './feelings.js';
 import { ROOMMATE_ACTIONS, BENCH_NAP, repayDebt } from './rescue.js';
-import { FACULTIES, AREAS, lectureNow } from './campus.js';
+import { AREAS, lectureNow } from './campus.js';
 import { myCar } from './cars.js';
 import { economyDay, businessPayout, feesBlocked, payFeesYourself, feesPaid, rideQuote, RIDE_MODES } from './economy.js';
 import { sickDay, sickMult, sickCap, cure } from './campus-life3.js';
 import { TRAINING, shiftAction, addSkill, skillById, learnMult, earnMult, funMult, decayMult, hasTrait, checkDream, skillLevel } from './career.js';
 import { SALON, restyle, hairOffence } from './gate.js';
 import { isVisitor } from './wardrobe.js';
-import { lectureStatus, testModifier, addCarryover, hasHandouts, buyHandouts, currentAssignment, printAssignment, submitAssignment, payCarryover, writeCarryover, openCarryovers, FACULTY_WEEK, isFacultyWeek, PRINT_COST, VENUE_NAMES } from './academics.js';
+import { lectureStatus, testModifier, addCarryover, hasHandouts, buyHandouts, currentAssignment, printAssignment, submitAssignment, payCarryover, writeCarryover, openCarryovers, weekOf, isFacultyWeek, PRINT_COST, VENUE_NAMES } from './academics.js';
 import { GEAR, buyGear, hasGear, lightSource, useLamp, tickPower, cooker, useCooker, refillGas, potMeals, runGenerator, atHomeHas, payRent, payNepa, rentLocked, upkeepDay, offCampus, GEN_FUEL, homePower } from './upkeep.js';
 import { addClout, festivalsToday, festivalAction, fuelScarce } from './festivals.js';
 import { graduationDay } from './graduation.js';
@@ -175,7 +175,7 @@ const attendLecture = {
 const FACULTY = [
   attendLecture,
   { label: 'Write test', mins: 90, hours: [9, 15], test: true,
-    cond: (s) => isExamDay(s) && !s.examDone && s.here === s.faculty, condMsg: (s) => (s.strike > 0 ? 'ASUU strike: no tests' : isExamDay(s) && s.here !== s.faculty ? 'Write it at ' + FACULTIES[s.faculty].name : isExamDay(s) ? 'Already written today' : 'Only on test days (every 5th day)') },
+    cond: (s) => isExamDay(s) && !s.examDone && s.here === s.faculty, condMsg: (s) => (s.strike > 0 ? 'ASUU strike: no tests' : isExamDay(s) && s.here !== s.faculty ? 'Write it at ' + VENUE_NAMES[s.faculty] : isExamDay(s) ? 'Already written today' : 'Only on test days (every 5th day)') },
   { gst: true, label: 'Attend GST lecture (Use of English)', mins: 90, hours: [8, 16], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 6, social: 6, energy: -4 }, msg: 'You took a seat and opened your notebook for GST.' },
   { label: 'See your lecturer', mins: 30, hours: [9, 15], cond: (s) => !(s.strike > 0), condMsg: () => 'ASUU strike: no lectures', fx: { knowledge: 3, social: 2 }, msg: 'Your lecturer explained the tricky topic.' },
   { label: "Buy this semester's handouts from the department", mins: 15, hours: [8, 17], cond: (s) => s.here === s.faculty && !hasHandouts(s), condMsg: (s) => (hasHandouts(s) ? 'You have your handouts' : 'Buy them at your own faculty'), run: (s) => { const r = buyHandouts(s); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } },
@@ -656,7 +656,7 @@ export function dynamicActions(s, key) {
     }
   }
   if (key === 'faculty' && isFacultyWeek(s.day) && s.here === s.faculty) {
-    const W = FACULTY_WEEK[s.faculty];
+    const W = weekOf(s);
     out.push({ label: `🎉 ${W.name}: ${W.act}`, mins: 150, hours: [10, 17], fx: { fun: 25, social: 15, knowledge: 4 }, clout: 6, cond: (st) => (st.festDone || {}).fweek !== st.day, condMsg: () => 'You already joined today', run: (st) => { (st.festDone ??= {}).fweek = st.day; st.ownedItems ??= []; if (!st.ownedItems.includes('pattern:asooke')) st.ownedItems.push('pattern:asooke'); return { msg: `${W.msg} +6 Clout. Aso-oke fabric was added to your wardrobe for the faculty dinner.`, kind: 'good' }; } });
   }
   for (const F of festivalsToday(s.day)) if (F.at === key) out.push(festivalAction(s, F));

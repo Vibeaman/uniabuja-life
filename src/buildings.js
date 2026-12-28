@@ -418,7 +418,7 @@ function namedBlock(label, wall, trim, { h = 9, windows = 'ribbon', canopy = tru
 }
 D.agric = namedBlock('FACULTY OF AGRICULTURE', '#f1f8e0', '#558b2f');
 D.vet = namedBlock('FACULTY OF VETERINARY MEDICINE', '#eef7f6', '#00796b', { windows: 'punched' });
-D.healthsci = namedBlock('FACULTY OF HEALTH SCIENCES', '#f3f7fb', '#0277bd', { h: 10 });
+D.healthsci = namedBlock('COLLEGE OF HEALTH SCIENCES', '#f3f7fb', '#0277bd', { h: 10 });
 D.ict = namedBlock('ICT CENTRE', '#e8f1fb', '#0d47a1', { windows: 'ribbon', signW: 6 });
 D.tetfund = namedBlock('TETFUND LECTURE HALLS', '#f6f1e7', '#8d6e63', { windows: 'louvre', tanks: 2 });
 D.press = namedBlock('UNIVERSITY PRESS', '#fdf6ec', '#6d4c41', { h: 7, windows: 'punched' });

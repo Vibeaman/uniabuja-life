@@ -1,7 +1,7 @@
 import { seatsFor, fullMessage } from './lecture-seats.js';
 // Department life: the class WhatsApp group, handouts, assignments, carryovers, venue changes,
 // cancelled 8 o'clock classes, the late cutoff and faculty weeks. Pure (no DOM or 3D).
-import { FACULTIES, timetable, lectureNow } from './campus.js';
+import { facultyOf, timetable, lectureNow } from './campus.js';
 import { seededName } from './talk.js';
 import { logTx } from './ledger.js';
 
@@ -31,13 +31,20 @@ export const FACULTY_WEEK = {
   mgmt: { name: 'Management Week', act: 'Pitch at the business plan competition', msg: 'Your hostel laundry startup pitch got the panel laughing and nodding.' },
   socsci: { name: 'Social Sciences Week', act: 'Speak at the inter-department debate', msg: 'You argued that sapa is a social construct. The crowd agreed.' },
   education: { name: 'Education Week', act: 'Teach a demo class', msg: 'Your demo lesson on fractions was so clear even the lecturer took notes.' },
+  agric: { name: 'Agric Week', act: 'Show your harvest at the farm fair', msg: 'Your tomatoes were gone before you finished arranging them.' },
+  vet: { name: 'Vet Week', act: 'Help at the free animal clinic', msg: 'You held a very angry goat for its injection. The whole class clapped.' },
+  healthsci: { name: 'Health Week', act: 'Check blood pressure at the free health check', msg: 'Forty people came to your table. Even a lecturer waited in line.' },
+  pharm: { name: 'Pharmacy Week', act: 'Teach people to use medicine safely', msg: 'You explained why sharing antibiotics is a bad idea. People listened.' },
+  comm: { name: 'Media Week', act: 'Present the live campus news', msg: 'You read the news without one mistake. The camera loves you.' },
+  life: { name: 'Life Sciences Week', act: 'Show your specimens at the science fair', msg: 'Your microscope table had the longest queue of the day.' },
   envsci: { name: 'Environmental Design Week', act: 'Exhibit your models', msg: 'Your model of a solar-powered hostel drew a crowd.' },
 };
+export const weekOf = (s) => FACULTY_WEEK[facultyOf(s).id] || FACULTY_WEEK[s.faculty] || FACULTY_WEEK.science;
 export const isFacultyWeek = (day) => { const d = semDay(day); return d >= 15 && d <= 17; };
 
 // ---------- Today's lecture notices: venue changes and cancelled 8 o'clock classes ----------
 const VENUES = ['library', 'sug', 'senate', 'tetfund', 'education', 'arts', 'socsci', 'mgmt', 'law', 'science', 'engineering', 'envsci', 'agric', 'vet', 'healthsci'];
-export const VENUE_NAMES = { tetfund: 'TETFund Lecture Halls', agric: 'Faculty of Agriculture', vet: 'Faculty of Veterinary Medicine', healthsci: 'Faculty of Health Sciences', library: 'University Library (e-library hall)', sug: 'SUG Building hall', senate: 'Senate Building lecture room', education: 'Faculty of Education', arts: 'Faculty of Arts', socsci: 'Faculty of Social Sciences', mgmt: 'Faculty of Management Sciences', law: 'Faculty of Law', science: 'Faculty of Science', engineering: 'Faculty of Engineering', envsci: 'Faculty of Environmental Sciences' };
+export const VENUE_NAMES = { tetfund: 'TETFund Lecture Halls', agric: 'Faculty of Agriculture', vet: 'Faculty of Veterinary Medicine', healthsci: 'College of Health Sciences', library: 'University Library (e-library hall)', sug: 'SUG Building hall', senate: 'Senate Building lecture room', education: 'Faculty of Education', arts: 'Faculty of Arts', socsci: 'Faculty of Social Sciences', mgmt: 'Faculty of Management Sciences', law: 'Faculty of Law', science: 'Faculty of Science', engineering: 'Faculty of Engineering', envsci: 'Faculty of Environmental Sciences' };
 export function notices(s, day = s.day) {
   const wd = weekday(day);
   if (wd > 4 || s.strike > 0) return { cancelled: [], moved: {} };
@@ -55,7 +62,7 @@ export function lectureStatus(s, placeId) {
   const n = notices(s), venue = n.moved[lec.start] || s.faculty, h = s.minutes / 60;
   if (n.cancelled.includes(lec.start)) return { ok: false, reason: `${lec.code} at 8:00 was cancelled (see the class WhatsApp group)`, lec };
   if (s.attended === s.day + '-' + lec.start) return { ok: false, reason: 'You already attended this lecture', lec };
-  if (placeId !== venue) return { ok: false, reason: n.moved[lec.start] ? `${lec.code} moved to ${VENUE_NAMES[venue]} today` : 'Your lectures hold at ' + FACULTIES[s.faculty].name, lec, venue };
+  if (placeId !== venue) return { ok: false, reason: n.moved[lec.start] ? `${lec.code} moved to ${VENUE_NAMES[venue]} today` : 'Your lectures hold at ' + VENUE_NAMES[s.faculty], lec, venue };
   const seats = seatsFor(s, lec);
   if (seats.full) return { ok: false, reason: fullMessage, full: true, late: true, lec, venue };
   if (h > lec.start + 0.5) return { ok: false, reason: `Too late: the lecturer locked the door at ${p2(lec.start)}:30. Marked absent.`, lec, late: true };
@@ -183,7 +190,7 @@ export function chatFor(s, day = s.day) {
   if (d === 4 || d === 16) add(13 * 60, rep, `📝 ASSIGNMENT: ${currentAssignment(s, day)?.course} assignment is out. Print it (cybercafé at the library or Main Gate) and submit at the faculty office by Day ${currentAssignment(s, day)?.due}.`, 'assignment', true);
   if (d === 8 || d === 20) add(19 * 60, rep, '⏰ Assignment deadline is tomorrow! Those who never submit, una dey find carryover.', 'assignment', true);
   if (day % 5 === 4) add(20 * 60, rep, '🧪 Test is TOMORROW at the faculty, 9am to 3pm. Bring your ID card and pen. No phones.', 'test', true);
-  if (isFacultyWeek(day) && d === 15) add(9 * 60, rep, `🎉 ${FACULTY_WEEK[s.faculty]?.name} starts today! Exhibitions and events at the faculty until Day ${day + 2}.`, 'event', true);
+  if (isFacultyWeek(day) && d === 15) add(9 * 60, rep, `🎉 ${weekOf(s).name} starts today! Exhibitions and events at the faculty until Day ${day + 2}.`, 'event', true);
   if (d === 7) add(16 * 60, rep, '🎭 Rag Day is TOMORROW! Wear your craziest outfit. Parade starts at the SUG by 10am.', 'event', true);
   if (d === 11) add(16 * 60, rep, '🕺 Old School Day tomorrow! Bell-bottoms, afros and Fela vibes at the SUG.', 'event', true);
   if (weekday(day) < 5 && r() < 0.35) add(12 * 60 + Math.floor(r() * 60), rep, '💰 Class dues of ₦500 for the departmental dinner. Pay through Class Group.', 'dues', true);

@@ -6,7 +6,7 @@ import { netWorth } from './economy.js';
 import { openCarryovers, levelOf } from './academics.js';
 import { DREAMS, dreamProgress } from './career.js';
 import { cloutTier } from './festivals.js';
-import { FACULTIES } from './campus.js';
+import { facultyOf } from './campus.js';
 
 // Shared results carry the address you are playing on.
 export const GAME_URL = globalThis.location?.hostname === 'uniabujalife.xyz' ? 'uniabujalife.xyz' : 'uniabuja-life.vercel.app';
@@ -31,7 +31,7 @@ export function resultData(s, sem = semesterOf(s.day)) {
   const dream = DREAMS.find((d) => d.id === s.dream) || null, prog = dream ? dreamProgress(s) : null;
   const carry = openCarryovers(s).map((c) => c.code);
   return {
-    name: s.name || 'Student', matric: matricNo(s), dept: s.dept, faculty: FACULTIES[s.faculty]?.name || s.faculty,
+    name: s.name || 'Student', matric: matricNo(s), dept: s.dept, faculty: facultyOf(s).name,
     level: levelOf(Math.min(s.day, to)), sem, session: Math.ceil(sem / 2), half: sem % 2 ? 'First' : 'Second', from, to, done: s.day > to,
     tests: tests.map((g, i) => ({ code: `TEST ${i + 1}`, day: g.day, score: g.score, grade: g.grade, points: g.points })),
     gpa, cgpa, standing: degreeClass(cgpa), worth: netWorth(s), carry,

@@ -13,7 +13,7 @@ import { planFor, entryPoint, buildNav } from '../src/interior-plans.js';
 
 test('all departments admit late arrivals only while seats and time remain', () => {
   let full = 0, late = 0;
-  for (const [faculty, f] of Object.entries(FACULTIES)) for (const [,deptCode] of f.depts) {
+  for (const f of Object.values(FACULTIES)) for (const [,deptCode] of f.depts) { const faculty = f.site;
     const s = { ...newState('Daisy'), faculty, deptCode };
     for (const l of campusDay(s).lessons.filter(l => !l.status)) {
       s.here = l.venue;

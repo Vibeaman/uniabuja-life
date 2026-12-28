@@ -78,7 +78,7 @@ import { MAMA, mamaStatus, mamaNote, callOut, gateCheck, recordTurnBack, begMama
 import { ROLES } from './talk.js';
 import { logTx as ledgerLog } from './ledger.js';
 import { CAMPUS_APPS, campusApp, campusClick, gistHeader, gearHtml } from './phone-campus.js';
-import { chatBetween, levelOf } from './academics.js';
+import { chatBetween, levelOf, semOf } from './academics.js';
 import { CHARACTERS, characterName, characterOptions, roommateEvent } from './quests.js';
 import { scorecard } from './graduation.js';
 import { pickPlan } from './autopilot.js';
@@ -88,7 +88,7 @@ import { indoorPower } from './indoor-power.js';
 import { cloutTier } from './festivals.js';
 import { STORIES, storyById, storyStep, resolveAt, storyActions, storyAdvance } from './stories.js';
 import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degreeClass } from './apps.js';
-import { FACULTIES, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
+import { FACULTIES, courseByCode, enrolIn, facultyOf, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
 import { FENCE, ROAD_SEGS, roadRoute, keepRight, nearestRoad } from './world.js';
 import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS, CATS, MILESTONES, swapHustle, checkIn, chestReady, openChest, tomorrowReward } from './missions.js';
 import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLOUT } from './wants.js';
@@ -1786,7 +1786,7 @@ const p2 = (n) => String(n).padStart(2, '0');
 const locById = (id) => world.locations.find((L) => L.id === id);
 
 function migrate(s) {
-  s.faculty ??= 'science'; s.dept ??= 'Computer Science'; s.deptCode ??= 'CSC';
+  s.faculty ??= 'science'; s.dept ??= 'Computer Science'; s.deptCode ??= 'CSC'; enrolIn(s, s.deptCode);
   ensureBattery(s);
   if (!locById(s.residence) && !AREAS.some((A) => A.id === s.residence)) s.residence = 'hostel-ob';
   if (s.inspect && (s.away !== s.inspect.area || !houseById(s.inspect.type))) delete s.inspect;
@@ -2069,8 +2069,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v55';
+const NEWS_VERSION = 'v56';
 const WHATS_NEW = [
+  ['🎓 All faculties and departments', 'The game now has the university’s 16 faculties and more than 100 departments. Was yours missing? Open Student Portal on your phone and tap Change my department.'],
   ['🎲 Ludo with real players', 'Play Ludo online with 2 to 4 students. Open Hostel Games on your phone, start a table and invite friends, or join an open one. Free to play, and the server rolls the dice so it is fair.'],
   ['🎲 Really playing', 'Activities now happen for real: sit at the Ludo board, move chess pieces, play Whot, table tennis, snooker and FIFA with other students, join the five-a-side, gist in a circle and more. New: chess and Whot in the hostel, chess and draughts at the SUG.'],
   ['🧕🏾 New hijabs', 'Redesigned to fall and fold like real cloth. Choose Wrapped, Over the shoulder, Pull-on or a long Khimar, each in its own colour. Phone → Wardrobe → Extras, or Face & Hair.'],
@@ -2414,7 +2415,7 @@ function renderPhone() {
   $('phone').classList.toggle('app-home', phoneApp === 'home');
   const scr = $('phone-screen');
   const head = phoneHeader(scr, phoneApp === 'account' ? 'online' : phoneApp === 'money' ? 'wallet' : phoneApp, iconSrc);
-  const fac = FACULTIES[state.faculty].name;
+  const fac = facultyOf(state).name;
   $('phone-time').textContent = fmtTime(state.minutes);
   let h = '';
   if (phoneApp === 'home') {
@@ -2644,7 +2645,7 @@ function renderPhone() {
     h = ladderApp(state, head, state.name);
   } else if (phoneApp === 'portal') {
     const g = gpa(state), res = (locById(state.residence) || AREAS.find((A) => A.id === state.residence))?.name || '';
-    h = head('Student Portal') + `<div class="ph-card"><b>${esc(state.name)}</b><small>${matricNo(state)}</small><small>${esc(state.dept)} · ${fac} · ${levelOf(state.day)} Level</small><small>Residence: ${esc(res)}</small></div>` +
+    h = head('Student Portal') + `<div class="ph-card"><b>${esc(state.name)}</b><small>${matricNo(state)}</small><small>${esc(state.dept)} · ${fac} · ${levelOf(state.day)} Level</small><small>Residence: ${esc(res)}</small></div>` + courseChange() +
       `<div class="ph-row"><span>Course registration</span><b class="${state.registered ? 'pos' : 'neg'}">${state.registered ? 'Registered' : 'Pending'}</b></div>` +
       (state.registered ? '' : '<p class="ph-sub">Go to the Senate Building to sort out your course registration.</p>') +
       `<div class="ph-bal">${g === null ? '—' : g.toFixed(2)}<small>CGPA / 5.00 · ${g === null ? 'No results yet' : degreeClass(g)}</small></div>` +
@@ -2739,6 +2740,34 @@ function drop(id, opts) {
   if (r.reward) logTx(`Album set complete`, r.reward);
   if (r.isNew) { notify(r.msg, 'good'); audio.sfx.coin?.(); if (phoneApp === 'home') renderPhone(); save(); }
 }
+// ---------- Changing department (Student Portal) ----------
+let moveTo = null;
+const movedThisTerm = () => state.courseMoved?.sem === semOf(state.day);
+function courseChange() {
+  const c = courseByCode(state.deptCode);
+  if (movedThisTerm()) return '<p class="ph-sub">You changed your department this semester. You can change it again next semester.</p>';
+  if (!moveTo) return `<button class="ph-row ph-btn" data-course="open"><span>Change my department<small>${c?.retired ? 'Your department has a new list to choose from' : 'If yours was missing before, you can pick it now'}</small></span><b>›</b></button>`;
+  const code = moveTo.code, picked = courseByCode(code);
+  return `<div class="course-pick"><b>Change my department</b><label><span>Faculty</span><select data-course-faculty>${facultyOptions(moveTo.faculty)}</select></label><label><span>Department</span><select data-course-code>${courseOptions(moveTo.faculty, code)}</select></label><p>${picked && code !== state.deptCode ? `Your lectures will hold at the ${esc(locById(picked.site)?.name || '')} building.` : 'You keep your money, CGPA, friends and room.'}</p><div class="cp-two"><button data-course="close">Cancel</button><button class="cp-go" data-course="save" ${picked && code !== state.deptCode ? '' : 'disabled'}>Change</button></div></div>`;
+}
+$('phone-screen').addEventListener('change', (e) => {
+  if (e.target.matches('[data-course-faculty]')) { const L = FACULTIES[e.target.value].depts; moveTo = { faculty: e.target.value, code: L.length === 1 ? L[0][1] : '' }; repaintPortal(); }
+  if (e.target.matches('[data-course-code]')) { moveTo.code = e.target.value; repaintPortal(); }
+});
+function repaintPortal() { if (phoneApp !== 'portal') return; const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; }
+$('phone-screen').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-course]'); if (!b || b.disabled) return;
+  if (b.dataset.course === 'open') { const c = courseByCode(state.deptCode); moveTo = { faculty: c?.faculty || 'physical', code: c?.retired ? '' : state.deptCode }; return repaintPortal(); }
+  if (b.dataset.course === 'close') { moveTo = null; return repaintPortal(); }
+  if (occupied()) return taskNag();
+  const to = courseByCode(moveTo?.code); if (!to || to.retired || movedThisTerm()) return;
+  const office = state.classElection?.won && state.classElection.sem === semOf(state.day);
+  showDialog({ title: `Move to ${to.name}?`, sub: FACULTIES[to.faculty].name, accent: '#0f766e', line: `You get a new timetable, class group and department chat. You can do this once each semester.${office ? ' You will also give up your class office.' : ''}`, closeLabel: 'Cancel', closeSmall: 'Stay where you are',
+    options: [{ label: 'Yes, change it', small: 'It happens now', run: () => {
+      moveTo = null; state.classElection = null; enrolIn(state, to.code); state.courseMoved = { sem: semOf(state.day) };
+      talk.sync(true); renderHud(); renderPanel(true); save(); cloud.push(); repaintPortal(); toast(`🎓 Welcome to ${to.name}! Your new timetable is ready.`, 'good'); return {};
+    } }] });
+});
 // The building id for an action key, e.g. 'library' -> its location id. Faculty means your own faculty.
 function locForKey(key) { if (key === 'faculty') return state.faculty; if (key === 'hostel') return locById(state.residence)?.actions === 'hostel' ? state.residence : world.locations.find((L) => L.actions === 'hostel')?.id; return world.locations.find((L) => L.actions === key)?.id; }
 // Hostel games: let the computer player move with a short pause, then settle the result.
@@ -2981,7 +3010,7 @@ function openCharSheet() {
       body = rl.length ? rl.slice(0, 20).map((r) => `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${/Dating/.test(r.stage) ? '❤️' : '🙂'}</span><div class="bs-main"><b>${esc(r.name)}</b><small>${esc(r.stage)}</small><div class="bs-bar"><i style="width:${Math.min(100, r.pts)}%"></i></div></div></div>`).join('') : '<p class="bs-note">No friends yet. Walk up to students and gist.</p>';
     } else {
       const L = level(state.rep);
-      body = [['🎓', 'Studies', `${state.dept} · ${FACULTIES[state.faculty].name}`], ['🏅', 'Level', `Level ${L.idx} · ${L.name} (${L.tier})`], ['👔', 'Job', state.job ? jobTitle(state) : 'None yet (Jobs app)'], ['🏪', 'Businesses', `${Object.keys(state.biz || {}).length || 'None yet'}`], ['🌟', 'Clout', `${Math.round(state.clout || 0)}`], ['💰', 'Money', fmtMoney(state.money)]]
+      body = [['🎓', 'Studies', `${state.dept} · ${facultyOf(state).name}`], ['🏅', 'Level', `Level ${L.idx} · ${L.name} (${L.tier})`], ['👔', 'Job', state.job ? jobTitle(state) : 'None yet (Jobs app)'], ['🏪', 'Businesses', `${Object.keys(state.biz || {}).length || 'None yet'}`], ['🌟', 'Clout', `${Math.round(state.clout || 0)}`], ['💰', 'Money', fmtMoney(state.money)]]
         .map(([i, k, v]) => `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${i}</span><div class="bs-main"><b>${k}</b><small>${esc(v)}</small></div></div>`).join('');
     }
     const summary = `${m.emoji} ${m.label} · ${m.score}/100 · ${state.away ? 'Off campus' : 'UniAbuja'}`;
@@ -3765,7 +3794,7 @@ function stillHere() {
   if (!state || document.hidden || !accountRequired() || !signedIn() || Date.now() - pingAt < PING_EVERY - 5000) return;
   pingAt = Date.now();
   const place = state.away ? AREAS.find((a) => a.id === state.away)?.name || 'Off campus' : panelOpen && panelLoc ? panelLoc.name : 'On campus';
-  accountCall('campus_ping_v1', { about: aboutStudent(state, { faculty: FACULTIES[state.faculty]?.name, level: levelOf(state.day || 1), place }) }).catch(() => {}); // offline, or not set up yet
+  accountCall('campus_ping_v1', { about: aboutStudent(state, { faculty: facultyOf(state).name, level: levelOf(state.day || 1), place }) }).catch(() => {}); // offline, or not set up yet
 }
 setInterval(stillHere, 15000);
 // ---------- Gifts ----------
@@ -4113,7 +4142,7 @@ setInterval(fitStack, 1000);
 let nudgeSig = '';
 function nudgeList() {
   if (!state || state.away && false) return [];
-  const out = [], h = state.minutes / 60, F = FACULTIES[state.faculty];
+  const out = [], h = state.minutes / 60;
   const fac = locById(state.faculty);
   if (isExamDay(state) && !state.examDone && h < 15) out.push({ key: 'test', icon: '📝', text: 'Test today at your faculty (09:00–15:00)', label: 'Go', run: () => fac && openTrip(fac) });
   const { next } = campusNow();
@@ -4155,7 +4184,7 @@ const COACH = [
   { target: '#hud', text: () => {
       const lesson = campusNow().next;
       return lesson ? `${lesson.code} at ${fmtTime(lesson.start * 60)} · ${lesson.place}. ${lesson.moved ? 'Your class has moved! ' : ''}Let’s get you a seat.`
-        : `No more lectures today. Let’s explore ${FACULTIES[state.faculty].name} and find your way around.`;
+        : `No more lectures today. Let’s explore ${facultyOf(state).name} and find your way around.`;
     },
     button: 'Show me the way', act: () => { const L = locById(coachVenue()); if (L) walkTo(L.doorPoint, L); } },
   { target: '#dock-phone, #phone-btn', text: () => 'Your phone is your campus guide. Open Timetable for room changes and check the class group for gist.', button: 'Got it', wait: 'faculty' },
@@ -4271,10 +4300,13 @@ if (saved?.state) {
     save();
   };
 }
+function facultyOptions(now = '') { return Object.entries(FACULTIES).map(([id, f]) => `<option value="${id}"${id === now ? ' selected' : ''}>${f.name.replace('Faculty of ', '')}</option>`).join(''); }
+function courseOptions(id, now = '') { const L = FACULTIES[id].depts; return (L.length > 1 ? '<option value="">Choose your department</option>' : '') + L.map(([n, c]) => `<option value="${c}"${c === now ? ' selected' : ''}>${n}</option>`).join(''); }
 const facSel = $('faculty'), deptSel = $('dept'), resSel = $('residence');
-facSel.innerHTML = Object.entries(FACULTIES).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('');
-const fillDepts = () => { deptSel.innerHTML = FACULTIES[facSel.value].depts.map(([n, c]) => `<option value="${c}">${n}</option>`).join(''); };
-facSel.onchange = fillDepts;
+facSel.innerHTML = '<option value="">Choose your faculty</option>' + facultyOptions();
+const fillDepts = () => { deptSel.disabled = !facSel.value; deptSel.innerHTML = facSel.value ? courseOptions(facSel.value) : '<option value="">Choose your faculty first</option>'; };
+facSel.onchange = () => { fillDepts(); signup.refresh(); };
+deptSel.onchange = () => signup.refresh();
 fillDepts();
 // Gender on the ID card: it limits the hostel list (girls' hostels and Old Boys) and sets the starting look.
 let introGender = 'male';
@@ -4399,6 +4431,8 @@ const signup = createSteps($('intro-form'), {
   check: (step) => {
     if (step === 1 && !$('name').value.trim()) return 'Type your name to continue';
     if (step === 1 && !introBirthday() && (birthDay.value || birthMonth.value)) return 'Finish your birthday';
+    if (step === 3 && !facSel.value) return 'Choose your faculty';
+    if (step === 3 && !deptSel.value) return 'Choose your department';
     if (step === 4 && introTraits.length < 2) return introTraits.length ? 'Pick one more trait' : 'Pick two traits to continue';
     return '';
   },
@@ -4443,8 +4477,8 @@ function showReveal(s, go) {
 $('start').onclick = () => {
   if (state || $('intro-form').hidden || $('reveal') || $('student-studio')) return;
   if (saved?.state && !confirm('Starting a new student will replace ' + saved.state.name + ' on this device. Start a new life?')) return;
-  const f = facSel.value, code = deptSel.value, res = resSel.value;
-  const s = newState(($('name').value.trim() || 'Fresher').slice(0, 16), { faculty: f, dept: FACULTIES[f].depts.find((d) => d[1] === code)[0], deptCode: code, residence: res });
+  const code = deptSel.value, course = courseByCode(code), res = resSel.value; if (!course) return;
+  const s = newState(($('name').value.trim() || 'Fresher').slice(0, 16), { faculty: course.site, dept: course.name, deptCode: code, residence: res });
   s.gender = introGender; s.genderChecked = true;
   if (introBirthday()) s.birthday = introBirthday();
   applyBackground(s, rollBackground());

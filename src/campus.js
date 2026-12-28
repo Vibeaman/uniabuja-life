@@ -1,16 +1,37 @@
+// The University of Abuja's faculties, as its own website lists them, with the courses people are admitted to.
+// `site` is the campus building where that faculty holds its lectures: some of them share one.
+// A course keeps its code for good, because saves and the department group chats use it.
 export const FACULTIES = {
-  science: { name: 'Faculty of Science', depts: [['Computer Science', 'CSC'], ['Biochemistry', 'BCH'], ['Biological Sciences', 'BIO'], ['Botany', 'BOT'], ['Chemistry', 'CHM'], ['Cyber Security', 'CYB'], ['Data Science', 'DTS'], ['Geology', 'GLY'], ['Geophysics', 'GPH'], ['Industrial Chemistry', 'ICH'], ['Information Technology', 'IFT'], ['Mathematics', 'MTH'], ['Microbiology', 'MCB'], ['Physics', 'PHY'], ['Software Engineering', 'SEN'], ['Statistics', 'STA'], ['Zoology', 'ZOO']] },
-  engineering: { name: 'Faculty of Engineering', depts: [['Civil Engineering', 'CVE'], ['Electrical/Electronic Engineering', 'EEE'], ['Mechanical Engineering', 'MEE'], ['Chemical Engineering', 'CHE']] },
-  law: { name: 'Faculty of Law', depts: [['Law', 'LAW']] },
-  socsci: { name: 'Faculty of Social Sciences', depts: [['Economics', 'ECO'], ['Political Science', 'POL'], ['Sociology', 'SOC'], ['Psychology', 'PSY'], ['Geography', 'GEO']] },
-  mgmt: { name: 'Faculty of Management Sciences', depts: [['Accounting', 'ACC'], ['Business Administration', 'BUS'], ['Banking & Finance', 'BFN'], ['Public Administration', 'PAD']] },
-  arts: { name: 'Faculty of Arts', depts: [['English', 'ENG'], ['History', 'HIS'], ['Linguistics', 'LIN'], ['Theatre Arts', 'THA'], ['Religious Studies', 'REL']] },
-  education: { name: 'Faculty of Education', depts: [['Science Education', 'SED'], ['Educational Management', 'EDM'], ['Guidance & Counselling', 'GCE']] },
-  agric: { name: 'Faculty of Agriculture', depts: [['Agricultural Economics', 'AEC'], ['Animal Science', 'ANS'], ['Crop Science', 'CPS'], ['Soil Science', 'SSC']] },
-  vet: { name: 'Faculty of Veterinary Medicine', depts: [['Veterinary Medicine', 'VET']] },
-  healthsci: { name: 'Faculty of Health Sciences', depts: [['Nursing Science', 'NSC'], ['Medical Laboratory Science', 'MLS'], ['Public Health', 'PHS']] },
-  envsci: { name: 'Faculty of Environmental Sciences', depts: [['Architecture', 'ARC'], ['Urban & Regional Planning', 'URP'], ['Estate Management', 'ESM'], ['Quantity Surveying', 'QSV']] },
+  agric: { name: 'Faculty of Agriculture', site: 'agric', depts: [['Agriculture', 'AGR'], ['Agricultural Economics', 'AEC'], ['Agricultural Extension & Rural Sociology', 'AXR'], ['Agronomy', 'AGY'], ['Animal Science', 'ANS'], ['Crop Protection', 'CPT'], ['Crop Science', 'CPS'], ['Dairy Science', 'DRS'], ['Fisheries & Aquaculture', 'FAW'], ['Food Science & Technology', 'FST'], ['Forestry & Bioresources', 'FBR'], ['Horticulture & Landscaping', 'HTL'], ['Soil Science', 'SSC']] },
+  arts: { name: 'Faculty of Arts', site: 'arts', depts: [['Arabic Studies', 'ARB'], ['Christian Religious Studies', 'CRS'], ['English & Literary Studies', 'ENG'], ['History & Diplomatic Studies', 'HIS'], ['Islamic Studies', 'ISS'], ['Linguistics & African Languages', 'LIN'], ['Philosophy', 'PHL'], ['Theatre Arts', 'THA']] },
+  basicmed: { name: 'Faculty of Basic Medical Sciences', site: 'healthsci', depts: [['Anatomy', 'ANA'], ['Human Physiology', 'HPS'], ['Medical Biochemistry', 'MBC']] },
+  clinical: { name: 'Faculty of Clinical Sciences', site: 'healthsci', depts: [['Dental Surgery', 'DEN'], ['Medicine & Surgery', 'MED']] },
+  comm: { name: 'Faculty of Communication & Media Studies', site: 'arts', depts: [['Advertising', 'ADV'], ['Broadcasting', 'BRD'], ['Development Communication', 'DCS'], ['Film & Multimedia Studies', 'FMS'], ['Information & Media Studies', 'IMS'], ['Journalism & Media Studies', 'JMS'], ['Public Relations', 'PRL'], ['Strategic Communication', 'STC']] },
+  education: { name: 'Faculty of Education', site: 'education', depts: [['Agricultural Science Education', 'EAG'], ['Arabic Education', 'EAR'], ['Biology Education', 'EBI'], ['Chemistry Education', 'ECH'], ['Economics Education', 'EEC'], ['Educational Management & Planning', 'EDM'], ['English Education', 'EEN'], ['Environmental Education', 'EEV'], ['Geography Education', 'EGE'], ['Guidance & Counselling', 'GCE'], ['History Education', 'EHI'], ['Integrated Science Education', 'EIN'], ['Islamic Studies Education', 'EIS'], ['Library & Information Science', 'LIS'], ['Mathematics Education', 'EMA'], ['Physics Education', 'EPH'], ['Primary Education Studies', 'EPR'], ['Social Studies Education', 'ESS']] },
+  engineering: { name: 'Faculty of Engineering', site: 'engineering', depts: [['Aeronautical Engineering', 'AAE'], ['Agricultural Engineering', 'ABE'], ['Chemical Engineering', 'CHE'], ['Civil Engineering', 'CVE'], ['Electrical/Electronic Engineering', 'EEE'], ['Mechanical Engineering', 'MEE'], ['Railway Engineering', 'RWE']] },
+  envsci: { name: 'Faculty of Environmental Sciences', site: 'envsci', depts: [['Architecture', 'ARC'], ['Building', 'BLD'], ['Estate Management', 'ESM'], ['Industrial Design', 'IND'], ['Quantity Surveying', 'QSV'], ['Surveying & Geoinformatics', 'SVG'], ['Urban & Regional Planning', 'URP']] },
+  law: { name: 'Faculty of Law', site: 'law', depts: [['Law', 'LAW'], ['Islamic Law', 'ISL']] },
+  life: { name: 'Faculty of Life Sciences', site: 'science', depts: [['Biochemistry', 'BCH'], ['Biology', 'BIO'], ['Botany (Plant Science)', 'BOT'], ['Microbiology', 'MCB'], ['Zoology', 'ZOO']] },
+  mgmt: { name: 'Faculty of Management Sciences', site: 'mgmt', depts: [['Accounting', 'ACC'], ['Banking & Finance', 'BFN'], ['Business Administration', 'BUS'], ['Entrepreneurship Studies', 'ENT'], ['Public Administration', 'PAD'], ['Tourism & Hospitality Management', 'THM']] },
+  allied: { name: 'Faculty of Nursing & Allied Health Sciences', site: 'healthsci', depts: [['Audiology & Speech Therapy', 'ASL'], ['Environmental Health Science', 'EHS'], ['Medical Laboratory Science', 'MLS'], ['Nursing Science', 'NSC'], ['Physiotherapy', 'PHT'], ['Public Health', 'PHS']] },
+  pharm: { name: 'Faculty of Pharmaceutical Sciences', site: 'healthsci', depts: [['Pharmacy', 'PHM']] },
+  physical: { name: 'Faculty of Physical Sciences', site: 'science', depts: [['Chemistry', 'CHM'], ['Computer Science', 'CSC'], ['Cyber Security', 'CYB'], ['Data Science', 'DTS'], ['Geology & Mining', 'GLY'], ['Geophysics', 'GPH'], ['Industrial Chemistry', 'ICH'], ['Information Technology', 'IFT'], ['Mathematics', 'MTH'], ['Physics', 'PHY'], ['Software Engineering', 'SEN'], ['Statistics', 'STA']] },
+  socsci: { name: 'Faculty of Social Sciences', site: 'socsci', depts: [['Economics', 'ECO'], ['Geography & Environmental Management', 'GEO'], ['Political Science & International Relations', 'POL'], ['Psychology', 'PSY'], ['Sociology', 'SOC']] },
+  vet: { name: 'Faculty of Veterinary Medicine', site: 'vet', depts: [['Veterinary Medicine', 'VET']] },
 };
+// Offered in the game before; people in them keep their place, but nobody new can choose them.
+const RETIRED = { REL: ['Religious Studies', 'arts'], SED: ['Science Education', 'education'] };
+const COURSES = new Map(Object.entries(FACULTIES).flatMap(([id, f]) => f.depts.map(([name, code]) => [code, { code, name, faculty: id, site: f.site }])));
+for (const [code, [name, id]] of Object.entries(RETIRED)) COURSES.set(code, { code, name, faculty: id, site: FACULTIES[id].site, retired: true });
+export const courseByCode = (code) => COURSES.get(code) || null;
+// `s.faculty` is the building a student's lectures hold in; their real faculty follows from their course.
+export const facultyOf = (s) => { const c = courseByCode(s.deptCode); return c ? { id: c.faculty, ...FACULTIES[c.faculty] } : Object.values(FACULTIES).find((f) => f.site === s.faculty) || FACULTIES.physical; };
+// Puts a student in a course.
+export function enrolIn(s, code) {
+  const c = courseByCode(code); if (!c) return false;
+  if (s.classElection && s.classElection.dept === s.dept && s.deptCode === code) Object.assign(s.classElection, { dept: c.name, faculty: c.site });
+  Object.assign(s, { dept: c.name, deptCode: code, faculty: c.site }); return true;
+}
 
 export const AREAS = [
   { id: 'giri', name: 'Giri', fare: 300, mins: 15, blurb: 'Off-campus Giri area. The geographic map uses Giri Junction as a reference; your lodge is fictional. Travel fare and time are game estimates.' },

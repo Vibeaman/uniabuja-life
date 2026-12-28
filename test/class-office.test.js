@@ -24,7 +24,7 @@ function campaign(s,id) {
   assert.ok(!speechAction(s));
 }
 test('both offices across every department, separate from SUG, survive a reload',()=>{
-  for(const [faculty,f] of Object.entries(FACULTIES)) for(const [dept,deptCode] of f.depts) {
+  for(const f of Object.values(FACULTIES)) for(const [dept,deptCode] of f.depts) { const faculty=f.site;
     for(const role of ['assistant','rep']) {
       const s = newState('Daisy',{faculty,dept,deptCode});
       campaign(s,role);

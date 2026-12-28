@@ -3,7 +3,7 @@
 // handles their buttons; main.js calls these.
 import { fmtMoney } from './game.js';
 import { dailyTotals, spendByCat, CAT_NAMES } from './ledger.js';
-import { notices, VENUE_NAMES, currentAssignment, hasHandouts, handoutTotal, buyHandouts, payDues, openCarryovers, CARRYOVER_FEE, semOf, isFacultyWeek, FACULTY_WEEK, levelOf } from './academics.js';
+import { notices, VENUE_NAMES, currentAssignment, hasHandouts, handoutTotal, buyHandouts, payDues, openCarryovers, CARRYOVER_FEE, semOf, isFacultyWeek, weekOf, levelOf } from './academics.js';
 import { timetable } from './campus.js';
 import { electionPanel, classChoice } from './class-office.js';
 import { cloutTier, cloutRank, upcoming, fuelScarce, PRESIDENT_CLOUT } from './festivals.js';
@@ -56,7 +56,7 @@ function whatsapp(s, head) {
   for (const st of n.cancelled) pins.push(`❌ ${lecs.find((l) => l.start === st)?.code || ''} ${p2(st)}:00 cancelled today`);
   for (const [st, v] of Object.entries(n.moved)) pins.push(`📍 ${lecs.find((l) => l.start === Number(st))?.code || ''} ${p2(st)}:00 moved to ${VENUE_NAMES[v]}`);
   if (fuelScarce(s)) pins.push('⛽ Fuel scarcity: transport fares are up');
-  if (isFacultyWeek(s.day)) pins.push(`🎉 ${FACULTY_WEEK[s.faculty]?.name} is on at the faculty`);
+  if (isFacultyWeek(s.day)) pins.push(`🎉 ${weekOf(s).name} is on at the faculty`);
   if (pins.length) h += `<div class="wa-pin">${pins.map((p) => `<div>${esc(p)}</div>`).join('')}</div>`;
   h += electionPanel(s,esc) + sec('Your checklist') +
     `<button class="ph-row ph-btn" data-wa="handouts" ${hasHandouts(s) ? 'disabled' : ''}><span>📚 Handouts this semester<small>${hasHandouts(s) ? `Bought${s.handouts.plug ? ' (photocopy from the plug)' : ''}` : 'Pay the department. Without them: −12 on tests'}</small></span><b>${hasHandouts(s) ? '✓' : fmtMoney(handoutTotal(s))}</b></button>` +
