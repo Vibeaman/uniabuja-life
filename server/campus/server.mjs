@@ -5,6 +5,7 @@ import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { ludoTables } from './ludo.mjs';
 
 const NEAR = 90, SHOWN = 16, TICK = 200, MOST = 400, PER_ADDRESS = 350, /* phones on one network share an address */ STAY = 6 * 3600e3;
 const num = (v, max) => Number.isFinite(v) && Math.abs(v) <= max;
@@ -27,7 +28,7 @@ const cleanPlace = (p) => (typeof p === 'string' && /^[a-z0-9:-]{1,40}$/.test(p)
 
 // verify(token) answers the player's username, or null when they have none; it throws when the sign-in is not good.
 // cars(token) answers the ids of the cars the bank agrees this player owns, or null when it cannot say.
-export function createCampus({ verify, cars = async () => null, origins = [], tick = TICK, joinWithin = 10000 }) {
+export function createCampus({ verify, cars = async () => null, origins = [], tick = TICK, joinWithin = 10000, ludo: ludoSet = {} }) {
   const players = new Map(), addresses = new Map(); // username → player
   const online = () => players.size;
   const server = http.createServer((req, res) => {
@@ -50,6 +51,7 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
   });
 
   const send = (ws, m) => { if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(m)); };
+  const ludo = ludoTables({ players, send: (p, m) => send(p.ws, m), apart: (a, b) => apart(a, b), ...ludoSet });
   function welcome(ws) {
     let me = null, joining = false, allowance = 20, last = Date.now();
     ws.alive = true;
@@ -57,7 +59,7 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
     ws.on('error', () => {});
     const late = setTimeout(() => { if (!me) ws.close(4001, 'join'); }, joinWithin);
     const leave = setTimeout(() => ws.close(4000, 'again'), STAY); // come back with a fresh sign-in
-    ws.on('close', () => { clearTimeout(late); clearTimeout(leave); if (me && players.get(me.name) === me) players.delete(me.name); });
+    ws.on('close', () => { clearTimeout(late); clearTimeout(leave); if (me && players.get(me.name) === me) { players.delete(me.name); ludo.gone(me.name); } });
     ws.on('message', async (raw, binary) => {
       const now = Date.now(); allowance = Math.min(20, allowance + (now - last) / 100); last = now; // ten a second, with room for a burst
       if (--allowance < 0) return ws.close(4008, 'slow down');
@@ -73,9 +75,10 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
         clearTimeout(late);
         // The same player on another device: the newest one stays.
         players.get(name)?.ws.close(4009, 'elsewhere');
-        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], cars: null, mayAsk: limiter(4, 15000), mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500) };
+        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], cars: null, mayAsk: limiter(4, 15000), mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500), mayInvite: limiter(8, 8000) };
         players.set(name, me); look4Cars(me, m.token);
-        return send(ws, { t: 'in', name, online: online(), fastMail:true });
+        send(ws, { t: 'in', name, online: online(), fastMail:true, ludo: true, ...(ludo.seated(name) ? { seated: true } : {}) });
+        return ludo.back(me);
       }
       if (m.t === 'at' && num(m.x, 5000) && num(m.z, 5000) && num(m.r, 100)) {
         // Send a complete snapshot when crossing between coordinate systems.
@@ -85,6 +88,7 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
       else if (m.t === 'block' && Array.isArray(m.names)) me.blocked = new Set(m.names.map(cleanName).filter(Boolean).slice(0, 200));
       else if (m.t === 'cars') { if (typeof m.token === 'string' && m.token.length <= 3500 && me.mayAsk()) look4Cars(me, m.token); }
       else if (m.t === 'act') act(me, m);
+      else if (m.t === 'ludo') send(ws, { t: 'ludo-back', do: typeof m.do === 'string' ? m.do.slice(0, 10) : '', why: m.do === 'ask' && !me.mayInvite() ? 'slow' : ludo.hear(me, m) });
       else if (m.t === 'dm') send(ws, { t: 'dm-back', n: Number(m.n) || 0, why: write(me, m) });
     });
   }
@@ -158,7 +162,7 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
     }
   }, tick);
   const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
-  return { server, players, close() { clearInterval(timer); clearInterval(pulse); for (const ws of wss.clients) ws.terminate(); server.close(); } };
+  return { server, players, ludo, close() { ludo.close(); clearInterval(timer); clearInterval(pulse); for (const ws of wss.clients) ws.terminate(); server.close(); } };
 }
 
 // Supabase says who a sign-in belongs to. Only the username is kept.

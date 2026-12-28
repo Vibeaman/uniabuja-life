@@ -154,6 +154,7 @@ export function gamesHome(s, head, people, ico) {
   const opp = s.gameOpp && people.includes(s.gameOpp) ? s.gameOpp : people[0], stake = s.gameStake ?? 200;
   s.gameOpp = opp; // the game starts against whoever is shown as picked
   return head('Hostel Games') + `<p class="ph-sub">Play against people you know. Won ${W.won} · lost ${W.lost}</p>` +
+    `<button class="hg-game hg-real" data-app="ludo">${ico('games')}<span><b>Ludo with real players</b><small>2 to 4 students online. Free, with fair dice.</small></span><em>Open</em></button>` +
     `<div class="hg-pick"><label>Opponent<select data-hg-opp>${people.map((n) => `<option ${n === opp ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` +
     `<label>Stake<select data-hg-stake>${STAKES.map((n) => `<option value="${n}" ${n === stake ? 'selected' : ''}>${n ? `₦${n.toLocaleString('en-NG')}` : 'For fun'}</option>`).join('')}</select></label></div>` +
     GAMES.map((g) => `<button class="hg-game" data-hg-start="${g.id}">${ico(g.icon)}<span><b>${g.name}</b><small>${g.blurb}</small></span><em>Play</em></button>`).join('');

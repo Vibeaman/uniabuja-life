@@ -5,6 +5,8 @@ import { expressionForMood, setExpression } from './face.js';
 import { portraits as FACES, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { viewBlocks, clearYaw } from './clear-view.js';
 import { STEPS, MONTHS, daysIn, birthdayFrom, birthdayText, celebrateBirthday, createSteps } from './signup.js';
+import { createLudo } from './ludo-online.js';
+import './ludo-online.css';
 import { CAMPUS_URL, createCrowd, setHeart, createLive, PHRASES, showAct } from './campus-live.js';
 import { createAround, createAway, statusText } from './away-sims.js';
 import { collectGift, giftsFor } from './gifts.js';
@@ -2067,8 +2069,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v54';
+const NEWS_VERSION = 'v55';
 const WHATS_NEW = [
+  ['🎲 Ludo with real players', 'Play Ludo online with 2 to 4 students. Open Hostel Games on your phone, start a table and invite friends, or join an open one. Free to play, and the server rolls the dice so it is fair.'],
   ['🎲 Really playing', 'Activities now happen for real: sit at the Ludo board, move chess pieces, play Whot, table tennis, snooker and FIFA with other students, join the five-a-side, gist in a circle and more. New: chess and Whot in the hostel, chess and draughts at the SUG.'],
   ['🧕🏾 New hijabs', 'Redesigned to fall and fold like real cloth. Choose Wrapped, Over the shoulder, Pull-on or a long Khimar, each in its own colour. Phone → Wardrobe → Extras, or Face & Hair.'],
   ['🛏️ Bigger, easier hostels', 'Every campus hostel is more than twice the size. Inside any building, tap a room’s name to go there, My room to go straight to your bed, and the green Go outside button to leave.'],
@@ -2404,6 +2407,7 @@ function renderPhone() {
     return;
   }
   if (NEW_APPS.includes(phoneApp) && !(state.appsSeen || []).includes(phoneApp)) (state.appsSeen ??= []).push(phoneApp);
+  if (phoneApp === 'ludo' && ludo.on) return ludo.linked();
   disconnectChat?.();
   disconnectChat = null;
   $('phone').dataset.wall = wallpaper(state);
@@ -2614,6 +2618,8 @@ function renderPhone() {
   } else if (phoneApp === 'games') {
     const people = contacts(state).filter((c) => !c.family).map((c) => c.name);
     h = gamesHome(state, head, people.length ? people : ['Your roommate'], ico);
+  } else if (phoneApp === 'ludo') {
+    h = ludo.html();
   } else if (phoneApp === 'cases') {
     h = casesApp(state, head, locForKey);
   } else if (phoneApp === 'courses') {
@@ -2665,6 +2671,7 @@ function renderPhone() {
   if (phoneApp === 'style') paintPresets(scr);
   if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone,leave:askSignOut});
   if (phoneApp === 'players') disconnectChat = mountPlayers(scr);
+  if (phoneApp === 'ludo') { ludo.painted(); disconnectChat = () => ludo.shut(); }
   if (phoneApp === 'whatsapp' && roomFrom === 'chats' && !groupTab.startsWith('g:')) { const back = scr.querySelector('.ph-back'); if (back) back.dataset.app = 'chats'; }
   if (phoneApp === 'whatsapp' && groupNow() !== 'rep' && !crewOpen) { const key = groupNow(); if (key !== shownRoom) requestAnimationFrame(() => { scr.scrollTop = scr.scrollHeight; }); shownRoom = key; } else shownRoom = '';
   const compose = scr.querySelector('#npc-compose');
@@ -3415,6 +3422,20 @@ const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOn
     const at=interior?.presence?.() || {x:player.position.x,z:player.position.z,r:player.rotation.y,ride:riding?.onboard ? riding.car ? rideCode(riding.car) : 1 : 0,place:herePlace()};
     return {...at,hidden:!!(state.unseen || at.hidden),look:state.appearance};
   } });
+// ---------- Ludo with real players ----------
+const ludo = createLudo({ root: $('phone-screen'), live, esc, signedIn: () => accountRequired() && signedIn() && live.why !== 'username', showing: () => phoneApp === 'ludo' && phoneOn(), open: () => { if (phoneApp !== 'ludo') openPhone('ludo'); },
+  people: () => knownPlayers().sort((a, b) => Number(!!statusOf(b)?.on) - Number(!!statusOf(a)?.on)), online: (n) => !!statusOf(n)?.on,
+  toast: (msg, kind, go) => (go ? toastTo('ludo', msg, kind) : toast(msg, kind)),
+  sfx: { roll: () => audio.sfx.step(), step: () => audio.sfx.click(), hit: () => audio.sfx.bad(), home: () => audio.sfx.coin(), turn: () => audio.sfx.waPop(), join: () => audio.sfx.waPop(), ask: () => audio.sfx.waPop() },
+  won: (yes, others) => {
+    const W = state.gameStats ??= { won: 0, lost: 0 }; W[yes ? 'won' : 'lost']++; state.fun = Math.min(100, state.fun + (yes ? 14 : 8)); state.social = Math.min(100, state.social + 8);
+    audio.sfx[yes ? 'coin' : 'done'](); if (yes) toast(others.length ? `🏆 You beat ${others.map((n) => '@' + n).join(' and ')} at Ludo!` : '🏆 Everyone else left, so you win the Ludo game.', 'good'); rewardDream(); renderHud(); save(); trackAll({ type: 'game', won: yes });
+  },
+  invited: (from, yes, no) => {
+    if (phoneApp || document.getElementById('npc-dialog')) return toastTo('ludo', `🎲 @${from} wants to play Ludo with you. Tap to answer.`, 'good');
+    showDialog({ title: '@' + from, sub: 'A real player', accent: '#1d4ed8', line: '🎲 Come and play Ludo with me!', closeLabel: 'Later', closeSmall: 'Answer from Hostel Games', options: [{ label: 'Join the table', small: 'Free to play, no money', run: () => { setTimeout(yes); return {}; } }, { label: 'Not now', small: 'Tell them you are busy', run: () => { no(); return {}; } }] });
+  },
+  ask: (line) => new Promise((done) => showDialog({ title: 'Leave the game?', sub: 'Ludo', accent: '#b45309', line, closeLabel: 'Keep playing', closeSmall: 'Stay at the table', options: [{ label: 'Leave', small: 'You lose this game', run: () => { done(true); return {}; } }] })) });
 // ---------- Roommates: real players in one house ----------
 const homes = createHome({ call: (params) => accountCall('campus_home_v1', params), changed: homeChanged,
   self: () => (state && accountRequired() && signedIn() && inbox.name && !cloud.frozen ? { id: accountId(), home: myHome(state) } : null) });
@@ -3708,7 +3729,7 @@ function paintOnline() {
   paintChats();
   $('online').textContent = live.joined ? `${live.online} online` : 'Single-player mode';
   $('online').classList.toggle('off', !live.joined);
-  noticeLeavers();
+  noticeLeavers(); ludo.linked();
   // Inside a building or off campus you hear who else is there.
   const place = herePlace();
   if (place !== greetedAt) { greetedAt = place; greeted.clear(); }
@@ -3775,6 +3796,7 @@ function playerToast(msg, name) { toast(msg); const el = $('toasts').lastElement
 function hearPlayer(m) {
   if (m.t==='mail') return syncMail();
   if (!state || isBlocked(m.from)) return;
+  if (/^ludo/.test(m.t)) return ludo.hear(m);
   if (m.t === 'hey') return m.kind === 'cash' ? lookForGifts() : HEARD[m.kind] && playerToast(HEARD[m.kind].replace('@', '@' + m.from) + (/[?!]$/.test(HEARD[m.kind]) ? ' ' : '. ') + 'Tap to reply.', m.from);
   if (m.ticket) {
     if (!inbox.merge({who:m.from,text:m.text,ticket:m.ticket,at:Date.now(),mine:false})) return;
@@ -3817,6 +3839,7 @@ function meetPlayer(name) {
       { label: '👋 Wave', small: 'They see you wave', run: () => say('wave') },
       { label: '🗣️ Say something', small: 'Hi, how far, good morning…', run: () => { more = true; return { keep: true, msg: 'Pick what to say.' }; } },
       { label: '💬 Message', small: 'Only the two of you see it', run: () => { setTimeout(() => openThread(name)); return {}; } },
+      { label: '🎲 Play Ludo', small: 'Invite them to a table', run: () => { setTimeout(() => { openPhone('ludo'); ludo.invite(name); }); return {}; } },
       { label: '₦ Send cash', small: 'From your spending cash', run: () => { setTimeout(() => openThread(name, true)); return {}; } },
       ...[roommateCard(name), loveCard(name)].filter(Boolean),
       { label: 'Block or report', small: 'If they are bothering you', run: () => { setTimeout(() => keepSafe(name)); return {}; } },
@@ -3958,6 +3981,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (who) return openThread(who.dataset.player);
   if (!b) return;
   if (b.dataset.pl === 'wave') { const no = greet('wave', talkTo), n = $('phone-screen').querySelector('[data-note]'); if (n) n.textContent = no || (([...live.peers.values()].some((p) => p.name === talkTo)) ? 'You waved.' : 'You waved, but they are not near you.'); }
+  if (b.dataset.pl === 'ludo') { const n = talkTo; openPhone('ludo'); ludo.invite(n); }
   if (b.dataset.pl === 'pay') { paying = !paying; paintPlayers(); }
   if (b.dataset.pl === 'safety') { const n = talkTo; closePhone(); keepSafe(n); }
   if (b.dataset.pl === 'unblock') { setBlocked(talkTo, false); paintPlayers(); }

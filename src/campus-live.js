@@ -36,7 +36,7 @@ export function follow(trail, at) {
 // token() → sign-in token. self() → { x, z, r, ride, place, hidden, look } or null when there is nobody to show.
 export function createLive({ url, token, self, changed = () => {}, heard = () => {}, blocked = () => [], Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, patience = 8000 }) {
   const peers = new Map();
-  let fastMail=false, place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
+  let fastMail=false, tables=false, seated=false, joins=0, place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
   const lookOf = (s) => { const look = {}; for (const [k, v] of Object.entries(normaliseAppearance(s.look))) if (typeof v === 'string') look[k] = v; return look; };
   const waiting = new Map(); let letter = 0;
   const clear = () => { for (const f of waiting.values()) f('lost'); waiting.clear(); peers.clear(); joined = false; online = null; changed(); };
@@ -62,9 +62,9 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
   }
   function again() { if (stopped || retry) return; retry = later(() => { retry = 0; open(); }, wait * (.7 + Math.random() * .6)); wait = Math.min(60000, wait * 1.8); }
   function hear(m) {
-    if (m.t === 'in') { fastMail=!!m.fastMail; joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
+    if (m.t === 'in') { fastMail=!!m.fastMail; tables=!!m.ludo; seated=!!m.seated; joins++; joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
     if (m.t === 'dm-back') { waiting.get(m.n)?.(m.why); return waiting.delete(m.n); }
-    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey') return heard(m);
+    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey' || /^ludo/.test(m.t)) return heard(m);
     if (m.t === 'act') { const p = peers.get(m.id); if (p) p.act = { kind: m.kind, at: now() }; return; }
     if (m.place && place!==m.place) { peers.clear(); place=m.place; }
     const t = now();
@@ -87,6 +87,11 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     },
     dressed() { const s = self(); if (!joined || !s) return; const look = lookOf(s), key = JSON.stringify(look); if (key !== sentLook) { sentLook = key; ws.send(JSON.stringify({ t: 'look', look })); } },
     act(kind, to) { if (joined) ws.send(JSON.stringify({ t: 'act', kind, to })); return joined; },
+    // Sits, rolls and moves at a Ludo table (server/campus/ludo.mjs). The answer comes back through `heard`.
+    ludo(what, more = {}) { if (!joined || !tables || ws?.readyState !== 1) return false; ws.send(JSON.stringify({ t: 'ludo', do: what, ...more })); return true; },
+    // Which visit to the server this is, and whether a table was still being kept for you.
+    get visit() { return joins; }, get seated() { return seated; },
+    get tables() { return joined && tables; },
     // Answers '' once the server has passed it on, or why not.
     deliver(to,row) {
       if (!joined || ws?.readyState!==1) return;
