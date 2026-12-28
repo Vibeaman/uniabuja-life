@@ -6,6 +6,7 @@
 
 import { furnitureById, ROOM_CATEGORIES } from './rooms.js';
 import { townPlan } from './towns.js';
+import { HOUSE_PLANS, SOLO_LAYOUTS } from './house-plans.js';
 
 export const W = 18, D = 12, WALL = 0.16, CELL = 0.5, RADIUS = 0.25;
 // A floor can be bigger than a normal building (the off-campus streets): set `w` and `d` on it.
@@ -64,9 +65,9 @@ export const OWN_LAYOUTS = {
   open: { bed: [2.3, 5.25, 90], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.0, 0], light: [3.9, 5.65, 0], plant: [4.6, 0.4, 0], shelf: [5.75, 3.3, 270], decor: [2.55, 2.5, 90], bedAt: [2.3, 4.15], readAt: [4.25, 4.8] },
 };
 const STARTER_ROOM = { layout: 'cosy', wall: 'cream', equipped: { bed: 'mattress', desk: 'starterdesk', seat: 'plasticchair' } };
-export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', read: 'read' }) {
-  const L = OWN_LAYOUTS[room.layout] || OWN_LAYOUTS.cosy, at = (x, z) => [x1 + x, z1 + z];
-  const items = [['bunk', ...at(0.6, 4.9), 0, null, 'own'], ['locker', ...at(0.35, 0.4), 0, null, 'own'], ['locker', ...at(0.9, 0.4), 0, null, 'own'], ['wardrobe', ...at(5.4, 0.4), 0, null, 'own']];
+export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', read: 'read' }, solo = false) {
+  const set = solo ? SOLO_LAYOUTS : OWN_LAYOUTS, L = set[room.layout] || set.cosy, at = (x, z) => [x1 + x, z1 + z];
+  const items = solo ? [['wardrobe', ...at(5.4, 0.42), 0, null, 'own'], ['bucket', ...at(0.4, 0.5), 0, null, 'own']] : [['bunk', ...at(0.6, 4.9), 0, null, 'own'], ['locker', ...at(0.35, 0.4), 0, null, 'own'], ['locker', ...at(0.9, 0.4), 0, null, 'own'], ['wardrobe', ...at(5.4, 0.4), 0, null, 'own']];
   for (const [kind] of ROOM_CATEGORIES) {
     const id = room.equipped?.[kind]; if (!id || !furnitureById(id) || !L[kind]) continue;
     const [x, z, r] = L[kind];
@@ -74,8 +75,8 @@ export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', re
   }
   return items;
 }
-function ownStations(x1, z1, room, ids, labels) {
-  const L = OWN_LAYOUTS[room?.layout] || OWN_LAYOUTS.cosy;
+function ownStations(x1, z1, room, ids, labels, solo = false) {
+  const set = solo ? SOLO_LAYOUTS : OWN_LAYOUTS, L = set[room?.layout] || set.cosy;
   return [
     { id: ids.bed, label: labels.bed, pattern: labels.bedPattern, at: [x1 + L.bedAt[0], z1 + L.bedAt[1]], own: true },
     { id: ids.read, label: 'Reading table', pattern: '\\bRead|Plug in', at: [x1 + L.readAt[0], z1 + L.readAt[1]], own: true },
@@ -881,7 +882,7 @@ export function footprint([kind, x, z, rot = 0]) {
 export function wallPieces(floor, entrance = null) {
   const W = floor.w || PLAN_W, D = floor.d || PLAN_D;
   const gaps = floor.gaps || {};
-  const segs = [[-W / 2, -D / 2, W / 2, -D / 2, [], true], [-W / 2, -D / 2, -W / 2, D / 2, gaps.left || [], true], [W / 2, -D / 2, W / 2, D / 2, gaps.right || [], true],
+  const segs = [[-W / 2, -D / 2, W / 2, -D / 2, gaps.back || [], true], [-W / 2, -D / 2, -W / 2, D / 2, gaps.left || [], true], [W / 2, -D / 2, W / 2, D / 2, gaps.right || [], true],
     [-W / 2, D / 2, W / 2, D / 2, gaps.front || (entrance === null ? [] : [[entrance, 1.6]]), true], ...floor.walls.map((w) => [...w.slice(0, 4), w[4] || [], false, w[5]])];
   const pieces = [];
   for (const [x1, z1, x2, z2, doors, outer, h] of segs) {
@@ -898,7 +899,7 @@ export function wallPieces(floor, entrance = null) {
 }
 
 export function entryPoint(plan) { return plan.start ? { ...plan.start } : { x: plan.entrance, z: (plan.d || D) / 2 - 0.75 }; }
-export const landing = () => ({ x: LANDING[0], z: LANDING[1] });
+export const landing = (plan = null) => (plan?.landing ? { ...plan.landing } : { x: LANDING[0], z: LANDING[1] });
 
 export function buildNav(plan, floorIndex) {
   const floor = plan.floors[floorIndex];
@@ -1010,22 +1011,23 @@ export function visitorPlan(plan) {
     stations: hall.stations.filter((s) => s.id === 'shop').map((s) => ({ ...s, label: 'Porter & hostel shop', pattern: 'Buy noodles|porter|visitors' })),
     people: [...hall.people, [1.2, 4.55, 0, 'stand', 'student', 'chat'], [1.9, 3.9, 230, 'stand', 'student', 'chat']] }] };
 }
-export function planFor(type, { room = null, area = null, visitor = false } = {}) {
+export function planFor(type, { room = null, area = null, visitor = false, house = null } = {}) {
   if (visitor && type === 'hostel') return visitorPlan(planFor(type));
-  const base = (type === 'lodge' && area && townPlan(area, PLANS.lodge)) || PLANS[type];
+  const own = type === 'lodge' && HOUSE_PLANS[house] ? house : null, solo = !!own;
+  const base = (type === 'lodge' && area && townPlan(area, own ? HOUSE_PLANS[own] : PLANS.lodge, own || '')) || PLANS[type];
   if (!base) return null;
   return {
-    ...base, type, area, home: !!room,
+    ...base, type, area, house: own, home: !!room,
     floors: base.floors.map((f) => {
       const ownRoom = f.rooms.find((r) => r.own);
       let items = [...f.items], stations = [...f.stations];
       if (ownRoom) {
         const [x1, z1] = ownRoom.rect, ids = { bed: 'bed', read: 'read' };
-        if (room) items = [...items.filter((i) => i[5] !== 'own'), ...ownRoomItems(x1, z1, room, ids)];
-        const fresh = ownStations(x1, z1, room, ids, { bed: 'Your bed', bedPattern: stations.find((st) => st.id === 'bed').pattern });
+        if (room || solo) items = [...items.filter((i) => i[5] !== 'own'), ...ownRoomItems(x1, z1, room || { layout: 'cosy', equipped: {} }, ids, solo)];
+        const fresh = ownStations(x1, z1, room, ids, { bed: 'Your bed', bedPattern: stations.find((st) => st.id === 'bed').pattern }, solo);
         stations = stations.map((st) => (st.own ? fresh.find((n) => n.id === st.id) : st));
       }
-      return { ...f, items, stations, people: [...(f.people || [])], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
+      return { ...f, items, stations, people: [...(f.people || [])], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (solo ? 'Main bedroom' : type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
     }),
   };
 }

@@ -1,6 +1,6 @@
 // Each phone app keeps its own identity within a shared set of colour families.
 const sections = [
-  ['Student life', '#145749','#087868','me room family health'],
+  ['Student life', '#145749','#087868','me room house agent family health'],
   ['Campus guide','#174475','#006d89','map timetable portal courses keke'],
   ['Money & work','#164c42','#087052','wallet bank nelfund hustle jobs biz'],
   ['Social','#672459','#a63c62','chats whatsapp friends players online unigram events'],
@@ -8,7 +8,7 @@ const sections = [
   ['Your journey','#392b70','#70419b','stories memories album wrapped missions ladder cases games'],
   ['Your style','#49316d','#98456e','wardrobe style wallpaper']
 ];
-const art = {family:'house', memories:'books', players:'chats', wallpaper:'camera'};
+const art = {agent:'key', family:'house', memories:'books', players:'chats', wallpaper:'camera'};
 export const appArt = id => art[id] || id;
 export function phoneHeader(screen, id, iconSrc) {
   const [section, deep, mid] = sections.find(a => a[3].split(' ').includes(id)) || sections[0];

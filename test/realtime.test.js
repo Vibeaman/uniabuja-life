@@ -59,6 +59,7 @@ test('hostel and lodge baths take exactly 13 seconds even in the morning', () =>
     const s = newState('Ada');
     s.here = s.residence;
     s.minutes = 420;
+    if (bath.show && !bath.show(s)) { s.residence = s.here = 'giri'; s.house = { type: 'selfcon' }; } // your own bathroom
     const before = s.money;
     const result = perform(s,bath,() => {},{clock:false});
     assert.ok(!result.fail, bath.label);

@@ -250,7 +250,7 @@ export function buyCar(s) {
 
 export function netWorth(s) {
   const biz = ownedBiz(s).reduce((a, id) => a + bizById(id).price * SELL_BACK, 0);
-  return Math.round((s.money || 0) + (s.savings || 0) + biz + (s.car === CAR.id ? CAR.price * 0.7 : 0));
+  return Math.round((s.money || 0) + (s.savings || 0) + biz + (s.car === CAR.id ? CAR.price * 0.7 : 0) + (s.house?.owned ? (Number(s.house.price) || 0) * 0.9 : 0));
 }
 
 // ---------- Campus keke (inside the school) ----------

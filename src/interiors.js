@@ -148,8 +148,8 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, visitor = false, env = null, sound = null } = {}) {
-  let plan = planFor(type, { room, area, visitor });
+export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, visitor = false, env = null, sound = null } = {}) {
+  let plan = planFor(type, { room, area, visitor, house });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
   const W = plan.w || PLAN_W, D = plan.d || PLAN_D, big = W > PLAN_W;
@@ -175,7 +175,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     mute.className = 'interior-mute'; mute.onclick = () => { sound.setMuted(!sound.isMuted()); show(); }; show(); hud.append(mute);
   }
   stage.append(canvas, hud);
-  const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = plan.town ? `You're in ${plan.town}. Walk down the street and look around.` : 'You came in through the front door.';
+  const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = arrive === 'home' ? (plan.home ? 'You are home.' : 'Look round every room, then open House Agent.') : plan.town ? `You're in ${plan.town}. Walk down the street and look around.` : 'You came in through the front door.';
   const floorsBar = document.createElement('div'); floorsBar.className = 'interior-stations interior-floors';
   const controls = document.createElement('div'); controls.className = 'interior-stations';
   let rooms, hideRooms = () => false;
@@ -475,7 +475,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   player.scale.setScalar(SCALE); scene.add(player);
   const youTag = textSprite('You', { bg: 'rgba(22,101,52,.92)', h: 0.32 }); youTag.position.y = 2.25 / SCALE; youTag.scale.multiplyScalar(1 / SCALE); player.add(youTag);
   const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); scene.add(lantern);
-  const start = entryPoint(plan);
+  const start = arrive === 'home' && plan.gate ? plan.gate : entryPoint(plan);
   const me = { x: start.x, z: start.z, floor: 0, path: [], phase: 0, after: null, pace: big ? 3.9 : 2.6 };
   player.position.set(me.x, 0.04, me.z); player.rotation.y = Math.PI;
 
@@ -535,7 +535,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   function setFloor(fi) {
     me.floor = fi;
     floors.forEach((f, i) => { f.g.visible = i === fi; });
-    const L = landing(); me.x = fi === 0 && plan.floors.length === 1 ? me.x : L.x; me.z = fi === 0 && plan.floors.length === 1 ? me.z : L.z;
+    const L = landing(plan); me.x = fi === 0 && plan.floors.length === 1 ? me.x : L.x; me.z = fi === 0 && plan.floors.length === 1 ? me.z : L.z;
     floorTag.textContent = plan.floors[fi].name; mat3.visible = fi === 0 && !!onExit; envT = 0;
     for (const b of floorsBar.children) b.classList.toggle('active', +b.dataset.floor === fi);
   }
@@ -546,7 +546,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     me.path = [];
     me.after = null;
     if (floor !== me.floor) {
-      const p = floors[me.floor].nav.path(me, landing());
+      const p = floors[me.floor].nav.path(me, landing(plan));
       if (!p) { status.textContent = 'You cannot reach the stairs from here.'; return cancelApproach(); }
       me.path = p; status.textContent = `Heading for the stairs to the ${plan.floors[floor].name.toLowerCase()}…`;
       me.after = () => { setFloor(floor); status.textContent = `${plan.floors[floor].name}.`; walkTo(target, floor, after, label, true); };
@@ -746,7 +746,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     if (t.stairs && plan.visitor) { status.textContent = STOP; return; }
     if (t.stairs) {
       const to = me.floor === 0 ? 1 : 0; selected = null;
-      walkTo(landing(), me.floor, () => { setFloor(to); status.textContent = `You took the stairs to the ${plan.floors[to].name.toLowerCase()}.`; }, 'Walking to the stairs…');
+      walkTo(landing(plan), me.floor, () => { setFloor(to); status.textContent = `You took the stairs to the ${plan.floors[to].name.toLowerCase()}.`; }, 'Walking to the stairs…');
       return;
     }
     const p = { x: h.point.x, z: h.point.z };
@@ -1200,7 +1200,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
         (kind === 'talk' && target.id === 'dine');
       const F = floors[target.floor];
       if (dining) {
-        selected.seat = diningSeat(floor, selected, me.floor === target.floor ? me : landing(), F.nav,
+        selected.seat = diningSeat(floor, selected, me.floor === target.floor ? me : landing(plan), F.nav,
           (x,z) => F.people.some(p => p.ch.visible && Math.hypot(p.ch.position.x-x,p.ch.position.z-z) < .6));
       }
       const item = selected.seat?.fixture || fixtureFor(floor, selected, kind);
@@ -1258,7 +1258,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
     snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {
-      room = next; plan = planFor(type, { room, area });
+      room = next; plan = planFor(type, { room, area, house });
       floors.forEach((F, fi) => { if (plan.floors[fi].rooms.some((r) => r.own)) { F.nav = buildNav(plan, fi); buildOwn(fi); } });
       stations = stationsOf(plan);
     },

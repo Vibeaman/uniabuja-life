@@ -124,7 +124,7 @@ export function indoorPresence(place, floor, rooms, position, rotation, privateS
   const concealed=privateScene || rooms.some(room=>{
     const [x1,z1,x2,z2]=room.rect;
     return x>=x1 && x<=x2 && z>=z1 && z<=z2 &&
-      (room.own || /toilet|bath|shower|changing|bedroom|^room (?:\d+|[ab])$|your room|ablution|neighbour.s room|tenant.s room|ward\b/i.test(room.name));
+      (room.own || room.plot || /toilet|bath|shower|changing|bedroom|^room (?:\d+|[ab])$|your room|ablution|neighbour.s room|tenant.s room|ward\b/i.test(room.name));
   });
   // Never transmit a private location, even to the presence service.
   if (concealed) return {place:'private',hidden:true,x:0,z:0,r:0};

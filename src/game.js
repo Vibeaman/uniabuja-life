@@ -353,12 +353,21 @@ const HOME_LIFE = [
 for (const k of ['hostel']) ACTIONS[k].push(...HOME_LIFE, ...ROOMMATE_ACTIONS);
 for (const k of ['cafeteria', 'library', 'faculty', 'sug', 'sports', 'senate', 'gate', 'keke', 'outside-park', 'health', 'market']) ACTIONS[k]?.push(BENCH_NAP);
 
+const addFun = (s, n) => { s.fun = clamp((s.fun ?? 70) + n, 0, 100); };
+// Your own bathroom and kitchen, or the ones the whole compound shares.
+const ownPlace = (s) => ['selfcon', 'mini', 'flat', 'duplex'].includes(s.house?.type) && offCampus(s), sharedPlace = (s) => !ownPlace(s);
+const only = (show, a) => ({ ...a, show, cond: a.cond ? (s) => show(s) && a.cond(s) : show, condMsg: a.condMsg || (() => 'Not in this house') });
+const QUEUES = ['Three people were ahead of you with their buckets. You danced on one leg for ten minutes.', '“Who is inside? Come out!” The whole passage was waiting.', 'Your neighbour used your water to flush. You fetched another bucket.'];
 const AREA_ACTIONS = [
-  { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' },
-  { label: 'Use the toilet at your lodge', home: true, seconds: 8, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
+  only(sharedPlace, { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' }),
+  only(ownPlace, { label: 'Bath at your lodge, in your own bathroom', home: true, bath: true, mins: 15, fx: { hygiene: 80, fun: 2 }, msg: 'Nobody knocked. You even sang.' }),
+  only(sharedPlace, { label: 'Use the toilet at your lodge', home: true, seconds: 8, mins: 10, fx: { bladder: 100 }, msg: 'Relief.',
+    run: (s, { rng }) => (s.house?.type === 'faceme' && rng() < 0.35 ? (s.hygiene = clamp(s.hygiene - 3, 0, 100), addFun(s, -3), { msg: QUEUES[s.day % QUEUES.length], kind: 'warn' }) : { msg: 'Relief.', kind: 'good' }) }),
+  only(ownPlace, { label: 'Use your own toilet at your lodge', home: true, seconds: 8, mins: 5, fx: { bladder: 100, hygiene: 1 }, msg: 'Your own toilet. No queue, no shouting.' }),
   { label: 'Use a public toilet', seconds: 8, mins: 10, cost: 50, fx: { bladder: 100, hygiene: -3 }, msg: 'Paid ₦50 at the public convenience.' },
   { label: 'Sleep at your lodge', mins: 480, sleep: true, nepa: true, home: true, fx: { energy: 75 } },
-  { label: 'Cook noodles on the shared stove', seconds: 20, mins: 30, home: true, cost: 200, pantry: -1, fx: { hunger: 30 }, msg: 'You put ₦200 kerosene in the compound stove and made noodles.' },
+  only(sharedPlace, { label: 'Cook noodles on the shared stove', seconds: 20, mins: 30, home: true, cost: 200, pantry: -1, fx: { hunger: 30 }, msg: 'You put ₦200 kerosene in the compound stove and made noodles.' }),
+  only(ownPlace, { label: 'Cook noodles in your own kitchen', seconds: 20, mins: 20, home: true, cost: 100, pantry: -1, fx: { hunger: 34, fun: 2 }, msg: 'Noodles, egg, onions and peace. Nobody asked for “small”.' }),
   { label: 'Read at your reading table', home: true, read: true, seconds: 180, mins: 90, fx: { knowledge: 8, energy: -5 }, msg: 'You read in your room while the generator hummed next door.' },
   { label: 'Eat at a mama put', seconds: 15, mins: 30, hours: [7, 22], cost: 700, fx: { hunger: 40, social: 3 }, msg: 'Cheap and filling.' },
   { label: 'Buy foodstuff (3 packs of noodles)', seconds: 30, mins: 30, hours: [7, 20], cost: 1800, haggle: true, pantry: 3, msg: 'Foodstuff secured.' },

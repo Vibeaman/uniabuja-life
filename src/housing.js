@@ -1,7 +1,6 @@
 import { seededName } from './talk.js';
 import { addRel, stageOf, FRIEND_PTS } from './social.js';
-import { AREAS } from './campus.js';
-import { offCampus, RENT, NEPA_BILL, rentLocked } from './upkeep.js';
+import { offCampus, rentLocked } from './upkeep.js';
 
 const cash = n => '₦' + n.toLocaleString('en-NG');
 const types = [
@@ -61,7 +60,7 @@ export function housingAction(s, command, room) {
   const choice = situation(s).slice(2).find(c => c[0] === id);
   if (!choice || !affordable(s,choice[3])) return;
   for (const [key,n] of Object.entries(choice[3])) s[key] = n < 0 ? s[key] + n : Math.min(100, (s[key] || 0) + n);
-  const message = addRel(s,mate.name,gain(mate,choice),offCampus(s) ? 'Housemate' : 'Roommate');
+  const message = addRel(s,mate.name,gain(mate,choice),offCampus(s) ? 'Neighbour' : 'Roommate');
   s.homeChoice = {day:s.day, reply:choice[4]};
   return message || choice[4];
 }
@@ -74,7 +73,7 @@ export function housingApp(s, esc, room) {
     return `<button data-house="${s.day}:${c[0]}" ${inside(s, room) && affordable(s,c[3]) ? '' : 'disabled'}>${c[1]}
       <small>+${gain(mate,c)} base friendship · ${effects.join(' · ')}</small></button>`;
   }).join('');
-  return `<section class="home-life housing"><header>${lodge ? 'OFF CAMPUS · HOUSEMATE' : 'HOSTEL · ROOMMATE'}
+  return `<section class="home-life housing"><header>${lodge ? 'OFF CAMPUS · NEIGHBOUR' : 'HOSTEL · ROOMMATE'}
     <h2>${esc(mate.name)} · ${mate.style}</h2>“${mate.quote}”
     <p>${stageOf(mate.points)} · ${mate.points} points</p>
     ${mate.points < FRIEND_PTS ? `<progress aria-label="Friendship" value="${mate.points}" max="${FRIEND_PTS}"></progress> ${FRIEND_PTS - mate.points} to friendship` : ''}</header>
@@ -84,8 +83,5 @@ export function housingApp(s, esc, room) {
       ${bill.sharedBy ? `<p>${esc(bill.sharedBy)} contributed ${cash(bill.contribution)}.</p>` : ''}
       ${bill.paid ? '' : `<p>Due Day ${bill.due}</p>${canSplit(s,mate) ? `<button data-house="${s.day}:split:${bill.sem}">Split equally with ${esc(mate.name)}</button>` : !bill.sharedBy ? 'Reach 10 friendship points to split the bill.' : ''}`}</article>` : ''}
     ${lodge ? '<button data-app="wallet">Open OPay →</button>' : ''}
-    <details class="perk-list"><summary>🏘️ Compare off-campus lodges</summary>
-      ${AREAS.map(a => `<article><strong>${a.name}${s.residence === a.id ? ' · Home' : ''}</strong>
-        <p>${cash(RENT[a.id])} rent per session<br>${cash(NEPA_BILL[a.id])} electricity per semester</p>Base trip · ${cash(a.fare)} · ${a.mins} min</article>`).join('')}
-    </details><button data-app="room">My Room →</button></section>`;
+    <button data-app="agent">🔑 House Agent: see other houses →</button><button data-app="room">My Room →</button></section>`;
 }

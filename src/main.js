@@ -13,6 +13,7 @@ import { richApp, worthOf } from './rich-list.js';
 import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
 import { housingApp, housingAction } from './housing.js';
+import { INSPECT_FEE, agentApp, houseById, houseName, houseType, hostelQuote, isOffCampus, moveQuote, quoteLines, settleHouse, startHouse, takeHostel, takeHouse } from './houses.js';
 import { syncPerks } from './perks.js';
 import './class-office.css';
 import { appArt, phoneHeader, storyShelf } from './phone-design.js';
@@ -425,7 +426,7 @@ async function autoRun(plan) {
 }
 $('stop-travel').onclick = () => { pauseAuto(); stopTravel(); };
 $('dock-me').onclick = () => { if (!busy) openCharSheet(); };
-$('dock-home').onclick = () => openPhone('room');
+$('dock-home').onclick = () => goHomeSheet();
 $('dock-buy').onclick = () => { if (busy) return; openPhone('room'); setDock('buy'); $('room-shop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 $('dock-map').onclick = () => toggleMap();
 $('dock-phone').onclick = () => phoneApp === 'home' ? closePhone() : openPhone('home');
@@ -726,6 +727,29 @@ function openAreaTrip(d) {
   const tr = ACTIONS[`area-${state.away}`]?.find((a) => a.mode === 'foot');
   if (state.away && tr) rows.push({ icon: '🚶', name: 'Trek back', mins: tr.mins, price: 'Free', ok: actionStatus(state, tr).ok, note: actionStatus(state, tr).reason, go: () => doAction(tr) });
   showTrip({ icon: d.icon, title: d.name, sub: state.away ? 'From ' + AREAS.find((x) => x.id === state.away).name : atOutsidePark() ? 'From Outside Keke Park' : 'For more rides, visit Outside Keke Park', blurb: d.blurb, rows });
+}
+
+// One tap from anywhere: how do you want to get home?
+function goHomeSheet() {
+  if (!state || busy) return;
+  if (occupied()) return taskNag();
+  const L = locById(state.residence), A = AREAS.find((x) => x.id === state.residence), inside = panelOpen && panelLoc?.id === state.residence && !state.inspect;
+  if (inside) return openPhone('room');
+  closePhone(); dismissChoices();
+  const rows = [], place = A ? `${houseName(state)}, ${A.name}` : L.name;
+  if (L && !state.away) {
+    const metres = routeLength(player.position, L.doorPoint);
+    if (metres !== null && metres < 3.2) return showTrip({ icon: '🏠', title: 'Go home', sub: place, blurb: '', rows: [], here: { label: 'You are here · Go inside', go: () => openPanel(L) } });
+    const q = metres === null ? null : rideOption(metres, L);
+    rows.push({ icon: '🚶', name: 'Walk', ...(metres === null ? { estimate: 'Check route' } : { seconds: metres / (exhausted ? 3 : WALK_SPEED) }), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) });
+    if (q) rows.push({ icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) });
+  }
+  const dest = state.residence, modes = [...(L && !state.away ? [] : [['keke', '🛺', 'Keke']]), ['car', '🚗', 'Drive'], ...(L && !state.away ? [] : [...(!state.away && atOutsidePark() ? [['okada', '🏍️', 'Okada']] : []), ['foot', '🚶', 'Walk']])];
+  for (const [mode, icon, name] of modes) {
+    const q = tripQuote(dest, mode), rich = state.money >= (q.fare || 0);
+    rows.push({ icon, name, mins: q.mins || 0, price: q.ok ? (q.fare ? fmtMoney(q.fare) : 'Free') : '—', ok: !!q.ok && rich, note: q.ok ? `You need ${fmtMoney(q.fare)}` : mode === 'foot' ? 'Too far to walk in the dark' : q.reason, go: () => rideKeke(dest, mode, { home: true }) });
+  }
+  showTrip({ icon: '🏠', title: 'Go home', sub: place, blurb: L && state.away ? `Through the Main Gate. ${mamaNote(state)}.` : '', rows });
 }
 
 function tappedPerson(ray, people, wallDistance = Infinity) {
@@ -1291,7 +1315,7 @@ function renderPanel(force = false) {
   if (!panelOpen) return;
   const L = panelLoc;
   const extra = station?.extra || [];
-  const list = [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]];
+  const list = [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]].filter((a) => !a.show || a.show(state));
   const statuses = list.map((a) => actionStatus(state, a));
   const sig = Math.floor(state.minutes) + '|' + statuses.map((s) => s.ok + (s.reason || '')).join('|') + state.pantry + (state.story ? state.story.id + state.story.step : '');
   if (!force && sig === panelSig) return;
@@ -1370,7 +1394,8 @@ function openPanel(L) {
   $('panel-close').textContent = hasInterior(L) ? 'Exit to campus' : 'Leave';
   if (hasInterior(L)) {
     // Inside a building: the 3D interior fills the whole screen.
-    const type = interiorType(L), token = ++mountToken, home = L.id === state.residence;
+    const type = interiorType(L), token = ++mountToken, home = L.id === state.residence && state.inspect?.area !== L.id;
+    const house = type === 'lodge' ? state.inspect?.area === L.id ? state.inspect.type : home ? houseType(state) : null : null, at = arrive; arrive = null;
     document.body.classList.add('inside'); $('panel').classList.add('interior-mode');
     $('panel-interior').innerHTML = '<p class="interior-loading">Opening the door…</p>';
     audio.sfx.door(); audio.ambience(audio.BED_FOR[type]);
@@ -1380,7 +1405,7 @@ function openPanel(L) {
       interior = mountInterior($('panel-interior'), type, {
         live, others:crowdInside, place:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
-        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
+        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, house, arrive: at, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
           return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
@@ -1436,7 +1461,7 @@ async function doAction(a, automatic = false) {
   if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
     const ev = roommateEvent(state);
     if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
-    if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your housemate' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
+    if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
   }
   const room = interior;
   const target = automatic || a.gig ? null : station;
@@ -1633,6 +1658,7 @@ function migrate(s) {
   s.faculty ??= 'science'; s.dept ??= 'Computer Science'; s.deptCode ??= 'CSC';
   ensureBattery(s);
   if (!locById(s.residence) && !AREAS.some((A) => A.id === s.residence)) s.residence = 'hostel-ob';
+  if (s.inspect && (s.away !== s.inspect.area || !houseById(s.inspect.type))) delete s.inspect;
   s.inbox ??= []; s.tx ??= []; s.away ??= null; s.hygiene ??= 80; s.bladder ??= 80; s.savings ??= 0; s.fun ??= 70;
   // Preserve the saved choice. Only legacy saves need a one-time choice at setup.
   if (!s.gender && HOSTEL_GENDER[s.residence]) s.gender = HOSTEL_GENDER[s.residence];
@@ -1653,15 +1679,18 @@ function migrate(s) {
   }
   ensureWardrobe(s);
   if (s.gender) s.appearance.gender = s.gender;
+  if (settleHouse(s)) recordAlert(s, `Day ${s.day}`, '🏠 Your lodge is now a self-contain: your own room, toilet and kitchenette, at the same rent. Open House Agent on your phone to see bigger houses.', 'good');
   ensureRoom(s);
 }
 
 function logTx(label, amt, cat) { ledgerLog(state, label, amt, cat); }
 
-function openArea(id) {
+let arrive = null;
+function openArea(id, at = null) {
   const A = AREAS.find((x) => x.id === id);
+  arrive = at;
   player.visible = false;
-  openPanel({ id: A.id, name: A.name, blurb: A.blurb + (state.residence === A.id ? ' Your lodge is here.' : ''), actions: 'area-' + A.id });
+  openPanel({ id: A.id, name: A.name, blurb: A.blurb + (state.residence === A.id ? ` Your ${houseName(state)} is here.` : ''), actions: 'area-' + A.id });
 }
 
 const RIDE_VERB = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive', foot: 'Trek' };
@@ -1806,14 +1835,16 @@ function availableRides() {
 // Fare and time for a trip by keke, okada, bus or your own car.
 function tripQuote(dest, mode = 'keke') {
   const A = AREAS.find((x) => x.id === dest), from = state.away && AREAS.find((x) => x.id === state.away);
-  const fare = A ? A.fare : from ? from.fare : CAMPUS_FARE, mins = A ? A.mins : from ? from.mins : CAMPUS_RIDE_MINS;
+  // From one town straight home to another: past the campus gate without stopping.
+  const across = A && from, fare = across ? Math.round((A.fare + from.fare) * 0.8 / 50) * 50 : A ? A.fare : from ? from.fare : CAMPUS_FARE, mins = across ? A.mins + from.mins : A ? A.mins : from ? from.mins : CAMPUS_RIDE_MINS;
   return rideQuote(state, mode, { fare, mins, offCampus: mode === 'okada' ? okadaRoute(state.away, atOutsidePark(), dest, AREAS) : !!(A || from), area: (A || from)?.id });
 }
-async function rideKeke(dest, mode = 'keke', { automatic = false } = {}) {
+async function rideKeke(dest, mode = 'keke', { automatic = false, home = false } = {}) {
   if (busy) return;
   const A = AREAS.find((x) => x.id === dest), L = locById(dest);
   const from = state.away && AREAS.find((x) => x.id === state.away);
-  if (A && from) return toast('Go back to campus first.', 'warn');
+  if (A && from && dest !== state.residence) return toast('Go back to campus first.', 'warn');
+  if (A && from && A.id === from.id) return toast('You are already here.');
   const q = tripQuote(dest, mode);
   if (!q.ok) return toast(q.reason, 'warn');
   const { fare, mins } = q, schoolBus = mode === 'bus';
@@ -1833,8 +1864,8 @@ async function rideKeke(dest, mode = 'keke', { automatic = false } = {}) {
   busy = false;
   let arrivedAt = name;
   if (A) {
-    state.away = A.id;
-    openArea(A.id);
+    state.away = A.id; delete state.inspect;
+    openArea(A.id, home || A.id === state.residence ? 'home' : null);
     drop(A.id, { rnd: Math.random() * 0.5 });
     trackAll({ type: 'area', id: A.id });
   } else {
@@ -1849,7 +1880,7 @@ async function rideKeke(dest, mode = 'keke', { automatic = false } = {}) {
       }
       if (g.msg) { const seen = mamaStatus(state).here; setTimeout(() => (seen ? showMamaPass(g.msg) : toast(`At the gate: ${g.msg}`, 'good')), 1200); }
     }
-    arriveOnCampus(into);
+    delete state.inspect; arriveOnCampus(into);
     arrivedAt = into.name;
   }
   renderHud();
@@ -1896,8 +1927,10 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v42';
+const NEWS_VERSION = 'v43';
 const WHATS_NEW = [
+  ['🔑 House hunting', 'Open House Agent on your phone. Inspect and rent a face-me-I-face-you, self-contain, mini flat, 2-bedroom flat or duplex in Giri, Iddo and Gwagwalada. Hostel students can move out too, and your furniture moves with you.'],
+  ['🏠 Go home in one tap', 'Tap Home at the bottom, then walk, take a keke or drive.'],
   ['👀 Mama Gate sees you', 'Look for the red and yellow umbrella and the hair check sign at the Main Gate. She watches you pass, and calls out if she does not like your hair. The map shows when she is on duty.'],
   ['🟢 Active or away', 'When players leave, their students stay on campus for up to 3 days, living their own day. A grey “away” tag means nobody is playing them right now. Leave a message and they get it when they return. Chats and Campus Ballers show who is active.'],
   ['💬 Talk to real players', 'Tap a student with a blue @username to wave, say hi, message them or send them cash. Your chats are on your phone, under Players.'],
@@ -1974,13 +2007,13 @@ APP_ICONS.gist = '📰';
 for (const [id, , , icon] of LIFE_APPS) APP_ICONS[id] = icon;
 APPS.unshift(['style', 'Face & Hair', '#f472b6']);
 APPS.unshift(['wardrobe', 'Wardrobe', '#a78bfa']);
-APPS.unshift(['room', 'My Room', '#f59e0b'], ['house', 'Housing', '#087868']);
+APPS.unshift(['room', 'My Room', '#f59e0b'], ['agent', 'House Agent', '#0f766e'], ['house', 'Housing', '#087868']);
 APPS.unshift(['family', 'Family', '#2dd4bf'], ['memories', 'Memory Book', '#fbbf24']);
 APPS.push(['crown', 'Ballers', '#f6b800'], ['chats', 'Chats', '#a78bfa'], ['unigram', 'UniGram', '#f472b6'], ['ladder', 'Ladder', '#f59e0b'], ['album', 'Album', '#22c55e'], ['games', 'Games', '#818cf8'], ['cases', 'Mysteries', '#0ea5e9'], ['courses', 'Courses', '#eab308'], ['health', 'Health', '#ef4444'], ['events', 'Events', '#ec4899']);
 // The first page shows the apps you use most, under the clock. The rest follow on the next pages.
 const FAV_APPS = ['chats', 'whatsapp', 'wallet', 'unigram', 'gist', 'games', 'cases', 'events'];
 let avatarRotation = 0, wardrobeTab = 'mine';
-const APPS_PER_PAGE = 16, NEW_APPS = ['crown', 'house', 'family', 'memories', 'games', 'cases', 'courses', 'events', 'health'];
+const APPS_PER_PAGE = 16, NEW_APPS = ['agent', 'crown', 'house', 'family', 'memories', 'games', 'cases', 'courses', 'events', 'health'];
 let phonePage = 0;
 // Phone home: keep the page you were on, light up the dots as you swipe, search apps as you type.
 function wirePhoneHome() {
@@ -1999,6 +2032,55 @@ function wirePhoneHome() {
     const hits = [...pages.querySelectorAll('.ph-apps .ph-app, .ph-favs .ph-app')].filter((b) => b.dataset.name.includes(v));
     res.innerHTML = hits.length ? `<div class="ph-grid">${hits.map((b) => b.outerHTML).join('')}</div>` : '<p class="ph-sub">No app with that name.</p>';
   };
+}
+// ---------- House agent ----------
+let agentArea = null;
+function agentClick(cmd) {
+  const [op, area, type] = cmd.split(':');
+  if (busy) return;
+  if (occupied()) return taskNag();
+  if (op === 'leave') return leaveInspection();
+  if (op === 'look') return inspectHouse(area, type);
+  const H = houseById(type), buy = op === 'buy', q = op === 'hostel' ? hostelQuote(state, area) : moveQuote(state, area, type, buy);
+  if (!q) return renderPhone();
+  const place = op === 'hostel' ? locById(area).name : `${H.name}, ${AREAS.find((x) => x.id === area).name}`, owned = state.house?.owned;
+  const lines = op === 'hostel' ? [['Bed space for a session', q.amount], ['Your caution deposit', -q.back], ['Your old house, sold', -q.sale]].filter(([, n]) => n) : quoteLines(q);
+  const sum = lines.map(([k, n]) => `${k}: ${n < 0 ? '−' : ''}${fmtMoney(Math.abs(n))}`).join(' · ');
+  closePhone();
+  showDialog({ title: buy ? `Buy the ${H.name}?` : 'Move house?', sub: place, accent: '#0f766e', line: `${sum}. ${q.total < 0 ? `You get ${fmtMoney(-q.total)} back` : `Total today: ${fmtMoney(q.total)}`}.${owned ? ' Your own house will be sold.' : ''}`, closeLabel: 'Not now', closeSmall: 'Stay where you are',
+    options: [{ label: buy ? `Buy it for ${fmtMoney(q.total)}` : 'Yes, move my things', small: state.money < q.total ? `You have ${fmtMoney(state.money)}` : 'Your furniture goes with you', run: () => {
+      const r = op === 'hostel' ? takeHostel(state, area) : takeHouse(state, area, type, buy);
+      if (!r.ok) return { keep: true, msg: r.msg, kind: 'bad' };
+      setTimeout(() => movedIn(area), 50);
+      return { msg: r.msg, kind: 'good' };
+    } }] });
+}
+function movedIn(area) {
+  delete state.inspect;
+  audio.sfx.spend(); rewardDream(); renderHud(); save();
+  if (state.away === area) return openArea(area, 'home');
+  if (state.away) openArea(state.away); // the place you were standing in may just have changed hands
+  toast('🏠 Tap Home below to go to your new place.', 'good');
+}
+async function inspectHouse(area, type) {
+  if (state.inspect?.area === area && state.inspect.type === type) return closePhone();
+  if (state.money < INSPECT_FEE) return toast(`The agent wants ${fmtMoney(INSPECT_FEE)} before he shows you anything.`, 'bad');
+  const back = state.inspect?.back || state.away || 'campus';
+  closePhone(); stopTravel(); busy = true;
+  fade(true, `The agent is taking you to ${AREAS.find((x) => x.id === area).name}…`);
+  await sleep(1100);
+  busy = false;
+  state.money -= INSPECT_FEE; logTx('House inspection', -INSPECT_FEE, 'bills');
+  state.inspect = { area, type, back }; state.away = area;
+  closeInterior(); openArea(area, 'home');
+  fade(false); renderHud(); save();
+  toast('🔑 Look round every room. Open House Agent on your phone to take it or leave.', 'good', 'agent');
+}
+function leaveInspection() {
+  const back = state.inspect?.back; delete state.inspect;
+  closePhone(); closeInterior();
+  if (back && back !== 'campus') { state.away = back; openArea(back, back === state.residence ? 'home' : null); } else arriveOnCampus(locById('keke'));
+  renderHud(); save();
 }
 let roomCategory = 'bed', roomAngle = Math.PI / 4;
 function atOwnHome() {
@@ -2214,11 +2296,13 @@ function renderPhone() {
   } else if (phoneApp === 'news') {
     state.newsSeen = NEWS_VERSION;
     h = head("What's new") + WHATS_NEW.map(([t, d]) => `<div class="ph-row ph-news-item"><span><b>${t}</b><small>${d}</small></span></div>`).join('');
+  } else if (phoneApp === 'agent') {
+    h = agentApp(state, head, esc, { area: agentArea ?? (isOffCampus(state) ? state.residence : 'giri'), areas: AREAS, inspecting: state.inspect, hostels: world.locations.filter((L) => L.actions === 'hostel' && residenceAllowed(L.id, state.gender)) });
   } else if (phoneApp === 'house') {
     h = head('Housing') + housingApp(state, esc, panelOpen ? panelLoc?.id : null);
   } else if (phoneApp === 'room') {
     const room = ensureRoom(state), home = atOwnHome(), L = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
-    const name = L?.name || `${A?.name || 'Your'} lodge`;
+    const name = L?.name || `${houseName(state) || 'Lodge'}, ${A?.name || ''}`;
     const disabled = home ? '' : 'disabled';
     h = head('My Room') + '<button class="ph-row ph-btn" data-app="house">🏘️ Housing &amp; roommates →</button>' + `<p class="ph-sub">${esc(name)} · Your own corner of campus life</p><div id="room-preview" class="custom-preview"></div>` +
       '<div class="ph-chips"><button data-room-turn="-1" aria-label="View room from left">↶ View</button><button data-room-turn="1" aria-label="View room from right">View ↷</button></div>' +
@@ -2293,7 +2377,7 @@ function renderPhone() {
       '<p class="ph-sub">Prices and times are game estimates.</p>';
   } else if (phoneApp === 'wallet') {
     const R = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
-    h = head('OPay') + walletEntry() + walletTop(state, { residenceName: R?.name || `${A?.name || ''} lodge`, isHostel: R?.actions === 'hostel', matric: matricNo(state) }) + campusApp('wallet', state, head);
+    h = head('OPay') + walletEntry() + walletTop(state, { residenceName: R?.name || `${houseName(state) || 'Lodge'}, ${A?.name || ''}`, isHostel: R?.actions === 'hostel', matric: matricNo(state) }) + campusApp('wallet', state, head);
   } else if (phoneApp === 'whatsapp') {
     groupDay = state.day;
     state.chatUnread = 0;
@@ -2973,6 +3057,8 @@ $('phone-screen').addEventListener('click', (e) => {
   if (b.disabled || busy) return;
   if (b.dataset.dead) return deadPhoneChoice(b.dataset.dead);
   if (b.dataset.gear && phoneDead(state)) return toast('Your phone is off, so you cannot order. Buy it at a shop, or charge first.', 'warn');
+  if (b.dataset.agentArea) { agentArea = b.dataset.agentArea; return renderPhone(); }
+  if (b.dataset.agent) return agentClick(b.dataset.agent);
   if (phoneApp === 'house' && b.dataset.house) {
     if (occupied()) return taskNag();
     const msg = housingAction(state, b.dataset.house, panelOpen ? panelLoc?.id : null);
@@ -3921,7 +4007,7 @@ $('start').onclick = () => {
   setTraits(s, picks); setDream(s, $('dream').value);
   s.appearance = { ...introLook, gender: introGender };
   const home = locById(res);
-  if (!home) s.away = res;
+  if (!home) { s.away = res; startHouse(s); }
   const p = (home || locById('keke')).doorPoint;
   showReveal(s, () => { startGame(s, [p.x, p.z], Math.PI, true); save(); });
 };
@@ -4189,7 +4275,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));

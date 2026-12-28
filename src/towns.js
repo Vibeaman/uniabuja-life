@@ -134,23 +134,24 @@ export const townPlaces = (area) => { const T = TOWNS[area]; return T ? [...T.ba
 
 const cache = new Map();
 // The lodge compound plus the street outside it, as one plan.
-export function townPlan(area, lodge) {
+export function townPlan(area, lodge, house = '') {
   const T = TOWNS[area];
   if (!T) return null;
-  if (cache.has(area)) return cache.get(area);
+  const key = area + ':' + house, Y = lodge.yard || { gen: [7.9, 4.9], pay: [7.0, 3.8], bench: [7.0, 0.9], person: [5.6, 4.9] };
+  if (cache.has(key)) return cache.get(key);
   const half = T.w / 2, ox = -half + 9, oz = -5, edge = -half + 18, F = lodge.floors[0];
   const rooms = [], walls = [], items = [], stations = [], people = [], signs = [];
   // The compound, moved to the left end of the street, with a low fence and an open gate.
-  for (const r of F.rooms) rooms.push({ ...r, rect: [r.rect[0] + ox, r.rect[1] + oz, r.rect[2] + ox, r.rect[3] + oz], ...(r.own ? {} : { lamp: false }) });
+  for (const r of F.rooms) rooms.push({ ...r, rect: [r.rect[0] + ox, r.rect[1] + oz, r.rect[2] + ox, r.rect[3] + oz], plot: true, ...(r.own || house && /^Your/.test(r.name) ? {} : { lamp: false }) });
   for (const [x1, z1, x2, z2, doors = [], h] of F.walls) walls.push([x1 + ox, z1 + oz, x2 + ox, z2 + oz, doors.map(([c, w]) => [c + (z1 === z2 ? ox : oz), w]), h]);
   walls.push([-half, 1, edge, 1, [[ox + lodge.entrance, 2]], 1.5], [edge, -11, edge, 1, [], 1.5]);
   for (const i of F.items) if (!MOVED.has(i[4])) items.push([i[0], i[1] + ox, i[2] + oz, ...i.slice(3)]);
-  items.push(['generator', ox + 7.9, oz + 4.9, 0, 'gen'], ['bench', ox + 7.0, oz + 0.9, 0]);
+  items.push(['generator', ox + Y.gen[0], oz + Y.gen[1], 0, 'gen'], ['bench', ox + Y.bench[0], oz + Y.bench[1], Y.bench[2] || 0]);
   for (const s of F.stations) if (!MOVED.has(s.id)) stations.push({ ...s, at: [s.at[0] + ox, s.at[1] + oz] });
-  stations.push({ id: 'gen', label: 'Generator & bills', pattern: 'generator|lodge rent|NEPA bill', at: [ox + 7.0, oz + 3.8] });
-  for (const p of F.people) if (p[1] < 0) people.push([p[0] + ox, p[1] + oz, ...p.slice(2)]);
-  people.push([ox + 5.6, oz + 4.9, 90, 'stand', 'neighbour']);
-  signs.push([`${T.name} lodge`, ox + lodge.entrance, 1, 3, false, true]);
+  stations.push({ id: 'gen', label: 'Generator & bills', pattern: 'generator|lodge rent|NEPA bill', at: [ox + Y.pay[0], oz + Y.pay[1]] });
+  for (const p of F.people) if (house || p[1] < 0) people.push([p[0] + ox, p[1] + oz, ...p.slice(2)]);
+  people.push([ox + Y.person[0], oz + Y.person[1], 90, 'stand', 'neighbour']);
+  signs.push([lodge.sign || `${T.name} lodge`, ox + lodge.entrance, 1, 3, false, true]);
 
   let entrance = 0;
   const place = (key, x, dz = 0) => {
@@ -220,6 +221,13 @@ export function townPlan(area, lodge) {
   const outside = [-1, 1].flatMap((s) => [[4.4, 'road', 1, 6], [0, 'highway', 11, 18]].map(([, floor, z1, z2]) => ({ rect: s < 0 ? [-half - 28, z1, -half, z2] : [half, z1, half + 28, z2], floor })));
   signs.push([T.lane.name, edge + 1, -6, 2, false, true]);
   const plan = { name: T.name, entrance, start: { x: entrance, z: 11.9 }, outdoor: true, town: T.name, w: T.w, d: TOWN_D, shift: [ox, oz], floors: [{ name: T.name, w: T.w, d: TOWN_D, rooms, walls, items, stations, people, signs, strollers, traffic, gaps, outside }] };
-  cache.set(area, plan);
+  // Upstairs in a house: the same plot, with nothing around it.
+  for (const up of lodge.floors.slice(1)) plan.floors.push({ name: up.name, w: T.w, d: TOWN_D, items: up.items.map((i) => [i[0], i[1] + ox, i[2] + oz, ...i.slice(3)]), people: up.people.map((p) => [p[0] + ox, p[1] + oz, ...p.slice(2)]),
+    rooms: up.rooms.map((r) => ({ ...r, rect: [r.rect[0] + ox, r.rect[1] + oz, r.rect[2] + ox, r.rect[3] + oz] })), stations: up.stations.map((s) => ({ ...s, at: [s.at[0] + ox, s.at[1] + oz] })),
+    walls: up.walls.map(([x1, z1, x2, z2, doors = [], h]) => [x1 + ox, z1 + oz, x2 + ox, z2 + oz, doors.map(([c, w]) => [c + (z1 === z2 ? ox : oz), w]), h]),
+    gaps: { front: [[0, T.w]], back: [[0, T.w]], left: [[0, TOWN_D]], right: [[0, TOWN_D]] } });
+  plan.gate = { x: ox + lodge.entrance, z: 0.1 };
+  if (lodge.landing) plan.landing = { x: lodge.landing[0] + ox, z: lodge.landing[1] + oz };
+  cache.set(key, plan);
   return plan;
 }
