@@ -1,4 +1,4 @@
--- Run on staging after the cars migration. Requires three verified test users with no wallet. Changes nothing.
+-- Run on staging after the camry migration. Requires three verified test users with no wallet. Changes nothing.
 begin;
 do $$
 declare i uuid[]; r jsonb;
@@ -18,7 +18,9 @@ begin
   perform public.campus_bank_v1('car-student-a',0,'{"car:golf":650000,"car:gwagon":1}'); perform public.campus_bank_v1('car-student-a',0,'{"car:golf":1,"car:gwagon":0}'); if public.campus_cars_v1()<>'["golf"]' then raise exception 'cheap gwagon'; end if;
   perform public.campus_bank_v1('car-student-a',0,'{"car:golf":650000,"car:tank":5}'); if public.campus_cars_v1()<>'["golf"]' then raise exception 'tank'; end if;
   perform public.campus_bank_v1('car-student-a',0,'{}'); if public.campus_cars_v1()<>'[]' then raise exception 'sold car still shown'; end if;
-  -- Daddy's Camry: there from the start, or never.
+  -- Daddy's Camry: there from the start, or never. A student from before 5 January 2027 may have begun on an older copy of the game.
+  update campus_bank.students set opened_at='2026-12-28 12:00+01', camry=false where owner=i[1]; perform public.campus_bank_v1('car-student-a',0,'{"car:camry":0}'); if public.campus_cars_v1()<>'["camry"]' then raise exception 'older copy lost the camry'; end if;
+  perform public.campus_bank_v1('car-student-a',0,'{}'); update campus_bank.students set opened_at='2027-02-01', camry=false where owner=i[1];
   perform public.campus_bank_v1('car-student-a',0,'{"car:camry":0}'); if public.campus_cars_v1()<>'[]' then raise exception 'late camry'; end if;
   perform set_config('request.jwt.claim.sub',i[2]::text,true); perform public.campus_bank_v1('car-student-b',120000,'{"car:camry":0}'); perform public.campus_bank_v1('car-student-b',121000,'{"car:camry":0}'); if public.campus_cars_v1()<>'["camry"]' then raise exception 'camry %',public.campus_cars_v1(); end if;
   -- A brand new student cannot arrive in a car they could not have bought.
