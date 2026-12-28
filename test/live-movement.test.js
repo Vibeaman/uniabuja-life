@@ -187,7 +187,7 @@ test('outdoor travel uses the rest of a frame after turns and arrives once', () 
   for (const fps of [10, 30, 60]) {
     const s = scene();
     let arrivals = 0;
-    s.toast = () => arrivals++;
+    { const stop = s.stopTravel; s.stopTravel = () => { arrivals++; stop(); }; }
     s.travelRoute = [{ x: 0, z: 0 }, { x: .1, z: 0 }, { x: .1, z: .2 }, { x: 1, z: .2 }];
     const tick = handler('updatePlayer', s);
     for (let i = 0; i < fps / 10; i++) tick(1 / fps);

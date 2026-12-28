@@ -46,3 +46,8 @@ test('nobody drives without a car of their own', () => {
   const s = student({ car: 'golf', minutes: 720 }); assert.ok(rideQuote(s, 'car', base).ok); assert.ok(drives.every((a) => a.show(s) && a.cond(s)));
   const sold = student({ car: 'golf', minutes: 720 }); assert.ok(sellCar(sold, 'golf').ok); assert.equal(rideQuote(sold, 'car', base).ok, false);
 });
+test('the campus server, the database and the game agree on every car', async () => {
+  const { CAR_IDS, CAR_PAINTS, carIn } = await import('../server/campus/server.mjs'), sql = (await import('node:fs')).readFileSync(new URL('../supabase/migrations/202612280011_cars.sql', import.meta.url), 'utf8');
+  assert.equal(CAR_PAINTS, PAINTS.length); for (const id of [...CARS.map((c) => c.id), 'camry']) { assert.ok(CAR_IDS.includes(id)); for (const [paint] of PAINTS) assert.equal(carIn(rideCode({ id, paint })), id); }
+  for (const c of CARS) assert.ok(sql.includes(`when '${c.id}' then ${c.price} `), c.id); assert.equal(carIn(0), null); assert.equal(carIn(1), null); assert.equal(carIn(99), 'none');
+});

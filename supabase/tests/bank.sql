@@ -20,8 +20,8 @@ begin
   -- A small jump keeps only what somebody could have earned.
   n := (public.campus_bank_v1(s,900000)->>'cash')::bigint; if n not between 370000 and 371000 then raise exception 'small jump: %', n; end if;
   -- Buying is fine, claiming things you never paid for is not.
-  if public.campus_bank_v1(s,n-100000,'{"car:golf":100000}')->>'cut' <> '0' then raise exception 'bought'; end if;
-  r := public.campus_bank_v1(s,n-100000,'{"car:golf":100000,"car:gwagon":38000000}'); if (r->>'cash')::bigint <> 0 then raise exception 'free car: %', r; end if;
+  if public.campus_bank_v1(s,n-100000,'{"thing:sofa":100000}')->>'cut' <> '0' then raise exception 'bought'; end if;
+  r := public.campus_bank_v1(s,n-100000,'{"thing:sofa":100000,"car:gwagon":38000000}'); if (r->>'cash')::bigint <> 0 then raise exception 'free car: %', r; end if;
   if (select wealth from campus_bank.students where owner=i[1]) > n+1000 then raise exception 'free car counted'; end if;
   -- Going back to an old save.
   perform public.campus_bank_v1(s,50000); r := public.campus_bank_v1(s,n); if (r->>'cash')::bigint > 51000 then raise exception 'rollback: %', r; end if;

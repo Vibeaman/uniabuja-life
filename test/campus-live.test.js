@@ -148,3 +148,8 @@ test('committed messages arrive over the socket without a receiving database req
   await nap(100);
   assert.equal(b.got.length,1);
 });
+test('a car nobody paid for looks like a keke, and a bought one shows as soon as the bank agrees', async (t) => {
+  let owned = ['golf']; const { player } = await campus(t, { cars: async (k) => (k === 'ada' ? null : owned) }), a = player('ada'), b = player('bola', { x: 5, ride: 3 }); await nap(400);
+  const ride = (l) => [...l.peers.values()][0].ride; assert.equal(ride(a), 3, 'their own golf'); b.me.ride = 34; await nap(400); assert.equal(ride(a), 1, 'a gwagon they never bought');
+  owned = ['golf', 'gwagon']; assert.equal(await b.cars(), true); await nap(300); assert.equal(ride(a), 34); a.me.ride = 34; await nap(400); assert.equal(ride(b), 34, 'no answer from the bank, no punishment');
+});

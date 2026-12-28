@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { activity, following, toggleFollow, toggleFavourite, wallpaper, recordAlert, readAlerts, unreadAlerts } from '../src/pocket.js';
 import { campusDay } from '../src/campus-day.js';
 import { ensureDay, swapHustle, track } from '../src/missions.js';
@@ -77,4 +78,10 @@ test('activity labels reflect the actual venue, rain, and opening time', () => {
   assert.ok(activity('keke',day(2,390)));
   assert.ok(activity('sports', day(7,1000)));
   assert.equal(activity('sports', day(16,1013)), '');
+});
+
+test('only news worth coming back to is kept under the bell', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /function toast\(msg, kind = '', app = '', keep = !!app\)/); assert.match(main, /if \(state && keep\) recordAlert/);
+  assert.doesNotMatch(main, /Arrived at your spot|Phone in cream mode'|toast\(.*You arrived at/);
 });

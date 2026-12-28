@@ -563,7 +563,7 @@ function getOut(quiet = false) {
   if (!riding?.wheel) return; const w = { ...riding.wheel }; leaveCar();
   // Step out on the driver's side, or wherever there is room.
   for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) { const p = { x: w.x + Math.sin(w.r + a) * 1.9, z: w.z + Math.cos(w.r + a) * 1.9 }; if (navigator.free(p)) { player.position.set(p.x, 0, p.z); break; } }
-  if (!quiet) toast('Parked. Your car will wait here.', 'good'); save(); updateNearby();
+  if (!quiet) save(); updateNearby();
 }
 function endWheel() { if (!wheelBar.classList.contains('hidden') && !riding?.wheel) { wheelBar.classList.add('hidden'); document.body.classList.remove('driving'); } }
 setInterval(() => { if (state && !riding) paintParked(); }, 1000);
@@ -602,7 +602,7 @@ function carDone(r, op) {
   if (op === 'sell' && !state.car) state.carPark = null;
   if (op === 'buy') { carPaint = null; if (!state.away && !panelOpen) bringCar(); rewardDream(); }
   if (op === 'spray') carPaint = null;
-  toast(r.msg, 'good'); paintParked(); renderHud(); save(); cloud.push(); if (phoneApp === 'cars') renderPhone();
+  toast(r.msg, 'good'); bankIt(); paintParked(); renderHud(); save(); cloud.push(); if (phoneApp === 'cars') renderPhone();
 }
 // ---------- Flagging a keke from the roadside ----------
 const hailBtn = Object.assign(document.createElement('button'), { id: 'hail-btn', className: 'hidden' });
@@ -1037,8 +1037,10 @@ let moving = false, isRunning = false, walkPhase = 0;
 let nearby = null, promptKey = '';
 const warned = { hunger: false, energy: false, hygiene: false, bladder: false };
 
-function toast(msg, kind = '', app = '') {
-  if (state) recordAlert(state, `Day ${state.day} ${fmtTime(state.minutes)}`, msg, kind, app);
+// A toast is a passing word on screen. Only news worth coming back to is kept under the bell: what `notify` says,
+// and anything that opens an app.
+function toast(msg, kind = '', app = '', keep = !!app) {
+  if (state && keep) recordAlert(state, `Day ${state.day} ${fmtTime(state.minutes)}`, msg, kind, app);
   const el = document.createElement('div');
   el.className = `toast pill ${kind}`;
   el.setAttribute('role', 'status');
@@ -1050,7 +1052,7 @@ function toast(msg, kind = '', app = '') {
   while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 5000);
 }
-const notify = (msg, kind) => toast(msg, kind);
+const notify = (msg, kind) => toast(msg, kind, '', true);
 
 function fade(on, text = '') {
   $('fade-text').textContent = text;
@@ -1258,7 +1260,6 @@ function updatePlayer(dt, routeDt = dt) {
       stopTravel();
       if (person) chat(person);
       else if (autoPlan && L && autoPlan.place.L === L) { const p = autoPlan; autoBusy = true; setTimeout(() => autoDo(p), 250); }
-      else toast(L ? `Arrived at ${L.name}. Tap Enter to see inside.` : 'Arrived at your spot.', 'good');
       save();
     }
   } else if (Math.hypot(mx, mz) > 0.01) {
@@ -1673,7 +1674,7 @@ async function collapse() {
   const fee = Math.min(state.money, 1000);
   state.money -= fee;
   fade(false);
-  toast(`You woke up at the Health Centre. Treatment cost ${fmtMoney(fee)}. Get some proper sleep!`, 'bad');
+  notify(`You woke up at the Health Centre. Treatment cost ${fmtMoney(fee)}. Get some proper sleep!`, 'bad');
   collapsing = busy = false;
   save();
 }
@@ -2001,7 +2002,6 @@ async function rideKeke(dest, mode = 'keke', { automatic = false, home = false }
   if (mode === 'foot') { state.energy = clamp(state.energy - 15, 0, 100); state.hygiene = clamp(state.hygiene - 12, 0, 100); notify('Your legs are paining you, but you made it. Sapa is real.', 'warn'); }
   if (mode === 'okada' && Math.random() < 0.25) { state.hygiene = clamp(state.hygiene - 5, 0, 100); state.fun = clamp((state.fun ?? 70) + 5, 0, 100); notify('The okada man was flying! You held on tight. Dust everywhere, but it was fun.', 'warn'); }
   busy = false;
-  let arrivedAt = name;
   if (mode === 'car') { const said = tripDone(state); if (said) toast(said, 'warn'); state.carPark = null; triedPark = ''; }
   if (A) {
     state.away = A.id; delete state.inspect;
@@ -2021,11 +2021,11 @@ async function rideKeke(dest, mode = 'keke', { automatic = false, home = false }
       if (g.msg) { const seen = mamaStatus(state).here; setTimeout(() => (seen ? showMamaPass(g.msg) : toast(`At the gate: ${g.msg}`, 'good')), 1200); }
     }
     delete state.inspect; arriveOnCampus(into);
-    arrivedAt = into.name; if (mode === 'car') bringCar();
+    if (mode === 'car') bringCar();
   }
   renderHud();
   fade(false);
-  toast(schoolBus && !A ? 'The school bus dropped you at the Main Gate.' : `You arrived at ${arrivedAt}.`, 'good');
+  if (schoolBus && !A) toast('The school bus dropped you at the Main Gate.', 'good');
   trackAll({ type: 'ride' });
   recordRide(state);
   save();
@@ -2067,8 +2067,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v49';
+const NEWS_VERSION = 'v50';
 const WHATS_NEW = [
+  ['🔔 A quieter bell', 'Your alerts now keep only real news: money, tests, messages and invitations. No more alerts for reaching a place or changing your phone’s colour.'],
   ['👥 Your own groups', 'Open Chats and tap New group. Name it, invite your friends by username, and chat. Only the people in it can read it.'],
   ['🔎 Find any player', 'Search a username in Chats and message them. Real people and game characters now have their own sides.'],
   ['💬 Real group chat', 'Class Group is now a real chat. Talk to everybody in All campus, or to students in your own department. Your course rep’s messages are in their own tab.'],
@@ -2223,7 +2224,7 @@ async function inspectHouse(area, type) {
   state.inspect = { area, type, back }; state.away = area;
   closeInterior(); openArea(area, 'home');
   fade(false); renderHud(); save();
-  toast('🔑 Look round every room. Open House Agent on your phone to take it or leave.', 'good', 'agent');
+  toast('🔑 Look round every room. Open House Agent on your phone to take it or leave.', 'good');
 }
 function leaveInspection() {
   const back = state.inspect?.back; delete state.inspect;
@@ -2324,7 +2325,6 @@ themeBtn.onclick = () => {
   if (!state) return;
   state.phoneTheme = state.phoneTheme === 'dark' ? 'light' : 'dark';
   paintPhoneTheme(); save();
-  toast(state.phoneTheme === 'dark' ? '🌙 Phone in dark mode' : '☀️ Phone in cream mode');
 };
 function openPhone(app = 'home') {
   if (!state || busy) return;
@@ -3232,7 +3232,7 @@ $('phone-screen').addEventListener('click', (e) => {
     const msg = housingAction(state, b.dataset.house, panelOpen ? panelLoc?.id : null);
     if (msg) { rewardDream(); renderHud(); renderPanel(true); save(); }
     renderPhone();
-    toast(msg || 'Things changed. Check the updated choices.', msg ? 'good' : 'warn', 'house');
+    toast(msg || 'Things changed. Check the updated choices.', msg ? 'good' : 'warn');
     return;
   }
   if (phoneApp === 'family' && b.dataset.family) {
@@ -3928,8 +3928,11 @@ function mountPlayers(scr) {
 }
 // ---------- The bank: the server's own count of your money ----------
 const vault = createBank({ call: (p) => accountCall('campus_bank_v1', p), current: () => (state && accountRequired() && signedIn() && !cloud.frozen ? state : null),
-  changed: (taken) => { logTx('Held for checking', -taken, 'other'); save(); cloud.push(); renderHud(); toast(`${fmtMoney(taken)} was held because we could not see where it came from. If you earned it, tell us and we will give it back.`, 'warn'); } });
-setInterval(() => { if (state && !document.hidden) vault.sync(); }, 30000);
+  changed: (taken) => { logTx('Held for checking', -taken, 'other'); save(); cloud.push(); renderHud(); notify(`${fmtMoney(taken)} was held because we could not see where it came from. If you earned it, tell us and we will give it back.`, 'warn'); } });
+setInterval(() => { if (state && !document.hidden) bankIt(); }, 30000);
+// Other players see your car only once the bank agrees you own it, so tell the campus when that may have changed.
+let carsTold = '';
+async function bankIt() { await vault.settle(); if (!state || !live.joined) return; const mine = accountId() + JSON.stringify(garage(state).map((c) => c.id)); if (mine !== carsTold && await live.cars()) carsTold = mine; }
 let sendingCash = false;
 async function sendCash() {
   if (!state?.sending || sendingCash || !signedIn()) return;
@@ -3965,7 +3968,7 @@ setInterval(() => { if (state) live.dressed(); }, 2000);
 
 function birthdayCheck() {
   const wish = celebrateBirthday(state);
-  if (wish) { toast(wish, 'good'); save(); }
+  if (wish) { notify(wish, 'good'); save(); }
 }
 function startGame(s, pos, rot, fresh = false) {
   state = s;
@@ -4027,7 +4030,8 @@ function startGame(s, pos, rot, fresh = false) {
   }
   paintOnline();
   live.retryNow();
-  syncMail(); setTimeout(() => { homes.sync(true); love.sync(true); vault.sync(); }, 5000);
+  syncMail(); setTimeout(() => { homes.sync(true); love.sync(true); bankIt(); }, 5000);
+  if (state.inbox) state.inbox = state.inbox.filter((m) => !/^(Arrived at |You arrived at |🌙 Phone in|☀️ Phone in|Parked\. Your car)/.test(m.msg)); // old clutter under the bell
   setTimeout(lookForGifts, 6000);
   setTimeout(() => loadRich(), 9000);
   setTimeout(sendCash, 5000);

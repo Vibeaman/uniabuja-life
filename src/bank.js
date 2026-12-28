@@ -13,6 +13,7 @@ export const cashOf = (s) => whole(s.money) + whole(s.savings) + whole(s.sending
 export function thingsOf(s) {
   const out = {}, add = (k, n) => { if (n > 0) out[k] = whole(n); };
   for (const c of garage(s)) add('car:' + c.id, carById(c.id).price);
+  if (garage(s).some((c) => c.id === 'camry')) out['car:camry'] = 0; // Daddy's: worth nothing to you, but it is yours to drive
   for (const id of ownedBiz(s)) add('biz:' + id, bizById(id).price);
   for (const [k, h] of [['home', s.house], ['spare', s.ownHome?.house]]) if (h && !h.host) { if (h.owned) add(`house:${k}`, h.price); add(`deposit:${k}`, h.caution); }
   const room = ensureRoom(s);

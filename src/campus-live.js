@@ -98,6 +98,8 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     },
     reblock() { if (joined) ws.send(JSON.stringify({ t: 'block', names: blocked() })); },
     close() { const w = ws; ws = null; clear(); if (retry) { clearTimeout(retry); retry = 0; } w?.close(); },
+    // Asks the server to look again at which cars are yours, with a fresh sign-in.
+    async cars() { const w = ws; if (!joined) return false; let t; try { t = await token(); } catch { return false; } if (!t || w !== ws || !joined) return false; w.send(JSON.stringify({ t: 'cars', token: t })); return true; },
     get joined() { return joined; }, get online() { return online; }, get why() { return why; }, get name() { return name; }, get place() { return place; }, get ready() { return !!url; },
     retryNow() { if (!url) return; stopped = false; wait = 2000; if (retry) { clearTimeout(retry); retry = 0; } open(); },
   };

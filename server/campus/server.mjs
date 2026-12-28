@@ -20,10 +20,14 @@ const KINDS = ['wave', 'hi', 'howfar', 'morning', 'class', 'welldone', 'bye'];
 const cleanName = (n) => (typeof n === 'string' && /^[a-z][a-z0-9_]{2,19}$/.test(n) ? n : '');
 // so many at once, then one more each `every` milliseconds
 const limiter = (most, every) => { let left = most, at = Date.now(); return () => { const now = Date.now(); left = Math.min(most, left + (now - at) / every); at = now; return left >= 1 && !!left--; }; };
+// The game's list of cars and number of colours, in the order src/cars.js counts them.
+export const CAR_IDS = ['golf', 'corolla', 'muscle', 'venza', 'gwagon', 'camry'], CAR_PAINTS = 8;
+export const carIn = (ride) => (ride >= 2 ? CAR_IDS[Math.floor((ride - 2) / CAR_PAINTS)] || 'none' : null);
 const cleanPlace = (p) => (typeof p === 'string' && /^[a-z0-9:-]{1,40}$/.test(p) ? p : 'campus');
 
 // verify(token) answers the player's username, or null when they have none; it throws when the sign-in is not good.
-export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 10000 }) {
+// cars(token) answers the ids of the cars the bank agrees this player owns, or null when it cannot say.
+export function createCampus({ verify, cars = async () => null, origins = [], tick = TICK, joinWithin = 10000 }) {
   const players = new Map(), addresses = new Map(); // username → player
   const online = () => players.size;
   const server = http.createServer((req, res) => {
@@ -69,8 +73,8 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
         clearTimeout(late);
         // The same player on another device: the newest one stays.
         players.get(name)?.ws.close(4009, 'elsewhere');
-        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500) };
-        players.set(name, me);
+        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], cars: null, mayAsk: limiter(4, 15000), mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500) };
+        players.set(name, me); look4Cars(me, m.token);
         return send(ws, { t: 'in', name, online: online(), fastMail:true });
       }
       if (m.t === 'at' && num(m.x, 5000) && num(m.z, 5000) && num(m.r, 100)) {
@@ -79,11 +83,18 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
         Object.assign(me, { x: round(m.x), z: round(m.z), r: round(m.r), ride: Number.isInteger(m.ride) && m.ride >= 0 && m.ride < 100 ? m.ride : m.ride ? 1 : 0, place: cleanPlace(m.place), hidden: m.hidden === true }); me.seq++;
       } else if (m.t === 'look') { me.look = cleanLook(m.look); me.worn++; }
       else if (m.t === 'block' && Array.isArray(m.names)) me.blocked = new Set(m.names.map(cleanName).filter(Boolean).slice(0, 200));
+      else if (m.t === 'cars') { if (typeof m.token === 'string' && m.token.length <= 3500 && me.mayAsk()) look4Cars(me, m.token); }
       else if (m.t === 'act') act(me, m);
       else if (m.t === 'dm') send(ws, { t: 'dm-back', n: Number(m.n) || 0, why: write(me, m) });
     });
   }
 
+  // A car somebody does not own is shown as a keke. If the bank cannot be reached, nobody loses their car.
+  async function look4Cars(me, token) {
+    let list = null; try { list = await cars(token, me.name); } catch { return; }
+    if (Array.isArray(list)) { me.cars = new Set(list); me.seq++; }
+  }
+  const rideOf = (p) => { const id = carIn(p.ride); return id && p.cars && !p.cars.has(id) ? 1 : p.ride; };
   const apart = (a, b) => a.blocked.has(b.name) || b.blocked.has(a.name);
   // A wave or a set phrase. Everyone near sees it; the one it is for is told. `cash` only says that money was sent.
   function act(me, m) {
@@ -134,7 +145,7 @@ export function createCampus({ verify, origins = [], tick = TICK, joinWithin = 1
       for (const p of around) {
         const k = me.known.get(p.id);
         if (!k || k.worn !== p.worn) (m.who ||= []).push({ id: p.id, name: p.name, look: p.look });
-        if (!k || k.seq !== p.seq) (m.at ||= []).push([p.id, p.x, p.z, p.r, p.ride]);
+        if (!k || k.seq !== p.seq) (m.at ||= []).push([p.id, p.x, p.z, p.r, rideOf(p)]);
         me.known.set(p.id, { worn: p.worn, seq: p.seq });
       }
       for (const id of me.known.keys()) if (!here.has(id)) { me.known.delete(id); (m.gone ||= []).push(id); }
@@ -160,11 +171,20 @@ export function supabaseVerify(url, key, request = fetch) {
   };
 }
 
+// Which cars the bank agrees they own. Until the database has been told how to answer, null: no opinion.
+export function supabaseCars(url, key, request = fetch) {
+  return async (token) => {
+    const res = await request(url + '/rest/v1/rpc/campus_cars_v1', { method: 'POST', headers: { apikey: key, authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const list = await res.json(); return Array.isArray(list) ? list.filter((x) => CAR_IDS.includes(x)) : null;
+  };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // The live game's project and its public key, the same ones every player's browser uses. Never put a secret key here.
   const env = process.env, { SUPABASE_URL = 'https://ydnmxtbbgbhoplbvpadv.supabase.co', SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_6uC4U6I1KaoAnw8T34D5dQ_JV0UteTI' } = env;
   const origins = (env.ORIGINS || 'https://uniabujalife.xyz,https://uniabuja-life.vercel.app').split(',').map((o) => o.trim());
-  const campus = createCampus({ verify: supabaseVerify(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), origins }), port = env.PORT || 8788;
+  const campus = createCampus({ verify: supabaseVerify(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), cars: supabaseCars(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), origins }), port = env.PORT || 8788;
   campus.server.listen(port, () => console.log(`Campus server on :${port}`));
   process.on('SIGTERM', () => { campus.close(); process.exit(0); });
 }
