@@ -194,8 +194,16 @@ export function businessPayout(s, ctx = {}, rng = Math.random) {
 }
 
 // ---------- Getting around ----------
-export const CAR = { id: 'corolla', name: 'Tokunbo Toyota Corolla', price: 850000 };
-export const carName = (s) => (s.car === 'camry' ? "Daddy's Camry" : s.car ? 'Your Toyota Corolla' : null);
+export const CAR = { id:'corolla', name:'Tokunbo Toyota Corolla', price:850000, fuel:400, speed:.5 };
+export const CARS = [
+  { id:'micra', name:'Nissan Micra', price:420000, fuel:250, speed:.7 },
+  CAR,
+  { id:'prius', name:'Toyota Prius hybrid', price:1450000, fuel:150, speed:.55 },
+  { id:'rx', name:'Lexus RX SUV', price:2300000, fuel:650, speed:.4 },
+  { id:'camry', name:"Daddy's Camry", price:0, fuel:400, speed:.5 },
+];
+export const garage = s => CARS.filter(c => c.id === s.car || (Array.isArray(s.garage) && s.garage.includes(c.id)));
+export const carName = s => CARS.find(c => c.id === s.car)?.name || (s.car ? 'Your Toyota Corolla' : null);
 export const RIDE_MODES = [
   { id: 'keke', name: 'Keke', icon: '🛺', blurb: 'The usual. Fair price, fair speed.' },
   { id: 'okada', name: 'Okada', icon: '🏍️', blurb: 'Outside Keke Park to town and back only. Runs 06:00–21:00.' },
@@ -237,20 +245,27 @@ function rawQuote(s, mode, base) {
   }
   if (mode === 'car') {
     if (!s.car) return { ok: false, reason: 'You do not have a car.' };
-    return { ok: true, fare: base.offCampus ? 400 : 150, mins: Math.max(2, Math.round(base.mins * 0.5)), fuel: true };
+    const car = CARS.find(c => c.id === s.car) || CAR;
+    return { ok:true, fare:base.offCampus ? car.fuel : car.fuel * .375, mins:Math.max(2, Math.round(base.mins * car.speed)), fuel:true };
   }
   return { ok: true, fare: base.fare, mins: base.mins };
 }
-export function buyCar(s) {
-  if (s.car) return { ok: false, msg: `You already drive ${carName(s)}.` };
-  if (s.money < CAR.price) return { ok: false, msg: `You need ${money(CAR.price)} for a ${CAR.name}.` };
-  s.money -= CAR.price; s.car = CAR.id;
-  return { ok: true, cost: CAR.price, msg: `You bought a ${CAR.name}! Pick “Drive” when you travel.` };
+export function buyCar(s, id = CAR.id) {
+  const car = CARS.find(c => c.id === id);
+  if (!car || s.car === id) return { ok:false, msg:'Choose another vehicle.' };
+  const owned = garage(s);
+  const cost = owned.includes(car) ? 0 : car.price;
+  if (!cost && !owned.includes(car)) return { ok:false, msg:'Family car only.' };
+  if (!Number.isFinite(s.money) || s.money < cost) return { ok:false, msg:`You need ${money(cost)} for a ${car.name}.` };
+  s.garage = [...new Set([...owned.map(c => c.id), id])];
+  s.money -= cost;
+  s.car = id;
+  return { ok:true, cost, msg:`Now driving ${car.name}.` };
 }
 
 export function netWorth(s) {
   const biz = ownedBiz(s).reduce((a, id) => a + bizById(id).price * SELL_BACK, 0);
-  return Math.round((s.money || 0) + (s.savings || 0) + biz + (s.car === CAR.id ? CAR.price * 0.7 : 0));
+  return Math.round((s.money || 0) + (s.savings || 0) + biz + garage(s).reduce((sum,c) => sum + c.price * .7, 0));
 }
 
 // ---------- Campus keke (inside the school) ----------

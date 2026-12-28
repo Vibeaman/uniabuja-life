@@ -30,7 +30,16 @@ export function model(item) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
     m.position.set(x, y, z); g.add(m); return m;
   };
-  if (item.kind === 'bed') {
+  if (item.kind === 'lounge') {
+    box(1.78, .34, .78, 0, .3, 0);
+    box(1.78, .64, .16, 0, .66, -.33);
+    for (const side of [-1,1]) {
+      box(.14, .42, .76, side*.82, .56, 0);
+      box(.73, .13, .60, side*.37, .52, .07);
+      box(.36, .34, .14, side*.54, .76, -.11, '#ffeac2').rotation.z = side*.22;
+      for (const z of [-.28,.28]) box(.1,.16,.1,side*.74,.08,z,'#593324');
+    }
+  } else if (item.kind === 'bed') {
     const frame = item.id !== 'mattress';
     box(1.25, 0.24, 2.15, 0, frame ? 0.52 : 0.18, 0, '#60a5fa');
     box(1.05, 0.12, 0.4, 0, frame ? 0.7 : 0.36, -0.7, '#f8fafc');
@@ -99,7 +108,7 @@ export function drawRoomPreview(container, room, angle = Math.PI / 4) {
   const spots = SPOTS[room.layout] || SPOTS.cosy;
   for (const [kind] of ROOM_CATEGORIES) {
     const item = furnitureById(room.equipped[kind]); if (!item) continue;
-    const group = model(item), [x, z, rot] = spots[kind] || [0, 0, 0];
+    const group = model(item), [x, z, rot] = kind === 'lounge' ? [0,2.03,Math.PI] : spots[kind] || [0, 0, 0];
     group.position.set(x, 0, z); group.rotation.y = rot; scene.add(group);
   }
   const camera = new THREE.PerspectiveCamera(42, Math.max(120, container.clientWidth) / 190, 0.1, 50);

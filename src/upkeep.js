@@ -96,7 +96,7 @@ export function potMeals(s) {
 // ---------- Rent and NEPA bills (off campus) ----------
 export const RENT = { giri: 45000, iddo: 40000, gwagwalada: 60000 }; // per session
 export const NEPA_BILL = { giri: 3500, iddo: 3000, gwagwalada: 4000 }; // per semester
-const SESSION = 56, SEM = 28;
+export const SESSION = 56, SEM = 28;
 export const rentLocked = (s) => offCampus(s) && s.rent && !s.rent.paid && s.day > s.rent.due + 7;
 export function payRent(s) {
   if (!s.rent || s.rent.paid) return { ok: false, msg: 'Your rent is paid.' };
@@ -115,7 +115,7 @@ export function upkeepDay(s, notify, background) {
   if (!offCampus(s)) return;
   const session = Math.floor((s.day - 1) / SESSION) + 1, sem = Math.floor((s.day - 1) / SEM) + 1;
   if (!s.rent || s.rent.session !== session) {
-    s.rent = { session, amount: RENT[s.residence], paid: false, due: (session - 1) * SESSION + 14 };
+    s.rent = { session, amount: sessionRent(s.residence, s.homeType), paid: false, due: (session - 1) * SESSION + 14 };
     if (background === 'bigman' || background === 'regular') { s.rent.paid = true; s.rent.by = 'parents'; notify(`Your parents paid your ${s.residence[0].toUpperCase() + s.residence.slice(1)} lodge rent for this session (${money(s.rent.amount)}).`, 'good'); }
     else notify(`Lodge rent for this session: ${money(s.rent.amount)}, due by Day ${s.rent.due}. Pay in the OPay app or at your lodge.`, 'warn');
   } else if (!s.rent.paid && s.day === s.rent.due + 8) notify('The landlord changed your padlock! Pay your rent to get back into your room.', 'bad');
@@ -124,3 +124,11 @@ export function upkeepDay(s, notify, background) {
     notify(`New NEPA bill: ${money(s.nepaBill.amount)}, due by Day ${s.nepaBill.due}, or they will disconnect your room.`, 'warn');
   } else if (!s.nepaBill.paid && s.day === s.nepaBill.due + 1) notify('NEPA disconnected your room for an unpaid bill. No light at home until you pay.', 'bad');
 }
+
+export const HOMES = [
+  { id: 'yard', name: 'Face-me-I-face-you', icon: '🪣', extra: 0, detail: 'One room across the passage from your neighbours. Share the toilet, bath and kitchen. Expect a morning queue.' },
+  { id: 'studio', name: 'Self-contained studio', icon: '🔑', extra: 30000, detail: 'A tiled room with your own bathroom and kitchenette. No waiting for the neighbours.' },
+  { id: 'flat', name: 'One-bedroom flat', icon: '🛋️', extra: 70000, detail: 'Wood floors, a private bathroom and kitchen, plus a furnished sitting room across the hall.' },
+];
+export const homeType = s => HOMES.find(h => h.id === s.homeType) || HOMES[0];
+export const sessionRent = (area, id) => RENT[area] + homeType({homeType:id}).extra;

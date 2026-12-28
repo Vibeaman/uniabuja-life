@@ -138,3 +138,9 @@
 #coach[role="status"] { box-sizing:border-box; max-width:calc(100vw - 24px); max-height:68dvh; overflow:auto; }
 #coach[role="status"] small { margin:0 0 6px; font-size:12px; letter-spacing:.05em; font-weight:800; }
 #coach[role="status"] button { padding-inline:10px; }
+.lettings header { background: linear-gradient(125deg,#103947,#097361); }
+.lettings h2 { margin: 5px 0 12px; line-height: 1.2; }
+.lettings .lease-card { border-left: 4px solid #edae56; }
+.lettings .lease-card button { width: 100%; margin-top: 10px; }
+.lettings [aria-pressed=false] { background: var(--paper); color: var(--ink); }
+.lettings [aria-pressed=true] { box-shadow: inset 0 -4px #edae56; }

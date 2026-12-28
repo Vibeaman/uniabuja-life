@@ -1,3 +1,5 @@
+import { listings, moveHouse, address, homeAction } from './lettings.js';
+import { rentLocked, sessionRent, NEPA_BILL } from './upkeep.js';
 import { arrivalNote, ask } from './move-home.js';
 import { createCloud, newStudentId, EVERY } from './cloud-save.js';
 import { expressionForMood, setExpression } from './face.js';
@@ -55,10 +57,10 @@ import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from '.
 import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, isVisitor, lookFor, looksFemale } from './wardrobe.js';
 import { drawAvatarPreview, portraitURL } from './preview.js';
 import { shop, shopHtml, paintShop, trialLook, tryOn, tryHtml, colourKey } from './fashion-shop.js';
-import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
+import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, roomForView, decorateRoom, furnitureById } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
-import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, okadaRoute, rideQuote, RIDE_MODES, carName, CAR, feesPaid, feesBlocked, campusKekeQuote, WALK_SPEED, KEKE_SPEED } from './economy.js';
+import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, okadaRoute, rideQuote, RIDE_MODES, carName, CARS, garage, buyCar, feesPaid, feesBlocked, campusKekeQuote, WALK_SPEED, KEKE_SPEED } from './economy.js';
 import { TRAITS, DREAMS, DREAM_GROUPS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
 import { socialActions, addRel, relList, friendsCount } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
@@ -425,7 +427,7 @@ async function autoRun(plan) {
 }
 $('stop-travel').onclick = () => { pauseAuto(); stopTravel(); };
 $('dock-me').onclick = () => { if (!busy) openCharSheet(); };
-$('dock-home').onclick = () => openPhone('room');
+$('dock-home').onclick = goHome;
 $('dock-buy').onclick = () => { if (busy) return; openPhone('room'); setDock('buy'); $('room-shop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 $('dock-map').onclick = () => toggleMap();
 $('dock-phone').onclick = () => phoneApp === 'home' ? closePhone() : openPhone('home');
@@ -703,7 +705,9 @@ function openTrip(L) {
   if (hailedKeke?.state === 'waiting') return showTrip({ icon, title: L.name, sub: sub + ' · the keke is waiting', blurb: L.blurb, place: L, rows: [
     { icon: '🛺', name: 'Hop on this keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
   ] });
+  const drive = tripQuote(L.id, 'car');
   showTrip({ icon, title: L.name, sub, blurb: L.blurb, place: L, rows: [
+    ...(L.id === state.residence && state.car ? [{icon:'🚗', name:carName(state), mins:drive.mins, price:fmtMoney(drive.fare), ok:state.money >= drive.fare, note:'Not enough fuel money', go:() => rideKeke(L.id,'car')}] : []),
     { icon: '🚶', name: 'Walk', seconds: metres / (exhausted ? 3 : WALK_SPEED), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) },
     { icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) },
   ] });
@@ -1180,14 +1184,34 @@ function updatePlaceCard() {
   showPlaceCard(null);
 }
 function goHome() {
-  if (busy) return;
-  const home = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
-  if (state.away) { if (state.away === state.residence) return toast('You are already home.'); return rideKeke('keke'); }
-  if (panelOpen) closePanel();
-  if (panelOpen) return;
-  const dest = home || locById('keke');
-  walkTo(dest.doorPoint, dest);
-  if (!home) toast(`Walk to the Keke Park and take a keke home to ${A?.name || 'your lodge'}.`);
+  if (!state || busy) return;
+  if (occupied()) return taskNag();
+  if (phoneApp) closePhone();
+  dismissChoices();
+  pauseAuto();
+  const id = state.residence, L = locById(id);
+  if (panelOpen && panelLoc?.id === id) {
+    if (!state.away) return openPhone('room');
+    if (rentLocked(state)) return openPhone('wallet');
+    return showTrip({ icon:'🏠', title:address(state), sub:'In your neighbourhood', rows:[
+      { icon:'🚶', name:'Walk to my room', estimate:'Stay in town', price:'Free', ok:true,
+        go:() => interior?.walkToAction({label:'Sleep at your lodge'}, {id:'bed'}) },
+      { icon:'🪴', name:'Decorate', estimate:'Furniture & gear', price:'Open', ok:true, go:() => openPhone('room') }
+    ] });
+  }
+  if (L && !state.away) {
+    if (panelOpen) closePanel();
+    return openTrip(L);
+  }
+  const rows = ['foot','keke','car'].map(mode => {
+    const q = tripQuote(id, mode);
+    return { icon:{foot:'🚶',keke:'🛺',car:'🚗'}[mode], name:mode === 'foot' ? 'Walk' : mode === 'car' ? carName(state) || 'Drive' : 'Keke',
+      mins:q.mins, price:q.ok ? q.fare ? fmtMoney(q.fare) : 'Free' : '—',
+      ok:q.ok && state.money >= q.fare, note:q.reason || 'Not enough money',
+      go:() => { if (occupied()) return taskNag(); if (id === state.residence) rideKeke(id, mode, { goingHome:true }); } };
+  });
+  showTrip({ icon:'🏠', title:L?.name || address(state), sub:'Go home · choose your ride',
+    blurb:'Walking costs 15 energy and 12 hygiene. Daylight only.' + (rentLocked(state) ? ' Your room is locked until rent is paid.' : ''), rows });
 }
 function goTo() {
   if (busy) return;
@@ -1246,6 +1270,7 @@ function chat(n) {
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder', fun: 'Fun' };
 function describe(a) {
   const parts = [`⏱ ${actionDuration(a, state)}`];
+  if (a.hint) parts.push(a.hint);
   if (a.cost) parts.push(`−${fmtMoney(actionCost(state, a))}`);
   if (a.earn) parts.push(`+${fmtMoney(a.earn)}`);
   for (const [k, v] of Object.entries(a.fx || {})) parts.push(`${v > 0 ? '+' : '−'}${Math.abs(v)} ${FX_NAMES[k]}`);
@@ -1291,7 +1316,7 @@ function renderPanel(force = false) {
   if (!panelOpen) return;
   const L = panelLoc;
   const extra = station?.extra || [];
-  const list = [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]];
+  const list = [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions].map(a => homeAction(state,a))];
   const statuses = list.map((a) => actionStatus(state, a));
   const sig = Math.floor(state.minutes) + '|' + statuses.map((s) => s.ok + (s.reason || '')).join('|') + state.pantry + (state.story ? state.story.id + state.story.step : '');
   if (!force && sig === panelSig) return;
@@ -1317,7 +1342,7 @@ function renderPanel(force = false) {
     b.disabled = !st.ok;
     if (a.lecture) b.dataset.lecture = 'true';
     const strong = document.createElement('b');
-    strong.textContent = a.label;
+    strong.textContent = a.title || a.label;
     const small = document.createElement('small');
     small.textContent = st.ok ? describe(a) : st.reason;
     if (st.ok && (a.lecture || a.gst)) {
@@ -1380,7 +1405,7 @@ function openPanel(L) {
       interior = mountInterior($('panel-interior'), type, {
         live, others:crowdInside, place:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
-        room: home ? ensureRoom(state) : null, area: type === 'lodge' ? L.id : null, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
+        room: home ? roomForView(state, L.arrive) : null, area: type === 'lodge' ? L.id : null, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
           return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
@@ -1431,6 +1456,7 @@ function closePanel() {
 }
 
 async function doAction(a, automatic = false) {
+  if (automatic) a = homeAction(state, a);
   if (busy) return;
   if (occupied()) return taskNag();
   if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
@@ -1658,10 +1684,10 @@ function migrate(s) {
 
 function logTx(label, amt, cat) { ledgerLog(state, label, amt, cat); }
 
-function openArea(id) {
+function openArea(id, arrive = false) {
   const A = AREAS.find((x) => x.id === id);
   player.visible = false;
-  openPanel({ id: A.id, name: A.name, blurb: A.blurb + (state.residence === A.id ? ' Your lodge is here.' : ''), actions: 'area-' + A.id });
+  openPanel({ id: A.id, arrive, name: A.name, blurb: A.blurb + (state.residence === A.id ? ' Your lodge is here.' : ''), actions: 'area-' + A.id });
 }
 
 const RIDE_VERB = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive', foot: 'Trek' };
@@ -1806,14 +1832,19 @@ function availableRides() {
 // Fare and time for a trip by keke, okada, bus or your own car.
 function tripQuote(dest, mode = 'keke') {
   const A = AREAS.find((x) => x.id === dest), from = state.away && AREAS.find((x) => x.id === state.away);
+  if (A && from && dest === state.residence && from.id !== dest && ['foot','car','keke'].includes(mode)) {
+    const leg = a => rideQuote(state,mode,{ fare:a.fare, mins:a.mins, offCampus:true, area:a.id });
+    const first = leg(from), last = leg(A);
+    return first.ok && last.ok ? {ok:true, fare:first.fare+last.fare, mins:first.mins+last.mins} : first;
+  }
   const fare = A ? A.fare : from ? from.fare : CAMPUS_FARE, mins = A ? A.mins : from ? from.mins : CAMPUS_RIDE_MINS;
   return rideQuote(state, mode, { fare, mins, offCampus: mode === 'okada' ? okadaRoute(state.away, atOutsidePark(), dest, AREAS) : !!(A || from), area: (A || from)?.id });
 }
-async function rideKeke(dest, mode = 'keke', { automatic = false } = {}) {
+async function rideKeke(dest, mode = 'keke', { automatic = false, goingHome = false } = {}) {
   if (busy) return;
   const A = AREAS.find((x) => x.id === dest), L = locById(dest);
   const from = state.away && AREAS.find((x) => x.id === state.away);
-  if (A && from) return toast('Go back to campus first.', 'warn');
+  if (A && from && !(goingHome && A.id === state.residence && A.id !== from.id)) return toast('Go back to campus first.', 'warn');
   const q = tripQuote(dest, mode);
   if (!q.ok) return toast(q.reason, 'warn');
   const { fare, mins } = q, schoolBus = mode === 'bus';
@@ -1834,7 +1865,7 @@ async function rideKeke(dest, mode = 'keke', { automatic = false } = {}) {
   let arrivedAt = name;
   if (A) {
     state.away = A.id;
-    openArea(A.id);
+    openArea(A.id, goingHome && !rentLocked(state));
     drop(A.id, { rnd: Math.random() * 0.5 });
     trackAll({ type: 'area', id: A.id });
   } else {
@@ -2000,6 +2031,7 @@ function wirePhoneHome() {
     res.innerHTML = hits.length ? `<div class="ph-grid">${hits.map((b) => b.outerHTML).join('')}</div>` : '<p class="ph-sub">No app with that name.</p>';
   };
 }
+let listingTown, listingPick;
 let roomCategory = 'bed', roomAngle = Math.PI / 4;
 function atOwnHome() {
   if (!state) return false;
@@ -2099,6 +2131,7 @@ function openPhone(app = 'home') {
   if (!state || busy) return;
   dismissChoices();
   if (mapMode) exitMap();
+  if (app === 'house') listingTown = listingPick = undefined;
   phoneApp = app;
   if (app==='players') syncMail();
   setDock(app === 'room' ? 'home' : app === 'map' ? 'map' : 'phone');
@@ -2215,15 +2248,15 @@ function renderPhone() {
     state.newsSeen = NEWS_VERSION;
     h = head("What's new") + WHATS_NEW.map(([t, d]) => `<div class="ph-row ph-news-item"><span><b>${t}</b><small>${d}</small></span></div>`).join('');
   } else if (phoneApp === 'house') {
-    h = head('Housing') + housingApp(state, esc, panelOpen ? panelLoc?.id : null);
+    h = head('Housing') + listings(state,listingTown,listingPick) + housingApp(state, esc, panelOpen ? panelLoc?.id : null);
   } else if (phoneApp === 'room') {
     const room = ensureRoom(state), home = atOwnHome(), L = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
-    const name = L?.name || `${A?.name || 'Your'} lodge`;
+    const name = L?.name || address(state);
     const disabled = home ? '' : 'disabled';
-    h = head('My Room') + '<button class="ph-row ph-btn" data-app="house">🏘️ Housing &amp; roommates →</button>' + `<p class="ph-sub">${esc(name)} · Your own corner of campus life</p><div id="room-preview" class="custom-preview"></div>` +
+    h = head('My Room') + '<button class="ph-row ph-btn" data-app="house">🏘️ House hunting &amp; neighbours →</button>' + `<p class="ph-sub">${esc(name)} · Your own corner of campus life</p><div id="room-preview" class="custom-preview"></div>` +
       '<div class="ph-chips"><button data-room-turn="-1" aria-label="View room from left">↶ View</button><button data-room-turn="1" aria-label="View room from right">View ↷</button></div>' +
       `<p class="ph-sub room-status">${home ? 'You are home. Pick furniture for each spot and try a layout.' : 'Viewing only. Go to your own hostel or lodge to buy, place or decorate.'} Furniture is cosmetic; the Gear below is useful.</p>` +
-      (home ? '' : L ? `<button class="ph-row ph-btn" data-guide="${L.id}"><span>Directions home</span><b>›</b></button>` : state.away ? '<button class="ph-row ph-btn" data-ride="keke"><span>Keke back to campus first</span><b>›</b></button>' : `<button class="ph-row ph-btn" data-ride="${state.residence}"><span>Keke home to ${esc(A?.name || '')}</span><b>${fmtMoney(A?.fare || 0)}</b></button>`) +
+      (home ? '' : '<button class="ph-row ph-btn" data-return-home>🏠 Go home · choose travel</button>') +
       '<h3 class="ph-section">Wall colour · free</h3><div class="ph-chips">' +
       WALL_COLOURS.map((w) => `<button data-room-wall="${w.id}" class="${room.wall === w.id ? 'on' : ''}" aria-pressed="${room.wall === w.id}" ${disabled}><i class="skin-swatch" style="background:${w.color}"></i>${w.name}</button>`).join('') +
       '</div><h3 class="ph-section">Layout · free</h3><div class="ph-chips">' +
@@ -2234,7 +2267,7 @@ function renderPhone() {
         const owned = room.owned.includes(f.id), placed = room.equipped[f.kind] === f.id;
         return `<button class="ph-row ph-btn ${placed ? 'selected' : ''}" data-room-furniture="${f.id}" ${!home || placed || (!owned && state.money < f.price) ? 'disabled' : ''}><span>${f.name}<small>${placed ? 'Placed' : owned ? 'Owned · place for free' : 'Buy & place · keep forever'}</small></span><b>${placed ? 'On' : owned ? 'Place' : fmtMoney(f.price)}</b></button>`;
       }).join('') +
-      `<button class="ph-row ph-btn" data-room-store="${roomCategory}" ${!home || !room.equipped[roomCategory] ? 'disabled' : ''}><span>Store current item<small>Keep it in storage; no cash refund.</small></span><b>↗</b></button><p class="ph-sub">Your design saves automatically on this browser. No cloud saves or friend invitations yet.</p>` + gearHtml(state);
+      `<button class="ph-row ph-btn" data-room-store="${roomCategory}" ${!home || !room.equipped[roomCategory] ? 'disabled' : ''}><span>Store current item<small>Keep it in storage; no cash refund.</small></span><b>↗</b></button><p class="ph-sub">Your furniture travels with you when you move.</p>` + gearHtml(state);
   } else if (phoneApp === 'wardrobe') {
     ensureWardrobe(state);
     const a = state.appearance, sec = (t) => `<h3 class="ph-section">${t}</h3>`;
@@ -2287,8 +2320,10 @@ function renderPhone() {
     const M = modes.find((x) => x.id === rideMode);
     h = head('Rides') + `<div class="ph-tabs">${modes.map((x) => `<button data-ride-mode="${x.id}" class="${x.id === rideMode ? 'on' : ''}" aria-pressed="${x.id === rideMode}">${x.icon} ${x.name}</button>`).join('')}</div>` +
       `<p class="ph-sub">${M.blurb} ${rideMode === 'okada' ? '' : from ? `You're in ${from.name}. Where on campus should we drop you?` : 'Pick a destination.'}</p>` +
-      (rideMode === 'car' && !state.car ? `<button class="ph-row ph-btn" data-life="car" ${state.money < CAR.price ? 'disabled' : ''}><span>🚗 Buy a ${CAR.name}<small>Drive anywhere and pay only for fuel</small></span><b>${fmtMoney(CAR.price)}</b></button>` : '') +
-      (rideMode === 'car' && state.car ? `<p class="ph-sub">You drive ${esc(carName(state))}.</p>` : '') +
+      (rideMode === 'car' ? CARS.filter(c => c.price || garage(state).includes(c)).map(c => {
+        const owned = garage(state).includes(c), active = state.car === c.id;
+        return `<button class="ph-row ph-btn" data-vehicle="${c.id}" ${active || (!owned && state.money < c.price) ? 'disabled' : ''}><span>🚗 ${esc(c.name)}<small>${fmtMoney(c.fuel)} base fuel to town · ${Math.round(20*c.speed)} min to Iddo</small></span><b>${active ? 'Driving' : owned ? 'Select' : fmtMoney(c.price)}</b></button>`;
+      }).join('') : '') +
       dests.map((d) => { const q = tripQuote(d.id, rideMode); return `<button class="ph-row ph-btn" data-ride="${d.id}" data-mode="${rideMode}" ${q.ok ? '' : 'disabled'}><span>${esc(d.name)}<small>${q.ok ? `${q.mins} min${q.fuel ? ' · fuel' : ''}` : esc(q.reason)}</small></span><b>${q.ok ? fmtMoney(q.fare) : '—'}</b></button>`; }).join('') +
       '<p class="ph-sub">Prices and times are game estimates.</p>';
   } else if (phoneApp === 'wallet') {
@@ -2438,7 +2473,7 @@ function renderPhone() {
   renderedPhoneKey = renderKey;
   if (phoneApp === 'wardrobe' || phoneApp === 'style') drawFitting();
   if (phoneApp === 'wardrobe') paintShop(scr, state.appearance);
-  if (phoneApp === 'room') drawRoomPreview($('room-preview'), ensureRoom(state), roomAngle);
+  if (phoneApp === 'room') drawRoomPreview($('room-preview'), roomForView(state), roomAngle);
   if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(renderKey !== lastMapKey), lastMapKey = renderKey;
   if (phoneApp === 'map' && mapTab === 'campus') {
     phoneDay = campusNow();
@@ -2973,6 +3008,39 @@ $('phone-screen').addEventListener('click', (e) => {
   if (b.disabled || busy) return;
   if (b.dataset.dead) return deadPhoneChoice(b.dataset.dead);
   if (b.dataset.gear && phoneDead(state)) return toast('Your phone is off, so you cannot order. Buy it at a shop, or charge first.', 'warn');
+  if (b.hasAttribute('data-return-home')) return goHome();
+  if (phoneApp === 'house' && (b.dataset.town || b.dataset.inspect || b.dataset.lease)) {
+    const [area, type, cost] = (b.dataset.town || b.dataset.inspect || b.dataset.lease).split(':');
+    if (b.dataset.lease) {
+      if (occupied()) return taskNag();
+      const old = state.residence;
+      if (!moveHouse(state, area, type, Number(cost))) {
+        renderPhone();
+        return toast('Check your balance and the latest quote.', 'warn');
+      }
+      closePhone();
+      if (state.away && (state.away === old || state.away === area)) openArea(state.away, state.away === area);
+      else if (panelOpen && panelLoc?.id === old) closePanel();
+      renderHud(); save();
+      return toast('Keys collected! ' + address(state) + ' · Tap Home to get there.', 'good');
+    }
+    listingTown = area;
+    listingPick = type;
+    renderPhone();
+    $('phone-screen').scrollTop = 0;
+    return;
+  }
+  if (b.dataset.vehicle && phoneApp === 'keke') {
+    const c = CARS.find(x => x.id === b.dataset.vehicle);
+    if (!c || (!garage(state).includes(c) && !confirm(`Buy ${c.name} for ${fmtMoney(c.price)}?`))) return;
+    const result = buyCar(state, c.id);
+    if (result.ok) {
+      if (result.cost) logTx(c.name, -result.cost, 'transport');
+      renderHud(); save();
+    }
+    renderPhone();
+    return toast(result.msg, result.ok ? 'good' : 'warn');
+  }
   if (phoneApp === 'house' && b.dataset.house) {
     if (occupied()) return taskNag();
     const msg = housingAction(state, b.dataset.house, panelOpen ? panelLoc?.id : null);
@@ -3007,6 +3075,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (b.dataset.office && phoneApp !== 'whatsapp') return;
   if (b.dataset.office && occupied()) return taskNag();
   const cr = campusClick(b, state);
+  if (cr && b.dataset.gear && cr.kind === 'good' && panelLoc?.id === state.residence) interior?.setRoom?.(roomForView(state));
   if (cr && b.dataset.gear && cr.kind === 'good') setTimeout(() => trackAll({ type: 'buy', id: b.dataset.gear }), 0);
   if (cr) { renderHud(); renderPhone(); renderPanel(true); save(); if (cr.msg) toast(cr.msg, cr.kind === 'quiet' ? undefined : cr.kind); if (!b.dataset.office && cr.kind === 'good' && !cr.msg?.includes('already')) audio.sfx.coin?.(); return; }
   const sr = chatsClick(b, state, locForKey) || gramClick(b, state) || gistClick(b, state) || walletClick(b, state) || albumClick(b) ||
@@ -3031,7 +3100,7 @@ $('phone-screen').addEventListener('click', (e) => {
   else if (b.dataset.roomTab) { roomCategory = b.dataset.roomTab; renderPhone(); }
   else if (b.dataset.roomTurn) {
     roomAngle = clamp(roomAngle + Number(b.dataset.roomTurn) * Math.PI / 8, 0.12, Math.PI / 2 - 0.12);
-    drawRoomPreview($('room-preview'), ensureRoom(state), roomAngle);
+    drawRoomPreview($('room-preview'), roomForView(state), roomAngle);
   }
   else if (b.dataset.roomFurniture || b.dataset.roomStore || b.dataset.roomWall || b.dataset.roomLayout) {
     const op = b.dataset.roomFurniture ? 'furniture' : b.dataset.roomStore ? 'store' : b.dataset.roomWall ? 'wall' : 'layout';
@@ -3041,7 +3110,7 @@ $('phone-screen').addEventListener('click', (e) => {
     rewardDream();
     if (res.cost) logTx(`Room: ${furnitureById(id).name}`, -res.cost);
     renderHud(); renderPhone(); renderPanel(true); save();
-    if (res.changed) { toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); }
+    if (res.changed) { toast(res.msg, 'good'); if (panelLoc?.id === state.residence) interior?.setRoom?.(roomForView(state)); }
   }
   else if (b.dataset.outfit || b.dataset.hair || b.dataset.skin || b.dataset.body || b.dataset.height) {
     const category = ['outfit', 'hair', 'skin', 'body', 'height'].find((k) => b.dataset[k]);
@@ -3532,7 +3601,7 @@ function startGame(s, pos, rot, fresh = false) {
   setTimeout(() => loadRich(), 9000);
   setTimeout(sendCash, 5000);
   player.visible = !state.away;
-  if (state.away) openArea(state.away);
+  if (state.away) openArea(state.away, fresh);
   toast(`Welcome to UniAbuja, ${state.name}!`, 'good');
   if (!state.coachDone && state.day <= 2) setTimeout(() => coachStep(state.coach || 0), 900);
   else if (state.day <= 2) {
@@ -3749,8 +3818,15 @@ let introGender = 'male';
 function fillResidences() {
   const keep = resSel.value;
   resSel.innerHTML = '<optgroup label="On campus">' + world.locations.filter((L) => L.actions === 'hostel' && residenceAllowed(L.id, introGender)).map((L) => `<option value="${L.id}">${L.name}</option>`).join('') +
-    '</optgroup><optgroup label="Off campus (keke daily)">' + AREAS.map((A) => `<option value="${A.id}">Lodge in ${A.name}</option>`).join('') + '</optgroup>';
+    '</optgroup><optgroup label="Off campus (keke daily)">' + AREAS.map((A) => `<option value="${A.id}">${A.name} · Face-me-I-face-you</option>`).join('') + '</optgroup>';
   if ([...resSel.options].some((o) => o.value === keep)) resSel.value = keep;
+  previewLease();
+}
+resSel.addEventListener('change', previewLease);
+function previewLease() {
+  const A = AREAS.find(a => a.id === resSel.value), note = $('lease-intro');
+  note.hidden = !A;
+  note.textContent = A ? `A mattress, table, chair and bucket. Share the toilet and kitchen with neighbours. ${fmtMoney(sessionRent(A.id,'yard'))}/session + ${fmtMoney(NEPA_BILL[A.id])} power/semester. Hunt for a new place in Housing.` : '';
 }
 fillResidences();
 $('gender').onclick = (e) => {
@@ -3921,7 +3997,7 @@ $('start').onclick = () => {
   setTraits(s, picks); setDream(s, $('dream').value);
   s.appearance = { ...introLook, gender: introGender };
   const home = locById(res);
-  if (!home) s.away = res;
+  if (!home) { s.away = res; s.homeType = 'yard'; }
   const p = (home || locById('keke')).doorPoint;
   showReveal(s, () => { startGame(s, [p.x, p.z], Math.PI, true); save(); });
 };
