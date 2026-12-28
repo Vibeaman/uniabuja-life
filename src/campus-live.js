@@ -119,13 +119,13 @@ export function showAct(b, mesh, a, now, camera) {
 }
 
 // Draws the players around you. Bodies are reused as people come and go.
-export function indoorPresence(place, floor, rooms, position, rotation, privateScene=false) {
-  const {x,z}=position;
-  const concealed=privateScene || rooms.some(room=>{
-    const [x1,z1,x2,z2]=room.rect;
-    return x>=x1 && x<=x2 && z>=z1 && z<=z2 &&
-      (room.own || room.plot || /toilet|bath|shower|changing|bedroom|^room (?:\d+|[ab])$|your room|ablution|neighbour.s room|tenant.s room|ward\b/i.test(room.name));
-  });
+// `household`: the secret id shared by people who live together. Inside their house they see each other, but
+// nobody else does, and never in a bathroom.
+export function indoorPresence(place, floor, rooms, position, rotation, privateScene=false, household=null) {
+  const {x,z}=position, inside=rooms.filter(({rect:[x1,z1,x2,z2]})=>x>=x1 && x<=x2 && z>=z1 && z<=z2);
+  const wash=/toilet|bath|shower|changing|ablution/i, closed=/bedroom|^room (?:\d+|[ab])$|your room|neighbour.s room|tenant.s room|ward\b/i;
+  if (household && !privateScene && inside.some(room=>room.plot) && !inside.some(room=>wash.test(room.name))) return {place:'h:'+household+':f'+floor,x,z,r:rotation};
+  const concealed=privateScene || inside.some(room=>room.own || room.plot || wash.test(room.name) || closed.test(room.name));
   // Never transmit a private location, even to the presence service.
   if (concealed) return {place:'private',hidden:true,x:0,z:0,r:0};
   return {place:place+':f'+floor,x,z,r:rotation};

@@ -136,6 +136,15 @@ export function createAway(ground, clock = Date.now) {
         used.add(k); show(p, { ...open[k], r: (hash(p.name + stop) % 628) / 100 }, now);
       }
     },
+    // Roommates whose players are away, at home before school and in the evening.
+    atHome(mates, open, skip, now = performance.now()) {
+      if (now - tickAt < 200) return;
+      tickAt = now;
+      const ms = clock(), hour = ((ms + LAGOS) / 3600000) % 24, here = open.length && hour >= 6 && hour < 23 ? mates.filter((p) => !skip(p.name) && whereIs(p, ms, () => false)?.how === 'home') : [];
+      only(new Set(here.map((p) => p.name)));
+      const used = new Set();
+      for (const p of here) { let k = hash(`${p.name}:${Math.floor(hour)}:home`) % open.length, tries = 0; while (used.has(k) && tries++ < open.length) k = (k + 1) % open.length; used.add(k); show(p, { ...open[k], r: (hash(p.name) % 628) / 100 }, now); }
+    },
     clear() { peers.clear(); tickAt = 0; },
   };
 }

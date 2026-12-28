@@ -6,7 +6,7 @@
 
 import { furnitureById, ROOM_CATEGORIES } from './rooms.js';
 import { townPlan } from './towns.js';
-import { HOUSE_PLANS, SOLO_LAYOUTS } from './house-plans.js';
+import { EXTRA_BED, GUEST_BEDS, HOUSE_PLANS, SOLO_LAYOUTS } from './house-plans.js';
 
 export const W = 18, D = 12, WALL = 0.16, CELL = 0.5, RADIUS = 0.25;
 // A floor can be bigger than a normal building (the off-campus streets): set `w` and `d` on it.
@@ -1011,12 +1011,12 @@ export function visitorPlan(plan) {
     stations: hall.stations.filter((s) => s.id === 'shop').map((s) => ({ ...s, label: 'Porter & hostel shop', pattern: 'Buy noodles|porter|visitors' })),
     people: [...hall.people, [1.2, 4.55, 0, 'stand', 'student', 'chat'], [1.9, 3.9, 230, 'stand', 'student', 'chat']] }] };
 }
-export function planFor(type, { room = null, area = null, visitor = false, house = null } = {}) {
+export function planFor(type, { room = null, area = null, visitor = false, house = null, household = null } = {}) {
   if (visitor && type === 'hostel') return visitorPlan(planFor(type));
   const own = type === 'lodge' && HOUSE_PLANS[house] ? house : null, solo = !!own;
   const base = (type === 'lodge' && area && townPlan(area, own ? HOUSE_PLANS[own] : PLANS.lodge, own || '')) || PLANS[type];
   if (!base) return null;
-  return {
+  const made = {
     ...base, type, area, house: own, home: !!room,
     floors: base.floors.map((f) => {
       const ownRoom = f.rooms.find((r) => r.own);
@@ -1030,6 +1030,26 @@ export function planFor(type, { room = null, area = null, visitor = false, house
       return { ...f, items, stations, people: [...(f.people || [])], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (solo ? 'Main bedroom' : type === 'lodge' ? 'Lodge room' : r.name) } : r)) };
     }),
   };
+  return own && room && household ? shareHouse(made, household, room) : made;
+}
+// Real players living together: a bed for each guest, and `bed` always means your own one.
+function shareHouse(plan, { slot = 0, host, others = [], names = {} }, room) {
+  const beds = GUEST_BEDS[plan.house], [ox, oz] = plan.shift || [0, 0], extra = EXTRA_BED[room.layout] || EXTRA_BED.cosy;
+  const floors = plan.floors.map((f) => ({ ...f, items: [...f.items], stations: [...f.stations] })), home = floors.find((f) => f.rooms.some((r) => r.own)), [x1, z1] = home.rooms.find((r) => r.own).rect;
+  for (const n of [...new Set([...others, slot])].filter((n) => n > 0 && beds[n - 1])) {
+    const B = beds[n - 1], f = B.room ? home : floors[B.floor || 0], at = B.room ? [x1 + extra[0], z1 + extra[1]] : [B.at[0] + ox, B.at[1] + oz], stand = B.room ? [x1 + extra[3], z1 + extra[4]] : [B.stand[0] + ox, B.stand[1] + oz];
+    if (B.room) f.items.push(['bed', ...at, 0, null, 'own']);
+    if (n !== slot) continue;
+    // The host's bed is not yours: move the bed station to this one.
+    const old = home.stations.find((s) => s.id === 'bed');
+    home.stations = home.stations.filter((s) => s !== old);
+    home.items = home.items.map((i) => (i[4] === 'bed' ? [...i.slice(0, 4), null, ...i.slice(5)] : i));
+    f.items = f.items.map((i) => (i[0] === 'bed' && Math.abs(i[1] - at[0]) < 0.01 && Math.abs(i[2] - at[1]) < 0.01 ? [i[0], i[1], i[2], i[3] || 0, 'bed', ...i.slice(5)] : i));
+    f.stations.push({ ...old, at: stand });
+  }
+  if (slot) for (const f of floors) f.rooms = f.rooms.map((r) => (r.own ? { ...r, name: beds[slot - 1]?.room ? 'Your shared room' : `@${host}’s room` } : r));
+  else if (others.some((n) => beds[n - 1]?.room)) for (const f of floors) f.rooms = f.rooms.map((r) => (r.own ? { ...r, name: 'Your shared room' } : r));
+  return { ...plan, floors, household: names };
 }
 
 export function interiorStations(type, opts) {

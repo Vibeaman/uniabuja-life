@@ -113,5 +113,15 @@ export const HOUSE_PLANS = {
 export const SOLO_LAYOUTS = {
   cosy: { bed: [0.76, 4.76, 0], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.8, 0], light: [1.75, 5.65, 0], plant: [0.4, 1.4, 0], shelf: [5.72, 3.3, 270], decor: [2.55, 2.4, 90], bedAt: [0.95, 3.1], readAt: [4.25, 4.8] },
   study: { bed: [0.76, 4.76, 0], desk: [5.6, 3.6, 270], seat: [4.95, 3.6, 270], rug: [3.0, 2.6, 0], light: [5.6, 5.5, 0], plant: [0.4, 1.4, 0], shelf: [4.3, 5.72, 180], decor: [2.55, 2.4, 90], bedAt: [0.95, 3.1], readAt: [4.95, 2.85] },
-  open: { bed: [1.25, 5.24, 90], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.4, 0], light: [3.0, 5.65, 0], plant: [0.4, 0.5, 0], shelf: [5.72, 3.3, 270], decor: [2.55, 2.6, 90], bedAt: [1.25, 4.1], readAt: [4.25, 4.8] },
+  open: { bed: [1.25, 5.24, 90], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.4, 0], light: [2.64, 5.7, 0], plant: [0.4, 0.5, 0], shelf: [5.72, 3.3, 270], decor: [2.55, 2.6, 90], bedAt: [1.25, 4.1], readAt: [4.25, 4.8] },
 };
+
+// Where each guest sleeps: [floor, x, z, rotation, where you stand]. `room` beds are extra ones put in the
+// host's own bedroom; the others are already there. Every bed is for one person.
+const inRoom = { room: true };
+export const GUEST_BEDS = {
+  faceme: [inRoom], selfcon: [inRoom], mini: [inRoom],
+  flat: [{ at: [-8.4, -4.9], stand: [-7.4, -3.4], name: 'Second bedroom' }, inRoom],
+  duplex: [{ floor: 1, at: [-2.3, 4.8], stand: [-1.2, 3.4], name: 'Second bedroom' }, { floor: 1, at: [3.35, 4.8], stand: [2.3, 3.4], name: 'Second bedroom' }, { floor: 1, room: true }],
+};
+export const EXTRA_BED = { cosy: [2.78, 4.92, 0, 2.78, 3.45], study: [2.78, 4.92, 0, 2.78, 3.45], open: [3.42, 4.92, 0, 3.42, 3.45] };

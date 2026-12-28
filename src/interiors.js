@@ -148,8 +148,8 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, visitor = false, env = null, sound = null } = {}) {
-  let plan = planFor(type, { room, area, visitor, house });
+export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, visitor = false, env = null, sound = null } = {}) {
+  let plan = planFor(type, { room, area, visitor, house, household });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
   const W = plan.w || PLAN_W, D = plan.d || PLAN_D, big = W > PLAN_W;
@@ -459,8 +459,18 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const player = makeCharacter({ shirt: appearance?.shirt || '#15803d' });
   if (appearance) applyCharacterAppearance(player, appearance);
   const peers=live && createCrowd(scene,SCALE,8);
-  const presence=()=>indoorPresence(place,me.floor,plan.floors[me.floor].rooms,player.position,player.rotation.y,!!attendingClass);
+  const presence=()=>indoorPresence(place,me.floor,plan.floors[me.floor].rooms,player.position,player.rotation.y,!!attendingClass,household?.id);
   // Open floor in the shared rooms downstairs, where students whose players are away can stand.
+  // The same inside a shared house, for roommates whose players are away.
+  let houseFloor=null;
+  function houseSpots() {
+    if (houseFloor) return houseFloor;
+    houseFloor=[];
+    const {rooms}=plan.floors[0], {nav}=floors[0], from=entryPoint(plan);
+    for (const {rect:[x1,z1,x2,z2],plot,name} of rooms) if (plot && /your|parlour|room/i.test(name) && !/^(room|next|corner)/i.test(name)) for (let x=x1+.8;x<x2-.6;x+=.9) for (let z=z1+.8;z<z2-.6;z+=.9)
+      if (/^h:/.test(indoorPresence(place,0,rooms,{x,z},0,false,household?.id).place) && [[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]].every(([a,b])=>nav.walkable({x:x+a,z:z+b})) && nav.path(from,{x,z})) houseFloor.push({x,z});
+    return houseFloor;
+  }
   let openFloor=null;
   function openSpots() {
     if (openFloor) return openFloor;
@@ -1115,7 +1125,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     }
     if (peers) {
       const at=presence();
-      const crowd=others ? others(at.place,!at.hidden && me.floor===0 ? openSpots() : [],now) : live;
+      const crowd=others ? others(at.place,!at.hidden && /^h:/.test(at.place) ? me.floor===0 ? houseSpots() : [] : me.floor===0 ? openSpots() : [],now) : live;
       peers.update(crowd,dt,activeCam(),player.position,!at.hidden && crowd.place===at.place,now);
     }
     youTag.visible = !inside && !acting;
@@ -1258,7 +1268,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
     snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {
-      room = next; plan = planFor(type, { room, area, house });
+      room = next; plan = planFor(type, { room, area, house, household });
       floors.forEach((F, fi) => { if (plan.floors[fi].rooms.some((r) => r.own)) { F.nav = buildNav(plan, fi); buildOwn(fi); } });
       stations = stationsOf(plan);
     },

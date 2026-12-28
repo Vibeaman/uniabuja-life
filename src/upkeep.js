@@ -116,7 +116,7 @@ export function payNepa(s) {
 }
 // Scholarships and NELFUND do not cover rent.
 export function upkeepDay(s, notify, background) {
-  if (!offCampus(s)) return;
+  if (!offCampus(s) || s.house?.host) return; // a guest pays no rent or bills
   const session = Math.floor((s.day - 1) / SESSION) + 1, sem = Math.floor((s.day - 1) / SEM) + 1;
   if (!s.rent || s.rent.session !== session) {
     s.rent = { session, amount: s.house?.owned ? 0 : rentOf(s), paid: false, due: (session - 1) * SESSION + 14 };
