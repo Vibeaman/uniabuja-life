@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit } from '../src/character.js';
-import { HAIRSTYLES, FACE_FEATURES, BODY_TYPES, HEIGHTS, normaliseAppearance } from '../src/wardrobe.js';
+import { HAIRSTYLES, FACE_FEATURES, BODY_TYPES, HEIGHTS, normaliseAppearance, veilColour, featureShown } from '../src/wardrobe.js';
 
 test('each cut survives all headwear changes and only lengths show under caps', () => {
   const ch = makeCharacter();
@@ -31,8 +31,9 @@ test('headwear follows outfit and bag colour without another face edit', () => {
   for (const [hat, key] of [['cap','bagColor'], ['hijab','topColor'], ['khimar','fullColor']]) {
     const full = hat === 'khimar' ? 'abaya' : 'none';
     for (const [colour, hex] of [['red','dc2626'],['sky','7dd3fc']]) {
+      const want = hat === 'cap' ? hex : veilColour({ full, [key]: colour }).slice(1);
       applyCharacterAppearance(ch,{hat,full,[key]:colour});
-      assert.equal(hatG.children[0].material.color.getHexString(),hex);
+      assert.equal(hatG.children[0].material.color.getHexString(),want);
     }
   }
 });
@@ -67,4 +68,25 @@ test('upper and lower limbs meet at each joint on every build and height', () =>
       }
     }
   }
+});
+
+test('a hijab covers the neck, shoulders and chest on every build, in every style and height', () => {
+  const ch = makeCharacter(), P = ch.userData.parts, { capeG, hatG } = ch.userData.appearanceParts;
+  const styles = FACE_FEATURES.find((f) => f.key === 'hijabStyle').options.map((o) => ['hijab', o.id]).concat([['khimar', 'wrapped']]);
+  for (const { id: body } of BODY_TYPES) for (const { id: height } of HEIGHTS) for (const [hat, hijabStyle] of styles) {
+    applyCharacterAppearance(ch, { gender: 'female', body, height, hat, hijabStyle });
+    const drape = capeG.getObjectByName('drape'), b = new Box3().setFromBufferAttribute(drape.geometry.attributes.position);
+    assert.ok(drape.geometry.attributes.position.array.every(Number.isFinite));
+    assert.ok(b.max.x > ch.userData.body.fit.sx + .05 && b.min.x < -ch.userData.body.fit.sx - .05, body + ' shoulders');
+    assert.ok(b.min.y < 1.35 && b.max.y > 1.75, body + ' neck to chest');
+    assert.ok(!P.neck.visible && !P.neckG.visible && hatG.children.length >= 3);
+  }
+  applyCharacterAppearance(ch, { gender: 'female', hat: 'none' });
+  assert.ok(P.neck.visible && P.neckG.visible && !capeG.children.length);
+});
+test('a hijab keeps its own colour, old saves match the outfit, and the choices show only while it is worn', () => {
+  const ch = makeCharacter(), { capeG } = ch.userData.appearanceParts, colour = () => '#' + capeG.children[0].material.color.getHexString();
+  for (const topColor of ['red', 'black']) { applyCharacterAppearance(ch, { hat: 'hijab', topColor, hijabColor: 'sage' }); assert.equal(colour(), '#8f9f84'); }
+  const old = normaliseAppearance({ hat: 'hijab', topColor: 'red' }); assert.deepEqual([old.hijabStyle, old.hijabColor], ['wrapped', 'match']);
+  assert.ok(featureShown('hijabStyle', { hat: 'hijab' }) && !featureShown('hijabStyle', { hat: 'khimar' }) && featureShown('hijabColor', { hat: 'khimar' }) && !featureShown('hijabColor', { hat: 'cap' }) && featureShown('eyes', { hat: 'none' }));
 });

@@ -15,6 +15,19 @@ export const HAIRSTYLES = [
   { id: 'curly', name: 'Big curls' }, { id: 'puffs', name: 'Two puffs' }, { id: 'fulani', name: 'Fulani braids' },
 ];
 // Face and style features: all free. Each has a list of options and a default.
+export const COLOURS = [
+  { id: 'black', name: 'Black', color: '#1f2023' }, { id: 'white', name: 'White', color: '#f4f4f2' }, { id: 'grey', name: 'Grey', color: '#8a8f98' },
+  { id: 'navy', name: 'Navy', color: '#1e2a5a' }, { id: 'royal', name: 'Royal blue', color: '#2563eb' }, { id: 'sky', name: 'Sky', color: '#7dd3fc' },
+  { id: 'green', name: 'Green', color: '#15803d' }, { id: 'olive', name: 'Olive', color: '#5b6b2f' }, { id: 'red', name: 'Red', color: '#dc2626' },
+  { id: 'maroon', name: 'Maroon', color: '#7f1d1d' }, { id: 'mustard', name: 'Mustard', color: '#d4a017' }, { id: 'orange', name: 'Orange', color: '#ea580c' },
+  { id: 'pink', name: 'Pink', color: '#f472b6' }, { id: 'purple', name: 'Purple', color: '#7c3aed' }, { id: 'brown', name: 'Brown', color: '#6b4226' },
+  { id: 'cream', name: 'Cream', color: '#efe3c8' }, { id: 'denim', name: 'Denim', color: '#3b5b8c' }, { id: 'khaki', name: 'Khaki', color: '#b8a074' },
+];
+// Everyday scarf shades, then the same colours as the clothes.
+const SCARF_COLOURS = [
+  { id: 'nude', name: 'Nude', color: '#c9a58a' }, { id: 'dustypink', name: 'Dusty pink', color: '#c98f92' }, { id: 'mauve', name: 'Mauve', color: '#8d6a7c' }, { id: 'burgundy', name: 'Burgundy', color: '#5c1a2b' },
+  { id: 'sage', name: 'Sage', color: '#8f9f84' }, { id: 'teal', name: 'Teal', color: '#1f6f70' }, { id: 'lilac', name: 'Lilac', color: '#b7a3d0' }, { id: 'coffee', name: 'Coffee', color: '#4b3227' }, ...COLOURS,
+];
 export const FACE_FEATURES = [
   { key: 'hairColor', label: 'Hair colour', def: 'black', options: [
     { id: 'black', name: 'Black', color: '#141414' }, { id: 'darkbrown', name: 'Dark brown', color: '#3b2314' }, { id: 'brown', name: 'Brown', color: '#6b4226' },
@@ -39,7 +52,16 @@ export const FACE_FEATURES = [
   ] },
   { key: 'tattoo', label: 'Tattoo', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'wrist', name: 'Wrist' }, { id: 'forearm', name: 'Forearm' }, { id: 'sleeve', name: 'Full sleeve' }, { id: 'neck', name: 'Neck' }] },
   { key: 'hat', label: 'Headwear', def: 'none', options: [{ id: 'none', name: 'None' }, { id: 'cap', name: 'Face cap' }, { id: 'beanie', name: 'Beanie' }, { id: 'bucket', name: 'Bucket hat' }, { id: 'kufi', name: 'Kufi' }, { id: 'hula', name: 'Hula cap' }, { id: 'gele', name: 'Gele' }, { id: 'hijab', name: 'Hijab' }, { id: 'khimar', name: 'Khimar (long hijab)' }] },
+  // How a hijab is worn, and its own colour. Shown only while one is on.
+  { key: 'hijabStyle', label: 'Hijab style', def: 'wrapped', options: [{ id: 'wrapped', name: 'Wrapped' }, { id: 'drape', name: 'Over the shoulder' }, { id: 'pullon', name: 'Pull-on' }] },
+  { key: 'hijabColor', label: 'Hijab colour', def: 'match', options: [{ id: 'match', name: 'Match my outfit' }, ...SCARF_COLOURS] },
 ];
+export const isVeil = (hat) => hat === 'hijab' || hat === 'khimar';
+// The hijab choices that make sense for what is on the head now.
+export const featureShown = (key, a) => (key === 'hijabStyle' ? a.hat === 'hijab' : key === 'hijabColor' ? isVeil(a.hat) : true);
+// Matching means the same colour one shade away, so the hijab stands apart from the shirt.
+export const veilColour = (a) => SCARF_COLOURS.find((c) => c.id === a.hijabColor)?.color || shadeOff(colourOf(a.full && a.full !== 'none' ? a.fullColor : a.topColor));
+const shadeOff = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), dark = c[0] * .3 + c[1] * .59 + c[2] * .11 < 75; return '#' + c.map((v) => Math.round(dark ? v + (255 - v) * .13 : v * .84).toString(16).padStart(2, '0')).join(''); };
 export const featureOption = (key, id) => FACE_FEATURES.find((f) => f.key === key)?.options.find((o) => o.id === id);
 export const SKIN_TONES = [
   { id: 'ebony', name: 'Ebony', color: '#432512' }, { id: 'deep', name: 'Deep', color: '#5a3418' }, { id: 'cocoa', name: 'Cocoa', color: '#734520' },
@@ -47,14 +69,6 @@ export const SKIN_TONES = [
 ];
 // ---------- Clothing you mix and match ----------
 // Colours are free; each piece of clothing, shoe, bag and fabric pattern is bought once.
-export const COLOURS = [
-  { id: 'black', name: 'Black', color: '#1f2023' }, { id: 'white', name: 'White', color: '#f4f4f2' }, { id: 'grey', name: 'Grey', color: '#8a8f98' },
-  { id: 'navy', name: 'Navy', color: '#1e2a5a' }, { id: 'royal', name: 'Royal blue', color: '#2563eb' }, { id: 'sky', name: 'Sky', color: '#7dd3fc' },
-  { id: 'green', name: 'Green', color: '#15803d' }, { id: 'olive', name: 'Olive', color: '#5b6b2f' }, { id: 'red', name: 'Red', color: '#dc2626' },
-  { id: 'maroon', name: 'Maroon', color: '#7f1d1d' }, { id: 'mustard', name: 'Mustard', color: '#d4a017' }, { id: 'orange', name: 'Orange', color: '#ea580c' },
-  { id: 'pink', name: 'Pink', color: '#f472b6' }, { id: 'purple', name: 'Purple', color: '#7c3aed' }, { id: 'brown', name: 'Brown', color: '#6b4226' },
-  { id: 'cream', name: 'Cream', color: '#efe3c8' }, { id: 'denim', name: 'Denim', color: '#3b5b8c' }, { id: 'khaki', name: 'Khaki', color: '#b8a074' },
-];
 export const colourOf = (id) => COLOURS.find((c) => c.id === id)?.color || '#888888';
 export const CLOTHES = {
   top: [
@@ -314,6 +328,7 @@ export function lookFor(gender = 'male', rnd = Math.random) {
     gender: gender === 'female' ? 'female' : 'male',
     hair: pick(P.hair), body: pick(P.body), beard: pick(P.beard), earrings: pick(P.earrings), hat: pick(P.hat),
     skin: pick(SKIN_TONES).id, height: pick(['petite', 'short', 'short', 'average', 'average', 'average', 'tall', 'tall', 'towering']), topColor: pick(COLOURS).id,
+    hijabStyle: pick(opts('hijabStyle')), hijabColor: rnd() < .3 ? 'match' : pick(opts('hijabColor')),
     hairColor: rnd() < 0.75 ? 'black' : pick(opts('hairColor')), eyes: pick(opts('eyes')), nose: pick(opts('nose')), lips: gender === 'female' && rnd() < 0.4 ? pick(['red', 'nude', 'natural']) : pick(['natural', 'full', 'smile']),
     faceShape: pick(opts('faceShape')), brows: pick(opts('brows')), glasses: rnd() < 0.2 ? pick(opts('glasses')) : 'none',
     marks: rnd() < 0.12 ? pick(opts('marks')) : 'none', tattoo: rnd() < 0.08 ? pick(opts('tattoo')) : 'none',

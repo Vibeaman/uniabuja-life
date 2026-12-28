@@ -1,7 +1,7 @@
 import { portraits, presetButtons, paintPresets, wearing } from './face-presets.js';
 import { bodyLine, optionThumb } from './preview.js';
 import { BODY_TYPES, buildsFor, feetOf, HEIGHTS, GENDERS, SKIN_TONES, HAIRSTYLES, FACE_FEATURES,
-  CLOTHES, COLOURS, itemOf, ensureWardrobe, lookFor, normaliseAppearance } from './wardrobe.js';
+  CLOTHES, COLOURS, itemOf, ensureWardrobe, featureShown, isVeil, lookFor, normaliseAppearance } from './wardrobe.js';
 
 export { portraits };
 
@@ -15,7 +15,7 @@ export const studioTabs = [
   {title:'Body', focus:'body', groups:[group('gender','Gender · fixed when you start',GENDERS),
     group('skin','Skin tone',SKIN_TONES),group('body','Build',BODY_TYPES),group('height','Height',HEIGHTS)]},
   {title:'Face', focus:'face', groups:features('faceShape','eyes','eyeColor','brows','nose','lips','marks')},
-  {title:'Hair', focus:'id', groups:[group('hair','Hairstyle',HAIRSTYLES),...features('hairColor','beard','hat')]},
+  {title:'Hair', focus:'id', groups:[group('hair','Hairstyle',HAIRSTYLES),...features('hairColor','beard','hat','hijabStyle','hijabColor')]},
   {title:'Outfit', focus:'body', groups:[group('full','One-piece outfit',items('full')),group('fullColor','Outfit colour',COLOURS),
     group('top','Top',items('top')),group('topColor','Top colour',COLOURS),
     group('bottom','Bottoms',items('bottom')),group('bottomColor','Bottom colour',COLOURS),
@@ -26,7 +26,7 @@ export const studioTabs = [
 
 // Choices shown as pictures of your own student, and how close each picture is.
 const PICTURES = {body:'body',faceShape:'face',eyes:'eyes',brows:'eyes',nose:'nose',lips:'mouth',marks:'face',
-  hair:'head',beard:'face',hat:'head',glasses:'face',earrings:'ears',full:'body',top:'top',bottom:'legs',shoes:'feet'};
+  hair:'head',beard:'face',hat:'head',hijabStyle:'veil',glasses:'face',earrings:'ears',full:'body',top:'top',bottom:'legs',shoes:'feet'};
 // Clothes that are only in the shop, to show what is waiting once the game starts.
 const fits=(o,gender)=>!o.g||o.g===(gender==='female'?'f':'m');
 const WINDOW={female:['mermaid','boubou','jumpsuit','openabaya','ballgown','skirtsuit','dungarees','oleku'],male:['agbada','isiagu','threepiece','tracksuit','babbanriga','senator','tuxedo','footballkit']};
@@ -123,7 +123,7 @@ export function openStudio({initial,preview,apply,restore}) {
     const next=()=>{
       const b=queue.shift();
       if(!b?.isConnected) return;
-      const {key:k,id:option}=b.dataset, view=PICTURES[k], tall=view==='body';
+      const {key:k,id:option}=b.dataset, view=k==='hat'&&isVeil(option)?'veil':PICTURES[k], tall=view==='body';
       const shown={...look,gender,[k]:option,...(b.classList.contains('locked')&&itemOf('full',option).color?{fullColor:itemOf('full',option).color}:{}),...(k==='hair'?{hat:'none'}:{}),...(tall?{bag:'none',height:'average'}:{})};
       if(view!=='body') shown.bag='none';
       if(k==='top'||k==='bottom'||k==='shoes') shown.full='none';
@@ -150,6 +150,7 @@ export function openStudio({initial,preview,apply,restore}) {
       const key=b.dataset.key;
       b.setAttribute('aria-pressed',String(b.dataset.id===(key==='gender'?gender:look[key])));
     }
+    for(const f of fields.querySelectorAll('[data-group]')) f.hidden=!featureShown(f.dataset.group,look);
     for(const b of fields.querySelectorAll('[data-portrait]')){
       b.setAttribute('aria-pressed',String(wearing(look,b.dataset.portrait)));
     }
@@ -167,7 +168,7 @@ export function openStudio({initial,preview,apply,restore}) {
       ${['Calm','Smile','Focus','Worried','Sleepy'].map(m=>`<button data-expression="${m}">${m}</button>`).join('')}</fieldset>
       <fieldset class="face-gallery"><legend>Choose a look</legend><small>Pick a face and hairstyle, then make it yours.</small>
       <div>${presetButtons(draft.value.gender,draft.value.look)}</div></fieldset>`:'')+
-      studioTabs[i].groups.filter(g=>!(g.key==='beard'&&draft.value.gender==='female')).map(({key,label,options})=>`<fieldset><legend>${label}</legend>
+      studioTabs[i].groups.filter(g=>!(g.key==='beard'&&draft.value.gender==='female')).map(({key,label,options})=>`<fieldset data-group="${key}"><legend>${label}</legend>
         ${(key==='body'?buildsFor(draft.value.gender):CLOTHES[key]?options.filter(o=>fits(o,draft.value.gender)):options).map(o=>PICTURES[key] && !(key==='full'&&o.id==='none')
           ?`<button data-key="${key}" data-id="${o.id}" class="studio-pic${PICTURES[key]==='body'?' tall':''}"><img alt="" width="${PICTURES[key]==='body'?52:56}" height="${PICTURES[key]==='body'?92:56}"><span>${o.name}</span></button>`
           :`<button data-key="${key}" data-id="${o.id}" aria-label="${o.name}" title="${o.name}" ${o.color?'class="studio-colour" style="--swatch:'+o.color+'"':''}>${o.color?'':o.name}${key==='height'?`<small>${feetOf(draft.value.gender,o.id)}</small>`:''}</button>`).join('')}

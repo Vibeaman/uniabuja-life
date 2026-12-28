@@ -130,3 +130,4 @@
 #student-studio .studio-window > div { display:flex; flex-wrap:wrap; gap:6px; }
 #student-studio .studio-pic.locked { box-sizing:border-box; border-radius:14px; background:#fffdf7; text-align:center; justify-content:flex-start; }
 #student-studio .studio-pic.locked small { font-weight:700; font-size:11.5px; }
+#student-studio fieldset[hidden] { display:none; }

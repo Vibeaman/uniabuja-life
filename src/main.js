@@ -62,7 +62,7 @@ import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './mi
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, isVisitor, lookFor, looksFemale } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, isVisitor, lookFor, looksFemale, featureShown, isVeil } from './wardrobe.js';
 import { drawAvatarPreview, portraitURL } from './preview.js';
 import { shop, shopHtml, paintShop, trialLook, tryOn, tryHtml, colourKey } from './fashion-shop.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
@@ -2067,8 +2067,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v52';
+const NEWS_VERSION = 'v53';
 const WHATS_NEW = [
+  ['🧕🏾 New hijabs', 'Redesigned to fall and fold like real cloth. Choose Wrapped, Over the shoulder, Pull-on or a long Khimar, each in its own colour. Phone → Wardrobe → Extras, or Face & Hair.'],
   ['🛏️ Bigger, easier hostels', 'Every campus hostel is more than twice the size. Inside any building, tap a room’s name to go there, My room to go straight to your bed, and the green Go outside button to leave.'],
   ['🫡 Course reps get paid', 'Win the class election and the faculty pays you for each day you post an update: ₦1,500 for Course Rep, ₦1,000 for Assistant, and a bonus every fifth update. Open Class Group, then Course rep.'],
   ['🔔 A quieter bell', 'Your alerts now keep only real news: money, tests, messages and invitations. No more alerts for reaching a place or changing your phone’s colour.'],
@@ -2365,7 +2366,7 @@ function closePhone() {
   setDock(null);
 }
 const faceOptions = FACE_FEATURES.filter(f => !['tattoo','necklace','wrist'].includes(f.key));
-const accessoryOptions = ['necklace','wrist','glasses','earrings','hat'].map(key => FACE_FEATURES.find(f => f.key === key));
+const accessoryOptions = ['necklace','wrist','glasses','earrings','hat','hijabStyle','hijabColor'].map(key => FACE_FEATURES.find(f => f.key === key));
 const mirror = `<div class="fitting-mirror">
   <div id="avatar-preview" class="custom-preview"></div>
   <button data-turn="-1" aria-label="Turn character left">↶</button>
@@ -2484,7 +2485,7 @@ function renderPhone() {
     if (wardrobeTab === 'shop' || wardrobeTab === 'mine') {
       h += shopHtml(state, wardrobeTab, fmtMoney);
     } else if (wardrobeTab === 'extras') {
-      h += '<p class="ph-sub">Accessories are free and save automatically.</p>' + accessoryOptions
+      h += '<p class="ph-sub">Accessories are free and save automatically.</p>' + accessoryOptions.filter(f => featureShown(f.key, a))
         .map(f => sec(f.label + ' · free') + '<div class="ph-chips">' + featureButtons(a,f.key,f.options) + '</div>').join('');
     } else {
       const tattoo = FACE_FEATURES.find((f) => f.key === 'tattoo');
@@ -2505,7 +2506,7 @@ function renderPhone() {
       '<p class="ph-sub">Everything here is free and saves automatically.</p>' +
       `<h3 class="ph-section">Faces</h3><div class="face-strip">${presetButtons(state.gender, a)}</div>` +
       `<h3 class="ph-section">Hairstyle</h3><div class="ph-chips">${chips('hair', HAIRSTYLES)}</div>` +
-      faceOptions.map((f) => `<h3 class="ph-section">${f.label}</h3><div class="ph-chips">${chips(f.key, f.options)}</div>`).join('');
+      faceOptions.filter((f) => featureShown(f.key, a)).map((f) => `<h3 class="ph-section">${f.label}</h3><div class="ph-chips">${chips(f.key, f.options)}</div>`).join('');
   } else if (phoneApp === 'timetable') {
     const today = (state.day - 1) % 7;
     phoneDay = campusNow();
@@ -2655,7 +2656,7 @@ function renderPhone() {
         : geoMap ? geoMap.mapPanel(geoView, geoPlace, state, AREAS) : (loadGeo(), '<p class="ph-sub">Loading the geographic map…</p>'));
   }
   if ((phoneApp === 'style' || phoneApp === 'wardrobe' && wardrobeTab === 'extras') && state.appearance.hat !== 'none') {
-    const wrap = ['khimar','hijab'].includes(state.appearance.hat);
+    const wrap = isVeil(state.appearance.hat);
     const note = wrap ? 'Hair, earrings and necklaces stay saved under this covering.' : 'Hair stays saved under your headwear.';
     h = h.replace('<p class="ph-sub">', '<p class="ph-sub">' + note + ' ');
   }
@@ -3338,7 +3339,7 @@ $('phone-screen').addEventListener('click', (e) => {
     // Face & Hair: one feature, a random look, or back to the defaults. All free.
     const pick = (list) => list[Math.floor(Math.random() * list.length)].id;
     const changes = b.dataset.portrait ? Object.entries(FACES[b.dataset.portrait]) : b.dataset.feature ? [[b.dataset.feature, b.dataset.value]]
-      : b.dataset.styleRandom ? [['hair', pick(HAIRSTYLES)], ...faceOptions.map((f) => [f.key, (f.key === 'beard' && state.gender === 'female') || Math.random() < 0.6 && /^(glasses|hat|beard|earrings)$/.test(f.key) ? 'none' : pick(f.options)])]
+      : b.dataset.styleRandom ? [['hair', pick(HAIRSTYLES)], ...faceOptions.map((f) => [f.key, (f.key === 'beard' && state.gender === 'female') || Math.random() < 0.6 && /^(glasses|hat|beard|earrings)$/.test(f.key) ? 'none' : pick(f.key === 'hat' && state.gender !== 'female' ? f.options.filter((o) => !isVeil(o.id) && o.id !== 'gele') : f.options)])]
       : [['hair', 'short'], ...faceOptions.map((f) => [f.key, f.def])];
     for (const [k, v] of changes) changeAppearance(state, k, v);
     applyCharacterAppearance(player, state.appearance);

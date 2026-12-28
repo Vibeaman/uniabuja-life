@@ -3,7 +3,8 @@ import { coils, drape, earAt, expressions, headForm, sculptFeatures, scalp } fro
 // centre of the head (head sphere radius 0.17, stretched 0.95 x 1.12 x 1.0, facing +z).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { featureOption, colourOf } from './wardrobe.js';
+import { featureOption, colourOf, veilColour } from './wardrobe.js';
+import { drapeOver, hem, hood, scarfEnd, underCap, VEIL_LIFT } from './veil.js';
 import { fabricTexture } from './fabric.js';
 
 const cache = new Map();
@@ -21,7 +22,7 @@ const mats = (p) => {
       white: m('#efe6da', { roughness: 0.7 }), iris: m('#2b1608', { roughness: 0.55 }), rim: m('#0d0704', { roughness: 0.7 }), lipTop: m('#4b2222'), pupil: m('#050505', { roughness: 0.8 }), glint: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
       lip: m('#5b2a2a'), coral: m('#f04a30'), gold: m('#ffcb63', { metalness: 0.28, roughness: 0.25 }), frame: m('#111827', { roughness: 0.4 }),
       lens: m('#0f172a', { transparent: true, opacity: 0.82, roughness: 0.1 }), clear: m('#e0f2fe', { transparent: true, opacity: 0.18, roughness: 0.05 }),
-      stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), mark: m('#371b14'), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'), hijab: m('#1e293b', { roughness: 0.85, side: THREE.DoubleSide }), hulaBand: m('#c9a227', { roughness: 0.5 }),
+      stubble: m('#1b1b1b', { transparent: true, opacity: 0.45 }), mark: m('#371b14'), hat: m('#1d4ed8'), gele: m('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), white2: m('#f5f5f4'), hijab: m('#1e293b', { roughness: 0.85, side: THREE.DoubleSide }), under: m('#0f172a', { roughness: .9, side: THREE.DoubleSide }), hulaBand: m('#c9a227', { roughness: 0.5 }),
     };
   }
   return p.faceMats;
@@ -51,10 +52,10 @@ export function setExpression(ch, expression='Calm') {
 
 export function setFace(ch, a) {
   const p = ch.userData.appearanceParts; if (!p?.faceG) return;
-  const key = (p.expression || 'Calm') + '|' + ['gender', 'skin', 'faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'beard', 'glasses', 'earrings', 'hat', 'hair', 'marks', 'topColor', 'bagColor', 'full', 'fullColor', 'bag'].map((k) => a[k]).join('|');
+  const key = (p.expression || 'Calm') + '|' + ['gender', 'skin', 'faceShape', 'eyes', 'eyeColor', 'brows', 'nose', 'lips', 'beard', 'glasses', 'earrings', 'hat', 'hair', 'marks', 'topColor', 'bagColor', 'full', 'fullColor', 'bag', 'top', 'hijabStyle', 'hijabColor'].map((k) => a[k]).join('|') + '|' + ch.userData.body.fit.key + p.head.scale.x;
   if (p.faceKey === key) return;
   p.faceAppearance = a;
-  p.faceKey = key; p.faceG.clear(); p.hatG.clear();
+  p.faceKey = key; p.faceG.clear(); p.hatG.clear(); p.capeG.clear();
   const M = mats(p), add = adder(p.faceG), hat = adder(p.hatG);
   const shape = (a.gender === 'female' ? 'f-' : '') + (a.faceShape || 'oval');
   p.headMesh.geometry=headForm(shape,a.nose);
@@ -140,22 +141,17 @@ export function setFace(ch, a) {
     for (const [r, x, y] of [[-0.45, -0.1, 0.25], [0, 0, 0.29], [0.45, 0.1, 0.25], [0, 0, 0.2]]) { const f = hat(sphere(0.15, 16, 10), M.gele, x, y, -0.06, 0.95, 0.4, 0.22); f.rotation.z = r; }
   }
   if (veil) {
-    // Matches the outfit colour. The face stays open; the cloth wraps the head, under the chin and over the shoulders.
-    M.hijab.color.set(colourOf(a.full && a.full !== 'none' ? a.fullColor : a.topColor) || '#1e293b');
-    const open = .91, wrap = geo('veil', () => new THREE.SphereGeometry(.205,28,18, Math.PI/2+open, Math.PI*2-open*2,0,2.3));
-    hat(cap(.32,.205), M.hijab, 0,.013,-.012,1.02,1.12,1.04);
-    hat(wrap, M.hijab, 0, 0.025, -0.012, 1.02, 1.08, 1.04);
-    hat(sphere(.17), M.hijab, 0,-.135,-.022,1.02,.45,1);
-    // The drape follows the neck, rolls over the shoulders and falls straight: no stiff cone.
-    // A hijab stops at the top of the chest; a khimar falls further, like a short cape.
-    const long = a.hat === 'khimar';
-    const drape = geo(long ? 'khimar' : 'hijabDrape', () => {
-      const pts = [[.17, 0], [.19, -.06], [.235, -.12], [.29, -.165], [.33, -.2], [.345, -.25]].concat(long ? [[.35, -.42], [.34, -.56]] : [[.335, -.31]]);
-      const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32);
-      g.scale(1, 1, .82); // flatter front to back, like a body
-      return g;
-    });
-    hat(drape, M.hijab, 0, -.16, -0.012, 1, 1, 1);
+    // The face stays open; the cloth frames it, covers the neck and falls over the shoulders.
+    const style = a.hat === 'khimar' ? 'khimar' : a.hijabStyle || 'wrapped', F = ch.userData.body.fit, lift = VEIL_LIFT(a), s = p.head.scale.x;
+    M.hijab.color.set(veilColour(a));
+    M.under.color.copy(M.hijab.color).multiplyScalar(M.hijab.color.getHSL({}).l < .06 ? 2.6 : .55);
+    p.headMesh.geometry.computeBoundingBox();
+    const wide = Math.max(1, p.headMesh.geometry.boundingBox.max.x / .1525);   // fuller faces get a wider hood
+    hat(hood(style), M.hijab, 0, 0, 0, wide); hat(hem(), M.hijab, 0, 0, 0, wide); hat(underCap(), M.under, 0, 0, 0, wide);
+    const over = adder(p.capeG);
+    over(drapeOver(F, style, s, lift), M.hijab, 0, 0, 0).name = 'drape';
+    if (style === 'drape') over(scarfEnd(F, s, lift), M.hijab, 0, 0, 0);
+    if (style === 'wrapped' || style === 'drape') hat(sphere(.0085), M.gold, .15 * wide, -.078, .083);   // pin
   }
   if (a.hat === 'hula') {
     // Hausa embroidered cap: tall and round, with gold bands.
@@ -166,6 +162,7 @@ export function setFace(ch, a) {
   }
   // Keep the selected cut intact. Caps tuck the crown, wraps cover the lengths too.
   p.hairGroup.visible = !covered;
+  ch.userData.parts.neckG.visible = ch.userData.parts.neck.visible = !veil; // collars and neck tattoos are under the cloth
   for (const part of p.hairGroup.children) {
     part.visible = a.hat === 'none' || part.name === 'length';
     if (part.name === 'length') {

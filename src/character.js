@@ -31,7 +31,7 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
   const hips = add(rig, sphere(0.2), pantsM, 0, 1.004, 0, 1.0, 0.55, 0.72);
   const torso = add(rig, physique(gender, body).torso, shirtM, 0, 0.98, 0);
   const neck = add(rig, cyl(0.061, 0.076, 0.145), skinM, 0, 1.67, 0);      // neck
-  const upperG = new THREE.Group(), lowerG = new THREE.Group(), frontG = new THREE.Group(), neckG = new THREE.Group(); rig.add(upperG, lowerG, frontG, neckG); // clothes on the torso / below the waist
+  const upperG = new THREE.Group(), lowerG = new THREE.Group(), frontG = new THREE.Group(), neckG = new THREE.Group(), capeG = new THREE.Group(); rig.add(upperG, lowerG, frontG, neckG, capeG); // clothes on the torso / below the waist
   // Head and face.
   const head = new THREE.Group(); head.position.set(0, 1.81, 0.01); head.scale.setScalar(0.765); rig.add(head);
   const facialSkin = mat(skin,{map:complexion(),roughness:.65});
@@ -75,7 +75,7 @@ export function makeCharacter({ shirt = '#2e7d32', pants = '#263238', skin = '#8
 
   g.userData.limbs = { armL, armR, legL, legR };
   g.userData.joints = { elbowL, elbowR, kneeL, kneeR };
-  g.userData.appearanceParts = { shirtM, skinM, pantsM, hairM, bagM, hairGroup, hairId: null, head, headMesh, ears, faceG, hatG, faceKey: null };
+  g.userData.appearanceParts = { shirtM, skinM, pantsM, hairM, bagM, hairGroup, hairId: null, head, headMesh, ears, faceG, hatG, capeG, faceKey: null };
   g.userData.body = { rig, torso, hips, bagG, armParts, legParts, upperG, lowerG, neck, neckG, head, id: null, height: null, gender: null };
   g.userData.parts = { ...parts, neck, torso, hips, upperG, lowerG, frontG, neckG, bagG, rig };
   setBody(g, body, height, gender);
