@@ -9,6 +9,7 @@ import { backgroundOf, feesPaid } from './economy.js';
 import { levelOf } from './academics.js';
 import { cloutTier, fuelScarce, upcoming } from './festivals.js';
 import { isFacultyWeek } from './academics.js';
+import { composer, feedView, postCard, trending } from './campus-chat.js';
 import { SETS, RARITY, cardById, albumOf, setProgress, albumTotal, RUNGS, ladderOf } from './collect.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -194,7 +195,7 @@ export function addGramPost(s, img, place) {
 }
 
 // ---------- Campus Gist (X-style) ----------
-const COMPOSE = ['Who else is tired of this NEPA wahala? 😩', 'Cafeteria jollof hit different today 🔥', 'Lecturer said test is open book 😂 I don\'t trust it', 'If you see me at the library, no disturb me 📚', 'Sapa season is here. Pray for me 🙏'];
+export const COMPOSE = ['Who else is tired of this NEPA wahala? 😩', 'Cafeteria jollof hit different today 🔥', 'Lecturer said test is open book 😂 I don\'t trust it', 'If you see me at the library, no disturb me 📚', 'Sapa season is here. Pray for me 🙏'];
 let gistTab = 'foryou', composing = false;
 const tags = (s, power) => [
   !power && ['#NEPA', 'Light don go again across campus'],
@@ -202,25 +203,33 @@ const tags = (s, power) => [
   isFacultyWeek(s.day) && ['#FacultyWeek', 'Drip check at the faculty'],
   ['#UniAbuja', 'Everything campus'], ['#ExamSeason', 'Library is full'], ['#SUGElection', 'Who you dey support?'], ['#Sapa', 'End of month wahala'],
 ].filter(Boolean);
-export function gistApp(s, head, feed, cloutHtml, me, power = true) {
+// `real` is what players have posted: { posts, menu, draft, card } with card shown to someone who cannot join yet.
+export function gistApp(s, head, feed, cloutHtml, me, power = true, real = null) {
   const liked = new Set(s.gistLiked || []), saved = new Set(s.gistSaved || []);
-  const posts = [...(s.myGists || []).slice(-5).reverse().map((g, i) => ({ id: `m${g.at}`, u: me, t: g.text, mine: true, likes: Math.round((3 + (s.clout || 0) * 0.8) * (1 - Math.exp(-(nowMins(s) - g.at) / 180))), mins: nowMins(s) - g.at, i })),
+  const live = real && { menu: real.menu, saved }, posts = [...(real ? [] : s.myGists || []).slice(-5).reverse().map((g, i) => ({ id: `m${g.at}`, u: me, t: g.text, mine: true, likes: Math.round((3 + (s.clout || 0) * 0.8) * (1 - Math.exp(-(nowMins(s) - g.at) / 180))), mins: nowMins(s) - g.at, i })),
     ...feed.map(([u, t, hot, likes], i) => ({ id: `g${s.day}-${hash(t) % 9999}`, u: u.replace(/^@/, ''), t, hot, likes, mins: 5 + (hash(t) % 300), i }))];
   const lvl = (u) => 1 + (hash(u) % 15);
   const card = (p) => `<article class="gx ${p.hot ? 'hot' : ''}">${face(p.mine ? me : p.u, 'sm')}<div><header><b>${esc(p.mine ? me : p.u)}</b>${p.mine ? '' : `<em>Lv ${lvl(p.u)}</em>`}<small>· ${ago(p.mins)}</small></header><p>${esc(p.t)}</p>` +
     `<footer><span>💬 ${hash(p.id) % 30}</span><span>🔁 ${hash(p.id + 'r') % 20}</span><button data-gist-like="${p.id}" class="${liked.has(p.id) ? 'on' : ''}" aria-pressed="${liked.has(p.id)}">${liked.has(p.id) ? '❤️' : '🤍'} ${p.likes + (liked.has(p.id) ? 1 : 0)}</button><button data-gist-save="${p.id}" aria-pressed="${saved.has(p.id)}" aria-label="Save">${saved.has(p.id) ? '🔖' : '📑'}</button></footer></div></article>`;
   let h = head('Campus Gist') + `<div class="ph-tabs gx-tabs">${[['foryou', 'For you'], ['trending', 'Trending'], ['saved', 'Saved'], ['clout', 'Clout']].map(([k, t]) => `<button data-gist-tab="${k}" class="${gistTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  if (gistTab === 'trending') { const hot = trending(real?.posts); if (hot.length) h += '<h3 class="ph-section">Hot right now</h3>' + feedView(esc, letter, hot, live) + '<h3 class="ph-section">On campus</h3>'; }
   if (gistTab === 'trending') h += tags(s, power).map(([t, d], i) => `<div class="gx-trend"><small>${i + 1} · Trending on campus</small><b>${t}</b><span>${esc(d)} · ${(1 + (hash(t + s.day) % 9)).toFixed(0)}.${hash(t) % 10}k gists</span></div>`).join('') +
     '<h3 class="ph-section">Coming up</h3>' + (upcoming(s).map(([d, e]) => `<div class="ph-row"><span>${esc(e)}</span><b>${esc(d)}</b></div>`).join('') || '<p class="ph-sub">Nothing big this week.</p>');
-  else if (gistTab === 'saved') { const sv = posts.filter((p) => saved.has(p.id)); h += sv.length ? sv.map(card).join('') : '<p class="ph-sub">Tap 📑 on a gist to save it here. Saved gists from past days are gone.</p>'; }
+  else if (gistTab === 'saved') { const sv = posts.filter((p) => saved.has(p.id)), rs = (real?.posts || []).filter((p) => saved.has('r' + p.id)); h += sv.length || rs.length ? rs.map((p) => postCard(esc, letter, p, live)).join('') + sv.map(card).join('') : '<p class="ph-sub">Tap 📑 on a gist to save it here. Saved gists from past days are gone.</p>'; }
   else if (gistTab === 'clout') h += cloutHtml;
   else {
+    if (real && composing) return h + composer(esc, real.draft, COMPOSE);
+    if (real) h += `<div data-talk-feed>${real.card || feedView(esc, letter, real.posts, live)}</div><h3 class="ph-section">From the game</h3><p class="ph-sub">Made-up posts, not real players.</p>`;
     if (composing) h += `<div class="gx-compose"><b>What's the gist?</b>${COMPOSE.map((t, i) => `<button data-gist-post="${i}">${esc(t)}</button>`).join('')}<button class="gx-cancel" data-gist-compose="0">Cancel</button></div>`;
     h += posts.map(card).join('');
   }
-  if (!composing && gistTab === 'foryou') h += `<button class="ph-fab" data-gist-compose="1" aria-label="Post a gist">${ico('memo')}</button>`;
+  if (!composing && gistTab === 'foryou' && !real?.card) h += `<button class="ph-fab" data-gist-compose="1" aria-label="Post a gist">${ico('memo')}</button>`;
   return h;
 }
+export const letter = (name, cls = '') => `<span class="pl-dot ${cls}" aria-hidden="true">${esc(String(name)[0]?.toUpperCase())}</span>`;
+// A real gist went up: close the box, and the first one each day adds a little clout.
+export function gistPosted(s) { composing = false; const first = s.gistDay !== s.day; s.gistDay = s.day; if (first) s.clout = Math.min(100, (s.clout || 0) + 1); return first; }
+export const gistShowing = () => (composing ? 'write' : gistTab);
 export function gistClick(b, s) {
   if (b.dataset.gistTab) { gistTab = b.dataset.gistTab; composing = false; return { kind: 'quiet' }; }
   if (b.dataset.gistCompose) { composing = b.dataset.gistCompose === '1'; return { kind: 'quiet' }; }

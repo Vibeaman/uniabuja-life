@@ -23,6 +23,9 @@ export const worthNow = (p) => p.worth ?? (p.about?.m === undefined ? null : num
 const who = (p) => p.about?.n || (p.label || '').split(' · ')[0] || '';
 const open = (name, html = '@' + esc(name)) => `<button class="name" data-player="${esc(name)}">${html}</button>`;
 
+// The game checks in once a minute, so anything within 75 seconds is someone who is there right now.
+export const here = (p, now) => p.online && now - new Date(p.seen) < 75000;
+
 export const SPANS = { today: 'Today', week: '7 days', total: 'All time' };
 export const SORTS = {
   seen: ['Last on', (a, b) => b.online - a.online || new Date(lastOn(b) || 0) - new Date(lastOn(a) || 0)], rich: ['Richest', (a, b) => (worthNow(b) ?? -1) - (worthNow(a) ?? -1)],
@@ -33,10 +36,10 @@ export const mostOnline = (players, span) => players.filter((p) => p[span] > 0).
 function overview(d, ui, now) {
   const on = d.players.filter((p) => p.online), c = d.counts, top = mostOnline(d.players, ui.span).slice(0, 10), most = top[0]?.[ui.span] || 1;
   const fact = (n, t) => `<div><dt>${t}</dt><dd>${n}</dd></div>`;
-  return `<section><h2>Online now</h2>${on.length ? `<ul class="rows">${on.map((p) => `<li>${open(p.username, `<b>@${esc(p.username)}</b><small>${esc([who(p), p.about?.p].filter(Boolean).join(', '))}</small>`)}<em>${p.today >= 60 ? `${played(p.today)}<small>today</small>` : 'Just joined'}</em></li>`).join('')}</ul>` : '<p class="none">Nobody is playing right now. Players show here within a minute of opening the game.</p>'}</section>
+  return `<section><h2>Online now</h2>${on.length ? `<ul class="rows">${on.map((p) => `<li>${open(p.username, `<b>@${esc(p.username)}</b><small>${esc([who(p), p.about?.p].filter(Boolean).join(', '))}</small>`)}<em class="${here(p, now) ? 'here' : ''}">${here(p, now) ? 'Active now' : `Last seen ${ago(p.seen, now)}`}<small>${p.today >= 60 ? `${played(p.today)} today` : 'Just joined'}</small></em></li>`).join('')}</ul>` : '<p class="none">Nobody is playing right now. Players show here within a minute of opening the game.</p>'}</section>
   <section><h2>Most online</h2><div class="pick" role="group" aria-label="Time">${Object.entries(SPANS).map(([k, t]) => `<button data-span="${k}" aria-pressed="${k === ui.span}">${t}</button>`).join('')}</div>
   ${top.length ? `<ol class="rows time">${top.map((p, i) => `<li><i>${i + 1}</i>${open(p.username, `<b>@${esc(p.username)}</b><span class="bar"><span style="width:${Math.max(2, Math.round((p[ui.span] / most) * 100))}%"></span></span>`)}<em>${played(p[ui.span])}</em></li>`).join('')}</ol>` : '<p class="none">No playing time counted yet. Counting began when this page was switched on.</p>'}</section>
-  <section><h2>The numbers</h2><dl class="facts">${fact(num(c.players).toLocaleString('en-NG'), 'Players')}${fact(num(c.played_today), 'Played today')}${fact(num(c.new_today), 'New today')}${fact(num(c.new_week), 'New in 7 days')}${fact(num(c.saved), 'Saved a student')}${fact(shortCash(c.worth), 'Money in the game')}</dl></section>
+  <section><h2>The numbers</h2><dl class="facts">${fact(num(c.players).toLocaleString('en-NG'), 'Players')}${fact(num(c.played_today), 'Played today')}${fact(num(c.new_today), 'New today')}${fact(num(c.new_week), 'New in 7 days')}${fact(num(c.saved), 'Created a student')}${fact(shortCash(c.worth), 'Money in the game')}</dl></section>
   <section><h2>Day by day</h2>${d.days.length ? `<table><thead><tr><th>Day</th><th>Players</th><th>Time played</th></tr></thead><tbody>${d.days.map((x) => `<tr><td>${esc(new Date(x.day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${num(x.players)}</td><td>${played(x.seconds)}</td></tr>`).join('')}</tbody></table>` : '<p class="none">The first day will show here once someone plays.</p>'}</section>`;
 }
 export function playerRows(d, ui, now) {
@@ -54,20 +57,28 @@ export const waitFor = (sec) => { const m = Math.max(1, Math.ceil(num(sec) / 60)
 // What to say when the code did not open the page.
 export const refusal = (r) => (r?.why === 'shut' ? `Too many wrong codes. Try again in ${waitFor(r.wait)}.` : r?.why === 'no_code' ? 'No code has been chosen yet.' : `Wrong code. ${num(r?.left)} ${num(r?.left) === 1 ? 'try' : 'tries'} left before it locks.`);
 export const doorView = (msg = '') => `<form id="door" class="wait" novalidate><h1>Game admin</h1><p>Only for the person who runs UniAbuja Life, the game. Players never need a code. <a href="/">Play the game</a></p><label>Admin code<input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12" /></label><p id="door-said" role="alert">${esc(msg)}</p><button class="go">Open</button></form>`;
-export const TABS = { overview: ['Overview', overview], players: ['Players', players], gifts: ['Gifts', gifts], reports: ['Reports', reports] };
-export function adminView(d, ui, now = Date.now()) {
+const ROOM = (r) => (r === 'all' ? 'All campus' : r === 'gist' ? 'Campus Gist' : r.slice(2) + ' class');
+export const MUTES = [[1, '1 day'], [7, '7 days'], [30, '30 days']];
+export const muteRow = (t, name) => { const until = t?.muted?.[name]; return `<h3>Chat and gist</h3><p class="hint">${until ? `They cannot post until ${date(until)}.` : 'They can post.'}</p><div class="pick">${until ? `<button class="quiet" data-mute="0">Let them post again</button>` : MUTES.map(([d, l]) => `<button class="quiet" data-mute="${d}">Stop for ${l}</button>`).join('')}</div>`; };
+export function posts(d) {
+  const t = d.talk; if (!t) return '<section><h2>Posts</h2><p class="none">Real chat has not been added to the database yet.</p></section>';
+  return `<section><h2>Posts</h2><p class="hint">What players say in the class chats and on Campus Gist. Reported ones come first. Three reports take a post down until you decide.</p>${t.posts.length ? t.posts.map((p) => `<article><p>${open(p.who)} <span class="hint">${esc(ROOM(p.room))}${p.on ? ', comment' : ''}, ${date(p.at)}</span></p><p class="said">${esc(p.text)}</p>${p.flags || p.hidden ? `<p class="flag">${[p.flags ? `${num(p.flags)} report${num(p.flags) === 1 ? '' : 's'}` : '', p.hidden ? 'Taken down' : ''].filter(Boolean).join('. ')}</p>` : ''}<button class="quiet" data-post="${p.hidden ? 'show' : 'hide'}" data-id="${num(p.id)}">${p.hidden ? 'Put it back' : 'Take it down'}</button></article>`).join('') : '<p class="none">Nobody has posted yet.</p>'}</section>`;
+}
+export const TABS = { overview: ['Overview', overview], players: ['Players', players], posts: ['Posts', posts], gifts: ['Gifts', gifts], reports: ['Reports', reports] };
+export function adminView(d, ui, now = Date.parse(d.at) || Date.now()) { // the server's clock, not this phone's
   const n = num(d.counts.online);
   return `<header><div><h1>${n}<span>${n === 1 ? 'player' : 'players'} online now</span></h1><p id="fresh">${ui.stale ? 'No connection. Showing the last numbers' : 'Updated'} ${date(d.at)}</p></div><button id="lock">Lock</button></header>
-  <nav aria-label="Admin">${Object.entries(TABS).map(([k, [t]]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ''}>${t}${k === 'reports' && d.reports.length ? ` (${d.reports.length})` : ''}</button>`).join('')}</nav><main>${TABS[ui.tab][1](d, ui, now)}</main>`;
+  <nav aria-label="Admin">${Object.entries(TABS).map(([k, [t]]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ''}>${t}${k === 'reports' && d.reports.length ? ` (${d.reports.length})` : k === 'posts' && d.talk?.posts.some((p) => p.hidden === 'reports') ? ` (${d.talk.posts.filter((p) => p.hidden === 'reports').length})` : ''}</button>`).join('')}</nav><main>${TABS[ui.tab][1](d, ui, now)}</main>`;
 }
-export function playerView(p, now = Date.now()) {
+export function playerView(p, now = Date.now(), talk = null) {
   const a = p.about || {}, row = (t, v) => (v === '' || v === undefined || v === null ? '' : `<div><dt>${t}</dt><dd>${v}</dd></div>`), known = a.m !== undefined;
   return `<div class="top"><h2>@${esc(p.username)}</h2><button class="quiet" data-close>Close</button></div>
-  <p class="hint">${p.online ? `<span class="on">online</span> ${esc(a.p)}` : `Last on ${ago(lastOn(p), now)}`}</p>
+  <p class="hint">${p.online ? `<span class="on">${here(p, now) ? 'active now' : `last seen ${ago(p.seen, now)}`}</span> ${esc(a.p)}` : `Last on ${ago(lastOn(p), now)}`}</p>
   <form id="gift" novalidate><h3>Give money</h3><label>Amount<input id="amount" inputmode="text" autocomplete="off" autocapitalize="none" placeholder="5m or 40,000" /></label><p id="reads" class="hint" aria-live="polite">You can write 500k, 5m or 2b.</p>
   <label>Message (you can leave it empty)<input id="note" maxlength="120" autocomplete="off" placeholder="Well done!" /></label><p id="gift-said" role="alert"></p><button id="give">Continue</button></form>
   <h3>Their student</h3><dl class="info">${row('Name', esc(who(p)))}${known ? row('Studies', esc([a.d, a.l ? a.l + ' Level' : ''].filter(Boolean).join(', '))) + row('Faculty', esc(a.f)) + row('Day', num(a.y)) + row('Cash', cash(a.m)) + row('Savings', cash(a.s)) : ''}${row('Total worth', p.worth === null || p.worth === undefined ? '' : cash(p.worth))}${row('Gifts collected', p.gifted ? cash(p.gifted) : '')}</dl>
   ${known ? '' : `<p class="hint">${p.label ? 'Their course, level and cash show here the next time they play.' : 'They have not saved a student yet.'}</p>`}
   <h3>Playing</h3><dl class="info">${row('Today', played(p.today))}${row('7 days', played(p.week))}${row('All time', played(p.total))}${row('Joined', date(p.joined))}${row('Reports', p.reports ? num(p.reports) : '')}</dl>
+  ${talk ? muteRow(talk, p.username) : ''}
   ${p.worth === null || p.worth === undefined ? '' : `<h3>Campus Ballers</h3><p class="hint">${p.allowed === false ? 'You have taken them off the list.' : p.shown === false ? 'They took themselves off the list.' : 'They can be ranked.'}</p><button class="quiet" data-list="${p.allowed === false ? 'list_on' : 'list_off'}">${p.allowed === false ? 'Put back on the list' : 'Take off the list'}</button>`}`;
 }

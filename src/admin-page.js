@@ -9,6 +9,7 @@ const KEY = 'uniabuja:admin';
 let pass = null; try { pass = localStorage.getItem(KEY); } catch { /* storage blocked: this visit only */ }
 const keep = (v) => { pass = v; try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* storage blocked */ } };
 const call = (operation, more = {}) => openCall('campus_admin_v1', { pass, operation, ...more });
+const chat = (operation, more = {}) => openCall('campus_admin_talk_v1', { pass, operation, ...more });
 const door = (msg = '') => { data = null; box.close(); root.innerHTML = doorView(msg); document.getElementById('code').focus(); };
 const say = (t) => { said.textContent = t; clearTimeout(quiet); quiet = setTimeout(() => { said.textContent = ''; }, 6000); };
 const stop = (title, line, link = '') => { data = null; box.close(); root.innerHTML = `<div class="wait"><h1>${title}</h1><p>${line}</p>${link}</div>`; };
@@ -25,18 +26,18 @@ async function load() {
   if (!walletReady) return stop('Not on this copy', 'This copy of the game is not connected to the players.');
   if (!pass) return document.getElementById('door') ? undefined : door();
   loading = true;
-  try { data = await call('stats'); ui.stale = false; paint(); }
+  try { const [d, t] = await Promise.all([call('stats'), chat('list').catch(() => null)]); data = { ...d, talk: t || data?.talk || null }; ui.stale = false; paint(); }
   catch (e) {
     if (e.code === 'not_admin') { keep(null); door('Enter your code to open this page.'); }
     else if (data) { ui.stale = true; paint(); }
     else stop('Could not load', e.status === 404 ? 'The admin tables have not been added to the database yet.' : 'Check your connection.', '<p><button class="go" data-again>Try again</button></p>');
   } finally { loading = false; }
 }
-const fresh = (d) => { data = d; ui.stale = false; paint(); };
+const fresh = (d) => { data = { ...d, talk: data?.talk || null }; ui.stale = false; paint(); };
 function show(name) {
   const p = data?.players.find((x) => x.username === name);
   if (!p) return say(`@${name} is not in the list.`);
-  openName = name; ready = null; box.innerHTML = playerView(p); if (!box.open) box.showModal(); box.scrollTop = 0;
+  openName = name; ready = null; box.innerHTML = playerView(p, Date.parse(data.at) || Date.now(), data.talk); if (!box.open) box.showModal(); box.scrollTop = 0;
 }
 root.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -57,6 +58,11 @@ root.addEventListener('click', async (e) => {
   if (b.dataset.tab) { ui.tab = b.dataset.tab; b.blur(); root.querySelectorAll('details').forEach((x) => { x.open = false; }); paint(); return scrollTo(0, 0); }
   if (b.dataset.span) { ui.span = b.dataset.span; b.blur(); return paint(); }
   if (b.dataset.player) return show(b.dataset.player);
+  if (b.dataset.post) {
+    b.disabled = true;
+    try { data.talk = await chat(b.dataset.post, { post: Number(b.dataset.id) }); b.blur(); paint(); say(b.dataset.post === 'hide' ? 'Taken down. Players cannot see it any more.' : 'It is back, and reports will not take it down again.'); } catch (x) { say(x.code === 'too_late' ? 'They already deleted it.' : x.message); load(); }
+    return;
+  }
   if (b.dataset.cancel) {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to take back'; return; }
     b.disabled = true;
@@ -93,6 +99,11 @@ box.addEventListener('submit', async (e) => {
 box.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (e.target === box || b?.dataset.close !== undefined) return box.close();
+  if (b?.dataset.mute !== undefined) {
+    b.disabled = true; const name = openName, days = Number(b.dataset.mute);
+    try { data.talk = await chat('mute', { username: name, days }); say(days ? `@${name} cannot post for ${days} day${days === 1 ? '' : 's'}.` : `@${name} can post again.`); if (openName === name && box.open) show(name); } catch (x) { say(x.message); b.disabled = false; }
+    return;
+  }
   if (!b?.dataset.list) return;
   b.disabled = true; const name = openName;
   try { fresh(await call(b.dataset.list, { username: name })); say(b.dataset.list === 'list_off' ? `@${name} is off Campus Ballers.` : `@${name} can be ranked again.`); if (openName === name && box.open) show(name); }

@@ -64,7 +64,7 @@ function whatsapp(s, head) {
     row('🔁 Carryovers', openCarryovers(s).length ? `${openCarryovers(s).length} open · ${fmtMoney(CARRYOVER_FEE)} each at the Senate` : 'None', openCarryovers(s).length ? 'neg' : 'pos') +
     `<button class="ph-row ph-btn" data-wa="dues" ${s.duesPaid === semOf(s.day) ? 'disabled' : ''}><span>💰 Class dues<small>${s.duesPaid === semOf(s.day) ? 'Paid this semester' : 'For the departmental dinner'}</small></span><b>${s.duesPaid === semOf(s.day) ? '✓' : '₦500'}</b></button>`;
   const msgs = (s.chat || []).slice(-40).reverse();
-  h += sec('Chat') + (msgs.length ? `<div class="wa-chat">${msgs.map((m) => `<div class="wa-msg ${m.rep ? 'rep' : ''}"><b>${esc(m.from)}${m.rep ? ' · ' + esc(m.office || 'Course rep') : ''}</b><p>${esc(m.text)}</p><small>Day ${m.day} · ${hm(m.min)}</small></div>`).join('')}</div>` : '<p class="ph-sub">No messages yet. They arrive through the day.</p>');
+  h += sec('From your course rep and classmates in the game') + (msgs.length ? `<div class="wa-chat">${msgs.map((m) => `<div class="wa-msg ${m.rep ? 'rep' : ''}"><b>${esc(m.from)}${m.rep ? ' · ' + esc(m.office || 'Course rep') : ''}</b><p>${esc(m.text)}</p><small>Day ${m.day} · ${hm(m.min)}</small></div>`).join('')}</div>` : '<p class="ph-sub">No messages yet. They arrive through the day.</p>');
   return h;
 }
 
