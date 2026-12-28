@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { THINGS } from '../src/decor-catalog.js';
+import { ensureRoom } from '../src/rooms.js';
 import { ACTIONS } from '../src/game.js';
-import { PLANS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, OWN_LAYOUTS } from '../src/interior-plans.js';
+import { PLANS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, OWN_LAYOUTS, HOSTEL_GROW, doorsOf, nextRooms } from '../src/interior-plans.js';
 import { FURNITURE, ROOM_CATEGORIES } from '../src/rooms.js';
 
 // Every room layout with every piece of furniture (biggest bed etc.) plus a bare room.
@@ -98,4 +100,24 @@ test('every campus place, off-campus area and the gate, keke park and sports com
   for (const k of ['sports', 'gate', 'keke', 'lodge']) assert.ok(PLANS[k], k);
   assert.ok(planFor('lodge', { area: 'gwagwalada' }).floors[0].stations.some((s) => s.id === 'market'));
   assert.ok(!planFor('lodge', { area: 'giri' }).floors[0].stations.some((s) => s.id === 'market'));
+});
+
+test('inside every building, each room is one step from another and has a name to tap', () => {
+  for (const [name, plan] of VARIANTS) { if (plan.town || plan.outdoor) continue; plan.floors.forEach((floor, fi) => {
+    for (const d of doorsOf(floor)) assert.ok(d.sides[0].name && d.sides[1].name, name);
+    const start = fi ? landing(plan) : entryPoint(plan), nav = buildNav(plan, fi), seen = new Set(), todo = [start];
+    // Walking only by the buttons (and through open floor) still reaches every room.
+    while (todo.length) { const at = todo.pop(), { here, rooms } = nextRooms(floor, at); if (!here || seen.has(here)) continue; seen.add(here);
+      for (const { room } of rooms) todo.push({ x: (room.rect[0] + room.rect[2]) / 2, z: (room.rect[1] + room.rect[3]) / 2 }); }
+    if (name.startsWith('hostel')) for (const room of floor.rooms) { assert.ok(room.name === 'Stairs' || seen.has(room), `${name} ${room.name}`); assert.ok(nav.path(start, { x: (room.rect[0] + room.rect[2]) / 2, z: (room.rect[1] + room.rect[3]) / 2 }, true), room.name); }
+  }); }
+});
+test('hostels have room to move: twice the old floor, and most of it is free', () => {
+  const plan = planFor('hostel', { room: ROOMS[0] }); assert.ok(plan.w * plan.d > 2 * PLAN_W * PLAN_D);
+  plan.floors.forEach((f) => { const taken = f.items.map(footprint).filter((r) => r.blocks).reduce((n, r) => n + (r.x2 - r.x1) * (r.z2 - r.z1), 0); assert.ok(taken / (plan.w * plan.d) < 0.2, `${f.name} ${taken}`); });
+});
+test('furniture a player arranged in the old, smaller hostel room follows the walls out, once', () => {
+  const s = { residence: 'hostel-og', rooms: { 'hostel-og': { owned: [], equipped: {}, things: { x1: THINGS[0].id }, place: { x1: [1, 5, 5, 90], bed: [1, 1, 1, 0], 'h0-1': 0 } }, giri: { place: { bed: [1, 5, 5, 0] } } } };
+  const r = ensureRoom(s); assert.deepEqual(r.place.x1, [1, 7.5, 7, 90]); assert.deepEqual(r.place.bed, [1, 1, 1, 0]); assert.deepEqual(ensureRoom(s).place.x1, [1, 7.5, 7, 90]); assert.deepEqual(s.rooms.giri.place.bed, [1, 5, 5, 0]);
+  assert.deepEqual(ensureRoom(JSON.parse(JSON.stringify(s))).place.x1, [1, 7.5, 7, 90]); assert.deepEqual([HOSTEL_GROW[0], HOSTEL_GROW[1]], [2.5, 2]); assert.ok(ensureRoom({ residence: 'hostel-ob' }).big);
 });

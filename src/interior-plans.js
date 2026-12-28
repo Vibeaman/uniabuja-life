@@ -69,9 +69,12 @@ export const OWN_LAYOUTS = {
   study: { bed: [2.05, 4.8, 0], desk: [5.6, 3.6, 270], seat: [4.95, 3.6, 270], rug: [3.2, 2.4, 0], light: [5.6, 5.5, 0], plant: [0.4, 1.4, 0], shelf: [4.3, 5.75, 180], decor: [2.55, 2.5, 90], bedAt: [1.2, 3.3], readAt: [4.95, 2.85] },
   open: { bed: [2.3, 5.25, 90], desk: [5.0, 5.55, 180], seat: [5.0, 4.8, 180], rug: [3.0, 2.0, 0], light: [3.9, 5.65, 0], plant: [4.6, 0.4, 0], shelf: [5.75, 3.3, 270], decor: [2.55, 2.5, 90], bedAt: [2.3, 4.15], readAt: [4.25, 4.8] },
 };
+// Hostel rooms are bigger than the 6 m by 6 m the layouts were drawn for. What stands by the far walls stays by them.
+export const HOSTEL_GROW = [2.5, 2];
+export const stretch = (x, z, [gx, gz]) => [x > 3 ? x + gx : x, z > 2.7 ? z + gz : z];
 const STARTER_ROOM = { layout: 'cosy', wall: 'cream', equipped: { bed: 'mattress', desk: 'starterdesk', seat: 'plasticchair' } };
-export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', read: 'read' }, solo = false) {
-  const set = solo ? SOLO_LAYOUTS : OWN_LAYOUTS, L = set[room.layout] || set.cosy, at = (x, z) => [x1 + x, z1 + z];
+export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', read: 'read' }, solo = false, grow = [0, 0]) {
+  const set = solo ? SOLO_LAYOUTS : OWN_LAYOUTS, L = set[room.layout] || set.cosy, at = (x, z) => { const [a, b] = stretch(x, z, grow); return [x1 + a, z1 + b]; };
   const items = solo ? [['wardrobe', ...at(5.4, 0.42), 0, null, 'own'], ['bucket', ...at(0.4, 0.5), 0, null, 'own']] : [['bunk', ...at(0.6, 4.9), 0, null, 'own'], ['locker', ...at(0.35, 0.4), 0, null, 'own'], ['locker', ...at(0.9, 0.4), 0, null, 'own'], ['wardrobe', ...at(5.4, 0.4), 0, null, 'own']];
   for (const [kind] of ROOM_CATEGORIES) {
     const id = room.equipped?.[kind]; if (!id || !furnitureById(id) || !L[kind]) continue;
@@ -82,11 +85,21 @@ export function ownRoomItems(x1, z1, room = STARTER_ROOM, ids = { bed: 'bed', re
   }
   return items;
 }
-function ownStations(x1, z1, room, ids, labels, solo = false) {
+function ownStations(x1, z1, room, ids, labels, solo = false, grow = [0, 0]) {
   const set = solo ? SOLO_LAYOUTS : OWN_LAYOUTS, L = set[room?.layout] || set.cosy;
+  const at = ([x, z]) => { const [a, b] = stretch(x, z, grow); return [x1 + a, z1 + b]; };
   return [
-    { id: ids.bed, label: labels.bed, pattern: labels.bedPattern, at: [x1 + L.bedAt[0], z1 + L.bedAt[1]], own: true },
-    { id: ids.read, label: 'Reading table', pattern: '\\bRead|Plug in', at: [x1 + L.readAt[0], z1 + L.readAt[1]], own: true },
+    { id: ids.bed, label: labels.bed, pattern: labels.bedPattern, at: at(L.bedAt), own: true },
+    { id: ids.read, label: 'Reading table', pattern: '\\bRead|Plug in', at: at(L.readAt), own: true },
+  ];
+}
+// The same, for a hostel's bigger rooms: front row, z 1.5 to 9.5, door in the middle.
+function hallBedroom(x1, x2, station) {
+  return [
+    ['bunk', x1 + 0.6, 8.4, 0, station], ['bunk', x1 + 1.75, 8.4, 0, station], ['bunk', x1 + 0.6, 5.6, 0, station],
+    ['readtable', x2 - 1.0, 9.05, 180, station], ['chair', x2 - 1.3, 8.35, 180], ['chair', x2 - 0.7, 8.35, 180],
+    ['wardrobe', x2 - 0.6, 3.2, 270], ['wardrobe', x2 - 0.6, 5.0, 270],
+    ['locker', x1 + 0.35, 1.9], ['locker', x1 + 0.9, 1.9], ['rug', (x1 + x2) / 2, 5.4], ['bucket', x1 + 2.7, 9.2],
   ];
 }
 function backBedroom(x1, x2) {
@@ -107,67 +120,69 @@ const toiletRow = (xs) => xs.map((x) => ['wc', x, -5.27]);
 const showerRow = (xs) => xs.map((x) => ['shower', x, -5.37]);
 
 export const PLANS = {
+  // Every campus hostel: 26 m by 19 m, with a wide corridor down the middle and rooms off it on both sides.
   hostel: {
-    name: 'Hostel', entrance: 0,
+    name: 'Hostel', entrance: 0, w: 26, d: 19,
     floors: [
       {
-        name: 'Ground floor',
+        name: 'Ground floor', w: 26, d: 19,
         rooms: [
-          { name: 'Common room', rect: [-9, 0, -3, 6], floor: 'checker' },
-          { name: 'Lobby', rect: [-3, 0, 3, 6], floor: 'terrazzo' },
-          { name: 'Kitchen', rect: [3, 0, 9, 6], floor: 'tile' },
-          corridor(),
-          { name: 'Toilets', rect: [-9, -6, -3, -2], floor: 'blue' },
-          { name: 'Showers', rect: [-3, -6, 3, -2], floor: 'blue' },
-          stairRoom(),
+          { name: 'Common room', rect: [-13, 1.5, -4.5, 9.5], floor: 'checker' },
+          { name: 'Lobby', rect: [-4.5, 1.5, 4.5, 9.5], floor: 'terrazzo' },
+          { name: 'Kitchen', rect: [4.5, 1.5, 13, 9.5], floor: 'tile' },
+          { name: 'Corridor', rect: [-13, -2, 13, 1.5], floor: 'terrazzo', small: true },
+          { name: 'Toilets', rect: [-13, -9.5, -4.5, -2], floor: 'blue' },
+          { name: 'Showers', rect: [-4.5, -9.5, 4.5, -2], floor: 'blue' },
+          { name: 'Stairs', rect: [4.5, -9.5, 13, -2], floor: 'terrazzo', small: true },
         ],
-        walls: [[-9, 0, 9, 0, [[-4.5, 1.4], [0, 1.6]]], [-3, 0, -3, 6, [[3.2, 1.4]]], [3, 0, 3, 6, [[3.2, 1.4]]],
-          [-9, -2, 3, -2, [[-6, 1.4], [0, 1.4]]], [-3, -6, -3, -2], [3, -6, 3, -2]],
+        walls: [[-13, 1.5, 13, 1.5, [[0, 2.2]]], [-4.5, 1.5, -4.5, 9.5, [[5.2, 1.8]]], [4.5, 1.5, 4.5, 9.5, [[5.2, 1.8]]],
+          [-13, -2, 4.5, -2, [[-8.75, 1.8], [0, 1.8]]], [-4.5, -9.5, -4.5, -2], [4.5, -9.5, 4.5, -2]],
         items: [
-          ['tv', -7, 0.3, 0, 'gist'], ['sofa', -7, 3.1, 180, 'gist'], ['coffeetable', -7, 1.9], ['rug', -7, 2.2], ['armchair', -8.45, 1.9, 90, 'gist'],
-          ['gametable', -4.3, 5.0], ['plant', -8.6, 5.6], ['notice', -5.5, 5.92, 180],
-          ['counter', -1.9, 1.0, 0, 'shop'], ['notice', 1.6, 0.12], ['water', 2.6, 0.45], ['bench', -1.7, 5.55, 180], ['bench', 1.7, 5.55, 180],
-          ['plant', 2.6, 4.6], ['plant', -2.6, 4.6],
-          ['kcounter', 8.6, 2.6, 270, 'cook'], ['fridge', 8.55, 5.3, 270, 'cook'], ['sink', 5.5, 0.35], ['dtable', 5.2, 3.8, 0, 'cook'], ['cylinder', 8.6, 0.5],
-          ['plant', -8.6, -1.0], ['notice', -1.5, -0.12, 180],
-          ...toiletRow([-8.35, -7.15, -5.95]).map((i) => [...i, 0, 'toilet']), ['basins', -3.35, -4.0, 270, 'toilet'],
-          ...showerRow([-2.3, -1.1, 0.1]).map((i) => [...i, 0, 'shower']), ['bench', 2.25, -3.6, 270], ['bucket', 1.5, -5.4], ['bucket', 2.4, -5.4],
+          ['tv', -9.5, 1.85, 0, 'gist'], ['sofa', -9.5, 5.6, 180, 'gist'], ['coffeetable', -9.5, 4.0], ['rug', -9.5, 4.4], ['armchair', -12.3, 4.0, 90, 'gist'],
+          ['gametable', -7.0, 8.2], ['bench', -11.0, 9.05, 180], ['plant', -12.6, 9.1], ['notice', -8.6, 9.42, 180],
+          ['counter', -2.9, 3.0, 0, 'shop'], ['notice', 2.6, 1.62], ['water', 4.0, 1.95], ['bench', -3.0, 9.05, 180], ['bench', 3.0, 9.05, 180],
+          ['plant', 4.05, 7.9], ['plant', -4.05, 7.9],
+          ['kcounter', 12.55, 4.8, 270, 'cook'], ['fridge', 12.5, 8.4, 270, 'cook'], ['sink', 7.5, 1.85], ['dtable', 8.0, 5.6, 0, 'cook'], ['dtable', 8.0, 8.3, 0, 'cook'], ['cylinder', 12.6, 2.0],
+          ['plant', -12.6, -1.5], ['plant', 12.6, 1.0], ['notice', -2.6, 1.38, 180],
+          ...[-12.35, -11.15, -9.95, -8.75].map((x) => ['wc', x, -8.77, 0, 'toilet']), ['basins', -4.85, -6.0, 270, 'toilet'],
+          ...[-3.8, -2.6, -1.4, -0.2].map((x) => ['shower', x, -8.87, 0, 'shower']), ['bench', 4.1, -5.5, 270], ['bucket', 2.4, -8.9], ['bucket', 3.4, -8.9],
           stairsUp(),
         ],
         stations: [
-          { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|jam session|Campaign|Nollywood', at: [-5.3, 3.1] },
-          { id: 'shop', label: 'Hostel shop', pattern: 'Buy noodles', at: [-1.9, 1.9] },
-          { id: 'cook', label: 'Kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [7.9, 1.7] },
-          { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [-5.0, -3.4] },
-          { id: 'shower', label: 'Showers', pattern: 'bath', at: [-0.5, -3.6] },
+          { id: 'gist', label: 'Common room', pattern: 'Gist|Ludo|jam session|Campaign|Nollywood', at: [-7.4, 5.4] },
+          { id: 'shop', label: 'Hostel shop', pattern: 'Buy noodles', at: [-2.9, 3.9] },
+          { id: 'cook', label: 'Kitchen', pattern: 'Cook|Soak garri|Eat from your pot', at: [11.4, 3.7] },
+          { id: 'toilet', label: 'Toilets', pattern: 'toilet', at: [-8.0, -5.2] },
+          { id: 'shower', label: 'Showers', pattern: 'bath', at: [0, -5.6] },
         ],
-        people: [[-7.45, 3.02, 180, 'sit'], [-8.45, 1.9, 90, 'sit'], [-1.9, 0.35, 0, 'stand', 'porter'], [7.85, 3.5, 90, 'stand', 'cook'], [-4.3, 4.35, 0, 'sit'], [1.4, -0.9, 90, 'walk']],
+        people: [[-9.95, 5.52, 180, 'sit'], [-12.3, 4.0, 90, 'sit'], [-2.9, 2.35, 0, 'stand', 'porter'], [11.6, 5.6, 90, 'stand', 'cook'], [-7.0, 7.55, 0, 'sit'], [1.4, -0.3, 90, 'walk']],
       },
       {
-        name: 'First floor',
+        name: 'First floor', w: 26, d: 19,
         rooms: [
-          { name: 'Room 101', rect: [-9, 0, -3, 6], floor: 'wood', own: true },
-          { name: 'Room 102', rect: [-3, 0, 3, 6], floor: 'checker' },
-          { name: 'Room 103', rect: [3, 0, 9, 6], floor: 'wood' },
-          corridor(),
-          { name: 'Room 104', rect: [-9, -6, -3, -2], floor: 'checker' },
-          { name: 'Bathroom', rect: [-3, -6, 3, -2], floor: 'blue' },
-          stairRoom(),
+          { name: 'Room 101', rect: [-13, 1.5, -4.5, 9.5], floor: 'wood', own: true },
+          { name: 'Room 102', rect: [-4.5, 1.5, 4.5, 9.5], floor: 'checker' },
+          { name: 'Room 103', rect: [4.5, 1.5, 13, 9.5], floor: 'wood' },
+          { name: 'Corridor', rect: [-13, -2, 13, 1.5], floor: 'terrazzo', small: true },
+          { name: 'Room 104', rect: [-13, -9.5, -4.5, -2], floor: 'checker' },
+          { name: 'Bathroom', rect: [-4.5, -9.5, 4.5, -2], floor: 'blue' },
+          { name: 'Stairs', rect: [4.5, -9.5, 13, -2], floor: 'terrazzo', small: true },
         ],
-        walls: [[-9, 0, 9, 0, [[-6, 1.4], [0, 1.4], [6, 1.4]]], [-3, 0, -3, 6], [3, 0, 3, 6],
-          [-9, -2, 3, -2, [[-6, 1.4], [0, 1.4]]], [-3, -6, -3, -2], [3, -6, 3, -2]],
+        walls: [[-13, 1.5, 13, 1.5, [[-8.75, 1.8], [0, 1.8], [8.75, 1.8]]], [-4.5, 1.5, -4.5, 9.5], [4.5, 1.5, 4.5, 9.5],
+          [-13, -2, 4.5, -2, [[-8.75, 1.8], [0, 1.8]]], [-4.5, -9.5, -4.5, -2], [4.5, -9.5, 4.5, -2]],
         items: [
-          ...ownRoomItems(-9, 0), ...frontBedroom(-3, 3, 'roommates').map((i) => i[4] === 'read' ? [...i.slice(0, 4), 'roommates'] : i), ...frontBedroom(3, 9),
-          ...backBedroom(-9, -3),
-          ...toiletRow([-2.35, -1.15]).map((i) => [...i, 0, 'bath']), ...showerRow([0.55, 1.75]).map((i) => [...i, 0, 'bath']), ['basins', 2.65, -3.2, 270, 'bath'],
-          ['plant', -8.6, -1.0], stairsDown(),
+          ...ownRoomItems(-13, 1.5, undefined, undefined, false, HOSTEL_GROW), ...hallBedroom(-4.5, 4.5, 'roommates'), ...hallBedroom(4.5, 13),
+          ['bunk', -12.4, -8.4, 180], ['bunk', -11.25, -8.4, 180], ['readtable', -5.5, -9.05, 0], ['chair', -5.8, -8.35, 0], ['chair', -5.2, -8.35, 0],
+          ['wardrobe', -5.1, -4.4, 270], ['rug', -8.75, -5.6],
+          ...[-3.8, -2.6].map((x) => ['wc', x, -8.77, 0, 'bath']), ...[0.2, 1.4, 2.6].map((x) => ['shower', x, -8.87, 0, 'bath']), ['basins', 4.15, -5.0, 270, 'bath'],
+          ['plant', -12.6, -1.5], ['plant', 12.6, 1.0], stairsDown(),
         ],
         stations: [
-          ...ownStations(-9, 0, null, { bed: 'bed', read: 'read' }, { bed: 'Your bed', bedPattern: 'Sleep|nap' }),
-          { id: 'roommates', label: 'Room 102 · roommates', pattern: 'Gist|Ludo|jam session', at: [0, 2.5] },
-          { id: 'bath', label: 'Upstairs bathroom', pattern: 'bath|toilet', at: [0, -3.6] },
+          ...ownStations(-13, 1.5, null, { bed: 'bed', read: 'read' }, { bed: 'Your bed', bedPattern: 'Sleep|nap' }, false, HOSTEL_GROW),
+          { id: 'roommates', label: 'Room 102 · roommates', pattern: 'Gist|Ludo|jam session', at: [0, 4.6] },
+          { id: 'bath', label: 'Upstairs bathroom', pattern: 'bath|toilet', at: [0, -5.6] },
         ],
-        people: [[1.6, 4.2, 0, 'sit'], [-0.6, 3.0, 90, 'stand'], [5.0, 3.3, 180, 'sit'], [-8.0, -3.1, 0, 'stand']],
+        people: [[3.2, 8.2, 0, 'sit'], [-0.9, 5.4, 90, 'stand'], [8.4, 5.6, 180, 'stand'], [-10.0, -5.0, 0, 'stand']],
       },
     ],
   },
@@ -905,6 +920,23 @@ export function wallPieces(floor, entrance = null) {
   return pieces;
 }
 
+// Every doorway between two rooms: where it is, and what is on each side of it.
+export function doorsOf(floor) {
+  const at = (x, z) => floor.rooms.find((r) => x > r.rect[0] && x < r.rect[2] && z > r.rect[1] && z < r.rect[3]);
+  return wallPieces(floor).filter((p) => p.door && !p.outer && !p.h).map((p) => {
+    const x = (p.x1 + p.x2) / 2, z = (p.z1 + p.z2) / 2, across = p.z1 === p.z2;
+    return { x, z, across, sides: across ? [at(x, z - 0.4), at(x, z + 0.4)] : [at(x - 0.4, z), at(x + 0.4, z)] };
+  }).filter((d) => d.sides[0] && d.sides[1] && d.sides[0] !== d.sides[1]);
+}
+// The rooms you can walk straight into from this one, nearest first, each once.
+export function nextRooms(floor, me) {
+  const here = floor.rooms.find((r) => me.x >= r.rect[0] && me.x <= r.rect[2] && me.z >= r.rect[1] && me.z <= r.rect[3]), seen = new Set(), out = [];
+  for (const d of doorsOf(floor).filter((q) => q.sides.includes(here)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))) {
+    const room = d.sides[0] === here ? d.sides[1] : d.sides[0]; if (!seen.has(room)) { seen.add(room); out.push({ room, door: d }); }
+  }
+  return { here, rooms: out };
+}
+
 export function entryPoint(plan) { return plan.start ? { ...plan.start } : { x: plan.entrance, z: (plan.d || D) / 2 - 0.75 }; }
 export const landing = (plan = null) => (plan?.landing ? { ...plan.landing } : { x: LANDING[0], z: LANDING[1] });
 
@@ -1021,10 +1053,10 @@ export function buildNav(plan, floorIndex) {
 // street outside the lodge for an off-campus area (see towns.js).
 // A hostel for the other gender: the lobby is open to visitors, with a rope across each way in.
 export function visitorPlan(plan) {
-  const hall = plan.floors[0], stops = [['rope', 0, -0.02, 0], ['rope', -3, 3.2, 90], ['rope', 3, 3.2, 90]];
+  const hall = plan.floors[0], stops = [['rope', -0.55, 1.5, 0], ['rope', 0.55, 1.5, 0], ['rope', -4.5, 5.2, 90], ['rope', 4.5, 5.2, 90]];
   return { ...plan, visitor: true, floors: [{ ...hall, items: [...hall.items, ...stops],
     stations: hall.stations.filter((s) => s.id === 'shop').map((s) => ({ ...s, label: 'Porter & hostel shop', pattern: 'Buy noodles|porter|visitors' })),
-    people: [...hall.people, [1.2, 4.55, 0, 'stand', 'student', 'chat'], [1.9, 3.9, 230, 'stand', 'student', 'chat']] }] };
+    people: [...hall.people, [1.2, 6.2, 0, 'stand', 'student', 'chat'], [1.9, 5.5, 230, 'stand', 'student', 'chat']] }] };
 }
 export function planFor(type, { room = null, area = null, visitor = false, house = null, household = null, car = null } = {}) {
   if (visitor && type === 'hostel') return visitorPlan(planFor(type));
@@ -1037,9 +1069,9 @@ export function planFor(type, { room = null, area = null, visitor = false, house
       const ownRoom = f.rooms.find((r) => r.own);
       let items = [...f.items], stations = [...f.stations];
       if (ownRoom) {
-        const [x1, z1] = ownRoom.rect, ids = { bed: 'bed', read: 'read' };
-        if (room || solo) items = [...items.filter((i) => i[5] !== 'own'), ...ownRoomItems(x1, z1, room || { layout: 'cosy', equipped: {} }, ids, solo)];
-        const fresh = ownStations(x1, z1, room, ids, { bed: 'Your bed', bedPattern: stations.find((st) => st.id === 'bed').pattern }, solo);
+        const [x1, z1] = ownRoom.rect, ids = { bed: 'bed', read: 'read' }, grow = type === 'hostel' ? HOSTEL_GROW : undefined;
+        if (room || solo) items = [...items.filter((i) => i[5] !== 'own'), ...ownRoomItems(x1, z1, room || { layout: 'cosy', equipped: {} }, ids, solo, grow)];
+        const fresh = ownStations(x1, z1, room, ids, { bed: 'Your bed', bedPattern: stations.find((st) => st.id === 'bed').pattern }, solo, grow);
         stations = stations.map((st) => (st.own ? fresh.find((n) => n.id === st.id) : st));
       }
       return { ...f, items, stations, people: [...(f.people || [])], rooms: f.rooms.map((r) => (r.own ? { ...r, name: room ? (type === 'lodge' ? 'Your room' : 'Room 101 · yours') : (solo ? 'Main bedroom' : type === 'lodge' ? 'Lodge room' : r.name) } : r)) };

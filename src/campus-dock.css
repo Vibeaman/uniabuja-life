@@ -371,3 +371,14 @@ body.inside:has(#task-pill:not(.hidden), #panel.at-station, #panel.show-actions,
 @media (min-width: 641px) and (max-width: 1119px) {
   body.inside .interior-stage.full .interior-floor { font-size: 11px; }
 }
+
+/* What just happened inside a building, and the rooms next to you. */
+.interior-guide { position: absolute; z-index: 3; left: 50%; bottom: calc(var(--dock-edge) + 121px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; width: max-content; max-width: calc(100vw - 14px); pointer-events: none; }
+body.inside .interior-guide .interior-status { position: static; transform: none; }
+.interior-near { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 6px; pointer-events: auto; } .interior-near[hidden] { display: none; }
+#panel .interior-near button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 16px; background: #fff; color: #123b32; box-shadow: 0 3px 0 #8cc7bd, 0 6px 12px #00243530; font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+#panel .interior-near button.mine { background: #ffe08a; color: #4a3500; box-shadow: 0 3px 0 #d8a522, 0 6px 12px #00243530; }
+#panel .interior-corner .interior-exit { background: linear-gradient(#22a45a, #14733c); color: #fff; }
+body.inside:has(#task-pill:not(.hidden), #panel.at-station, #panel.show-actions, .interior-side:not(.tucked)) .interior-guide, body.decorating .interior-near, body.phone-open .interior-guide { visibility: hidden; }
+@media (min-width: 641px) and (min-height: 541px) { .interior-guide { bottom: calc(var(--dock-edge) + 78px); max-width: min(760px, 62vw); } }
+@media (orientation: landscape) and (max-height: 540px) { .interior-guide { left: 10px; transform: none; align-items: flex-start; bottom: calc(var(--dock-edge) + 60px); max-width: 48vw; } .interior-near { flex-wrap: nowrap; justify-content: flex-start; max-width: 48vw; overflow-x: auto; padding-bottom: 5px; } #panel .interior-near button { flex: none; min-height: 42px; font-size: 14px; } }

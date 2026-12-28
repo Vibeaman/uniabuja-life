@@ -2067,8 +2067,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v51';
+const NEWS_VERSION = 'v52';
 const WHATS_NEW = [
+  ['🛏️ Bigger, easier hostels', 'Every campus hostel is more than twice the size. Inside any building, tap a room’s name to go there, My room to go straight to your bed, and the green Go outside button to leave.'],
   ['🫡 Course reps get paid', 'Win the class election and the faculty pays you for each day you post an update: ₦1,500 for Course Rep, ₦1,000 for Assistant, and a bonus every fifth update. Open Class Group, then Course rep.'],
   ['🔔 A quieter bell', 'Your alerts now keep only real news: money, tests, messages and invitations. No more alerts for reaching a place or changing your phone’s colour.'],
   ['👥 Your own groups', 'Open Chats and tap New group. Name it, invite your friends by username, and chat. Only the people in it can read it.'],
@@ -4694,7 +4695,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { talk, vault, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { talk, vault, openPanel, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));

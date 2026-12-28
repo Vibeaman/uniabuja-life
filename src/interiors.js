@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { cameraWalls, positionFollowCamera } from './indoor-view.js';
 import { roomStation, diningSeat, makeRoutine, fixtureFor, routineKind } from './routines.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLANS, INTERIORS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor } from './interior-plans.js';
+import { PLANS, INTERIORS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, doorsOf, nextRooms } from './interior-plans.js';
 import { buildItem, mat, setScreens } from './interior-furniture.js';
 import { model as roomModel } from './room-view.js';
 import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
@@ -178,7 +178,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     mute.className = 'interior-mute'; mute.onclick = () => { sound.setMuted(!sound.isMuted()); show(); }; show(); hud.append(mute);
   }
   stage.append(canvas, hud);
-  const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = arrive === 'home' ? (plan.home ? 'You are home.' : 'Look round every room, then open House Agent.') : plan.town ? `You're in ${plan.town}. Walk down the street and look around.` : 'You came in through the front door.';
+  const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = arrive === 'home' ? (plan.home ? 'You are home.' : 'Look round every room, then open House Agent.') : plan.town ? `You're in ${plan.town}. Walk down the street and look around.` : plan.visitor ? 'Visitors can stay in the lobby. Tap Go outside to leave.' : fullscreen && !plan.outdoor ? 'Tap a room’s name to go there. Tap Go outside to leave.' : 'You came in through the front door.';
   const floorsBar = document.createElement('div'); floorsBar.className = 'interior-stations interior-floors';
   const controls = document.createElement('div'); controls.className = 'interior-stations';
   let rooms, hideRooms = () => false;
@@ -252,6 +252,13 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const doormat = box(1.6, 0.03, 0.9, '#166534'); doormat.position.set(plan.entrance, 0.02, D / 2 + 0.6); doormat.userData.exit = true; mat3.add(doormat);
   const exitTag = textSprite('EXIT ↓', { bg: 'rgba(22,101,52,.92)', h: 0.45 }); exitTag.position.set(plan.entrance, 1.1, D / 2 + 0.7); mat3.add(exitTag);
   scene.add(mat3);
+  // The way out, seen from inside. The close-up view has no other sign of it.
+  const wayOut = textSprite('🚪 WAY OUT', { bg: '#15803d', h: 0.42 }); wayOut.position.set(plan.entrance, 1.95, D / 2 - 0.1); wayOut.userData.exit = true; wayOut.visible = false; if (onExit && !plan.outdoor) scene.add(wayOut);
+  // A name over every doorway, readable from both sides. Tap it to go in.
+  const showDoors = !plan.town && !plan.outdoor;
+  const doorSigns = showDoors ? plan.floors.flatMap((f, fi) => doorsOf(f).flatMap((d) => d.sides.map((room, k) => {
+    const s = textSprite(room.name.replace(/ · yours$/, ' (yours)'), { bg: room.own ? '#a16207' : '#0f5b4d', h: 0.36 }); s.position.set(d.x, 1.95, d.z); s.visible = false; s.userData.goRoom = { room, floor: fi }; s.userData.from = d.sides[1 - k]; scene.add(s); return s;
+  }))) : [];
 
   const innerColour = WALL_COLOURS[type] || '#d6d3cc';
   const outerColour = plan.outdoor ? '#cfc6b8' : wallColor || '#efe7da';
@@ -288,7 +295,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       else if (room.floor !== 'pitch') t.repeat.set(room.floor === 'checker' ? w / 1.2 : w / 2, room.floor === 'checker' ? d / 1.2 : d / 2);
       const m = new THREE.MeshStandardMaterial({ map: t, roughness: room.floor === 'checker' || room.floor === 'blue' ? 0.45 : 0.85 }); own.mats.push(m);
       const slab = box(w, 0.08, d, m); slab.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); slab.castShadow = false; slab.userData.floorSlab = true; st.add(slab);
-      if (!room.small) { const label = textSprite(room.name, { h: big ? 0.75 : 0.38 }); label.position.set((x1 + x2) / 2, INNER_H + 0.55, (z1 + z2) / 2 + (d > 6 ? 0 : -0.2)); label.userData.label = true; label.userData.station = roomStation(floor, label.position)?.id; g.add(label); }
+      if (!room.small) { const label = textSprite(room.name, { h: plan.town ? 0.75 : big ? 0.5 : 0.38 }); label.position.set((x1 + x2) / 2, INNER_H + 0.55, (z1 + z2) / 2 + (d > 6 ? 0 : -0.2)); label.userData.label = true; label.userData.station = roomStation(floor, label.position)?.id; g.add(label); }
     }
     for (const { rect: [x1, z1, x2, z2], floor: kind } of floor.outside || []) {
       const t = floorTexture(kind).clone(); t.needsUpdate = true; t.repeat.set((x2 - x1) / 4, 1); own.texs.push(t);
@@ -650,9 +657,36 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     };
     controls.prepend(talk);
   }
+  // Where you are, and every room you can step into from here, as big buttons. Nobody should have to guess.
+  const near = document.createElement('div'); near.className = 'interior-near'; near.setAttribute('role', 'group'); near.setAttribute('aria-label', 'Rooms next to you');
+  if (fullscreen && showDoors) { const guide = document.createElement('div'); guide.className = 'interior-guide'; guide.append(status, near); stage.append(guide); }
+  // A sign between the camera and you would only cover you.
+  const ahead = (s) => !inside || Math.hypot(s.position.x - pcam.position.x, s.position.z - pcam.position.z) > Math.hypot(me.x - pcam.position.x, me.z - pcam.position.z) + 0.2;
+  let nearKey = '', whereNow = '';
+  function goRoom(room, floor) {
+    if (occupied()) { status.textContent = 'Finish your current action first.'; return; }
+    if (pending) return redirectApproach(() => goRoom(room, floor));
+    hideRooms(); onRooms?.(); selected = null; held.clear();
+    const [x1, z1, x2, z2] = room.rect, name = room.name.replace(/ · yours$/, '');
+    walkTo({ x: (x1 + x2) / 2, z: (z1 + z2) / 2 }, floor, () => { status.textContent = `${room.own ? 'Your room' : name}.`; }, `Going to ${room.own ? 'your room' : name}…`, false, true);
+  }
+  function nearby() {
+    const busy = !!deco || !!attendingClass || !!me.aisle, { here, rooms } = nextRooms(plan.floors[me.floor], me);
+    for (const s of doorSigns) s.visible = !busy && s.userData.goRoom.floor === me.floor && s.userData.from === here && ahead(s);
+    wayOut.visible = inside && !busy && me.floor === 0 && ahead(wayOut);
+    const key = busy ? 'busy' : `${me.floor}:${here?.name}`; if (key === nearKey) return; nearKey = key;
+    near.replaceChildren(); near.hidden = busy; if (busy) return;
+    const add = (text, run, cls = '') => { const b = document.createElement('button'); b.textContent = text; if (cls) b.className = cls; b.onclick = run; near.append(b); };
+    whereNow = showDoors && here ? `📍 ${here.name.replace(/ · yours$/, ' (yours)')} · ` : ''; floorTag.textContent = whereNow + plan.floors[me.floor].name;
+    if (plan.visitor) return;
+    const mineAt = plan.home ? plan.floors.findIndex((f) => f.rooms.some((r) => r.own)) : -1, mine = plan.floors[mineAt]?.rooms.find((r) => r.own);
+    if (mine && here !== mine) add('🛏️ My room', () => goRoom(mine, mineAt), 'mine');
+    if (plan.floors.length > 1) add(me.floor ? '⬇ Downstairs' : '⬆ Upstairs', () => { if (pending) return redirectApproach(() => walkTo(null, me.floor ? 0 : 1, null)); hideRooms(); onRooms?.(); selected = null; walkTo(null, me.floor ? 0 : 1, null); });
+    for (const { room } of rooms) if (room !== mine && room.name !== 'Stairs') add(room.name, () => goRoom(room, me.floor));
+  }
   const exit = document.createElement('button'); exit.textContent = 'Exit to campus'; exit.onclick = exitBuilding;
   if (!onExit) { /* off campus: the keke is the way out */ } else if (fullscreen) {
-    exit.className = 'interior-exit'; exit.textContent = '🚪 Exit to campus'; host._corner.append(exit);
+    exit.className = 'interior-exit'; exit.textContent = '🚪 Go outside'; host._corner.append(exit);
   } else controls.append(exit);
   if (fullscreen && onActions) {
     const act = document.createElement('button'); act.className = 'interior-actions-btn';
@@ -748,14 +782,14 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     ray.setFromCamera(ndc, activeCam());
     // The aisle is a plane. Avoid raycasting every student and desk on touch.
     if (attendingClass) return [];
-    const objs = [floors[me.floor].g, me.floor === 0 ? mat3 : null, ground, pave].filter(Boolean);
+    const objs = [floors[me.floor].g, me.floor === 0 ? mat3 : null, ground, pave, wayOut, ...doorSigns].filter(Boolean);
     if (peers) for (const b of peers.bodies.values()) objs.push(b.mesh);
-    return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.userData.station && !h.object.parent?.userData.station && !h.object.parent?.userData.liveName) && visibleChain(h.object));
+    return ray.intersectObjects(objs, true).filter((h) => !(h.object instanceof THREE.Sprite && !h.object.userData.station && !h.object.parent?.userData.station && !h.object.parent?.userData.liveName && !h.object.userData.exit && !h.object.userData.goRoom) && visibleChain(h.object));
   }
   const visibleChain = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  const tagOf = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.liveName || p.userData.npc || p.userData.station || p.userData.stairs || p.userData.exit || p.userData.floorSlab) return p.userData; } return {}; };
+  const tagOf = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.goRoom || p.userData.liveName || p.userData.npc || p.userData.station || p.userData.stairs || p.userData.exit || p.userData.floorSlab) return p.userData; } return {}; };
   function firstUseful(hits) {
-    for (const x of hits) { const tg = tagOf(x.object); if (tg.liveName || tg.npc || tg.station || tg.stairs || tg.exit || tg.floorSlab) return x; }
+    for (const x of hits) { const tg = tagOf(x.object); if (tg.goRoom || tg.liveName || tg.npc || tg.station || tg.stairs || tg.exit || tg.floorSlab) return x; }
     return hits[0];
   }
   // ---------- decorating: drag your things around with a finger ----------
@@ -832,7 +866,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     const nav = floors[me.floor].nav; if (nav.walkable(me)) return;
     for (let r = 0.3; r < 5; r += 0.3) for (let a = 0; a < 12; a++) { const p = { x: me.x + Math.sin(a * Math.PI / 6) * r, z: me.z + Math.cos(a * Math.PI / 6) * r }; if (nav.walkable(p) && nav.path(me.floor ? landing(plan) : plan.gate || entryPoint(plan), p)) { me.x = p.x; me.z = p.z; return; } }
   }
-  function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.liveName || t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
+  function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.goRoom || t.liveName || t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
     if (occupied()) return;
     const hits = cast(e);
@@ -849,6 +883,8 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       return onPlayer?.(name);
     }
     if (t.exit) return exitBuilding();
+    if (t.goRoom && plan.visitor) { status.textContent = STOP; return; }
+    if (t.goRoom) return goRoom(t.goRoom.room, t.goRoom.floor);
     if (t.npc) return talkTo(t.npc);
     if (t.station && stationAt(t.station)) return goStation(stationAt(t.station), t.fixture);
     if (t.stairs && plan.visitor) { status.textContent = STOP; return; }
@@ -859,7 +895,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     }
     const p = { x: h.point.x, z: h.point.z };
     if (me.floor === 0 && Math.abs(p.x - plan.entrance) < 1.2 && p.z > D / 2 - 0.2) return exitBuilding();
-    if (Math.abs(p.x) > W / 2 || Math.abs(p.z) > D / 2) { status.textContent = plan.town ? 'That is outside town. Take a ride from the keke rank to leave.' : 'Use the front door or “Exit to campus” to leave.'; return; }
+    if (Math.abs(p.x) > W / 2 || Math.abs(p.z) > D / 2) { status.textContent = plan.town ? 'That is outside town. Take a ride from the keke rank to leave.' : 'Tap “Go outside” to leave.'; return; }
     // The floor is always for walking. Furniture, people and room names start activities.
     selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`, false, true);
   }
@@ -942,7 +978,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     wasPerforming = false;
     held.clear(); hideRooms(); onRooms?.();
     me.aisle = { ...studentSeat, path:aislePath(studentSeat) };
-    exit.textContent = '🚪 Exit to campus';
+    exit.textContent = '🚪 Go outside';
     if (rooms) rooms.textContent = '🚪 Lobby';
     status.textContent = 'Class continues. Tap along the aisle or choose Lobby.';
     envT = 0;
@@ -1081,7 +1117,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       if (floorTag.textContent !== text) floorTag.textContent = text;
       return;
     }
-    floorTag.textContent = plan.floors[me.floor].name + (source ? ' · ' + source : '');
+    floorTag.textContent = whereNow + plan.floors[me.floor].name + (source ? ' · ' + source : '');
   }
 
   // ---------- loop ----------
@@ -1187,6 +1223,8 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
         else if (mx && nav.walkable({ x: x + mx * step, z })) me.x += mx * step;
         else if (mz && nav.walkable({ x, z: z + mz * step })) me.z += mz * step;
       }
+      // Walking out through the front door with the keyboard takes you outside, like any door.
+      if (onExit && !plan.outdoor && me.floor === 0 && me.z > z && me.z > D / 2 - 0.4 && Math.abs(me.x - plan.entrance) < 0.8) { held.clear(); return onExit(); }
       const distance = Math.hypot(me.x - x, me.z - z);
       if (distance > 0) player.rotation.y = Math.atan2(me.x - x, me.z - z);
       walkFeedback(distance);
@@ -1200,6 +1238,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       const position = me.aisle || studentSeat;
       player.position.set(position.x,.04,position.z);
     }
+    nearby();
     const acting = routine.update(Date.now());
     if (attendingClass && !acting) leaveClass();
     if (acting) lineAt = t;

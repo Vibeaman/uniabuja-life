@@ -32,6 +32,13 @@ export const ROOM_LAYOUTS = [
 export const furnitureById = (id) => FURNITURE.find((f) => f.id === id);
 const STARTERS = ['mattress', 'starterdesk', 'plasticchair'];
 
+// Hostel rooms grew (see HOSTEL_GROW): things a player had put by the far walls move out with those walls, once.
+const HOSTEL_ROOM = (id) => /^hostel-/.test(id);
+function grown(r) {
+  if (r.big) return r;
+  const place = Object.fromEntries(Object.entries(r.place).map(([k, p]) => [k, p && p[0] === 1 ? [p[0], p[1] > 3 ? p[1] + 2.5 : p[1], p[2] > 2.7 ? p[2] + 2 : p[2], p[3]] : p]));
+  return { ...r, place, big: true };
+}
 function normaliseRoom(input = {}) {
   const r = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const owned = Array.isArray(r.owned) ? r.owned.filter((id) => furnitureById(id)) : [];
@@ -52,13 +59,14 @@ function normaliseRoom(input = {}) {
   out.place = Object.fromEntries(Object.entries(r.place && typeof r.place === 'object' ? r.place : {}).filter(([k, p]) => (ROOM_CATEGORIES.some(([c]) => c === k) ? p !== 0 : out.things[k] || /^h\d-\d{1,3}$/.test(k) || (k.startsWith('g-') && Object.hasOwn(GEAR_SIZES, k.slice(2))))
     && (p === 0 || (Array.isArray(p) && p.length === 4 && p.every(Number.isFinite) && [0, 1].includes(p[0]) && Math.abs(p[1]) < 60 && Math.abs(p[2]) < 60 && [0, 90, 180, 270].includes(p[3])))));
   if (r.unpack) out.unpack = true;
+  if (r.big) out.big = true;
   return out;
 }
 export function ensureRoom(s) {
   const raw = s.rooms && typeof s.rooms === 'object' && !Array.isArray(s.rooms) ? s.rooms : {};
-  s.rooms = Object.fromEntries(RESIDENCE_IDS.filter((id) => Object.hasOwn(raw, id)).map((id) => [id, normaliseRoom(raw[id])]));
+  s.rooms = Object.fromEntries(RESIDENCE_IDS.filter((id) => Object.hasOwn(raw, id)).map((id) => [id, HOSTEL_ROOM(id) ? grown(normaliseRoom(raw[id])) : normaliseRoom(raw[id])]));
   const home = RESIDENCE_IDS.includes(s.residence) ? s.residence : 'hostel-ob';
-  s.rooms[home] ??= normaliseRoom();
+  s.rooms[home] ??= HOSTEL_ROOM(home) ? { ...normaliseRoom(), big: true } : normaliseRoom();
   return s.rooms[home];
 }
 // Moving house: nothing is lost, but it all has to be put down again.
