@@ -54,7 +54,7 @@ export function startSend(s, to, amount, ticket) {
   s.money -= amount; s.sending = { to, amount, ticket };
   return '';
 }
-const REFUSED = { daily_limit: `You can send ${cash(SEND_DAY)} a day. Try again tomorrow.`, unknown_player: 'No player has that username any more.', register_first: 'Choose a username first.' };
+const REFUSED = { daily_limit: `You can send ${cash(SEND_DAY)} a day, or ₦10,000 in your first three days. Try again tomorrow.`, unknown_player: 'No player has that username any more.', not_enough: 'The bank could not see that much money in your account yet. Wait a minute and try again.', they_are_full: 'They have received a lot today. Try again tomorrow.', register_first: 'Choose a username first.' };
 // Answers { state: 'none' | 'sent' | 'waiting' | 'refused', to, amount, msg }.
 export async function finishSend(current, call) {
   const s = current(), p = s?.sending;

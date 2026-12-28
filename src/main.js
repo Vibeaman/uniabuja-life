@@ -17,6 +17,7 @@ import { GIFTS as LOVE_GIFTS, SPOTS as LOVE_SPOTS, WHY_LOVE, applyLove, createLo
 import { SPIN_FUEL, buyACar, carsApp, garage, myCar, respray, rideCode, sellCar, steer, tripDone, useCar } from './cars.js';
 import { CAR_SCALE, makeCar } from './car-models.js';
 import { drawCar } from './car-view.js';
+import { createBank } from './bank.js';
 import { openDecor, settleHome } from './decor-ui.js';
 import { homeOpts, tidy } from './decor.js';
 import { BEDS, WHY_HOME, applyHome, createHome, guestOf, homeApp, household, myHome, sharedRoom } from './roommates.js';
@@ -3573,6 +3574,7 @@ let richBoard = null, richFailed = false, richAt = 0;
 async function loadRich(show = null) {
   if (!state || !accountRequired() || !signedIn() || cloud.frozen) return;
   richAt = Date.now();
+  await vault.settle();
   try { richBoard = await accountCall('campus_rich_v1', { operation: 'report', net_worth: worthOf(state), show_me: show }); richFailed = false; } catch { richFailed = true; }
   if (phoneApp === 'crown') { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; }
 }
@@ -3769,10 +3771,15 @@ function mountPlayers(scr) {
   }
   return () => {};
 }
+// ---------- The bank: the server's own count of your money ----------
+const vault = createBank({ call: (p) => accountCall('campus_bank_v1', p), current: () => (state && accountRequired() && signedIn() && !cloud.frozen ? state : null),
+  changed: (taken) => { logTx('Held for checking', -taken, 'other'); save(); cloud.push(); renderHud(); toast(`${fmtMoney(taken)} was held because we could not see where it came from. If you earned it, tell us and we will give it back.`, 'warn'); } });
+setInterval(() => { if (state && !document.hidden) vault.sync(); }, 30000);
 let sendingCash = false;
 async function sendCash() {
   if (!state?.sending || sendingCash || !signedIn()) return;
   sendingCash = true;
+  await vault.settle(); // the server must know about your latest money before it can move it
   const r = await finishSend(() => state, (p) => accountCall('campus_send_v1', p)).finally(() => { sendingCash = false; });
   if (r.state === 'waiting') return toast('The network is slow. Your cash will go through when it is back.', 'warn');
   if (r.state === 'refused') { save(); renderHud(); return toast(`${r.msg} Your ${fmtMoney(r.amount)} is back in your cash.`, 'warn'); }
@@ -3865,7 +3872,7 @@ function startGame(s, pos, rot, fresh = false) {
   }
   paintOnline();
   live.retryNow();
-  syncMail(); setTimeout(() => { homes.sync(true); love.sync(true); }, 5000);
+  syncMail(); setTimeout(() => { homes.sync(true); love.sync(true); vault.sync(); }, 5000);
   setTimeout(lookForGifts, 6000);
   setTimeout(() => loadRich(), 9000);
   setTimeout(sendCash, 5000);
@@ -4527,7 +4534,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { vault, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));
