@@ -52,3 +52,8 @@ body.my-home:has(#task-pill:not(.hidden)) .interior-stage.full .interior-hud { b
 #phone.ph-light .bub.them { background: #fff !important; color: var(--cr-ink, #134e4a) !important; box-shadow: var(--cr-row-shadow, 0 1px 3px rgba(0,0,0,.12)); }
 #phone.ph-light #npc-compose { background: none !important; }
 #phone.ph-light .chat-replies button { background: #fff !important; color: var(--cr-ink, #134e4a) !important; border-color: rgba(19,78,74,.16) !important; }
+#knock { position: fixed; z-index: 45; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); translate: -50% 0; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 18px 10px 12px; border: 0; border-radius: 20px; background: linear-gradient(#ffe27a, #f7bd2f); color: #3b2503; box-shadow: 0 4px 0 #c98b0e, 0 14px 30px rgba(0,0,0,.28); font: inherit; text-align: left; cursor: pointer; animation: knock .5s 2; }
+#knock i { font-style: normal; font-size: 26px; } #knock b, #knock small { display: block; } #knock b { font-size: 15.5px; } #knock small { font-size: 13px; opacity: .8; }
+#knock:focus-visible { outline: 3px solid #134e4a; outline-offset: 3px; }
+@keyframes knock { 20% { transform: rotate(-2deg); } 40% { transform: rotate(2deg); } 60% { transform: rotate(-1.5deg); } 80% { transform: rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { #knock { animation: none; } }

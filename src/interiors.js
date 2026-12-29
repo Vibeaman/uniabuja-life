@@ -166,7 +166,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { alone = false, present = [], yard = null, lives = null, onHome = null, live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, vip = true, visitor = false, env = null, playerName = '',  sound = null } = {}) {
+export function mountInterior(host, type, { alone = false, present = [], yard = null, lives = null, party = null, onHome = null, live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, vip = true, visitor = false, env = null, playerName = '',  sound = null } = {}) {
   let plan = planFor(type, { yard, vip, room, area, visitor, house, household, car, alone });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -406,6 +406,8 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
     // The lines at the taps. The yard is not drawn from a home by itself.
     const inLine = plan.yard && !fi && !frame ? yard.crowd || 0 : 0, lineFrom = rows.length;
     for (let i = 0; i < inLine; i++) rows.push([TAPS[i % 5].x, -17 + Math.floor(i / 5), 180, 'stand', 'student', 'queue']);
+    // Next door plays music at night: the one who plays it and their friends, dancing in Room 103.
+    if (party && fi === 1 && type === 'hostel' && !frame) for (const [i, [x, z, rot]] of [[10.0, 6.6, 220], [6.9, 5.2, 60], [9.8, 4.6, 300], [8.0, 3.6, 10]].entries()) rows.push([x, z, rot, 'stand', 'student', 'dance', { party: true, name: i ? null : party.who }]);
     // A change of venue uses the existing hall, reading room or Senate lobby.
     const visitors = rows.length;
     if (!fi && type === 'sug') rows.push([-7.5, 0, 90, 'stand', 'lecturer']);
@@ -416,9 +418,9 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
     const known = fi ? [] : [...present], res = own;
     const person = ([x, z, rot, pose, role, act, kit], i, own) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
-      const { gender: kitGender, ...look } = kit || {};
+      const { gender: kitGender, party: dancer, name: called, ...look } = kit || {};
       const id = own || `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' || role === 'hostess' ? 'female' : role === 'bouncer' ? 'male' : kitGender || (lives && type === 'hostel' && (!role || role === 'student') ? lives : genderOf(id)); // only its own students live in a hostel
-      const plain = !own && !kit && pose !== 'pray' && pose !== 'kneel' && pose !== 'lie' && act !== 'stroll' && (!role || role === 'student' || role === 'clubber') && type !== 'lodge', at = plain ? known.findIndex((k) => studentBy(k)?.gender === gender) : -1, me20 = at >= 0 ? studentBy(known.splice(at, 1)[0]) : null;
+      const plain = !own && !kit && pose !== 'pray' && pose !== 'kneel' && pose !== 'lie' && act !== 'stroll' && (!role || role === 'student' || role === 'clubber') && type !== 'lodge', at = plain ? known.findIndex((k) => studentBy(k)?.gender === gender) : -1, me20 = called ? studentBy(called) : at >= 0 ? studentBy(known.splice(at, 1)[0]) : null;
       const ch = makeCharacter();
       applyCharacterAppearance(ch, me20 ? me20.look : { ...npcLook(gender, act === 'queue' ? lookSeed(id) : n * 2 + i + fi * 5 + type.length * 7), ...(['clubber', 'bouncer', 'dj', 'hostess', 'bartender'].includes(role) ? partyLook(role, gender, i) : {}), ...look });
       if (pose === 'pray' || pose === 'kneel') posePrayer(ch, pose === 'pray' ? 0 : null);
@@ -433,7 +435,7 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
       // Somebody you may know has their name over them, as they do outside.
       if (me20) { const tag = makeLabel(me20.name, { size: 40, scale: .34, depthTest: true, bg: 'rgba(122,74,30,.9)' }); tag.position.y = 2.75; ch.add(tag); res.mats.push(tag.material); res.texs.push(tag.material.map); }
       g.add(ch);
-      return { ch, x, z, rot, pose, visitor: !own && i >= visitors, stroll: floor.strollers?.[i - firstStroller], phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y, look: kit };
+      return { ch, x, z, rot, pose, visitor: !own && i >= visitors, stroll: floor.strollers?.[i - firstStroller], phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y, look: kit, dancer };
     };
     // Someone at a computer sits on its chair, facing the screen.
     for (const r of rows) if (r[3] === 'sit') { const d = floor.items.find((i) => i[0] === 'pcdesk' && Math.hypot(i[1] - r[0], i[2] - r[1]) < .75); if (d) { const a = (d[3] || 0) * Math.PI / 180; r[0] = d[1] - Math.sin(a) * .3; r[1] = d[2] - Math.cos(a) * .3; r[2] = d[3] || 0; r[5] ??= 'write'; } }
@@ -1194,7 +1196,7 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
         const training = p.act === 'coach' || p.act === 'jog';
         const reading = study && hall && !p.visitor && p.pose === 'sit' && ++readers <= 2;
         p.ch.visible = !!inClass || (!quiet && (!practiceOnly || training) && !p.visitor && (!hall || type !== 'faculty' || reading));
-        if (!inClass && p.arrival) settle(p);
+        if (!inClass && p.arrival && !p.guest) settle(p);
         if (inClass && currentLesson !== key && lesson.until >= -15 && !p.reading) {
           const path = f.nav.path(start, p);
           if (path?.length) {
@@ -1203,6 +1205,7 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
           }
         }
         p.reading = !!reading;
+        if (p.dancer) p.ch.visible = !p.culled && !!e.party;
         if (p.act === 'clubline') p.ch.visible = !p.culled && clubOpen(e.minutes);
         if (p.arrival?.delay > 0) p.ch.visible = false;
       }
@@ -1234,9 +1237,9 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
     if (step === d) a.path.shift();
     if (!a.path.length) settle(p);
   }
-  const f0 = floors[0];
+  const f0 = floors[0]; let partyOn = false;
   function applyEnv() {
-    const e = env ? env() : { minutes: 720, power: true };
+    const e = env ? env() : { minutes: 720, power: true }; partyOn = !!e.party;
     // The course keeps running independently of this player's activity.
     if (me.aisle && (e.lesson?.code !== attendingClass.lesson.code ||
         e.lesson?.start !== attendingClass.lesson.start)) returnToBuilding();
@@ -1262,6 +1265,7 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
         status.textContent = e.generator ? 'Generator running.' : e.power ? 'Light don come back!' : 'Lights and fans are off.';
       }
       sound?.sfx?.[e.power ? 'powerOn' : 'powerOff']();
+      if (e.power && !e.generator && type === 'hostel') { sound?.sfx?.cheer?.(); status.textContent = 'The whole hostel: “UP NEPA!!!”'; }
     }
     lastPower = e.power;
     const source = e.generator ? 'Generator' : e.power ? '' : e.lamp && dark > .3 ? 'Lamp' : 'No light';
@@ -1465,7 +1469,7 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
         const away = Math.hypot(p.ch.position.x - me.x, p.ch.position.z - me.z), shade = away < 5;
         if (p.shade !== shade) { p.shade = shade; p.ch.traverse((o) => { if (o.isMesh) { o.userData.cast ??= o.castShadow; o.castShadow = shade && o.userData.cast; } }); }
         if (away > (inside ? 12 : 17)) { if (p.ch.visible) { p.ch.visible = false; p.culled = true; } continue; }
-        if (p.culled) { p.culled = false; p.ch.visible = p.act !== 'clubline' || clubOpen(minuteNow); }
+        if (p.culled) { p.culled = false; p.ch.visible = p.dancer ? !!partyOn : p.act !== 'clubline' || clubOpen(minuteNow); }
       }
       if (p.stroll) { if (attending(p, dt)) p.lost = (p.lost || 0) + dt; else animateWalk(p.ch, (t + p.phase) * 8, 0.85); continue; }
       if (p.arrival) { fileIn(p, dt); continue; }
@@ -1572,6 +1576,17 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
     stopAction() {
       if (attendingClass) return leaveClass();
       wasPerforming = false; routine.finish(); status.textContent = 'Stopped.';
+    },
+    // Somebody comes in through your door and stands with you. Gives a way to send them out again.
+    visitor(name) {
+      const m = studentBy(name), F = floors[me.floor], door = plan.start; if (!m || !frame || disposed) return null;
+      const spots = Array.from({ length: 16 }, (_, i) => ({ x: me.x + Math.cos(i * .785) * (i < 8 ? 1.3 : 2), z: me.z + Math.sin(i * .785) * (i < 8 ? 1.3 : 2) })).filter((q) => q.x > frame[0] && q.x < frame[2] && q.z > frame[1] && q.z < frame[3] && F.nav.walkable(q) && F.nav.canTalk(me, q));
+      const to = spots[0] || door, ch = makeCharacter(); applyCharacterAppearance(ch, m.look); ch.scale.setScalar(SCALE); ch.position.set(door.x, .04, door.z); F.g.add(ch);
+      const tag = makeLabel(name, { size: 40, scale: .34, depthTest: true, bg: 'rgba(122,74,30,.9)' }); tag.position.y = 2.75; ch.add(tag); own.mats.push(tag.material); own.texs.push(tag.material.map);
+      const P = { guest: true, ch, x: to.x, z: to.z, rot: Math.atan2(me.x - to.x, me.z - to.z) * 180 / Math.PI, pose: 'stand', act: 'chat', phase: 2, baseY: .04, npc: { id: 'visitor:' + name, name, gender: m.gender, role: 'student', title: 'Visitor', floor: me.floor, index: 99 } };
+      const walk = F.nav.path(door, to) || [to]; P.arrival = { path: walk.length ? walk : [to], delay: 0 }; F.people.push(P); sound?.sfx?.door?.();
+      const gone = () => { const i = F.people.indexOf(P); if (i >= 0) F.people.splice(i, 1); ch.removeFromParent(); };
+      return { get here() { return !P.arrival; }, leave() { if (disposed || !F.people.includes(P)) return; P.x = door.x; P.z = door.z; P.arrival = { path: F.nav.path(ch.position, door) || [door], delay: 0 }; setTimeout(() => { if (!disposed) { sound?.sfx?.door?.(); gone(); } }, 3200); } };
     },
     // Join the shortest line at the taps and wait your turn. Says false if you left before your bucket was full.
     async fetchWater(jumped) {
