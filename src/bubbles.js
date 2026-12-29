@@ -29,46 +29,39 @@ export function silhouette(shape, colour = '#ffffff', size = .05) {
 // Two columns with a gap for the person when they fit; one stack under them when the words are long.
 export const PAGE = { sides: 6, stack: 5 };
 export const isLong = (labels, most = 27) => labels.some((t) => t.length > most);
-export function place({ at, say, pills, W, H, long, top = 64, foot = 16, edge = 8, gap = 10 }) {
-  const cl = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v)), x = cl(at.x, 40, W - 40), tall = cl(at.bottom - at.top, 50, H * .36), spots = [], rows = [];
-  const wide = Math.max(0, ...pills.map((p) => p.w)), hole = cl(tall * .26, 26, 58), sides = !long && pills.length > 1 && wide * 2 + edge * 2 + 14 <= W;
+export function place({ at, say, pills, W, H, long, top = 64, foot = 16, edge = 8, gap = 8 }) {
+  const cl = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v)), x = cl(at.x, 34, W - 34), tall = cl(at.bottom - at.top, 40, H * .36), spots = [], rows = [];
+  // Every bubble in the two columns is as wide as the widest, so the edges line up.
+  const w = Math.max(0, ...pills.map((p) => p.w)), hole = cl(tall * .22, 22, 52), sides = !long && pills.length > 1 && w * 2 + edge * 2 + gap <= W;
   if (sides) for (let i = 0; i < pills.length; i += 2) rows.push(Math.max(pills[i].h, pills[i + 1]?.h || 0)); else for (const p of pills) rows.push(p.h);
   const total = rows.reduce((a, h) => a + h + gap, -gap), room = H - foot;
   // The speech goes over the head, and gives way when there is no space above.
-  const sayY = cl(at.top - 14 - say.h, top, room - total - gap - say.h), under = sayY + say.h + gap, feet = at.top + tall + 8;
-  const mid = cl(x, edge + wide + 7, W - edge - wide - 7), flank = (i) => { const L = pills[i], R = pills[i + 1]; return !!R && x - hole - L.w >= edge && x + hole + R.w <= W - edge; };
-  // Beside the person where a pair fits on both sides of them; the rest of the ring closes below their feet.
-  const lay = (y, around) => {
-    const out = [], half = (rows.length - 1) / 2; let beside = 0;
-    for (let i = 0, r = 0; i < pills.length; i += 2, r++) {
-      const L = pills[i], R = pills[i + 1], by = around && y < feet && flank(i); if (around && y < feet && !by) y = feet;
-      if (!R) { out.push({ x: cl(x - L.w / 2, edge, W - edge - L.w), y }); y += rows[r] + gap; break; }
-      // The middle of the ring is the widest part, like bubbles round a circle.
-      const bow = Math.max(0, half + .5 - Math.abs(r - half)) * 9, wing = by || flank(i) && y < feet + 60 ? hole * (by ? 1 : .6) : 7, c = by || x - 7 - bow - L.w >= edge && x + 7 + bow + R.w <= W - edge ? x : mid;
-      out.push({ x: cl(c - wing - bow - L.w, edge, W), y: y + (rows[r] - L.h) / 2 }, { x: cl(c + wing + bow, edge, W - edge - R.w), y: y + (rows[r] - R.h) / 2 }); y += rows[r] + gap; beside += by;
-    }
-    return { out, end: y - gap, beside };
-  };
-  let beside = 0;
-  if (sides) {
-    let L = lay(Math.max(under, at.top + tall * .12), true); if (L.end > room) L = lay(under, true); if (L.end > room) L = lay(Math.max(under, Math.min(feet, room - total)), false);
-    spots.push(...L.out); beside = L.beside;
-  } else { let y = cl(feet, under, Math.max(under, room - total)); for (const [i, p] of pills.entries()) { spots.push({ x: cl(x - p.w / 2, edge, W - edge - p.w), y }); y += rows[i] + gap; } }
-  const sx = cl(x - say.w / 2, edge, W - edge - say.w); return { say: { x: sx, y: sayY, tail: cl(x - sx, 24, say.w - 24) }, spots, sides, beside };
+  const sayY = cl(at.top - 11 - say.h, top, room - total - gap - say.h), under = sayY + say.h + gap, feet = at.top + tall + 6;
+  // One column on each side of the person when both fit, or a small block right below them.
+  const chest = Math.max(under, at.top + tall * .2), beside = sides && x - hole - w >= edge && x + hole + w <= W - edge && chest + total <= room, half = beside ? hole : gap / 2, mid = beside ? x : cl(x, edge + w + half, W - edge - w - half);
+  let y = beside ? chest : cl(feet, under, Math.max(under, room - total));
+  for (let i = 0, r = 0; i < pills.length; r++) {
+    if (sides) {
+      const alone = i === pills.length - 1, last = alone && (!beside || y >= feet);
+      spots.push({ x: last ? mid - w / 2 : mid - half - w, y }); if (!alone) spots.push({ x: mid + half, y }); i += 2;
+    } else { spots.push({ x: cl(x - pills[i].w / 2, edge, W - edge - pills[i].w), y }); i += 1; }
+    y += rows[r] + gap;
+  }
+  const sx = cl(x - say.w / 2, edge, W - edge - say.w); return { say: { x: sx, y: sayY, tail: cl(x - sx, 18, say.w - 18) }, spots, sides, beside, w: sides ? w : 0 };
 }
 
 // ---------- On the screen ----------
 // `el` holds .bub-say and .bub-ring; `where()` is the person now, or null once they are gone.
 export function follow(el, where, { long }) {
   const say = el.querySelector('.bub-say'), pills = [...el.querySelectorAll('.bub-ring button')]; let last = '', at = where(), raf = 0;
-  const box = (n) => ({ w: n.offsetWidth, h: n.offsetHeight });
+  const box = (n) => ({ w: n.offsetWidth, h: n.offsetHeight }), sizes = pills.map((n) => ({ w: n.offsetWidth + 1, h: n.offsetHeight }));
   function put() {
     const now = where(); if (now) at = now; if (!at) return;
     const W = innerWidth, H = innerHeight, key = [Math.round(at.x), Math.round(at.top), Math.round(at.bottom), W, H].join();
     if (key === last) return; last = key;
-    const p = place({ at, say: box(say), pills: pills.map(box), W, H, long });
+    const p = place({ at, say: box(say), pills: sizes, W, H, long });
     say.style.transform = `translate(${p.say.x}px, ${p.say.y}px)`; say.style.setProperty('--tail', p.say.tail + 'px');
-    p.spots.forEach((s, i) => { pills[i].style.left = s.x + 'px'; pills[i].style.top = s.y + 'px'; });
+    p.spots.forEach((s, i) => { pills[i].style.left = s.x + 'px'; pills[i].style.top = s.y + 'px'; pills[i].style.width = p.w ? p.w + 'px' : ''; });
   }
   const run = () => { if (!el.isConnected) return; put(); raf = requestAnimationFrame(run); };
   put(); run(); return () => cancelAnimationFrame(raf);

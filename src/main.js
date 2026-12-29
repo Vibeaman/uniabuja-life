@@ -2058,6 +2058,9 @@ function nearThing(s) {
 }
 const canvas3d = () => renderer.domElement.getBoundingClientRect();
 const nearPlayer = (name) => nearBody(() => (interior ? interior.find(name) : [...crowd.bodies.values()].find((b) => b.name === name)?.mesh));
+// “+75 Energy” in a bubble is “+75 ⚡”.
+const TINY = { Energy: '⚡', Food: '🍲', Fun: '🎉', Social: '💬', Hygiene: '🧼', Bladder: '🚽', 'Test prep': '📚' };
+const tiny = (t) => t.replace(/([+−]\d*) ?(Energy|Food|Fun|Social|Hygiene|Bladder|Test prep)\b/g, (_, n, k) => (n === '+' ? '' : n + ' ') + TINY[k]).replace(/^🔒 /, '🔒 ');
 let talkFrom = 0, bubbleWith = null; // who inside a building is standing still for you
 function showBubbles({ title, sub, line, options, onClose, near, thing = false }) {
   const el = document.createElement('div'), born = Date.now(); el.id = 'npc-dialog'; el.className = 'bubbles'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'dlg-title');
@@ -2074,7 +2077,7 @@ function showBubbles({ title, sub, line, options, onClose, near, thing = false }
     opts = (typeof options === 'function' ? options() : options).filter((o) => o.label); const key = opts.map((o) => o.label).join('|'); if (key !== shown) { page = 0; shown = key; }
     const long = isLong(opts.map((o) => o.label), thing ? 44 : undefined), per = long ? PAGE.stack : PAGE.sides, pages = opts.length > per + 1 ? Math.ceil(opts.length / per) : 1, from = pages > 1 ? page * per : 0, list = opts.slice(from, pages > 1 ? from + per : undefined);
     el.innerHTML = `<div class="bub-say ${thing ? 'thing' : ''}"><h2 id="dlg-title">${esc(title)}</h2>${sub ? `<p class="bub-sub">${esc(sub.split('\n')[0])}</p>` : ''}${said ? `<p class="bub-line ${kind}" role="status">${esc(said)}</p>` : ''}<button type="button" data-i="close" aria-label="Close">✕</button></div>
-      <div class="bub-ring ${long ? 'long' : ''}">${list.map((o, i) => `<button type="button" style="--i:${i}" data-i="${from + i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.small || '')}</small></button>`).join('')}${pages > 1 ? `<button type="button" class="more" style="--i:${list.length}" data-i="more">${page < pages - 1 ? 'More choices…' : '‹ First choices'}</button>` : ''}</div>`;
+      <div class="bub-ring ${long ? 'long' : ''}">${list.map((o, i) => `<button type="button" style="--i:${i}" data-i="${from + i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small${o.label.length + tiny(o.small || '').length < 20 ? ' class="in"' : ''}>${esc(tiny(o.small || ''))}</small></button>`).join('')}${pages > 1 ? `<button type="button" class="more" style="--i:${list.length}" data-i="more">${page < pages - 1 ? 'More choices…' : '‹ First choices'}</button>` : ''}</div>`;
     stop?.(); stop = follow(el, where, { long });
     el.querySelector('.bub-ring button:not(:disabled)')?.focus({ preventScroll: true });
   };

@@ -72,22 +72,23 @@ body.my-home:has(#task-pill:not(.hidden)) .interior-stage.full .interior-hud { b
 
 /* Tapping a person: their words over their head and your choices floating around them. */
 #npc-dialog.bubbles { display: block; padding: 0; background: radial-gradient(ellipse at center, rgba(2, 20, 20, 0) 40%, rgba(2, 20, 20, .3) 100%); overflow: hidden; touch-action: none; }
-.bub-say { position: absolute; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(320px, calc(100vw - 24px)); padding: 11px 40px 12px 15px; border-radius: 20px; background: #fffdf6; color: #17443f; box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .55); z-index: 2; }
-.bub-say::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -9px; width: 18px; height: 18px; translate: -50% 0; rotate: 45deg; border-radius: 4px; background: #fffdf6; z-index: -1; }
-.bub-say h2 { margin: 0; font-size: 16px; line-height: 1.2; } .bub-say .bub-sub { margin: 2px 0 0; font-size: 12.5px; line-height: 1.3; color: #4d6d68; }
-.bub-say .bub-line { margin: 6px 0 0; padding: 0; border: 0; font-size: 15px; line-height: 1.36; } .bub-line.bad { color: #a3261b; }
-.bub-say button { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: #4d6d68; font-size: 15px; cursor: pointer; }
+.bub-say { position: absolute; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(250px, calc(100vw - 24px)); padding: 7px 30px 8px 11px; border-radius: 15px; background: #fffdf6; color: #17443f; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .55); z-index: 2; }
+.bub-say::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -5px; width: 12px; height: 12px; translate: -50% 0; rotate: 45deg; border-radius: 3px; background: #fffdf6; z-index: -1; }
+.bub-say h2 { margin: 0; font-size: 14px; line-height: 1.2; } .bub-say .bub-sub { margin: 1px 0 0; font-size: 11.5px; line-height: 1.25; color: #4d6d68; }
+.bub-say .bub-line { margin: 3px 0 0; padding: 0; border: 0; font-size: 13.5px; line-height: 1.32; } .bub-line.bad { color: #a3261b; }
+.bub-say button { position: absolute; right: -3px; top: -4px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: #4d6d68; font-size: 12.5px; cursor: pointer; }
 .bub-ring { position: absolute; inset: 0; pointer-events: none; }
-.bub-ring button { position: absolute; box-sizing: border-box; pointer-events: auto; width: max-content; max-width: min(146px, calc(50vw - 44px)); min-height: 42px; padding: 7px 12px; border: 0; border-radius: 22px; background: #fffbea; color: #0b5f56; font: 700 14.5px/1.2 inherit; font-family: inherit; text-align: center; cursor: pointer; box-shadow: 0 3px 0 rgba(120, 100, 40, .35), 0 9px 18px -8px rgba(0, 0, 0, .6); animation: bub-pop .26s cubic-bezier(.3, 1.5, .5, 1) backwards, bub-float 3.4s ease-in-out infinite alternate; animation-delay: calc(var(--i) * 34ms), calc(var(--i) * -.7s); }
-.bub-ring.long button { max-width: min(330px, calc(100vw - 32px)); }
-.bub-ring button small { display: block; margin-top: 1px; font-size: 12px; font-weight: 500; color: #4d6d68; } .bub-ring button small:empty { display: none; }
+.bub-ring button { position: absolute; box-sizing: border-box; pointer-events: auto; width: max-content; max-width: min(152px, calc(50vw - 18px)); min-height: 31px; padding: 4px 10px; border: 0; border-radius: 16px; background: #fffbea; color: #0b5f56; font: 700 12.5px/1.15 inherit; font-family: inherit; text-align: center; cursor: pointer; box-shadow: 0 2px 0 rgba(120, 100, 40, .3), 0 5px 11px -6px rgba(0, 0, 0, .55); animation: bub-pop .2s cubic-bezier(.3, 1.4, .5, 1) backwards; animation-delay: calc(var(--i) * 22ms); }
+/* The finger has a bigger target than the eye sees. */
+.bub-ring button::after { content: ''; position: absolute; inset: -4px; border-radius: 20px; }
+.bub-ring.long button { max-width: min(300px, calc(100vw - 32px)); }
+.bub-ring button small { display: block; margin-top: 0; font-size: 10.5px; font-weight: 500; color: #4d6d68; } .bub-ring button small.in { display: inline; margin: 0 0 0 5px; white-space: nowrap; } .bub-ring button small:empty { display: none; }
 .bub-ring button:disabled { background: rgba(236, 238, 230, .9); color: #55706b; box-shadow: none; cursor: not-allowed; }
 .bub-ring button.more { background: #d8f3ea; } .bub-ring button:active:not(:disabled) { background: #ffd95a; }
 .bub-ring button:focus-visible, .bub-say button:focus-visible { outline: 3px solid #f6b800; outline-offset: 2px; }
 @keyframes bub-pop { from { opacity: 0; scale: .5; } }
-@keyframes bub-float { from { translate: 0 -2px; } to { translate: 0 3px; } }
 @media (prefers-reduced-motion: reduce) { .bub-ring button { animation: none; } }
 /* While you choose, the buttons under the bubbles step aside. */
 #mobile-dock, #hail-btn, #interact-btn, #wants, #more-btn, #prompt, #nudges, #joystick, .interior-corner { transition: opacity .18s; }
-body.choosing :is(#mobile-dock, #hail-btn, #interact-btn, #wants, #more-btn, #prompt, #nudges, #joystick, #tray-btn, .interior-guide, .interior-note, .interior-corner button, #task-pill, .place-card, #place-card) { opacity: 0 !important; pointer-events: none; }
-.bub-say.thing { padding: 10px 42px 10px 16px; border-radius: 22px; background: #0f5d54; color: #fff; } .bub-say.thing::after { background: #0f5d54; } .bub-say.thing button { color: #d8f3ea; } .bub-say.thing .bub-line { font-size: 14px; }
+body.choosing :is(.interior-turn, #mobile-dock, #hail-btn, #interact-btn, #wants, #more-btn, #prompt, #nudges, #joystick, #tray-btn, .interior-guide, .interior-note, .interior-corner button, #task-pill, .place-card, #place-card) { opacity: 0 !important; pointer-events: none; }
+.bub-say.thing { padding: 6px 30px 6px 12px; border-radius: 15px; background: #0f5d54; color: #fff; } .bub-say.thing::after { background: #0f5d54; } .bub-say.thing button { color: #d8f3ea; top: -5px; } .bub-say.thing h2 { font-size: 13px; } .bub-say.thing .bub-line { font-size: 12.5px; }
