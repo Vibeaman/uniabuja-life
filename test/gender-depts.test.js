@@ -9,18 +9,18 @@ import { RESIDENCE_IDS } from '../src/rooms.js';
 test('the sixteen faculties of the university, each with courses, a real building and its own week', () => {
   assert.equal(Object.keys(FACULTIES).length, 16);
   const all = Object.values(FACULTIES).flatMap((f) => f.depts), codes = all.map(([, c]) => c);
-  assert.equal(new Set(codes).size, codes.length, 'codes are unique'); assert.equal(new Set(all.map(([n]) => n)).size, all.length, 'names are unique'); assert.ok(codes.length > 100, String(codes.length));
+  assert.equal(new Set(codes).size, codes.length, 'codes are unique'); assert.equal(new Set(all.map(([n]) => n)).size, all.length, 'names are unique'); assert.equal(codes.length, 100);
   for (const c of codes) { assert.match(c, /^[A-Z]{3}$/); assert.equal(timetable(c).length, 5); }
   for (const [id, f] of Object.entries(FACULTIES)) { assert.ok(VENUE_NAMES[f.site], id); assert.ok(weekOf({ deptCode: f.depts[0][1], faculty: f.site }).act, id); assert.deepEqual(f.depts.map(([n]) => n), [...f.depts.map(([n]) => n)].sort((a, b) => (['law', 'agric'].includes(id) ? 0 : a.localeCompare(b))), id + ' in order'); }
   const names = [...FACULTIES.life.depts, ...FACULTIES.physical.depts].map(([n]) => n);
-  for (const n of ['Biochemistry', 'Microbiology', 'Biology', 'Chemistry', 'Computer Science', 'Mathematics', 'Physics', 'Statistics', 'Cyber Security', 'Data Science', 'Geophysics', 'Industrial Chemistry', 'Information Technology', 'Software Engineering', 'Zoology']) assert.ok(names.includes(n), n);
+  for (const n of ['Biochemistry', 'Microbiology', 'Biology', 'Chemistry', 'Computer Science', 'Mathematics', 'Physics', 'Statistics', 'Cyber Security', 'Information Technology', 'Software Engineering', 'Zoology']) assert.ok(names.includes(n), n);
 });
 test('students from before keep their course; its name and faculty are brought up to date', () => {
-  for (const [code, name, faculty, site] of [['CSC', 'Computer Science', 'Faculty of Physical Sciences', 'science'], ['BIO', 'Biology', 'Faculty of Life Sciences', 'science'], ['NSC', 'Nursing Science', 'Faculty of Nursing & Allied Health Sciences', 'healthsci'], ['REL', 'Religious Studies', 'Faculty of Arts', 'arts'], ['SED', 'Science Education', 'Faculty of Education', 'education']]) {
+  for (const [code, name, faculty, site] of [['CSC', 'Computer Science', 'Faculty of Physical Sciences', 'science'], ['BIO', 'Biology', 'Faculty of Life Sciences', 'science'], ['NSC', 'Nursing Science', 'Faculty of Nursing & Allied Health Sciences', 'healthsci'], ['REL', 'Religious Studies', 'Faculty of Arts', 'arts'], ['SED', 'Science Education', 'Faculty of Education', 'education'], ['DTS', 'Data Science', 'Faculty of Physical Sciences', 'science'], ['PHS', 'Public Health', 'Faculty of Nursing & Allied Health Sciences', 'healthsci']]) {
     const s = { faculty: site, dept: 'Old name', deptCode: code, classElection: { dept: 'Old name', faculty: site, sem: 1 } }; assert.ok(enrolIn(s, code)); assert.equal(s.dept, name); assert.equal(facultyOf(s).name, faculty); assert.equal(s.faculty, site); assert.equal(s.classElection.dept, name);
   }
   const s = { faculty: 'science', dept: 'Computer Science', deptCode: 'CSC' }; assert.ok(enrolIn(s, 'JMS')); assert.equal(s.faculty, 'arts'); assert.equal(facultyOf(s).id, 'comm'); assert.equal(enrolIn(s, 'XYZ'), false); assert.equal(s.deptCode, 'JMS');
-  assert.ok(!Object.values(FACULTIES).some((f) => f.depts.some(([, c]) => ['REL', 'SED'].includes(c)))); assert.ok(facultyOf({ faculty: 'law', deptCode: 'OLD' }).name);
+  assert.ok(!Object.values(FACULTIES).some((f) => f.depts.some(([, c]) => ['REL', 'SED', 'DTS', 'GPH', 'ICH', 'PHS'].includes(c)))); assert.ok(facultyOf({ faculty: 'law', deptCode: 'OLD' }).name);
 });
 
 test('every hostel has a matching one for the other gender; lodges are open to everyone', () => {

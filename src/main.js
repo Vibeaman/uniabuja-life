@@ -2071,7 +2071,7 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v56';
 const WHATS_NEW = [
-  ['🎓 All faculties and departments', 'The game now has the university’s 16 faculties and more than 100 departments. Was yours missing? Open Student Portal on your phone and tap Change my department.'],
+  ['🎓 All faculties and departments', 'The game now has the university’s 16 faculties and 100 departments. Was yours missing? Open Student Portal on your phone and tap Change my department.'],
   ['🎲 Ludo with real players', 'Play Ludo online with 2 to 4 students. Open Hostel Games on your phone, start a table and invite friends, or join an open one. Free to play, and the server rolls the dice so it is fair.'],
   ['🎲 Really playing', 'Activities now happen for real: sit at the Ludo board, move chess pieces, play Whot, table tennis, snooker and FIFA with other students, join the five-a-side, gist in a circle and more. New: chess and Whot in the hostel, chess and draughts at the SUG.'],
   ['🧕🏾 New hijabs', 'Redesigned to fall and fold like real cloth. Choose Wrapped, Over the shoulder, Pull-on or a long Khimar, each in its own colour. Phone → Wardrobe → Extras, or Face & Hair.'],
@@ -2742,11 +2742,12 @@ function drop(id, opts) {
 }
 // ---------- Changing department (Student Portal) ----------
 let moveTo = null;
-const movedThisTerm = () => state.courseMoved?.sem === semOf(state.day);
+// Someone whose department has been taken off the list can always move.
+const movedThisTerm = () => !courseByCode(state.deptCode)?.retired && state.courseMoved?.sem === semOf(state.day);
 function courseChange() {
   const c = courseByCode(state.deptCode);
   if (movedThisTerm()) return '<p class="ph-sub">You changed your department this semester. You can change it again next semester.</p>';
-  if (!moveTo) return `<button class="ph-row ph-btn" data-course="open"><span>Change my department<small>${c?.retired ? 'Your department has a new list to choose from' : 'If yours was missing before, you can pick it now'}</small></span><b>›</b></button>`;
+  if (!moveTo) return `<button class="ph-row ph-btn" data-course="open"><span>Change my department<small>${c?.retired ? `${esc(c.name)} is no longer on the list. Pick your real department` : 'If yours was missing before, you can pick it now'}</small></span><b>›</b></button>`;
   const code = moveTo.code, picked = courseByCode(code);
   return `<div class="course-pick"><b>Change my department</b><label><span>Faculty</span><select data-course-faculty>${facultyOptions(moveTo.faculty)}</select></label><label><span>Department</span><select data-course-code>${courseOptions(moveTo.faculty, code)}</select></label><p>${picked && code !== state.deptCode ? `Your lectures will hold at the ${esc(locById(picked.site)?.name || '')} building.` : 'You keep your money, CGPA, friends and room.'}</p><div class="cp-two"><button data-course="close">Cancel</button><button class="cp-go" data-course="save" ${picked && code !== state.deptCode ? '' : 'disabled'}>Change</button></div></div>`;
 }
@@ -4101,6 +4102,7 @@ function startGame(s, pos, rot, fresh = false) {
     setTimeout(() => toast('Your first test is on Day 5. Study at the library and attend lectures!'), 2600);
   }
   if (!state.fees) setTimeout(() => { economyDay(state, notify); renderHud(); save(); }, 3800);
+  if (courseByCode(state.deptCode)?.retired) setTimeout(() => toastTo('portal', `🎓 ${state.dept} is no longer on the department list. Tap to pick your real department.`, 'warn'), 2500);
   if (!state.traits || !state.dream) setTimeout(() => toast('New: pick your two personality traits and a dream in the Me app on your phone.', 'warn'), 5000);
 
 }
@@ -4144,6 +4146,7 @@ function nudgeList() {
   if (!state || state.away && false) return [];
   const out = [], h = state.minutes / 60;
   const fac = locById(state.faculty);
+  if (courseByCode(state.deptCode)?.retired) out.push({ key: 'dept', icon: '🎓', text: `${state.dept} is no longer on the list. Pick your department`, label: 'Choose', run: () => openPhone('portal') });
   if (isExamDay(state) && !state.examDone && h < 15) out.push({ key: 'test', icon: '📝', text: 'Test today at your faculty (09:00–15:00)', label: 'Go', run: () => fac && openTrip(fac) });
   const { next } = campusNow();
   if (next && next.until <= 90) out.push({ key: `class-${next.start}`, icon: '🎓',

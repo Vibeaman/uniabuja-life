@@ -13,14 +13,14 @@ export const FACULTIES = {
   law: { name: 'Faculty of Law', site: 'law', depts: [['Law', 'LAW'], ['Islamic Law', 'ISL']] },
   life: { name: 'Faculty of Life Sciences', site: 'science', depts: [['Biochemistry', 'BCH'], ['Biology', 'BIO'], ['Botany (Plant Science)', 'BOT'], ['Microbiology', 'MCB'], ['Zoology', 'ZOO']] },
   mgmt: { name: 'Faculty of Management Sciences', site: 'mgmt', depts: [['Accounting', 'ACC'], ['Banking & Finance', 'BFN'], ['Business Administration', 'BUS'], ['Entrepreneurship Studies', 'ENT'], ['Public Administration', 'PAD'], ['Tourism & Hospitality Management', 'THM']] },
-  allied: { name: 'Faculty of Nursing & Allied Health Sciences', site: 'healthsci', depts: [['Audiology & Speech Therapy', 'ASL'], ['Environmental Health Science', 'EHS'], ['Medical Laboratory Science', 'MLS'], ['Nursing Science', 'NSC'], ['Physiotherapy', 'PHT'], ['Public Health', 'PHS']] },
+  allied: { name: 'Faculty of Nursing & Allied Health Sciences', site: 'healthsci', depts: [['Audiology & Speech Therapy', 'ASL'], ['Environmental Health Science', 'EHS'], ['Medical Laboratory Science', 'MLS'], ['Nursing Science', 'NSC'], ['Physiotherapy', 'PHT']] },
   pharm: { name: 'Faculty of Pharmaceutical Sciences', site: 'healthsci', depts: [['Pharmacy', 'PHM']] },
-  physical: { name: 'Faculty of Physical Sciences', site: 'science', depts: [['Chemistry', 'CHM'], ['Computer Science', 'CSC'], ['Cyber Security', 'CYB'], ['Data Science', 'DTS'], ['Geology & Mining', 'GLY'], ['Geophysics', 'GPH'], ['Industrial Chemistry', 'ICH'], ['Information Technology', 'IFT'], ['Mathematics', 'MTH'], ['Physics', 'PHY'], ['Software Engineering', 'SEN'], ['Statistics', 'STA']] },
+  physical: { name: 'Faculty of Physical Sciences', site: 'science', depts: [['Chemistry', 'CHM'], ['Computer Science', 'CSC'], ['Cyber Security', 'CYB'], ['Geology & Mining', 'GLY'], ['Information Technology', 'IFT'], ['Mathematics', 'MTH'], ['Physics', 'PHY'], ['Software Engineering', 'SEN'], ['Statistics', 'STA']] },
   socsci: { name: 'Faculty of Social Sciences', site: 'socsci', depts: [['Economics', 'ECO'], ['Geography & Environmental Management', 'GEO'], ['Political Science & International Relations', 'POL'], ['Psychology', 'PSY'], ['Sociology', 'SOC']] },
   vet: { name: 'Faculty of Veterinary Medicine', site: 'vet', depts: [['Veterinary Medicine', 'VET']] },
 };
 // Offered in the game before; people in them keep their place, but nobody new can choose them.
-const RETIRED = { REL: ['Religious Studies', 'arts'], SED: ['Science Education', 'education'] };
+const RETIRED = { REL: ['Religious Studies', 'arts'], SED: ['Science Education', 'education'], DTS: ['Data Science', 'physical'], GPH: ['Geophysics', 'physical'], ICH: ['Industrial Chemistry', 'physical'], PHS: ['Public Health', 'allied'] };
 const COURSES = new Map(Object.entries(FACULTIES).flatMap(([id, f]) => f.depts.map(([name, code]) => [code, { code, name, faculty: id, site: f.site }])));
 for (const [code, [name, id]] of Object.entries(RETIRED)) COURSES.set(code, { code, name, faculty: id, site: FACULTIES[id].site, retired: true });
 export const courseByCode = (code) => COURSES.get(code) || null;
