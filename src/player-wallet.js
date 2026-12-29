@@ -1,5 +1,6 @@
 import { campusTour } from './campus-tour.js';
 import { LIVE } from './move-home.js';
+import { dropPhone } from './push.js';
 import { EMAIL_ERRORS, checkCode, cleanCode, cleanEmail, createAccount, dropStep, emailOpen, emailView, goodPassword, keepStep, passwordLogin, savedStep, sendCode, setPassword } from './email-login.js';
 // Online game currency is independent of the editable single-player save.
 // Client publishable key only. Set both Vite overrides to use an isolated project.
@@ -82,10 +83,12 @@ function forget() { try { store()?.removeItem(sessionKey); } catch { /* storage 
 export async function signOut(request=post) {
   const kept=remembered(), token=session?.token;
   session=null; forget();
+  const quiet=dropPhone(); // notifications for them stop on this phone
   try {
     const live=token || (kept && (await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:kept.refresh})).access_token);
     if (live) await request('/auth/v1/logout?scope=local',{},live);
   } catch { /* already signed out on this device */ }
+  await quiet;
 }
 export const signedIn = () => Boolean(session || remembered());
 export const accountId = () => session?.id || remembered()?.id || null;

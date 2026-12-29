@@ -3,11 +3,11 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { FACES, SEATS, bestMove, canMove, dropSeat, moveToken, newGame, rollDie, skipTurn } from './ludo-rules.mjs';
 
-export const TIMES = { turn: 25000, away: 9000, show: 1300, auto: 650, lobby: 300000, over: 180000, first: 3000 };
+export const TIMES = { turn: 25000, away: 9000, show: 1300, auto: 650, lobby: 300000, over: 180000, first: 3000, tell: 4000 };
 const MISSES = 5, TABLES = 200;
 
 // players: username → { name, ws, talked, hidden … }. send(player, message). apart(a, b): one has blocked the other.
-export function ludoTables({ players, send, apart, times = {}, roll = () => randomInt(1, 7) }) {
+export function ludoTables({ players, send, apart, times = {}, roll = () => randomInt(1, 7), nudge = () => {} }) {
   const T = { ...TIMES, ...times }, tables = new Map(), at = new Map(), asked = new Map(); // at: username → table
   const seated = (t) => t.who.filter(Boolean), here = (n) => players.has(n);
   const view = (t) => ({ id: t.id, host: t.host, open: t.open, tokens: t.tokens, seq: t.seq, who: t.who.map((p) => p && { name: p.name, on: here(p.name) }), ...(t.game ? { game: { tok: t.game.tok, order: t.game.order, turn: t.game.turn, die: t.game.die, winner: t.game.winner }, last: t.last, round: t.rounds, left: Math.max(0, t.due - Date.now()), full: t.full } : {}) });
@@ -21,10 +21,16 @@ export function ludoTables({ players, send, apart, times = {}, roll = () => rand
   const later = (t, ms, f) => { clearTimeout(t.timer); t.due = Date.now() + ms; t.timer = setTimeout(f, ms); t.timer.unref?.(); };
   const close = (t) => { clearTimeout(t.timer); tables.delete(t.id); for (const p of seated(t)) { if (at.get(p.name) === t) at.delete(p.name); const to = players.get(p.name); if (to) send(to, { t: 'ludo', table: null }); } lists(); };
 
+  // It is the turn of someone whose phone is on something else: they are told once a game, unless they come straight back.
+  const elsewhere = (n) => !players.get(n) || players.get(n).away === true;
+  function call(t, name) {
+    if (t.told.has(name) || !elsewhere(name)) return; t.told.add(name); const round = t.rounds;
+    setTimeout(() => { if (at.get(name) !== t || t.rounds !== round || !t.game || t.game.winner !== null) return; if (!elsewhere(name)) return t.told.delete(name); nudge(name, seated(t).find((p) => p.name !== name)?.name || ''); }, T.tell).unref?.();
+  }
   // Whose go it is, and how long they have. Someone who is away is played for sooner.
   function wait(t, extra = 0) {
     const g = t.game; t.hold = false; if (g.winner !== null) { return later(t, T.over, () => close(t)); }
-    const p = t.who[g.turn], ms = here(p.name) && p.misses < 1 ? T.turn : T.away; t.full = ms;
+    const p = t.who[g.turn], ms = here(p.name) && p.misses < 1 ? T.turn : T.away; t.full = ms; call(t, p.name);
     later(t, ms + extra, () => { p.misses++; if (p.misses >= MISSES) return leave(p.name, 'quiet'); if (!g.die) roller(t); else mover(t, bestMove(g)); });
   }
   function roller(t) {
@@ -42,7 +48,7 @@ export function ludoTables({ players, send, apart, times = {}, roll = () => rand
     const names = seated(t); t.who = [null, null, null, null];
     if (t.game) names.push(names.shift()); // someone else goes first next time
     SEATS[names.length].forEach((s, i) => { t.who[s] = { ...names[i], misses: 0 }; });
-    t.game = newGame(SEATS[names.length], t.tokens); t.last = null; t.rounds++; wait(t, T.first); say(t, 'start');
+    t.game = newGame(SEATS[names.length], t.tokens); t.last = null; t.told.clear(); t.rounds++; wait(t, T.first); say(t, 'start');
   }
   function leave(name, why) {
     const t = at.get(name); if (!t) return; at.delete(name);
@@ -64,7 +70,7 @@ export function ludoTables({ players, send, apart, times = {}, roll = () => rand
       case 'shut': watching.delete(me.name); return '';
       case 'new': {
         if (t) { tell(t); return ''; } if (tables.size >= TABLES) return 'full';
-        const n = { id: randomUUID().slice(0, 8), host: me.name, open: m.open !== false, tokens: m.tokens === 4 ? 4 : 2, who: [null, null, null, null], game: null, last: null, seq: 0, due: 0, rounds: 0 };
+        const n = { id: randomUUID().slice(0, 8), host: me.name, open: m.open !== false, tokens: m.tokens === 4 ? 4 : 2, who: [null, null, null, null], game: null, last: null, seq: 0, due: 0, rounds: 0, told: new Set() };
         tables.set(n.id, n); sit(n, me); idle(n); say(n); return ''; }
       case 'set': if (!t || g || t.host !== me.name) return 'no'; if (typeof m.open === 'boolean') t.open = m.open; if (m.tokens === 2 || m.tokens === 4) t.tokens = m.tokens; say(t); return '';
       case 'ask': {

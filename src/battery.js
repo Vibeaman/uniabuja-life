@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const LOW = 20, VERY_LOW = 10, BOOT = 5;
 const IDLE = 0.15, IN_USE = 1, CHARGE = 1.2; // percent per minute: about 11 hours idle, 90 minutes of use
 // Your clothes, room, map and real account are not phone apps, so they work with a dead phone.
-export const NO_PHONE_NEEDED = ['room', 'map', 'wardrobe', 'style', 'account'];
+export const NO_PHONE_NEEDED = ['room', 'map', 'wardrobe', 'style', 'account', 'phonealerts'];
 
 // Saves from before phones could die start with a fair charge.
 export function ensureBattery(s) {

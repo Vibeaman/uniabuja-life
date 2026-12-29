@@ -14,6 +14,7 @@ import { CAMPUS_URL, createCrowd, setHeart, createLive, PHRASES, showAct } from 
 import { createAround, createAway, statusText } from './away-sims.js';
 import { collectGift, giftsFor } from './gifts.js';
 import { aboutStudent, PING_EVERY } from './ping.js';
+import { alertsPage, createPhoneAlerts, GO, mayAsk, notNow } from './push.js';
 import { richApp, worthOf } from './rich-list.js';
 import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
@@ -2131,8 +2132,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v62';
+const NEWS_VERSION = 'v63';
 const WHATS_NEW = [
+  ['🔔 Phone notifications', 'Hear when a friend messages you, sends you money or asks you out, and when it is your turn in Ludo. Two a day at most. Turn them on under •••, Notifications.'],
   ['📱 More room to see', 'On phones the buttons are smaller. Inside a building everything is in one row: you, Rooms, Actions, Exit and your phone.'],
   ['🧹 A cleaner screen', 'One card at a time, the most important first. Tap “more” to see the rest. Buy now shows when you are at home, and is under ••• everywhere else.'],
   ['🏟️ Bigger Sports Complex', 'A full pitch with five-a-side, a longer running track, three stands, more changing room and floodlights at night.'],
@@ -2632,12 +2634,15 @@ function renderPhone() {
     lastChats = chatsWaiting();
     h = head('Notifications') + `<div class="alert-tools"><b>${unread} unread alerts</b>
       <button data-read-all="1" ${unread ? '' : 'disabled'}>Mark alerts read</button></div>` +
+      (phoneAlerts.state === 'none' ? '' : `<button class="ph-row ph-btn" data-app="phonealerts"><span>Phone notifications<small>Hear about messages and money when the game is closed</small></span><b>${phoneAlerts.state === 'on' ? 'On' : 'Off'} ›</b></button>`) +
       (group ? `<button class="ph-row ph-btn" data-app="whatsapp" data-rep>💬 Course rep · ${group} new ›</button>` : '') +
       (chatCount ? `<button class="ph-row ph-btn" data-app="chats">📨 Chats · ${chatCount} new ›</button>` : '') +
       (state.inbox.map((m,i) => `<button class="alert-item" data-alert="${i}" aria-label="${m.unread ? 'Unread · ' : ''}${esc(m.msg)}">
         <i>${m.app === 'wallet' ? '₦' : m.app === 'whatsapp' ? '💬' : m.kind === 'warn' ? '!' : m.kind === 'good' ? '✓' : '•'}</i>
         <span>${esc(m.msg)}<small>${esc(m.t)}${m.app === 'wallet' ? ' · Wallet ›' : m.app === 'whatsapp' ? ' · Class group ›' : ''}</small></span>
         ${m.unread ? '<b aria-hidden="true"></b>' : ''}</button>`).join('') || '<p class="ph-sub">No alerts yet.</p>');
+  } else if (phoneApp === 'phonealerts') {
+    h = alertsPage(phoneAlerts, head);
   } else if (phoneApp === 'wallpaper') {
     h = head('Wallpaper') + `<p class="ph-sub">Choose your phone background.</p><div class="wall-grid">` +
       Object.entries(wallpapers).map(([key, title]) => `<button data-wall="${key}" aria-pressed="${key === wallpaper(state)}">
@@ -3216,6 +3221,7 @@ function paintMore() {
     `<div class="mm-info"><span aria-hidden="true">🗓️</span><b>Next class</b><small>${next ? `${next.code} at ${p2(next.start)}:00` : 'No more classes today'}</small></div>` +
     `<p class="bs-sec">View</p><div class="mm-views">${[['above', '🏙️', 'Above'], ['close', '👤', 'Close'], ['free', '🎥', 'Free look']].map(([id, i, n]) => `<button data-more="view" data-v="${id}" class="${view === id ? 'on' : ''}" aria-pressed="${view === id}"><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>` +
     `<button data-more="photo"><span aria-hidden="true">📸</span><b>Take a photo</b><small>Snap and share</small></button>` +
+    (phoneAlerts.state === 'none' ? '' : `<button data-more="alerts"><span aria-hidden="true">🔔</span><b>Notifications</b><small>${phoneAlerts.state === 'on' ? 'On for this phone' : 'Off'}</small></button>`) +
     (live.ready ? `<button data-more="players"><span aria-hidden="true">👥</span><b>Players</b><small>${liveLine()}</small></button>` : '') +
     (accountRequired() ? signedIn() ? `<button data-more="signout"><span aria-hidden="true">🚪</span><b>Sign out</b><small>${cloud.line()}</small></button>` : `<button data-more="signin"><span aria-hidden="true">👤</span><b>Sign in</b><small>Keep your student on any phone</small></button>` : '');
 }
@@ -3232,6 +3238,7 @@ moreMenu.onclick = (e) => {
   if (k === 'radio') { state.radio = !state.radio; toast(state.radio ? '📻 UniAbuja FM: soft lo-fi beats on.' : '📻 Radio off.'); save(); }
   if (k === 'sound') { audio.setMuted(!audio.isMuted()); renderSoundBtn?.(); }
   if (k === 'room') { toggleMore(false); return openPhone('room'); }
+  if (k === 'alerts') { toggleMore(false); return openPhone('phonealerts'); }
   if (k === 'players') { toggleMore(false); return askPlayers(); }
   if (k === 'signin') { toggleMore(false); return openPhone('account'); }
   if (k === 'signout') {
@@ -3371,6 +3378,7 @@ $('phone-screen').addEventListener('click', (e) => {
     $('map-destinations').querySelector('[data-star="' + b.dataset.star + '"]')?.focus();
     return;
   }
+  if (b.dataset.push) return void ({ start: phoneAlerts.turnOn, stop: phoneAlerts.turnOff }[b.dataset.push] || (() => phoneAlerts.choose(b.dataset.push)))();
   if (b.dataset.wall && Object.hasOwn(wallpapers, b.dataset.wall)) {
     state.wallpaper = b.dataset.wall; save(); phonePage = 0; return openPhone();
   }
@@ -3538,6 +3546,26 @@ const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOn
     const at=interior?.presence?.() || {x:player.position.x,z:player.position.z,r:player.rotation.y,ride:riding?.onboard ? riding.car ? rideCode(riding.car) : 1 : 0,place:herePlace()};
     return {...at,hidden:!!(state.unseen || at.hidden),look:state.appearance};
   } });
+// ---------- Phone notifications ----------
+const phoneAlerts = createPhoneAlerts({ call: (p) => accountCall('campus_push_v1', p), key: () => (accountRequired() && signedIn() && live.name ? live.push : ''), who: accountId,
+  changed: () => { if (phoneApp === 'phonealerts') { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; } } });
+const opened = Date.now(); let noteGo = '', askAlerts = false;
+{ // Opened from a notification: go to what it was about once the game is running.
+  const url = new URL(location.href), go = url.searchParams.get('go');
+  if (go !== null) { if (GO.test(go)) noteGo = go; url.searchParams.delete('go'); history.replaceState(null, '', url); }
+}
+window.navigator.serviceWorker?.addEventListener('message', (e) => { if (GO.test(e.data?.go || '')) { noteGo = e.data.go; goThere(); } });
+function goThere() {
+  if (!noteGo || !state || busy || panelOpen && document.querySelector('dialog[open]')) return;
+  const [app, name] = noteGo.split(':'); noteGo = '';
+  if (name) openThread(name); else { if (app === 'chats') { resetChat(); chatSide = 'real'; } openPhone(app); }
+}
+setInterval(() => {
+  if (!state || document.hidden) return;
+  goThere(); phoneAlerts.match();
+  if (!askAlerts && live.joined && state.coachDone) askAlerts = mayAsk(localStorage, phoneAlerts.state, (Date.now() - opened) / 60000);
+}, 2500);
+document.addEventListener('visibilitychange', () => live.away(document.hidden));
 // ---------- Ludo with real players ----------
 const ludo = createLudo({ root: $('phone-screen'), live, esc, signedIn: () => accountRequired() && signedIn() && live.why !== 'username', showing: () => phoneApp === 'ludo' && phoneOn(), open: () => { if (phoneApp !== 'ludo') openPhone('ludo'); },
   people: () => knownPlayers().sort((a, b) => Number(!!statusOf(b)?.on) - Number(!!statusOf(a)?.on)), online: (n) => !!statusOf(n)?.on,
@@ -4280,6 +4308,7 @@ function nudgeList() {
   if ((state.day + 1) % 5 === 0 && h >= 12) out.push({ key: 'test-tomorrow', icon: '📚', text: 'Test tomorrow. Study tonight', label: 'Library', run: () => { const L = locById('library'); if (L) openTrip(L); } });
   if (state.fees && !feesPaid(state) && (feesBlocked(state) || state.fees.payer === 'self')) out.push({ key: 'fees', icon: '💸', text: feesBlocked(state) ? 'School fees unpaid: you can\'t write tests' : 'Your school fees are due', label: 'Pay', run: () => openPhone('portal') });
   if ((state.chatUnread || 0) > 0) out.push({ key: 'chat', icon: '💬', text: `${state.chatUnread} new from your course rep`, label: 'Open', run: () => { groupTab = 'rep'; openPhone('whatsapp'); } });
+  if (askAlerts && ['off', 'iphone'].includes(phoneAlerts.state)) out.push({ key: 'push', icon: '🔔', text: 'Hear when friends message you', label: 'See how', run: () => { askAlerts = false; notNow(localStorage); openPhone('phonealerts'); }, shut: () => { askAlerts = false; notNow(localStorage); } });
   const hidden = state.nudgeHidden || {};
   return out.filter((n) => hidden[n.key] !== state.day).slice(0, 2);
 }
@@ -4292,7 +4321,7 @@ function paintNudges() {
     const el = document.createElement('div'); el.className = 'pill nudge'; el.dataset.kind = n.key;
     el.innerHTML = `<i aria-hidden="true">${n.icon}</i><span>${esc(n.text)}</span><button class="pill-go">${esc(n.label)}</button><button class="pill-x" aria-label="Hide for today">✕</button>`;
     el.querySelector('.pill-go').onclick = () => n.run();
-    el.querySelector('.pill-x').onclick = () => { state.nudgeHidden = { ...(state.nudgeHidden || {}), [n.key]: state.day }; nudgeSig = ''; paintNudges(); save(); };
+    el.querySelector('.pill-x').onclick = () => { n.shut?.(); state.nudgeHidden = { ...(state.nudgeHidden || {}), [n.key]: state.day }; nudgeSig = ''; paintNudges(); save(); };
     return el;
   }));
 }

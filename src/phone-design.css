@@ -89,3 +89,10 @@
   border-bottom: 3px solid var(--app-mid);
 }
 #phone-screen .ph-head:not(.app-banner) .ph-back { width: 40px; height: 40px; flex: none; }
+/* Phone notifications */
+.pa { padding: 4px 2px 24px; }
+#phone-screen .pa-go { width: 100%; min-height: 52px; border: 0; border-radius: 16px; background: #0f766e; color: #fff; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; margin: 4px 0 10px; }
+#phone-screen .pa-go:disabled { opacity: .6; }
+.pa-steps { margin: 6px 0 14px; padding-left: 24px; line-height: 1.45; } .pa-steps li { margin: 10px 0; padding-left: 4px; }
+.pa-row[aria-checked="false"] b { opacity: .6; }
+.pa-note { font-weight: 700; margin: 8px 2px; } .pa-note:empty { margin: 0; }

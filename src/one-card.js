@@ -1,6 +1,6 @@
 // The top of the screen shows one card at a time: the one that matters most right now. Everything else waits
 // behind a small button that says how many. Lower numbers matter more.
-export const RANK = { toast: 0, dept: 1, test: 1, class: 1, sick: 2, party: 2, case: 3, follow: 3, fees: 4, 'test-tomorrow': 4, chat: 5, chest: 6, season: 8, hustles: 9 };
+export const RANK = { toast: 0, dept: 1, test: 1, class: 1, sick: 2, party: 2, case: 3, follow: 3, fees: 4, 'test-tomorrow': 4, chat: 5, chest: 6, push: 7, season: 8, hustles: 9 };
 export const rankOf = (kind = '') => RANK[kind] ?? RANK[kind.split('-')[0]] ?? 5;
 // From this rank down a card never takes the screen by itself; it is there when you ask for it.
 export const QUIET = 8;

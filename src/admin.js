@@ -31,6 +31,16 @@ export const SORTS = {
   seen: ['Last on', (a, b) => b.online - a.online || new Date(lastOn(b) || 0) - new Date(lastOn(a) || 0)], rich: ['Richest', (a, b) => (worthNow(b) ?? -1) - (worthNow(a) ?? -1)],
   time: ['Most time played', (a, b) => b.total - a.total], fresh: ['Newest', (a, b) => new Date(b.joined) - new Date(a.joined)],
 };
+// Do new players come back? Only players whose day is already over are counted, so early on there is nothing to say.
+const BACK = { 1: 'Came back the next day', 3: 'Still playing after 3 days', 7: 'Still playing after 7 days' };
+const share = (back, of) => (num(of) ? Math.round((num(back) / num(of)) * 100) + '%' : '–');
+export function returning(r) {
+  if (!r?.after) return '';
+  const day = (d) => esc(new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+  return `<section><h2>Do new players come back?</h2><dl class="facts back">${r.after.map((x) => `<div><dt>${BACK[num(x.days)] || ''}</dt><dd>${share(x.back, x.of)}<small>${num(x.of) ? `${num(x.back)} of ${num(x.of)} players` : 'Not enough days yet'}</small></dd></div>`).join('')}</dl>
+  ${r.joined?.length ? `<table><thead><tr><th>Joined</th><th>Players</th><th>Next day</th><th>3 days</th><th>7 days</th></tr></thead><tbody>${r.joined.map((g) => `<tr><td>${day(g.day)}</td><td>${num(g.players)}</td>${[1, 3, 7].map((n) => `<td>${g.after?.[n] === undefined ? '–' : share(g.after[n], g.players)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}
+  <p class="hint">A dash means that day has not finished yet, or play time was not being counted then. Counting began on 28 December.</p></section>`;
+}
 export const mostOnline = (players, span) => players.filter((p) => p[span] > 0).sort((a, b) => b[span] - a[span]);
 
 function overview(d, ui, now) {
@@ -40,6 +50,7 @@ function overview(d, ui, now) {
   <section><h2>Most online</h2><div class="pick" role="group" aria-label="Time">${Object.entries(SPANS).map(([k, t]) => `<button data-span="${k}" aria-pressed="${k === ui.span}">${t}</button>`).join('')}</div>
   ${top.length ? `<ol class="rows time">${top.map((p, i) => `<li><i>${i + 1}</i>${open(p.username, `<b>@${esc(p.username)}</b><span class="bar"><span style="width:${Math.max(2, Math.round((p[ui.span] / most) * 100))}%"></span></span>`)}<em>${played(p[ui.span])}</em></li>`).join('')}</ol>` : '<p class="none">No playing time counted yet. Counting began when this page was switched on.</p>'}</section>
   <section><h2>The numbers</h2><dl class="facts">${fact(num(c.players).toLocaleString('en-NG'), 'Players')}${fact(num(c.played_today), 'Played today')}${fact(num(c.new_today), 'New today')}${fact(num(c.new_week), 'New in 7 days')}${fact(num(c.saved), 'Created a student')}${fact(shortCash(c.worth), 'Money in the game')}</dl></section>
+  ${returning(d.returns)}
   <section><h2>Day by day</h2>${d.days.length ? `<table><thead><tr><th>Day</th><th>Players</th><th>Time played</th></tr></thead><tbody>${d.days.map((x) => `<tr><td>${esc(new Date(x.day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}</td><td>${num(x.players)}</td><td>${played(x.seconds)}</td></tr>`).join('')}</tbody></table>` : '<p class="none">The first day will show here once someone plays.</p>'}</section>`;
 }
 export function playerRows(d, ui, now) {
