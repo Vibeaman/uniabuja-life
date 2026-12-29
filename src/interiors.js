@@ -1106,13 +1106,13 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
   }
   // Gestures with the person you are talking to: you both wave, hug, dance…
   let gesture = null;
-  function emote(kind, id, reply) {
+  function emote(kind, id, reply, secs = 2.2) {
     let P = null;
     for (const F of floors) for (const Q of F.people) if (Q.npc.id === id) P = Q;
     if (P) player.rotation.y = Math.atan2(P.ch.position.x - me.x, P.ch.position.z - me.z);
     endGesture();
     if (P && reply) status.textContent = `${P.npc.name}: “${reply}”`;
-    gesture = { kind, P: P?.pose === 'stand' || P?.pose === 'walk' ? P : null, start: t, until: t + 2.2 };
+    gesture = { kind, P: P?.pose === 'stand' || P?.pose === 'walk' ? P : null, start: t, until: t + secs };
   }
   function endGesture() {
     if (!gesture) return;

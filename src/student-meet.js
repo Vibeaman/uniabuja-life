@@ -4,14 +4,29 @@ import { studentBy, isStudent } from './students.js';
 import { canCall, callOver, endCall } from './campus-npcs.js';
 import * as life from './student-life.js';
 import { nextKnock, atDoor, DOOR, answerDoor, seesHome, INSIDE, hostAct } from './visits.js';
+import * as out from './night-out.js';
 
 const NEAR = [4, 24], FIRST_MEET = 45000, FIRST_TEXT = 100000, FIRST_KNOCK = 60000;
 export const CALLS = ['Abeg, one minute!', 'Hey! Wait for me!', 'My person! Come!', 'Can I ask you something?'];
 
 export function studentLife(d) {
-  const born = Date.now(); let caller = null, tick = 0;
+  const born = Date.now(); let caller = null, tick = 0, inClub = 0, wait1 = 35;
   const S = () => d.state(), who = (n) => studentBy(n);
   const tell = (r) => { if (r?.up) d.toast(r.up, 'good'); };
+  // Three rounds on the dance floor.
+  function battle(name) {
+    const s = S(), B = out.startBattle(s, name); let r = null;
+    const cue = () => `Round ${B.round + 1} of 3. ${B.cues[B.round].text}`;
+    d.battle();
+    d.dialog({ title: 'Dance battle', sub: `You and ${name}. Pick the move that fits the music`, appearance: who(name).look, cls: 'talk', accent: '#6d28d9', line: cue(), closeLabel: 'Leave the floor', closeSmall: '', onClose: () => { if (!r?.over) toastLost(name); d.changed(); d.dance(name); },
+      options: () => (r?.over ? [] : out.MOVES.map((m) => ({ label: m.label, run: () => { r = out.battleMove(s, B, m.id); tell(r); if (r.win) d.cheer(); d.changed(); return { msg: r.over ? `${r.say}  (${r.note})` : `${r.say} ${cue()}`, kind: r.kind, keep: true }; } }))) });
+  }
+  const toastLost = (name) => d.toast(`You left the floor. ${name} takes it.`, 'info');
+  function wahala(id, w) {
+    let done = false; const s = S();
+    d.dialog({ title: w.who, sub: `${life.standing(s, w.who)} · Needs you`, appearance: who(w.who).look, cls: 'talk', accent: '#6d28d9', line: w.line, closeLabel: 'Walk away', closeSmall: '', onClose: () => { if (!done) life.mark(s, w.who, null, -2); d.changed(); },
+      options: () => (done ? [] : out.wahalaOptions(s, id, w.k).map((o) => ({ label: o.label, small: o.small, disabled: o.off, run: () => { const r = out.answerWahala(s, id, w.k, w.who, o.id); done = true; tell(r); return { msg: r.say + (r.note ? `  (${r.note})` : ''), kind: r.kind, keep: true }; } }))) });
+  }
   // The box. `view` is which set of choices is showing; every answer keeps it open so talk can go on.
   function meet(name, { npc = null, more = null } = {}) {
     const s = S(), m = who(name); if (!s || !m) return;
@@ -20,6 +35,7 @@ export function studentLife(d) {
     if (npc) { npc.pause = 1e6; npc.mesh.lookAt(d.at().x, 0, d.at().z); }
     const said = (r, next = 'main') => { tell(r); view = next; d.changed(); return { msg: r.say + (r.note ? `  (${r.note})` : ''), kind: r.kind === 'bad' || r.ok === false ? 'bad' : '', keep: true }; };
     const to = (v, msg) => ({ label: v === 'main' ? '‹ Something else' : '', run: () => { view = v; return { msg, keep: true }; } });
+    const club = d.club(); let danced = false;
     const options = () => {
       const w = life.feelingsOf(s, name);
       if (view === 'ask' && life.askNow(s)) return life.choices(s).map((o) => ({ label: o.label, small: o.small, disabled: o.off, run: () => said(life.answer(s, o.id)) }));
@@ -28,6 +44,7 @@ export function studentLife(d) {
       if (view === 'favour') return [{ label: '💸 Borrow small money', small: 'They will come back for it', run: () => said(life.borrow(s, name)) }, { label: '📚 Ask for their notes', run: () => said(life.notes(s, name)) }, ...(d.lowPhone() ? [{ label: '🔋 Ask for a power bank', small: d.lowPhone(), run: () => { const r = d.powerBank(name); return said({ say: r.msg, kind: r.kind }); } }] : []), to('main', 'Okay, never mind.')];
       const low = life.moodOf(name, s.day).id === 'low' && w.low !== s.day;
       const list = [
+        ...(club ? out.clubOptions(s, club, name).map((o) => ({ label: o.label, small: o.small, disabled: o.off, run: () => { if (o.id === 'battle') { setTimeout(() => battle(name), 0); return {}; } const r = out.clubDo(s, club, name, o.id); danced ||= !!r.dance; return said(r); } })) : []),
         ...(low ? [{ label: '💛 Ask what is wrong', small: 'They don’t look okay', run: () => said(life.listen(s, name)) }] : []),
         ...(w.lent ? [{ label: `Pay back ₦${w.lent.amt.toLocaleString('en-NG')}`, disabled: s.money < w.lent.amt, run: () => said(life.payBack(s, name)) }] : []),
         ...(w.owes && life.canNag(s, name) ? [{ label: `Ask for your ₦${w.owes.amt.toLocaleString('en-NG')}`, run: () => said(life.nag(s, name)) }] : []),
@@ -42,7 +59,7 @@ export function studentLife(d) {
     };
     const mood = life.moodOf(name, s.day);
     d.dialog({ title: name, sub: `${life.standing(s, name)} · ${mood.text}\n${life.aboutThem(s, name)}`, appearance: m.look, accent: '#7a4a1e', cls: 'talk', line: life.intro(s, name) + (theirs ? life.lineNow(s) : life.hello(s, name)), options,
-      closeLabel: 'Bye', closeSmall: '', onClose: () => { if (life.askNow(s)?.via === 'meet') life.giveUp(s); if (npc) { npc.pause = .4; npc.chatCooldown = 6; } drop(); d.changed(); } });
+      closeLabel: 'Bye', closeSmall: '', onClose: () => { if (life.askNow(s)?.via === 'meet') life.giveUp(s); if (npc) { npc.pause = .4; npc.chatCooldown = 6; } drop(); d.changed(); if (danced) d.dance(name); } });
     if (npc?.call) endCall(npc); if (caller === npc) caller = null;
     d.met(name);
   }
@@ -56,6 +73,7 @@ export function studentLife(d) {
   }
   function text() {
     const s = S(), m = s.minutes; if (m < 420 || m >= 1320 || !life.freeForAsk(s, 'text')) return;
+    const party = out.invite(s); if (party) { d.texted(party.who, life.lineNow(s)); d.changed(); return; }
     const known = Object.keys(s.rel || {}).filter((n) => isStudent(n) && s.rel[n].pts >= 3), a = life.nextAsk(s, 'text', [...new Set([...known, 'Segun', 'Ifeoma'])]);
     if (a) { d.texted(a.who, life.lineNow(s)); d.changed(); }
   }
@@ -88,6 +106,9 @@ export function studentLife(d) {
     const s = S(); if (!s) return drop();
     if (caller && (!d.outside() || !caller.call || caller.call.wait <= 0 || caller.call.walk <= 0 || !caller.mesh.visible)) { drop(); if (life.askNow(s)?.via === 'meet') life.giveUp(s); }
     if ((tick += dt) < 1) return; tick = 0;
+    // In the club: after a while somebody needs you.
+    const club = d.club(); if (!club) inClub = 0; else if (d.free() && ++inClub >= wait1) { inClub = 0; wait1 = 110; const w = out.nextWahala(s, club); if (w) { d.changed(); d.knock(w.call, () => wahala(club, w), '🪩'); } }
+    if (out.morningAfter(s)) d.changed();
     if (life.askNow(s) && (life.stale(s) || life.askNow(s).via === 'meet' && !caller && !d.talking())) { life.giveUp(s); d.changed(); }
     if (caller || !d.free()) return;
     const age = Date.now() - born;
@@ -95,5 +116,5 @@ export function studentLife(d) {
     if (age > FIRST_KNOCK && s.minutes >= 480 && s.minutes < 1320 && d.home()) knock();
     if (!life.askNow(s) && age > FIRST_TEXT && !d.phoneOff()) text();
   }
-  return { meet, update, get caller() { return caller; }, _soon: () => { callNear(); }, _text: text, _door: door, _knock: knock };
+  return { meet, update, get caller() { return caller; }, _soon: () => { callNear(); }, _text: text, _door: door, _knock: knock, _wahala: wahala };
 }
