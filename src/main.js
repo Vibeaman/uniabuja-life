@@ -2197,7 +2197,7 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v66';
+const NEWS_VERSION = 'v67';
 const WHATS_NEW = [
   ['🪣 Water days in the hostels', 'Two days a week there is no water upstairs in the Old and New hostels. Carry your bucket to the yard, join the line at the tank and fetch. One bucket is one bath. International and PG hostels always have water.'],
   ['🔔 Phone notifications', 'Hear when a friend messages you, sends you money or asks you out, and when it is your turn in Ludo. Two a day at most. Turn them on under •••, Notifications.'],
