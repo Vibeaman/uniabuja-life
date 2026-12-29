@@ -19,7 +19,7 @@ export function studentLife(d) {
     const cue = () => `Round ${B.round + 1} of 3. ${B.cues[B.round].text}`;
     d.battle();
     d.dialog({ title: 'Dance battle', sub: `You and ${name}. Pick the move that fits the music`, appearance: who(name).look, cls: 'talk', accent: '#6d28d9', line: cue(), closeLabel: 'Leave the floor', closeSmall: '', onClose: () => { if (!r?.over) toastLost(name); d.changed(); d.dance(name); },
-      options: () => (r?.over ? [] : out.MOVES.map((m) => ({ label: m.label, run: () => { r = out.battleMove(s, B, m.id); tell(r); if (r.win) d.cheer(); d.changed(); return { msg: r.over ? `${r.say}  (${r.note})` : `${r.say} ${cue()}`, kind: r.kind, keep: true }; } }))) });
+      options: () => (r?.over ? [] : out.MOVES.map((m) => ({ label: m.label, run: () => { r = out.battleMove(s, B, m.id); tell(r); if (r.win) d.cheer(); else if (r.over) d.lost?.(); d.changed(); return { msg: r.over ? `${r.say}  (${r.note})` : `${r.say} ${cue()}`, kind: r.kind, keep: true }; } }))) });
   }
   const toastLost = (name) => d.toast(`You left the floor. ${name} takes it.`, 'info');
   function wahala(id, w) {

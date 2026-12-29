@@ -111,6 +111,7 @@ import { FENCE, ROAD_SEGS, roadRoute, keepRight, nearestRoad } from './world.js'
 import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS, CATS, MILESTONES, swapHustle, checkIn, chestReady, openChest, tomorrowReward } from './missions.js';
 import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLOUT } from './wants.js';
 import { feelings, addFeeling } from './feelings.js';
+import { FEARS, NEED as FEAR_DAYS, beaten, fearOptions, fearsNow, meetFear, progress as fearProgress, scene as fearScene, seen as fearSeen, stirs, takeFear, wear } from './fears.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'uniabuja-life-v1';
@@ -1664,6 +1665,7 @@ async function doAction(a, automatic = false) {
     if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
     if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
   }
+  const dread = !automatic && !a._brave && fearOf(a); if (dread && stirs(state, dread) && actionStatus(state, a).ok) return fearCard(dread, () => doAction({ ...a, _brave: true }));
   if (a.ask === 'shout' && !a.stage && actionStatus(state, a).ok) return askShout(a);
   if (homeView && !a.emote && !a.touch && interior?.elsewhere(a.label) && actionStatus(state, a).ok) { busy = true; let out = false; try { out = await outFor(a.label); } finally { busy = false; } if (!out) return; }
   const room = interior;
@@ -1732,6 +1734,7 @@ async function doAction(a, automatic = false) {
       room.performAction(a, state.task.until, lesson);
     }
     trackAll({ type: 'action', ...a, here });
+    afterFear(a);
     if (a.onceId) markDone(state, a.onceId);
     if (a.chat) trackAll({ type: 'chat' });
     if (a.friend) { recordFriend(state, a.friend); const up = addRel(state, a.friend, 5); if (up) toast(up, 'good'); }
@@ -1965,12 +1968,34 @@ function noiseDialog(after) {
   showDialog({ title: m.who, sub: 'Playing music next door', appearance: look, cls: 'talk', accent: '#7c3aed', line: `It’s ${fmtTime(state.minutes)} and the wall is shaking. What will you do?`, closeLabel: after ? 'Try to sleep like that' : 'Leave it', closeSmall: '', onClose: after,
     options: NOISE_ACTS(state, HOSTEL_GENDER[state.residence]).filter((o) => !o.off).map((o) => ({ label: o.label, small: o.small, run: () => { const r = noiseAct(state, o.id); if (r?.joined) audio.sfx.cheer(); nextDoor(); return r; } })) });
 }
+// ---------- Fears (fears.js) ----------
+const fearOf = (a) => (a.test ? 'test' : a.bath ? 'lizard' : a.lecture || a.gst ? 'crowd' : null);
+const newFear = (msg) => { if (!msg) return; setTimeout(() => { audio.sfx.heart(); toast(msg, 'warn'); }, 2600); save(); };
+// It shows its face. `then` is what you were about to do; it goes on only if you face it.
+function fearCard(id, then = null) {
+  const F = FEARS[id], beatenDays = () => `${FEAR_DAYS - Math.min(FEAR_DAYS, state.fears.now[id].left)} of ${FEAR_DAYS} days beaten`; let r = null; audio.sfx.heart();
+  showDialog({ title: `${F.icon} ${F.name}`, sub: beatenDays(), cls: 'talk fear', accent: '#5b21b6', line: fearScene(state, id), closeLabel: 'Not now', closeSmall: '', onClose: () => { if (r && !r.ran) then?.(); },
+    options: () => (r ? [] : fearOptions(state, id).map((o) => ({ label: o.label, small: o.small, run: () => { r = meetFear(state, id, o.id); if (r.won) audio.sfx.cheer(); document.getElementById('npc-dialog')?.classList.toggle('calm', !r.ran); setTimeout(() => { const el = document.getElementById('npc-dialog'); if (!el) return; el.querySelector('.gate-head p').textContent = r.won ? 'Beaten for good' : beatenDays(); el.querySelector('[data-i=close]').firstChild.textContent = r.ran ? 'Leave it' : 'Continue'; }, 0); return { msg: `${r.msg}  (${r.note})`, kind: r.kind === 'bad' ? 'bad' : '', keep: true }; } }))) });
+}
+function afterFear(a) {
+  if (a.test) { const p = state.grades.at(-1)?.points ?? 5; if (p < 2) newFear(takeFear(state, 'test', p ? .5 : 1)); }
+  if (a.lecture || a.gst) { if (beaten(state, 'crowd')) state.social = clamp(state.social + 3, 0, 100); else newFear(takeFear(state, 'crowd', 1 / 14)); }
+  if (a.bath) { if (beaten(state, 'lizard')) state.fun = clamp((state.fun ?? 60) + 4, 0, 100); else newFear(takeFear(state, 'lizard', 1 / 10)); }
+}
+// The ones that find you by themselves: the dark, Mama Gate and your balance.
+const inTheDark = () => { const h = state.minutes / 60; if (!atHomeNow() || h >= 6 && h < 19) return false; const p = indoorPower(state, powerOn(state), true); return !p.power && !p.lamp; };
+const byMama = () => !interior && !state.away && !mama.aboard && Math.hypot(player.position.x - mama.mesh.position.x, player.position.z - mama.mesh.position.z) < 10;
+function fearTick() {
+  if (busy || riding || mapMode || phoneApp || taskActive() || document.hidden || !trayEl.hidden || !state.coachDone && state.day < 3 || document.querySelector('#npc-dialog, #gate-stop, #knock')) return;
+  const dark = inTheDark(); if (dark) newFear(wear(state, 'dark', 3)); if (state.money < 300) newFear(takeFear(state, 'broke'));
+  for (const [id, here] of [['dark', () => inTheDark()], ['gate', byMama], ['broke', () => state.money < 2000]]) if (stirs(state, id) && here()) { fearSeen(state, id); knockCard(FEARS[id].name, () => fearCard(id), FEARS[id].icon, () => !!state.fears?.now?.[id]); return; }
+}
 // Somebody at the door: a small card you can answer or leave. It goes away by itself.
-function knockCard(text, run, icon = '🚪') {
+function knockCard(text, run, icon = '🚪', ok = null) {
   const door = icon === '🚪', heard = () => (door ? audio.sfx.knock() : audio.sfx.message?.()); document.getElementById('knock')?.remove(); heard();
-  const el = Object.assign(document.createElement('button'), { id: 'knock', type: 'button' }); el.setAttribute('role', 'status'); el.innerHTML = `<i aria-hidden="true">${icon}</i><span><b>${esc(text)}</b><small>Tap to answer</small></span>`;
+  const el = Object.assign(document.createElement('button'), { id: 'knock', type: 'button' }); el.setAttribute('role', 'status'); el.innerHTML = `<i aria-hidden="true">${icon}</i><span><b>${esc(text)}</b><small>${ok ? 'Tap to face it' : 'Tap to answer'}</small></span>`;
   const again = setTimeout(() => { if (el.isConnected) heard(); }, 7000), off = setTimeout(() => el.remove(), 26000);
-  el.onclick = () => { clearTimeout(again); clearTimeout(off); el.remove(); if (!busy && !taskActive() && (door ? atHomeNow() : state.venue)) run(); };
+  el.onclick = () => { clearTimeout(again); clearTimeout(off); el.remove(); if (!busy && !taskActive() && (ok ? ok() : door ? atHomeNow() : state.venue)) run(); };
   document.body.append(el);
 }
 function clubTick() {
@@ -2036,7 +2061,7 @@ const students = studentLife({
   knock: knockCard,
   // The club you are in, and moving your body there.
   club: () => (interior && panelOpen && CLUBS[state?.venue] ? state.venue : null),
-  dance: (name) => { if (!busy) interior?.emote('dance', 'known:' + name, '', 7); }, cheer: () => audio.sfx.cheer(),
+  dance: (name) => { if (!busy) interior?.emote('dance', 'known:' + name, '', 7); }, cheer: () => audio.sfx.cheer(), lost: () => newFear(takeFear(state, 'crowd', .5)),
   battle: () => clubShow({ club: state.venue, stage: ['battle', 0] }),
   phoneOff: () => phoneDead(state),
   lowPhone: () => (phoneDead(state) ? 'Your phone is off' : batteryLow(state) ? `Your phone is at ${phonePercent(state)}%` : ''),
@@ -2077,7 +2102,8 @@ function showScorecard() {
 
 // Stopped by Mama Gate: beg, wait for her break, sneak through the back fence, or go back to town.
 function showGateStop(check, into, from) {
-  addFeeling(state, 'gate', '🧕', 'Mama Gate wahala', 'She stopped you at the gate in front of everybody.', -5, 4);
+  if (!beaten(state, 'gate')) addFeeling(state, 'gate', '🧕', 'Mama Gate wahala', 'She stopped you at the gate in front of everybody.', -5, 4);
+  newFear(wear(state, 'gate', 2));
   document.getElementById('gate-stop')?.remove();
   const el = document.createElement('div'); el.id = 'gate-stop';
   const close = () => { el.remove(); renderHud(); save(); };
@@ -2115,7 +2141,7 @@ function showGateStop(check, into, from) {
         state.hygiene = clamp(state.hygiene - 15, 0, 100); state.energy = clamp(state.energy - 6, 0, 100);
         const r = sneakIn(state);
         if (r.pass) return enter(locById(state.faculty) || into, r.msg);
-        state.gate.caughtDay = state.day; spend(20, 'Being lectured by Mama Gate', { icon: '😬' });
+        newFear(takeFear(state, 'gate')); state.gate.caughtDay = state.day; spend(20, 'Being lectured by Mama Gate', { icon: '😬' });
         return paint(r.msg, 'bad');
       }
       if (g === 'back') {
@@ -2236,8 +2262,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v75';
+const NEWS_VERSION = 'v76';
 const WHATS_NEW = [
+  ['😨 Fears', 'Bad days can leave your student afraid of something: tests, the dark, Mama Gate, speaking in class, sapa, even a lizard. Face it on three days and it ends for good, with something small you keep for life. See them under Feelings.'],
   ['🪩 Night out with the students', 'They text you to come to the club, and wait for you if you say yes. Inside, dance with them, buy them a Chapman or battle them on the floor. Somebody will also bring wahala.'],
   ['🌫️ Harmattan, heat and rain', 'The campus now follows the real calendar: dusty harmattan from November to February, the hot months, then the rains from May.'],
   ['🎭 A new way to start', 'New students now begin as a shadow at the school gate. Answer 6 questions and the game finds out who you are: your character, your dream and your look.'],
@@ -3200,8 +3227,11 @@ function openCharSheet() {
         `<p class="bs-note">CGPA ${gpa(state) === null ? '—' : gpa(state).toFixed(2)} · Noodles ${state.pantry || 0} · ${powerOn(state) ? '💡 Light dey' : '🕯️ No light'}</p>` +
         `<button class="bs-card cs-bag" data-bs="bag"><span class="bs-ic" aria-hidden="true">🎒</span><span class="bs-main"><b>${bagLabel()}</b></span></button>`;
     } else if (charTab === 'feel') {
-      const list = feelings(state);
+      const list = feelings(state), brave = Object.keys(state.fears?.won || {}).filter((id) => FEARS[id]);
       body = `<p class="bs-note">Mood ${m.score}/100: ${m.emoji} ${m.label}. These are the reasons.</p>` + (list.length ? list.map((f) => `<div class="bs-card cs-feel"><span class="bs-ic" aria-hidden="true">${f.icon}</span><div class="bs-main"><b>${esc(f.name)}</b><small>${esc(f.line)}</small></div><em class="${f.score >= 0 ? 'pos' : 'neg'}">${f.score >= 0 ? '+' : '−'}${Math.abs(f.score)}</em></div>`).join('') : '<p class="bs-note">Nothing special. A normal day on campus.</p>');
+      const scared = fearsNow(state);
+      if (scared.length || brave.length) body += `<p class="bs-sec">Fears</p>` + scared.map((id) => { const F = FEARS[id], n = state.fears.now[id].left; return `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${F.icon}</span><div class="bs-main"><b>${esc(F.name)}</b><small>${esc(F.hint)} Face it on ${n} more ${n === 1 ? 'day' : 'days'}.</small><div class="bs-bar"><i style="width:${Math.round(fearProgress(state, id) * 100)}%;background:#8b5cf6"></i></div></div></div>`; }).join('') +
+        brave.map((id) => `<div class="bs-card"><span class="bs-ic" aria-hidden="true">💪🏾</span><div class="bs-main"><b>${esc(FEARS[id].won)}</b><small>${esc(FEARS[id].perk)}</small></div></div>`).join('');
     } else if (charTab === 'goals') {
       const D = DREAMS.find((d) => d.id === state.dream), p = D ? dreamProgress(state) : null;
       body = `<div class="bs-card"><span class="bs-ic" aria-hidden="true">${D?.icon || '🌠'}</span><div class="bs-main"><b>${D ? esc(D.name) : 'No dream yet'}</b><small>${p ? esc(p.text) : 'Pick a dream in the Me app'}</small>${p ? `<div class="bs-bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div>` : ''}</div></div>` +
@@ -5106,7 +5136,7 @@ function loop() {
     applyRewards(ensureDay(state));
     birthdayCheck();
     ensureWants(state);
-    renderMissionChip(); paintWants();
+    renderMissionChip(); paintWants(); fearTick();
     // Crossing the gate with Rides open must not leave stale destinations or fares.
     if (phoneApp === 'keke' && renderedRideOrigin !== rideOrigin()) renderPhone();
     if (phoneApp) { $('phone-time').textContent = fmtTime(state.minutes); if (phoneApp === 'map' && mapTab === 'campus') drawPhoneMap(); }

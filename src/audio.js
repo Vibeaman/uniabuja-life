@@ -62,6 +62,8 @@ export const sfx = {
   // WhatsApp-style message pop.
   whistle() { for (const at of [0, 0.24]) { tone(2350, 0.18, { type: 'square', vol: 0.05, at, to: 2650 }); tone(2480, 0.18, { type: 'triangle', vol: 0.09, at, to: 2300 }); } },
   waPop() { tone(380, 0.07, { vol: 0.12, to: 1150 }); tone(1500, 0.05, { vol: 0.03, at: 0.05 }); },
+  // Your heart, when you are afraid.
+  heart() { for (const at of [0, .85, 1.7]) { tone(62, .16, { vol: .3, at, to: 42 }); tone(54, .2, { vol: .22, at: at + .24, to: 36 }); } },
   // NEPA takes light: a heavy electrical buzz, a crackle and the hum dying away.
   nepaOut() {
     if (!ctx || muted) return;

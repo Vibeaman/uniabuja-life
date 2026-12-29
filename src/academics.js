@@ -4,6 +4,7 @@ import { seatsFor, fullMessage } from './lecture-seats.js';
 import { facultyOf, timetable, lectureNow } from './campus.js';
 import { seededName } from './talk.js';
 import { logTx } from './ledger.js';
+import { testFear } from './fears.js';
 
 const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 const p2 = (n) => String(n).padStart(2, '0');
@@ -131,6 +132,7 @@ export function testModifier(s) {
   const missed = missedAssignments(s); if (missed) { bonus -= Math.min(8, missed * 4); notes.push(`Missed assignments: −${Math.min(8, missed * 4)}`); }
   if (s.pastQ === semOf(s.day)) { bonus += 5; notes.push('Past questions: +5'); }
   if (s.hodSigned === semOf(s.day)) { bonus += 2; notes.push('HOD signed your course form: +2'); }
+  const fear = testFear(s); if (fear) { bonus += fear.bonus; notes.push(fear.note); }
   return { bonus, notes };
 }
 
