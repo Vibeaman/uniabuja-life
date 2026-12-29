@@ -2227,8 +2227,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v70';
+const NEWS_VERSION = 'v71';
 const WHATS_NEW = [
+  ['🎭 A new way to start', 'New students now begin as a shadow at the school gate. Answer 6 questions and the game finds out who you are: your character, your dream and your look.'],
   ['😂 Yab real players', 'Tap a player near you and choose Yab them. Pick a ready-made line, everybody nearby sees it, and they can laugh or yab you back. Not in the mood? Turn yabs off under ••• and Players.'],
   ['🔊 Hostel life', 'Some nights your neighbour plays loud music and you hear it through the wall. Beg, shout, report or join them. Students also knock on your door now: open, say you are busy, or pretend to be asleep.'],
   ['🪣 Water days in the hostels', 'Two days a week there is no water upstairs in the Old and New hostels. Carry your bucket to the yard, join the line at the tank and fetch. One bucket is one bath. International and PG hostels always have water.'],
@@ -4676,7 +4677,7 @@ function rollName() {
   let n; do n = list[Math.floor(Math.random() * list.length)]; while (n === $('name').value);
   $('name').value = n; updateIdCard();
 }
-let lookReady = false;
+let lookReady = false, told = null; // told: who the story at the gate says you are
 async function editStudent() {
   if (state || $('student-studio')) return;
   let openStudio;
@@ -4744,12 +4745,30 @@ const signup = createSteps($('intro-form'), {
     if (step === 2) showFaces();
     if (step !== STEPS.length - 1) return;
     updateIdCard();
-    const rows = [['Name', $('name').value.trim()], ['Faculty', FACULTIES[facSel.value].name], ['Department', deptSel.selectedOptions[0].text], ['Lives at', resSel.selectedOptions[0].text], ['Birthday', birthdayText(introBirthday())]];
+    const rows = [['Name', $('name').value.trim()], ['Faculty', FACULTIES[facSel.value].name], ['Department', deptSel.selectedOptions[0].text], ['Lives at', resSel.selectedOptions[0].text], ['Birthday', birthdayText(introBirthday())], ['Known as', introTraits.map((id) => TRAITS.find((x) => x.id === id).name).join(' & ')]];
     $('id-details').innerHTML = rows.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
   },
-  leave: () => showSteps(false),
+  leave: () => { told = null; showSteps(false); },
+  skips: () => (told ? (told.edit ? [4] : [2, 4]) : []),
 });
+// The story at the gate comes first (story-start.js). What it found out fills in the look and the personality.
+let skipStory = false, telling = false;
+async function tellStory() {
+  if (telling) return; telling = true; mama.label.visible = false;
+  let openStory; try { ({ openStory } = await import('./story-start.js')); } catch { telling = false; skipStory = true; return showSteps(true); } // no network for it: the plain steps
+  const was = player.position.clone(), gate = locById('gate')?.doorPoint; if (gate) player.position.set(gate.x, 0, gate.z); player.visible = false; document.body.classList.add('telling');
+  const end = () => { telling = false; mama.label.visible = !mama.speech; player.position.copy(was); player.visible = true; document.body.classList.remove('telling'); };
+  openStory({ esc, icon: (k) => ico(k), draw: drawAvatarPreview, sound: () => audio.sfx.done(), skip: () => { end(); skipStory = true; showSteps(true); }, leave: () => { end(); $('intro-begin').focus(); },
+    done: (r) => {
+      end(); told = r; introGender = r.gender; introLook = r.look; lookReady = true;
+      for (const x of $('gender').querySelectorAll('button')) x.setAttribute('aria-checked', String(x.dataset.gender === r.gender));
+      introTraits.splice(0, introTraits.length, ...r.traits); paintTraits(); dreamSelect.value = r.dream; describeDream();
+      fillResidences(); rollName(); showSteps(true);
+    } });
+}
 function showSteps(on) {
+  if (on && !told && !skipStory) return tellStory();
+  skipStory = false; $('gender').closest('.sg-field').style.display = told ? 'none' : '';
   $('intro').classList.toggle('signing', on);
   $('intro-form').hidden = !on;
   if (on) signup.show(1); else $('intro-begin').focus();
@@ -4982,7 +5001,7 @@ function loop() {
   for (const l of world.labels) {
     const d = camera.position.distanceTo(l.position);
     l.scale.copy(l.userData.base).multiplyScalar(mapMode ? clamp(d / 150, 0.55, 1.5) : clamp(d / 45, 0.3, 1) * (cam.aerial ? 0.6 : 1));
-    l.visible = !mapMode || mapNames;
+    l.visible = !telling && (!mapMode || mapNames);
     if (!mapMode) { const wide = 2 * d * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * 0.7; if (l.scale.x > wide) l.scale.multiplyScalar(wide / l.scale.x); }
   }
   updateLighting(state ? state.minutes / 60 : 9.5);
