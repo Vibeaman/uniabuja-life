@@ -2179,8 +2179,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v63';
+const NEWS_VERSION = 'v65';
 const WHATS_NEW = [
+  ['🧑🏾‍🤝‍🧑🏽 Meet the 20 students', 'Chidi, Amaka, Tunde and the others each have their own character. They walk up to you, text you, borrow money and remember what you did. Tap one to gist, yab or ask a favour.'],
   ['🏠 Your home, by itself', 'Tap Home and see your whole house or hostel room on the screen. Tap Outside to go out.'],
   ['🎨 Paint your walls, lay your floors', 'Tap Decorate, then Walls or Floors. 14 colours and 12 floors, from tiles to black marble. Style one room or every room.'],
   ['⌄ One list at the top', 'Your chest, missions, tests, alerts and messages are all behind the arrow at the top, so the campus stays clear.'],
