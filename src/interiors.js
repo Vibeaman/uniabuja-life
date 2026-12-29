@@ -26,7 +26,7 @@ import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, posePray
 import { npcLook } from './campus-npcs.js';
 import { genderFor, lookSeed } from './phone-social.js';
 import { makeTraffic, strollAt } from './town-traffic.js';
-import { defaultAct, extraPeople, standSeat, animate as animatePerson, football } from './interior-life.js';
+import { defaultAct, extraPeople, onStands, standSeat, animate as animatePerson, football } from './interior-life.js';
 
 export { INTERIORS, interiorStations };
 
@@ -92,7 +92,7 @@ function floorTexture(kind) {
     fill('#b4442f'); g.fillStyle = '#f5f5f4'; for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 2);
   } else if (kind === 'pitch') {
     // Drawn once for the whole pitch (no repeat): mown stripes and markings.
-    c.width = 480; c.height = 340;
+    c.width = 960; c.height = 680; g.scale(2, 2);
     for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#4f9d43' : '#5aad4c'; g.fillRect(i * 40, 0, 40, 340); }
     g.strokeStyle = '#f8fafc'; g.lineWidth = 4; g.strokeRect(14, 14, 452, 312); g.beginPath(); g.moveTo(240, 14); g.lineTo(240, 326); g.stroke();
     g.beginPath(); g.arc(240, 170, 46, 0, 7); g.stroke(); g.strokeRect(14, 100, 60, 140); g.strokeRect(406, 100, 60, 140);
@@ -400,7 +400,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
       // Fans sit on the stand tiers, not on chair height.
-      if (pose === 'sit' && type === 'sports' && x > 6.6) ch.position.y += standSeat(x) - 0.537;
+      if (pose === 'sit' && type === 'sports' && onStands(x)) ch.position.y += standSeat(x) - 0.537;
       if (pose === 'lie') { ch.rotation.set(-Math.PI / 2, 0, 0); ch.position.set(x, 0.92, z + 0.72); }
       const r = roleOf(role || (type === 'lodge' ? 'neighbour' : 'student'));
       if (r === 'mamagate') { applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance)); if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE; }

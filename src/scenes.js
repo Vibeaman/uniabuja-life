@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { poseSit, animateEmote } from './character.js';
 import { ayoAI, ayoMoves, ayoNew, ayoPlay, drAI, drNew, drPlay, LUDO_PATH } from './hostel-games.js';
-import { footprint } from './interior-plans.js';
+import { SPORTS, footprint } from './interior-plans.js';
 
 const RULES = [
   [/\bchess\b/i, 'chess'], [/draughts/i, 'draughts'], [/\bwhot\b/i, 'whot'], [/\bayo\b/i, 'ayo'], [/\bludo\b/i, 'ludo'],
@@ -142,7 +142,7 @@ export function planScene(act, where) {
   }
   if (act === 'jog') {
     const track = floor.rooms.find((r) => /track/i.test(r.name)), one = { ...from, rot: 0 };
-    return { ...L, sit: false, seats: [one, ...(track ? [{ ...from, rot: 0 }] : [])], approach: { ...from }, track: track && { x: -2.5, z: -4.3, rx: 5.6, rz: 1.1 } };
+    return { ...L, sit: false, seats: [one, ...(track ? [{ ...from, rot: 0 }] : [])], approach: { ...from }, track: track && SPORTS.track };
   }
   if (act === 'type') {
     const free = here(/^pcdesk$/).filter((i) => { const p = local(i, 0, -.3); return !busy(p.x, p.z) && beside(nav, can, { ...p, rot: (i[3] || 0) * rad }); }), desk = nearest(free, from);
@@ -402,7 +402,7 @@ export function createScene(L, host) {
     jog(t, dt) {
       for (const c of cast) {
         const J = neutral(c.ch), T = L.track; void J; c.ch.position.set(c.seat.x, floorY, c.seat.z);
-        if (T) { const u = t * .27 + (c.i ? -.14 : 0) - Math.PI / 2, k = c.i ? .93 : 1, at = (u) => [T.x + Math.cos(u) * T.rx * k, T.z + Math.sin(u) * T.rz * k], [x, z] = at(u), [x2, z2] = at(u + .02), join = c.i ? 1 : ease(t / 1.5); c.ch.position.set(c.seat.x + (x - c.seat.x) * join, floorY, c.seat.z + (z - c.seat.z) * join); c.ch.rotation.y = Math.atan2(x2 - x, z2 - z); }
+        if (T) { const u = t * 1.5 / T.rx + (c.i ? -.8 / T.rx : 0) - Math.PI / 2, k = c.i ? .93 : 1, at = (u) => [T.x + Math.cos(u) * T.rx * k, T.z + Math.sin(u) * T.rz * k], [x, z] = at(u), [x2, z2] = at(u + .02), join = c.i ? 1 : ease(t / 1.5); c.ch.position.set(c.seat.x + (x - c.seat.x) * join, floorY, c.seat.z + (z - c.seat.z) * join); c.ch.rotation.y = Math.atan2(x2 - x, z2 - z); }
         run(c.ch, t * 9.5 + c.i, .9);
       } void dt;
     },

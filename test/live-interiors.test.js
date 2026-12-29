@@ -20,8 +20,8 @@ test('people do things: each pose gets an activity, nobody frozen', () => {
 });
 
 test('sports complex runs a live five-a-side with goals, joggers and fans on the stands', () => {
-  assert.equal((life.match(/'play', KIT\('red'\)/g) || []).length, 3);
-  assert.equal((life.match(/'play', KIT\('white'\)/g) || []).length, 3);
+  assert.equal((life.match(/'play', KIT\('red'\)/g) || []).length, 4);
+  assert.equal((life.match(/'play', KIT\('white'\)/g) || []).length, 4);
   assert.match(life, /'jog'\]/);
   assert.match(life, /scored = 'white'/); assert.match(life, /scored = 'red'/);
   assert.match(life, /standSeat = \(x\)/);

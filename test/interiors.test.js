@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { THINGS } from '../src/decor-catalog.js';
 import { ensureRoom } from '../src/rooms.js';
 import { ACTIONS } from '../src/game.js';
-import { PLANS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, OWN_LAYOUTS, HOSTEL_GROW, doorsOf, nextRooms } from '../src/interior-plans.js';
+import { PLANS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, OWN_LAYOUTS, HOSTEL_GROW, SPORTS, doorsOf, nextRooms } from '../src/interior-plans.js';
 import { FURNITURE, ROOM_CATEGORIES } from '../src/rooms.js';
+import { extraPeople } from '../src/interior-life.js';
 
 // Every room layout with every piece of furniture (biggest bed etc.) plus a bare room.
 const ROOMS = [];
@@ -120,4 +121,14 @@ test('furniture a player arranged in the old, smaller hostel room follows the wa
   const s = { residence: 'hostel-og', rooms: { 'hostel-og': { owned: [], equipped: {}, things: { x1: THINGS[0].id }, place: { x1: [1, 5, 5, 90], bed: [1, 1, 1, 0], 'h0-1': 0 } }, giri: { place: { bed: [1, 5, 5, 0] } } } };
   const r = ensureRoom(s); assert.deepEqual(r.place.x1, [1, 7.5, 7, 90]); assert.deepEqual(r.place.bed, [1, 1, 1, 0]); assert.deepEqual(ensureRoom(s).place.x1, [1, 7.5, 7, 90]); assert.deepEqual(s.rooms.giri.place.bed, [1, 5, 5, 0]);
   assert.deepEqual(ensureRoom(JSON.parse(JSON.stringify(s))).place.x1, [1, 7.5, 7, 90]); assert.deepEqual([HOSTEL_GROW[0], HOSTEL_GROW[1]], [2.5, 2]); assert.ok(ensureRoom({ residence: 'hostel-ob' }).big);
+});
+
+test('the sports complex is a real sports ground: big, open, and the match, runners and fans fit it', () => {
+  const plan = PLANS.sports, floor = plan.floors[0], nav = buildNav(plan, 0), start = entryPoint(plan), { pitch, track, standX } = SPORTS, room = (n) => floor.rooms.find((r) => r.name === n).rect;
+  assert.ok(plan.w * plan.d > 4 * PLAN_W * PLAN_D); assert.equal(floor.w, plan.w); assert.equal(floor.d, plan.d);
+  const [x1, z1, x2, z2] = room('Football pitch'); assert.ok(pitch.x1 > x1 && pitch.x2 < x2 && pitch.z1 > z1 && pitch.z2 < z2);
+  const T = room('Running track'); assert.ok(track.x - track.rx > T[0] && track.x + track.rx < T[2] && track.z - track.rz > T[1] && track.z + track.rz < T[3]);
+  for (const s of floor.stations) assert.ok(nav.path(start, { x: s.at[0], z: s.at[1] }), s.id);
+  const rows = extraPeople('sports'); for (const r of rows.filter((r) => r[5] === 'play')) assert.ok(r[0] > pitch.x1 && r[0] < pitch.x2 && r[1] > pitch.z1 && r[1] < pitch.z2);
+  for (const r of rows.filter((r) => r[5] === 'cheer')) assert.ok(Math.abs(r[0] - standX) <= .61 && floor.items.some((i) => i[0] === 'stands' && Math.abs(i[2] - r[1]) < 2.4), String(r));
 });

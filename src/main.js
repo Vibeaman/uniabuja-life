@@ -1,5 +1,6 @@
 import { fingerDown, tapSlop } from './fingers.js';
 import { readTier, tierCard } from './tiers.js';
+import { pickCards } from './one-card.js';
 import { arrivalNote, ask } from './move-home.js';
 import { createCloud, newStudentId, EVERY } from './cloud-save.js';
 import { expressionForMood, setExpression } from './face.js';
@@ -2130,8 +2131,10 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v60';
+const NEWS_VERSION = 'v61';
 const WHATS_NEW = [
+  ['🧹 A cleaner screen', 'One card at a time, the most important first. Tap “more” to see the rest. Buy now shows when you are at home, and is under ••• everywhere else.'],
+  ['🏟️ Bigger Sports Complex', 'A full pitch with five-a-side, a longer running track, three stands, more changing room and floodlights at night.'],
   ['💸 Send more money with Tiers', 'The longer you stay and play, the more you can send: up to ₦2 million a day at Tier 4. Open UniBank on your phone to see your Tier.'],
   ['✉️ Sign up with email', 'No Google account? Create a game account with your email and a password. Forgot it? We email you a code to choose a new one.'],
   ['🛋️ Touch your furniture', 'Tap anything in a room to use it. Sit on the sofa, lie on your bed, flip through TV channels, stand in front of the fan, open your wardrobe and more. It works in hostels, lodges and clubs.'],
@@ -2524,7 +2527,8 @@ function renderPhone() {
       Array.from({ length: cur - 1 }, (_, i) => cur - 1 - i).map((n) => `<button class="ph-row ph-btn" data-wrapped="${n}"><span>Semester ${n} Wrapped</span><b>›</b></button>`).join('');
   } else if (phoneApp === 'news') {
     state.newsSeen = NEWS_VERSION;
-    h = head("What's new") + WHATS_NEW.map(([t, d]) => `<div class="ph-row ph-news-item"><span><b>${t}</b><small>${d}</small></span></div>`).join('');
+    const row = ([t, d]) => `<div class="ph-row ph-news-item"><span><b>${t}</b><small>${d}</small></span></div>`;
+    h = head("What's new") + WHATS_NEW.slice(0, 6).map(row).join('') + `<details class="ph-older"><summary>Older updates</summary>${WHATS_NEW.slice(6).map(row).join('')}</details>`;
   } else if (phoneApp === 'cars') {
     h = carsApp(state, esc, head, { pick: carPick, paint: carPaint, drive: !!state.car && !state.away && !riding });
   } else if (phoneApp === 'agent') {
@@ -2869,26 +2873,26 @@ document.body.appendChild(questEl);
 let questHideUntil = 0, questSig = '';
 function currentQuest() {
   const K = caseState(state), C = caseById(K.active), i = nextClue(state);
-  if (C && i >= 0) return { icon: '🕵🏾', title: C.title, sub: `Clue ${i + 1}/${C.clues.length}: search ${placeName(C.clues[i][0])}`, go: locForKey(C.clues[i][0]) };
-  if (C) return { icon: '🕵🏾', title: C.title, sub: 'All clues found. Name the culprit.', app: 'cases' };
-  if (state.sick) return { icon: '🤒', title: `You have ${state.sick.kind}`, sub: 'See the nurse or order drugs', go: locForKey('health') };
-  if (partyLive(state)) return { icon: '🎉', title: 'Your guests are arriving', sub: 'Go to your room and start the party', go: state.residence };
+  if (C && i >= 0) return { icon: '🕵🏾', title: C.title, sub: `Clue ${i + 1}/${C.clues.length}: search ${placeName(C.clues[i][0])}`, kind: 'case', go: locForKey(C.clues[i][0]) };
+  if (C) return { icon: '🕵🏾', title: C.title, sub: 'All clues found. Name the culprit.', kind: 'case', app: 'cases' };
+  if (state.sick) return { icon: '🤒', title: `You have ${state.sick.kind}`, sub: 'See the nurse or order drugs', kind: 'sick', go: locForKey('health') };
+  if (partyLive(state)) return { icon: '🎉', title: 'Your guests are arriving', sub: 'Go to your room and start the party', kind: 'party', go: state.residence };
   const { S, st } = seasonState(state);
-  if (!st.done) return { icon: S.icon, title: S.name, sub: `Step ${st.step + 1}/${S.steps.length}: ${S.steps[st.step][0]}`, app: 'events' };
+  if (!st.done) return { icon: S.icon, title: S.name, sub: `Step ${st.step + 1}/${S.steps.length}: ${S.steps[st.step][0]}`, kind: 'season', app: 'events' };
   return null;
 }
 function paintQuest() {
   if (!state || phoneApp || interior || mapMode || performance.now() < questHideUntil) { questEl.classList.add('hidden'); return; }
   const q = currentQuest(); if (!q) { questEl.classList.add('hidden'); return; }
   const sig = JSON.stringify(q); if (sig !== questSig) {
-    questSig = sig;
+    questSig = sig; questEl.dataset.kind = q.kind;
     questEl.innerHTML = `<span class="qc-ico" aria-hidden="true">${q.icon}</span><span class="qc-txt"><b></b><small></small></span><button class="qc-go">Go</button><button class="qc-x" aria-label="Hide for now">✕</button>`;
     questEl.querySelector('b').textContent = q.title; questEl.querySelector('small').textContent = q.sub;
     questEl.querySelector('.qc-go').onclick = () => { if (q.app) openPhone(q.app); else if (q.go) { const L = locById(q.go); if (L) chooseTrip(L); else openPhone('map'); } };
     questEl.querySelector('.qc-x').onclick = () => { questHideUntil = performance.now() + 20 * 60e3; questEl.classList.add('hidden'); };
   }
   // On narrower screens the card joins the left column of pills so nothing overlaps.
-  const stack = document.getElementById('left-stack'), small = view.w <= 1100;
+  const stack = document.getElementById('left-stack'), small = true;
   if (small && stack && questEl.parentElement !== stack) stack.prepend(questEl);
   if (!small && questEl.parentElement !== document.body) document.body.appendChild(questEl);
   questEl.classList.toggle('in-stack', small);
@@ -2937,12 +2941,12 @@ function renderMissionChip() {
   if (dailyEl.dataset.sig === sig) return;
   dailyEl.dataset.sig = sig;
   const deg = Math.round(L.pct * 360);
-  dailyEl.innerHTML = `<div class="dp-row"><button class="pill dp" data-daily="hustles" aria-label="Today's hustles, ${done} of 3 done"><i aria-hidden="true">🎯</i><b>${done}/3</b><span class="hustle-dots" aria-hidden="true">${state.ms.list.map(m => `<span class="${m.done ? 'filled' : ''}"></span>`).join('')}</span></button>` +
+  dailyEl.innerHTML = `<div class="dp-row" data-kind="hustles"><button class="pill dp" data-daily="hustles" aria-label="Today's hustles, ${done} of 3 done"><i aria-hidden="true">🎯</i><b>${done}/3</b><span class="hustle-dots" aria-hidden="true">${state.ms.list.map(m => `<span class="${m.done ? 'filled' : ''}"></span>`).join('')}</span></button>` +
     `<button class="pill dp dp-level" data-daily="streak" aria-label="Level ${L.idx}, ${st}-day streak"><span class="dp-ring" style="--deg:${deg}deg;--tier:${L.color}"><b>${L.idx}</b></span><b>🔥 ${st}</b></button></div>` +
-    (focus ? `<button class="pill follow-pill" data-daily="focus"><span>${def.icon}</span><span><b>${esc(def.label)}</b>
+    (focus ? `<button class="pill follow-pill" data-kind="follow" data-daily="focus"><span>${def.icon}</span><span><b>${esc(def.label)}</b>
       <small>${def.unit === '₦' ? fmtMoney(focus.prog) : focus.prog} / ${def.unit === '₦' ? fmtMoney(def.goal) : def.goal}${def.unit === 'm' ? ' min' : ''} · +${fmtMoney(def.money)} · +${def.rep} Rep</small>
       <progress value="${focus.prog}" max="${def.goal}"></progress></span>›</button>` : '') +
-    (chest ? `<div class="pill nudge"><i aria-hidden="true">✨</i><span>Daily chest</span><button class="pill-go" data-daily="chest">Collect</button></div>` : '');
+    (chest ? `<div class="pill nudge" data-kind="chest"><i aria-hidden="true">✨</i><span>Daily chest</span><button class="pill-go" data-daily="chest">Collect</button></div>` : '');
 }
 dailyEl.onclick = (e) => {
   const b = e.target.closest('[data-daily]'); if (!b) return;
@@ -4239,31 +4243,25 @@ function startGame(s, pos, rot, fresh = false) {
 const leftStack = Object.assign(document.createElement('div'), { id: 'left-stack' });
 const nudgesEl = Object.assign(document.createElement('div'), { id: 'nudges' });
 document.body.append(leftStack); leftStack.append(nudgesEl, $('toasts'));
-// Phones: keep the notices to the top half with whole cards only. The rest wait behind "2 more".
+// One card at a time, on every screen; the rest wait behind a small button. See one-card.js.
 const moreCards = Object.assign(document.createElement('button'), { id: 'more-cards', className: 'pill', type: 'button', hidden: true });
 leftStack.append(moreCards);
-let allCards = false;
+let allCards = false, cardsSig = '';
 function fitStack() {
-  const small = view.w <= 700 || (view.h <= 500 && view.w <= 950);
-  const cards = [$('toasts').lastElementChild, ...[...leftStack.children].filter((el) => el !== $('toasts') && el !== nudgesEl && el !== moreCards), ...nudgesEl.children].filter(Boolean);
-  for (const el of cards) el.classList.remove('waiting');
-  moreCards.hidden = true;
-  if (!small) return;
-  const shown = cards.filter((el) => el.offsetHeight), top = leftStack.getBoundingClientRect().top;
-  if (!shown.length) { allCards = false; return; }
-  const room = view.h * 0.5 - 30 - top, gap = 7;
-  const total = shown.reduce((n, el) => n + el.offsetHeight + gap, 0);
-  if (total <= room) { allCards = false; return; }
-  let waiting = 0;
-  if (!allCards) {
-    let used = 48;
-    shown.forEach((el, i) => { used += el.offsetHeight + gap; if (i && used > room) { el.classList.add('waiting'); waiting++; } });
-    if (!waiting) return;
-  }
-  moreCards.hidden = false;
-  moreCards.textContent = allCards ? 'Show less' : waiting + ' more';
+  // Buying furniture belongs at home; elsewhere it is under ⋯, Your room.
+  const buy = !(interior && document.querySelector('.interior-decorate')); if ($('dock-buy').hidden !== buy) $('dock-buy').hidden = buy;
+  const cards = [[$('toasts').lastElementChild, 'toast'], [questEl.parentElement === leftStack && !questEl.classList.contains('hidden') ? questEl : null, questEl.dataset.kind],
+    ...[...nudgesEl.children, ...dailyEl.children].map((el) => [el, el.dataset.kind])].filter(([el]) => el).map(([el, kind]) => ({ el, kind }));
+  const { show, waiting } = pickCards(cards, { all: allCards, learning: !!state && !state.coachDone && state.day <= 2 });
+  if (allCards && !cards.length) allCards = false;
+  const label = allCards ? 'Show less' : waiting ? `${waiting} more` : '', sig = cards.map((c) => c.kind + show.includes(c)).join() + label;
+  for (const { el } of cards) { const wait = !show.some((c) => c.el === el); if (el.classList.contains('waiting') !== wait) el.classList.toggle('waiting', wait); }
+  if (sig === cardsSig) return; cardsSig = sig;
+  moreCards.hidden = !label; moreCards.innerHTML = label && `<span aria-hidden="true">${allCards ? '✕' : '📋'}</span> ${label}`; moreCards.setAttribute('aria-expanded', String(allCards));
 }
 moreCards.onclick = () => { allCards = !allCards; fitStack(); };
+// Going somewhere or opening something puts the list away again.
+addEventListener('pointerdown', (e) => { if (allCards && !e.target.closest('#left-stack')) { allCards = false; fitStack(); } });
 new MutationObserver(() => requestAnimationFrame(fitStack)).observe(leftStack, { childList: true, subtree: true });
 addEventListener('resize', fitStack);
 setInterval(fitStack, 1000);
@@ -4290,7 +4288,7 @@ function paintNudges() {
   if (sig === nudgeSig) return;
   nudgeSig = sig;
   nudgesEl.replaceChildren(...list.map((n) => {
-    const el = document.createElement('div'); el.className = 'pill nudge';
+    const el = document.createElement('div'); el.className = 'pill nudge'; el.dataset.kind = n.key;
     el.innerHTML = `<i aria-hidden="true">${n.icon}</i><span>${esc(n.text)}</span><button class="pill-go">${esc(n.label)}</button><button class="pill-x" aria-label="Hide for today">✕</button>`;
     el.querySelector('.pill-go').onclick = () => n.run();
     el.querySelector('.pill-x').onclick = () => { state.nudgeHidden = { ...(state.nudgeHidden || {}), [n.key]: state.day }; nudgeSig = ''; paintNudges(); save(); };

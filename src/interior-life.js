@@ -3,6 +3,7 @@
 // People are rows [x, z, rotDeg, pose, role, act?, kit?]. `act` drives the animation each frame.
 import * as THREE from 'three';
 import { animateWalk } from './character.js';
+import { SPORTS } from './interior-plans.js';
 
 // What someone does by default, from the building, their pose and their role.
 export function defaultAct(type, pose, role, i) {
@@ -26,13 +27,13 @@ const KIT = (topColor) => ({ top: 'jersey', topColor, bottom: 'shorts', bottomCo
 // Extra people for each venue's scene (added to the plan's own people).
 export function extraPeople(type) {
   if (type === 'sports') return [
-    // Five-a-side: three a side on the pitch (rect -9..3 × -2.5..6).
-    [-6.5, 0.5, 90, 'stand', 'student', 'play', KIT('red')], [-5.0, 3.2, 90, 'stand', 'student', 'play', KIT('red')], [-3.6, 1.0, 90, 'stand', 'student', 'play', KIT('red')],
-    [-1.2, 2.6, 270, 'stand', 'student', 'play', KIT('white')], [0.2, 0.6, 270, 'stand', 'student', 'play', KIT('white')], [-2.0, 4.4, 270, 'stand', 'student', 'play', KIT('white')],
+    // Five-a-side: four a side, and the two goalkeepers in the plan.
+    [-12.5, 1.0, 90, 'stand', 'student', 'play', KIT('red')], [-12.0, 8.0, 90, 'stand', 'student', 'play', KIT('red')], [-8.0, 4.0, 90, 'stand', 'student', 'play', KIT('red')], [-6.6, 9.6, 90, 'stand', 'student', 'play', KIT('red')],
+    [2.4, 1.2, 270, 'stand', 'student', 'play', KIT('white')], [2.0, 8.2, 270, 'stand', 'student', 'play', KIT('white')], [-2.2, 4.8, 270, 'stand', 'student', 'play', KIT('white')], [-3.6, -0.6, 270, 'stand', 'student', 'play', KIT('white')],
     // Joggers on the track.
-    [-7.0, -4.3, 90, 'stand', 'student', 'jog'], [1.0, -4.3, 90, 'stand', 'student', 'jog'],
-    // Fans in the stands, cheering (seats are tiers at x 7.0 / 7.6 / 8.2).
-    ...[[7.0, -0.2], [7.0, 1.0], [7.6, 3.6], [8.2, 0.4], [8.2, 2.9], [7.0, 3.0], [7.6, -0.5], [8.2, 1.6]].map(([x, z]) => [x, z, 270, 'sit', 'student', 'cheer']),
+    [-14.0, -8.5, 90, 'stand', 'student', 'jog'], [2.0, -8.5, 90, 'stand', 'student', 'jog'], [-5.0, -11.4, 90, 'stand', 'student', 'jog'],
+    // Fans on the three stands, cheering, one row behind another.
+    ...[[-.6, -1.6], [0, -.4], [.6, .6], [-.6, 3.0], [-.6, 4.4], [.6, 3.6], [.6, 6.2], [-.6, 9.0], [0, 10.4], [.6, 11.6]].map(([row, z]) => [SPORTS.standX + row, z, 270, 'sit', 'student', 'cheer']),
   ];
   if (type === 'cafeteria') return [
     // A queue at the food counter and someone walking a tray to the tables.
@@ -46,7 +47,8 @@ export function extraPeople(type) {
 }
 
 // Stand tiers in the sports complex: seat height by distance from the pitch.
-export const standSeat = (x) => (x < 7.3 ? 0.36 : x < 7.9 ? 0.76 : 1.16);
+export const onStands = (x) => x > SPORTS.standX - 1;
+export const standSeat = (x) => (x < SPORTS.standX - .3 ? 0.36 : x < SPORTS.standX + .3 ? 0.76 : 1.16);
 
 const ease = (x) => Math.max(0, Math.sin(x));
 // Per-frame animation. p: { ch, act, x, z, rot, phase, ... }, t seconds, dt step, hype 0..1 (crowd excitement).
@@ -106,9 +108,9 @@ export function animate(p, t, dt, hype = 0) {
       break;
     }
     case 'jog': {
-      // Laps round the running track (an oval inside -8.6..3.6 × -5.7..-2.9).
-      p.u = (p.u ?? (ph * 0.37) % 1) + dt * 0.045;
-      const u = (p.u % 1) * Math.PI * 2, cx = -2.5, cz = -4.3, rx = 5.6, rz = 1.1;
+      // Laps round the running track (SPORTS.track).
+      const { x: cx, z: cz, rx, rz } = SPORTS.track; p.u = (p.u ?? (ph * 0.37) % 1) + dt * 0.26 / rx;
+      const u = (p.u % 1) * Math.PI * 2;
       const nx = cx + Math.cos(u) * rx, nz = cz + Math.sin(u) * rz;
       ch.rotation.y = Math.atan2(nx - ch.position.x, nz - ch.position.z);
       ch.position.x = nx; ch.position.z = nz; animateWalk(ch, t * 14 + ph, 1);
@@ -126,11 +128,11 @@ export function animate(p, t, dt, hype = 0) {
 export function football(g, players, scale) {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }));
   ball.castShadow = true; g.add(ball);
-  const B = { x: -3, z: 1.75, vx: 0, vz: 0, cool: 0 };
-  const X0 = -8.6, X1 = 2.6, Z0 = -2.1, Z1 = 5.6, GOAL_Z = [0.9, 2.6];
-  const reset = () => Object.assign(B, { x: -3, z: 1.75, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, cool: 0.6 });
+  const { x1: X0, x2: X1, z1: Z0, z2: Z1 } = SPORTS.pitch, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2, GOAL_Z = [CZ - 1.1, CZ + 1.1];
+  const B = { x: CX, z: CZ, vx: 0, vz: 0, cool: 0 };
+  const reset = () => Object.assign(B, { x: CX, z: CZ, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, cool: 0.6 });
   reset();
-  players.forEach((p, i) => { p.team = i < 3 ? 0 : 1; p.home = { x: p.x, z: p.z }; });
+  players.forEach((p, i) => { p.team = i < players.length / 2 ? 0 : 1; p.home = { x: p.x, z: p.z }; });
   return {
     ball,
     // Someone can join a side for a while, and leave again.
@@ -150,13 +152,13 @@ export function football(g, players, scale) {
         const chaser = mine.reduce((a, b) => (Math.hypot(b.ch.position.x - B.x, b.ch.position.z - B.z) < Math.hypot(a.ch.position.x - B.x, a.ch.position.z - B.z) ? b : a));
         for (const p of mine) {
           const tx = p === chaser ? B.x - (team ? -0.25 : 0.25) : (p.home.x * 0.6 + B.x * 0.4), tz = p === chaser ? B.z : (p.home.z * 0.7 + B.z * 0.3);
-          const dx = tx - p.ch.position.x, dz = tz - p.ch.position.z, d = Math.hypot(dx, dz), speed = p === chaser ? 2.6 : 1.2;
+          const dx = tx - p.ch.position.x, dz = tz - p.ch.position.z, d = Math.hypot(dx, dz), speed = p === chaser ? 3.4 : 1.7;
           if (d > 0.08) { const s = Math.min(d, speed * dt); p.ch.position.x += dx / d * s; p.ch.position.z += dz / d * s; p.ch.rotation.y = Math.atan2(dx, dz); p.step = (p.step || 0) + dt * (p === chaser ? 15 : 8); animateWalk(p.ch, p.step, Math.min(1, d * 2)); }
           else { animateWalk(p.ch, p.step || 0, 0); p.ch.rotation.y = Math.atan2(B.x - p.ch.position.x, B.z - p.ch.position.z); }
           // Kick: send it towards the other goal with some spread.
           if (p === chaser && B.cool <= 0 && Math.hypot(p.ch.position.x - B.x, p.ch.position.z - B.z) < 0.38) {
-            const gx = team ? X0 - 0.3 : X1 + 0.3, gz = 1.75 + (Math.random() - 0.5) * 3.2, dx2 = gx - B.x, dz2 = gz - B.z, d2 = Math.hypot(dx2, dz2);
-            const power = 3 + Math.random() * 3.5; B.vx = dx2 / d2 * power; B.vz = dz2 / d2 * power + (Math.random() - 0.5) * 2; B.cool = 0.45;
+            const gx = team ? X0 - 0.3 : X1 + 0.3, gz = CZ + (Math.random() - 0.5) * 4, dx2 = gx - B.x, dz2 = gz - B.z, d2 = Math.hypot(dx2, dz2);
+            const power = 4.5 + Math.random() * 5; B.vx = dx2 / d2 * power; B.vz = dz2 / d2 * power + (Math.random() - 0.5) * 2; B.cool = 0.45;
           }
         }
       }

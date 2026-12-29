@@ -459,3 +459,9 @@ body.driving #wants, body.driving #more-btn, body.driving .want-stack { visibili
 #phone-screen .tier-card > b { font-size: 19px; } #phone-screen .tier-card p { margin: 6px 0; font-size: 15px; line-height: 1.45; } #phone-screen .tier-card small { display: block; font-size: 13px; line-height: 1.45; }
 #phone-screen .tier-bar { display: block; height: 8px; margin: 10px 0 6px; border-radius: 8px; background: #d5e6df; overflow: hidden; } #phone-screen .tier-bar i { display: block; height: 100%; border-radius: 8px; background: #f6b800; }
 #phone-screen .tier-card summary { padding: 12px 0 8px; font-weight: 700; font-size: 14px; cursor: pointer; } #phone-screen .tier-card table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-bottom: 8px; } #phone-screen .tier-card :is(th, td) { padding: 7px 4px; text-align: left; border-bottom: 1px solid #d5e6df; } #phone-screen .tier-card .now td { font-weight: 800; background: #ffeeb8; }
+
+/* One card at a time at the top; empty groups take no space. */
+#left-stack :is(#daily-pills, #nudges):not(:has(> :not(.waiting))) { display: none !important; }
+#more-cards { display: inline-flex; align-items: center; gap: 6px; }
+#mobile-dock button[hidden] { display: none !important; }
+#phone-screen .ph-older > summary { padding: 14px 6px; font-weight: 700; cursor: pointer; color: inherit; }

@@ -1,0 +1,15 @@
+// The top of the screen shows one card at a time: the one that matters most right now. Everything else waits
+// behind a small button that says how many. Lower numbers matter more.
+export const RANK = { toast: 0, dept: 1, test: 1, class: 1, sick: 2, party: 2, case: 3, follow: 3, fees: 4, 'test-tomorrow': 4, chat: 5, chest: 6, season: 8, hustles: 9 };
+export const rankOf = (kind = '') => RANK[kind] ?? RANK[kind.split('-')[0]] ?? 5;
+// From this rank down a card never takes the screen by itself; it is there when you ask for it.
+export const QUIET = 8;
+// cards: [{ kind }] that could be shown. Answers the ones to show and how many are waiting.
+// A new student who is still being shown round only sees messages and their class.
+export function pickCards(cards, { all = false, learning = false } = {}) {
+  const usable = learning ? cards.filter((c) => rankOf(c.kind) <= 1) : cards;
+  if (all) return { show: usable, waiting: 0 };
+  const best = usable.reduce((a, b) => (!a || rankOf(b.kind) < rankOf(a.kind) ? b : a), null), show = best && rankOf(best.kind) < QUIET ? [best] : [];
+  // A message comes and goes by itself, so it does not count as something waiting.
+  return { show, waiting: usable.filter((c) => !show.includes(c) && c.kind !== 'toast').length };
+}

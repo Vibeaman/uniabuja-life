@@ -556,33 +556,36 @@ PLANS.lodge = {
 };
 
 // ---------- Sports complex ----------
+// Where the ball, the runners and the crowd go. The match and the joggers read these, so they always fit the ground.
+export const SPORTS = { pitch: { x1: -17.4, x2: 7.4, z1: -3.4, z2: 12.4 }, track: { x: -5, z: -8.5, rx: 11.2, rz: 3 }, standX: 16 };
 PLANS.sports = {
-  name: 'Sports complex', entrance: 6, outdoor: true,
+  name: 'Sports complex', entrance: 11, outdoor: true, w: 36, d: 26,
   floors: [{
-    name: 'Ground level',
+    name: 'Ground level', w: 36, d: 26,
     rooms: [
-      { name: 'Football pitch', rect: [-9, -2.5, 3, 6], floor: 'pitch' },
-      { name: 'Running track', rect: [-9, -6, 4, -2.5], floor: 'track' },
-      { name: 'Stands', rect: [3, -2.5, 9, 6], floor: 'cement' },
-      { name: 'Changing room', rect: [4, -6, 9, -2.5], floor: 'blue' },
+      { name: 'Football pitch', rect: [-18, -4, 8, 13], floor: 'pitch' },
+      { name: 'Running track', rect: [-18, -13, 8, -4], floor: 'track' },
+      { name: 'Stands', rect: [8, -4, 18, 13], floor: 'cement' },
+      { name: 'Changing room', rect: [8, -13, 18, -4], floor: 'blue' },
     ],
-    walls: [[-9, -2.5, 4, -2.5, [[-3, 1.6], [1.5, 1.6]], 0.9], [3, -2.5, 3, 6, [[-1.4, 1.6]], 0.9], [4, -2.5, 9, -2.5, [[6.5, 1.4]]], [4, -6, 4, -2.5]],
+    walls: [[-18, -4, 8, -4, [[-12, 2.4], [-5, 2.4], [3, 2.4]], 0.9], [8, -4, 8, 13, [[0, 2.4], [9, 2.4]], 0.9], [8, -4, 18, -4, [[12, 2]]], [8, -13, 8, -4]],
     items: [
-      ['goal', -8.5, 1.75, 90, 'football'], ['goal', 2.5, 1.75, 270, 'football'],
-      ...[-7.5, -4.5, -1.5, 1.5].map((x) => ['cone', x, -4.25, 0, 'jog']),
-      ['stands', 7.6, 1.75, 270, 'watch'], ['bench', 4.3, 4.8, 90], ['flag', 8.6, 5.6], ['water', 3.5, -2.0],
-      ['locker', 4.4, -5.7], ['locker', 4.95, -5.7], ['locker', 5.5, -5.7], ['bench', 5.0, -4.3], ['wc', 7.15, -5.27, 0, 'toilet'], ['wc', 8.35, -5.27, 0, 'toilet'], ['basins', 8.7, -3.6, 270, 'toilet'],
+      ['goal', -17.4, 4.5, 90, 'football'], ['goal', 7.4, 4.5, 270, 'football'],
+      ...[-14, -11, -8, -2, 1, 4].map((x) => ['cone', x, -8.5, 0, 'jog']),
+      ...[-1, 4.5, 10].map((z) => ['stands', 16, z, 270, 'watch']), ['bench', 8.8, 3.2, 90], ['bench', 8.8, 5.8, 90], ['flag', 17.4, 12.7], ['water', 8.8, -2.6],
+      ...[[-17.5, -4.5], [7.5, -4.5], [-17.5, 12.5], [7.5, 12.5]].map(([x, z]) => ['streetlight', x, z]),
+      ...[0, 1, 2, 3, 4, 5].map((n) => ['locker', 8.6 + n * 0.55, -12.7]), ['bench', 10.4, -10.2], ['bench', 10.4, -7.6], ['wc', 14.95, -12.27, 0, 'toilet'], ['wc', 16.15, -12.27, 0, 'toilet'], ['wc', 17.35, -12.27, 0, 'toilet'], ['basins', 17.7, -9.4, 270, 'toilet'], ['basins', 17.7, -6.8, 270, 'toilet'],
     ],
     stations: [
-      { id: 'football', label: 'Football pitch', pattern: 'football|gym|shift', at: [-3, 0] },
-      { id: 'jog', label: 'Running track', pattern: 'Jog', at: [-3, -4.8] },
-      { id: 'watch', label: 'Stands', pattern: 'Watch', at: [6.0, 1.75] },
-      { id: 'toilet', label: 'Changing room', pattern: 'toilet', at: [6.5, -3.3] },
+      { id: 'football', label: 'Football pitch', pattern: 'football|gym|shift', at: [-5, 1] },
+      { id: 'jog', label: 'Running track', pattern: 'Jog', at: [-5, -6] },
+      { id: 'watch', label: 'Stands', pattern: 'Watch', at: [13.2, 4.5] },
+      { id: 'toilet', label: 'Changing room', pattern: 'toilet', at: [13.5, -7.5] },
     ],
     // Goalkeepers and the coach; the match, joggers and fans come from interior-life.js.
-    people: [[-8.1, 1.75, 90, 'stand', 'student', 'idle', { top: 'jersey', topColor: 'green', bottom: 'shorts', bottomColor: 'black', full: 'none', bag: 'none', hat: 'none' }],
-      [2.1, 1.75, 270, 'stand', 'student', 'idle', { top: 'jersey', topColor: 'mustard', bottom: 'shorts', bottomColor: 'black', full: 'none', bag: 'none', hat: 'none' }],
-      [3.5, 4.6, 270, 'stand', 'coach'], [7.6, 0.4, 270, 'sit', 'student'], [7.6, 2.3, 270, 'sit', 'student']],
+    people: [[-16.8, 4.5, 90, 'stand', 'student', 'idle', { top: 'jersey', topColor: 'green', bottom: 'shorts', bottomColor: 'black', full: 'none', bag: 'none', hat: 'none' }],
+      [6.8, 4.5, 270, 'stand', 'student', 'idle', { top: 'jersey', topColor: 'mustard', bottom: 'shorts', bottomColor: 'black', full: 'none', bag: 'none', hat: 'none' }],
+      [8.8, 7.6, 270, 'stand', 'coach'], [16, 3.2, 270, 'sit', 'student'], [16, 5.4, 270, 'sit', 'student']],
   }],
 };
 
