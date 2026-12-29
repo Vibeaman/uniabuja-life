@@ -43,8 +43,8 @@ export function studentStops(pair, d, home) {
   if (session && pair < 3) return [session.venue, home];
   if (pair === 7 && (minute < 390 || minute >= 1260)) return [home];
   if (pair === 7) return ['keke', session?.venue || 'science'];
-  if (football && pair < 5) return ['sports', 'sug'];
-  if (meal && (pair >= 4 || !session)) return ['cafeteria', pair % 2 ? 'market' : home];
-  const stop = ['library', 'senate', 'sug', 'market', 'library', 'market', 'senate'][pair];
-  return [openVenue(stop, minute) ? stop : 'sug', minute >= 1140 ? home : 'hostel-int'];
+  if (football && (pair < 5 || pair === 8)) return ['sports', 'sug'];
+  if (meal && pair < 8 && (pair >= 4 || !session)) return ['cafeteria', pair % 2 ? 'market' : home];
+  const stop = ['library', 'senate', 'sug', 'market', 'library', 'market', 'senate', 'keke', 'market', 'library'][pair];
+  return [openVenue(stop, minute) ? stop : 'sug', home];
 }

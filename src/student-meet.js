@@ -1,0 +1,72 @@
+// Talking to the students you know, and letting them come to you: the box when you meet, the walk up to
+// you outside, and their texts. What is said and what it changes is in student-life.js; main.js gives the rest.
+import { studentBy, isStudent } from './students.js';
+import { canCall, callOver, endCall } from './campus-npcs.js';
+import * as life from './student-life.js';
+
+const NEAR = [4, 24], FIRST_MEET = 45000, FIRST_TEXT = 100000;
+export const CALLS = ['Abeg, one minute!', 'Hey! Wait for me!', 'My person! Come!', 'Can I ask you something?'];
+
+export function studentLife(d) {
+  const born = Date.now(); let caller = null, tick = 0;
+  const S = () => d.state(), who = (n) => studentBy(n);
+  const tell = (r) => { if (r?.up) d.toast(r.up, 'good'); };
+  // The box. `view` is which set of choices is showing; every answer keeps it open so talk can go on.
+  function meet(name, { npc = null, more = null } = {}) {
+    const s = S(), m = who(name); if (!s || !m) return;
+    life.castDay(s);
+    const ask = life.askNow(s), theirs = ask?.via === 'meet' && ask.who === name; let view = theirs ? 'ask' : 'main', n = 0;
+    if (npc) { npc.pause = 1e6; npc.mesh.lookAt(d.at().x, 0, d.at().z); }
+    const said = (r, next = 'main') => { tell(r); view = next; d.changed(); return { msg: r.say + (r.note ? `  (${r.note})` : ''), kind: r.kind === 'bad' || r.ok === false ? 'bad' : '', keep: true }; };
+    const to = (v, msg) => ({ label: v === 'main' ? '‹ Something else' : '', run: () => { view = v; return { msg, keep: true }; } });
+    const options = () => {
+      const w = life.feelingsOf(s, name);
+      if (view === 'ask' && life.askNow(s)) return life.choices(s).map((o) => ({ label: o.label, small: o.small, disabled: o.off, run: () => said(life.answer(s, o.id)) }));
+      if (view === 'yab') return [...life.yabsFor(s, name, n).map((y) => ({ label: `“${y}”`, run: () => { n++; const r = life.yab(s, name); return said(r, r.ok && life.canYab(s, name) ? 'again' : 'main'); } })), to('main', 'You were about to say something. I saw it.')];
+      if (view === 'again') return [{ label: '😂 Laugh', small: 'You both needed that', run: () => { s.fun = Math.min(100, (s.fun ?? 60) + 3); return said({ say: 'I’ll get you back. Sleep with one eye open.', note: '+3 Fun' }); } }, { label: 'Yab them again', small: 'Don’t push it too far', run: () => { view = 'yab'; return { msg: 'Oya, bring another one.', keep: true }; } }];
+      if (view === 'favour') return [{ label: '💸 Borrow small money', small: 'They will come back for it', run: () => said(life.borrow(s, name)) }, { label: '📚 Ask for their notes', run: () => said(life.notes(s, name)) }, ...(d.lowPhone() ? [{ label: '🔋 Ask for a power bank', small: d.lowPhone(), run: () => { const r = d.powerBank(name); return said({ say: r.msg, kind: r.kind }); } }] : []), to('main', 'Okay, never mind.')];
+      const low = life.moodOf(name, s.day).id === 'low' && w.low !== s.day;
+      const list = [
+        ...(low ? [{ label: '💛 Ask what is wrong', small: 'They don’t look okay', run: () => said(life.listen(s, name)) }] : []),
+        ...(w.lent ? [{ label: `Pay back ₦${w.lent.amt.toLocaleString('en-NG')}`, disabled: s.money < w.lent.amt, run: () => said(life.payBack(s, name)) }] : []),
+        ...(w.owes && life.canNag(s, name) ? [{ label: `Ask for your ₦${w.owes.amt.toLocaleString('en-NG')}`, run: () => said(life.nag(s, name)) }] : []),
+        ...(w.feel < 0 && ['hurt', 'aired', 'lied', 'spread', 'heard', 'pressed'].some((k) => life.remembers(s, name, k)) && w.sorry !== s.day ? [{ label: '🙏 Say sorry', run: () => said(life.sorry(s, name)) }] : []),
+        { label: '💬 Gist', small: w.gist === s.day ? '' : '+6 Social', run: () => said(life.gist(s, name)) },
+        ...(life.canYab(s, name) ? [{ label: '😂 Yab them', run: () => { view = 'yab'; return { msg: 'Why are you smiling like that? What do you want to say?', keep: true }; } }] : []),
+        { label: '🙋 Ask a favour', run: () => { view = 'favour'; return { msg: 'Talk. What do you need?', keep: true }; } },
+        ...(w.fed === s.day ? [] : [{ label: '🍩 Buy them a snack', small: `₦${life.SNACK}`, disabled: s.money < life.SNACK, run: () => said(life.snack(s, name)) }]),
+        ...(more ? [{ label: '✨ More', small: 'Hug, date', run: () => { setTimeout(more, 0); return {}; } }] : []),
+      ];
+      return list.map((o) => ({ ...o, half: true }));
+    };
+    const mood = life.moodOf(name, s.day);
+    d.dialog({ title: name, sub: `${life.standing(s, name)} · ${mood.text}\n${life.aboutThem(s, name)}`, appearance: m.look, accent: '#7a4a1e', cls: 'talk', line: life.intro(s, name) + (theirs ? life.lineNow(s) : life.hello(s, name)), options,
+      closeLabel: 'Bye', closeSmall: '', onClose: () => { if (life.askNow(s)?.via === 'meet') life.giveUp(s); if (npc) { npc.pause = .4; npc.chatCooldown = 6; } drop(); d.changed(); } });
+    if (npc?.call) endCall(npc); if (caller === npc) caller = null;
+    d.met(name);
+  }
+  function drop() { if (!caller) return; endCall(caller); caller = null; }
+  // Somebody outside comes over. They never do while you are busy, riding, reading your phone or on the map.
+  function callNear() {
+    const s = S(), at = d.at(); if (!life.freeForAsk(s, 'meet')) return;
+    const far = (n) => Math.hypot(n.mesh.position.x - at.x, n.mesh.position.z - at.z), near = d.npcs.filter((n) => isStudent(n.name) && canCall(n) && far(n) > NEAR[0] && far(n) < NEAR[1]);
+    const a = near.length && life.nextAsk(s, 'meet', near.map((n) => n.name)); if (!a) return;
+    caller = near.find((n) => n.name === a.who); caller.chatCooldown = 0; callOver(caller, a.who + ': ' + CALLS[Math.floor(Math.random() * CALLS.length)]);
+  }
+  function text() {
+    const s = S(), m = s.minutes; if (m < 420 || m >= 1320 || !life.freeForAsk(s, 'text')) return;
+    const known = Object.keys(s.rel || {}).filter((n) => isStudent(n) && s.rel[n].pts >= 3), a = life.nextAsk(s, 'text', [...new Set([...known, 'Segun', 'Ifeoma'])]);
+    if (a) { d.texted(a.who, life.lineNow(s)); d.changed(); }
+  }
+  function update(dt) {
+    const s = S(); if (!s) return drop();
+    if (caller && (!d.outside() || !caller.call || caller.call.wait <= 0 || caller.call.walk <= 0 || !caller.mesh.visible)) { drop(); if (life.askNow(s)?.via === 'meet') life.giveUp(s); }
+    if ((tick += dt) < 1) return; tick = 0;
+    if (life.askNow(s) && (life.stale(s) || life.askNow(s).via === 'meet' && !caller && !d.talking())) { life.giveUp(s); d.changed(); }
+    if (caller || !d.free()) return;
+    const age = Date.now() - born;
+    if (age > FIRST_MEET && d.outside()) callNear();
+    if (!life.askNow(s) && age > FIRST_TEXT && !d.phoneOff()) text();
+  }
+  return { meet, update, get caller() { return caller; }, _soon: () => { callNear(); }, _text: text };
+}

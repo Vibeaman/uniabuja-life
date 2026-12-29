@@ -2,11 +2,10 @@ import { openVenue, studentStops } from './campus-day.js';
 // Students walking between campus buildings outside.
 import { makeCharacter, animateWalk, poseSit, applyCharacterAppearance } from './character.js';
 import { makeLabel, makeKeke, roadRoute, keepRight } from './world.js';
-import { MALE_NAMES, FEMALE_NAMES } from './talk.js';
+import { STUDENTS } from './students.js';
 import { lookFor } from './wardrobe.js';
 
-// Eight men and eight women walk around campus, each with a name that matches.
-const NPC_PEOPLE = Array.from({ length: 16 }, (_, i) => (i % 2 ? { name: FEMALE_NAMES[(i - 1) / 2], gender: 'female' } : { name: MALE_NAMES[i / 2], gender: 'male' }));
+// The twenty students (students.js) walk around campus: a man and a woman in each pair.
 const SHIRTS = ['#c0392b', '#2980b9', '#8e44ad', '#f39c12', '#16a085', '#d35400', '#2c3e50', '#e84393', '#00b894', '#fdcb6e', '#6c5ce7', '#e17055'];
 // A mix of builds, heights and hairstyles so the campus looks like real people.
 const BUILDS = ['average', 'slim', 'athletic', 'curvy', 'plus', 'average', 'slim'];
@@ -63,13 +62,12 @@ export function npcLook(gender, i) {
 
 export function createCampusNpcs(scene, world, nav) {
   const locations = new Map(world.locations.map(l => [l.id, l]));
-  return NPC_PEOPLE.map(({ name, gender }, i) => {
+  return STUDENTS.map(({ name, gender, look, home }, i) => {
     const mesh = makeCharacter(), pair = i >> 1;
-    applyCharacterAppearance(mesh, npcLook(gender, i));
+    applyCharacterAppearance(mesh, look);
     const label = makeLabel(name, { size: 40, scale: 0.4, depthTest: true });
     label.position.y = 2.7;
     mesh.add(label);
-    const home = ['hostel-ob', 'hostel-ng', 'hostel-int', 'hostel-og', 'hostel-pg', 'hostel-nb', 'hostel-ig', 'hostel-pgg'][pair];
     const loc = locations.get(pair === 7 ? 'keke' : home);
     const p = loc.doorPoint;
     mesh.position.set(p.x + (i % 2 ? .6 : -.6), 0, p.z);
@@ -134,9 +132,33 @@ function depart(n) {
     : to.actions === 'faculty' ? 'Abeg, save me a seat.' : null;
 }
 
+// Someone who wants you walks up, stops in front of you and waits a little.
+export const canCall = (n) => n.mesh.visible && !n.aboard && !n.queue && !n.call && !(n.pause > 0);
+export function callOver(n, text, wait = 16) {
+  const bubble = makeLabel(text, { size: 34, scale: .4, depthTest: true, bg: '#7a4a1e' });
+  bubble.position.y = 2.9; n.label.visible = false; n.mesh.add(bubble); n.route = null; n.call = { bubble, wait, walk: 14, again: 0, near: false };
+}
+export function endCall(n) {
+  if (!n.call) return;
+  const { bubble } = n.call; n.mesh.remove(bubble); bubble.material.map.dispose(); bubble.material.dispose();
+  n.call = null; n.route = null; n.wait = 1.2;
+}
+function comeOver(n, dt, player) {
+  const c = n.call, p = n.mesh.position, far = Math.hypot(player.position.x - p.x, player.position.z - p.z);
+  c.near = far < 2.3;
+  if (c.near) { c.wait -= dt; c.path = null; n.mesh.rotation.y = lerpAngle(n.mesh.rotation.y, Math.atan2(player.position.x - p.x, player.position.z - p.z), 1 - .8 ** (60 * dt)); animateWalk(n.mesh, n.phase, 0); return; }
+  c.walk -= dt; c.again -= dt;
+  if (!c.path?.length || c.again <= 0) { c.again = 1.4; c.path = n.nav.route(p, player.position) || []; }
+  if (!c.path.length) return animateWalk(n.mesh, n.phase, 0);
+  const t = c.path[0], dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz), step = Math.min(d, 3.4 * dt);
+  if (d) { p.x += dx / d * step; p.z += dz / d * step; n.mesh.rotation.y = lerpAngle(n.mesh.rotation.y, Math.atan2(dx, dz), 1 - .8 ** (60 * dt)); n.phase += step * 3.2; animateWalk(n.mesh, n.phase, 1); }
+  if (step >= d) c.path.shift();
+}
+
 function updateNpc(n, dt, player, camera, day) {
   if (n.chatCooldown > 0) n.chatCooldown -= dt;
   if (n.aboard) return;
+  if (n.call) { n.label.visible = false; return comeOver(n, dt, player); }
   n.label.visible = n.mesh.position.distanceTo(player.position) < 18 && n.mesh.position.distanceTo(camera.position) > 6;
   if (n.pause > 0) { n.pause -= dt; animateWalk(n.mesh, n.phase, 0); return; }
   if (day !== n.day) {
