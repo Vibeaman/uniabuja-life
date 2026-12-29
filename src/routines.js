@@ -54,6 +54,8 @@ export function diningSeat(floor, station, start, nav, occupied) {
 export function fixtureFor(floor, station, kind) {
   if (!station) return null;
   const objects = floor.items.filter(i => i[4] === station.id);
+  // In the club's VIP lounge you sit on the big sofa at the back.
+  if (station.id === 'vip') { const s = objects.find(i => i[0] === 'vipsofa' && !i[3]); if (s) return ['sofa', s[1] + .55, s[2] + .04, 0]; }
   // One roommate uses the armchair, leaving the cushion nearest the door free.
   if (station.id === 'gist' && (kind === 'phone' || kind === 'talk')) {
     const sofa = objects.find(i => i[0] === 'sofa');

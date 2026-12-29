@@ -166,6 +166,33 @@ function makeLofi() {
   }, 90);
   return { g, stop() { clearInterval(timer); } };
 }
+// ---------- Club music ----------
+// Four original grooves, made note by note: amapiano, afrobeats, highlife, and the slow choir for Dorime.
+let clubBox = null;
+function makeClub() {
+  const g = ctx.createGain(), lp = ctx.createBiquadFilter(); g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 9000; lp.connect(g).connect(master);
+  const note = (freq, dur, at, { type = 'sine', vol = 0.1, to = null, attack = 0.008 } = {}) => { const o = ctx.createOscillator(), e = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + Math.min(dur, 0.14)); e.gain.setValueAtTime(0.0001, at); e.gain.exponentialRampToValueAtTime(vol, at + attack); e.gain.exponentialRampToValueAtTime(0.0001, at + dur); o.connect(e).connect(lp); o.start(at); o.stop(at + dur + 0.05); };
+  const hit = (dur, freq, vol, at, type = 'highpass') => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), e = ctx.createGain(); s.buffer = noise; f.type = type; f.frequency.value = freq; e.gain.setValueAtTime(vol, at); e.gain.exponentialRampToValueAtTime(0.0001, at + dur); s.connect(f).connect(e).connect(lp); s.start(at, Math.random()); s.stop(at + dur + 0.02); };
+  const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+  const G = {
+    amapiano: { bpm: 113, chords: [[57, 60, 64, 67], [53, 57, 60, 64], [50, 53, 57, 60], [52, 55, 59, 62]], step(s, bar, C, at, d) { if (s % 4 === 0) note(120, 0.22, at, { vol: 0.5, to: 45 }); hit(0.045, 8000, s % 4 === 2 ? 0.12 : 0.05, at); if ([3, 6, 7, 10, 14].includes(s)) note(hz(C[0] - 24 + (s === 7 ? 3 : s === 14 ? -2 : 0)), 0.34, at, { type: 'triangle', vol: 0.55, to: hz(C[0] - 27) }); if (s === 4 || s === 12) hit(0.12, 1700, 0.16, at, 'bandpass'); if (s === 2 || s === 9) for (const n of C) note(hz(n), d * 3, at, { type: 'triangle', vol: 0.05 }); if (bar % 2 && [0, 3, 6, 11].includes(s)) note(hz(C[(s * 3) % 4] + 12), 0.2, at, { vol: 0.07 }); } },
+    afrobeats: { bpm: 103, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64]], step(s, bar, C, at, d) { if ([0, 3, 8, 11].includes(s)) note(110, 0.2, at, { vol: 0.5, to: 44 }); if ([3, 6, 12].includes(s)) hit(0.09, 2100, 0.2, at, 'bandpass'); if (s % 2 === 0) hit(0.035, 7500, 0.07, at); if ([0, 6, 10].includes(s)) note(hz(C[0] - 12), 0.3, at, { type: 'triangle', vol: 0.4 }); if ([2, 5, 8, 13].includes(s)) note(hz(C[(s + bar) % 4] + 12), 0.16, at, { type: 'square', vol: 0.028 }); if (s === 0) for (const n of C.slice(1)) note(hz(n), d * 12, at, { vol: 0.045, attack: 0.05 }); } },
+    highlife: { bpm: 118, chords: [[53, 57, 60, 65], [58, 62, 65, 70], [48, 52, 55, 60], [53, 57, 60, 65]], step(s, bar, C, at) { if (s === 0 || s === 8 || s === 11) note(115, 0.18, at, { vol: 0.42, to: 48 }); if ([0, 3, 6, 10, 12].includes(s)) note(1900, 0.04, at, { type: 'square', vol: 0.03 }); hit(0.03, 7000, s % 2 ? 0.03 : 0.07, at); if (s % 2 === 0) note(hz(C[[0, 2, 1, 3, 2, 1, 3, 2][s / 2]] + 12), 0.2, at, { type: 'triangle', vol: 0.1 }); if ([0, 4, 7, 12].includes(s)) note(hz(C[s === 7 ? 2 : 0] - 12), 0.26, at, { type: 'triangle', vol: 0.38 }); } },
+    dorime: { bpm: 72, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [43, 55, 58, 62], [45, 52, 57, 61]], step(s, bar, C, at, d) { if (s === 0) { for (const n of C) for (const [k, v] of [[1, 0.05], [1.004, 0.04], [2, 0.018]]) note(hz(n) * k, d * 17, at, { type: 'sawtooth', vol: v * 0.55, attack: 0.35 }); note(70, 0.9, at, { vol: 0.6, to: 36 }); } if (s === 8 || s === 14) note(66, 0.5, at, { vol: 0.4, to: 38 }); const tune = [[74, 0, 3], [77, 4, 3], [76, 8, 6]], other = [[70, 0, 5], [69, 6, 2], [67, 8, 6]]; for (const [n, on, len] of bar % 2 ? other : tune) if (s === on) { note(hz(n), d * len, at, { type: 'triangle', vol: 0.12, attack: 0.08 }); note(hz(n - 12), d * len, at, { type: 'sine', vol: 0.12, attack: 0.08 }); } if (s === 12) note(hz(86), 1.6, at, { vol: 0.04 }); } },
+  };
+  let style = 'amapiano', next = ctx.currentTime + 0.1, n = 0;
+  const timer = setInterval(() => {
+    if (document.hidden) { next = ctx.currentTime + 0.1; return; } const S = G[style], d = 60 / S.bpm / 4; if (next < ctx.currentTime) next = ctx.currentTime + 0.05;
+    while (next < ctx.currentTime + 0.28) { const s = n % 16, bar = Math.floor(n / 16); S.step(s, bar, S.chords[bar % 4], next, d); next += d; n++; }
+  }, 90);
+  return { g, lp, play(k) { if (G[k] && k !== style) { style = k; n = 0; } }, stop() { clearInterval(timer); g.disconnect(); } };
+}
+// style: which groove, or null for silence. Outside the door only the bass comes through.
+export function clubMusic(style, level = 1, outside = false) {
+  if (!ctx) return;
+  if (!style || level <= 0.01) { if (clubBox) { const b = clubBox; clubBox = null; b.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25); setTimeout(() => b.stop(), 1400); } return; }
+  clubBox ??= makeClub(); clubBox.play(style); clubBox.g.gain.setTargetAtTime(level * 0.34, ctx.currentTime, 0.4); clubBox.lp.frequency.setTargetAtTime(outside ? 260 : 9000, ctx.currentTime, 0.2);
+}
 const MAKERS = { engine: makeEngine, crowd: makeCrowd, lofi: makeLofi };
 // mix: { engine: 0..1, crowd: 0..1, lofi: 0..1 }. Layers start lazily and stop when silent for a while.
 export function setLayers(mix) {

@@ -15,6 +15,8 @@ import { model as roomModel } from './room-view.js';
 import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
 import { NO, clash, snap } from './decor.js';
 import { thingById } from './decor-catalog.js';
+import { createClub, createFront, partyLook } from './club-stage.js';
+import { CLUBS, clubOpen } from './clubs.js';
 import { seededName, roleOf, ROLES, genderOf } from './talk.js';
 import { MAMA } from './gate.js';
 import { normaliseAppearance } from './wardrobe.js';
@@ -53,6 +55,8 @@ function floorTexture(kind) {
   else if (kind === 'tile' || kind === 'blue') {
     fill(kind === 'blue' ? '#b9d4e3' : '#e4e0d8'); g.strokeStyle = kind === 'blue' ? '#8fb3c7' : '#c9c3b8'; g.lineWidth = 3;
     for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); }
+  } else if (kind === 'clubdark' || kind === 'clubwood') {
+    fill(kind === 'clubdark' ? '#0d0a14' : '#2a1a2e'); g.fillStyle = kind === 'clubdark' ? '#15101f' : '#33203a'; for (let y = 0; y < 128; y += 32) for (let x = (y / 32) % 2 ? 32 : 0; x < 128; x += 64) g.fillRect(x, y, 32, 32);
   } else if (kind === 'wood') {
     fill('#b07a45');
     for (let y = 0; y < 128; y += 16) { g.fillStyle = (y / 16) % 2 ? '#a36d3b' : '#ba8550'; g.fillRect(0, y, 128, 15); g.fillStyle = '#7b4f27'; g.fillRect(((y * 37) % 128), y, 2, 15); g.fillRect(0, y + 15, 128, 1); }
@@ -151,8 +155,8 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, visitor = false, env = null, sound = null } = {}) {
-  let plan = planFor(type, { room, area, visitor, house, household, car });
+export function mountInterior(host, type, { live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, vip = true, visitor = false, env = null, playerName = '',  sound = null } = {}) {
+  let plan = planFor(type, { vip, room, area, visitor, house, household, car });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
   const W = plan.w || PLAN_W, D = plan.d || PLAN_D, big = W > PLAN_W;
@@ -234,11 +238,11 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const activeCam = () => (inside ? pcam : camera);
   const hemi = new THREE.HemisphereLight('#ffffff', '#6d8f5f', 1.5); scene.add(hemi);
   const DAY = new THREE.Color('#cfe6f1'), NIGHT = new THREE.Color('#0d1a2c');
-  const sun = new THREE.DirectionalLight('#fff6e5', 1.9); sun.position.set(9, 20, 12); sun.castShadow = true;
+  const sun = new THREE.DirectionalLight('#fff6e5', 1.9); sun.position.set(9, 20, 12); sun.castShadow = !plan.club; // coloured club light casts no sun shadows, which also keeps phones fast
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 }); sun.shadow.bias = -0.0008;
   scene.add(sun, sun.target);
 
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(big ? W * 0.85 : 19, 48), mat('#86b86f')); own.geos.push(ground.geometry);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(big ? W * 0.85 : 19, 48), mat(plan.club ? '#15101f' : '#86b86f')); own.geos.push(ground.geometry);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06; ground.receiveShadow = true; scene.add(ground);
   const paveTex = PAVING().clone(); paveTex.repeat.set((W + 3) / 2, (D + 3) / 2); paveTex.needsUpdate = true; own.texs.push(paveTex);
   const paveMat = new THREE.MeshStandardMaterial({ map: paveTex, color: '#c9b9a2', roughness: 0.9 }); own.mats.push(paveMat);
@@ -261,9 +265,9 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     const s = textSprite(room.name.replace(/ · yours$/, ' (yours)'), { bg: room.own ? '#a16207' : '#0f5b4d', h: 0.36 }); s.position.set(d.x, 1.95, d.z); s.visible = false; s.userData.goRoom = { room, floor: fi }; s.userData.from = d.sides[1 - k]; scene.add(s); return s;
   }))) : [];
 
-  const innerColour = WALL_COLOURS[type] || '#d6d3cc';
-  const outerColour = plan.outdoor ? '#cfc6b8' : wallColor || '#efe7da';
-  const OUT_H = plan.outdoor ? 1.5 : OUTER_H;
+  const innerColour = plan.club ? CLUBS[type].wall : WALL_COLOURS[type] || '#d6d3cc';
+  const outerColour = plan.club ? innerColour : plan.outdoor ? '#cfc6b8' : wallColor || '#efe7da';
+  const OUT_H = plan.outdoor ? 1.5 : plan.club ? 4.4 : OUTER_H;
   const capMat = mat('#3a3f44');
   const boxGeo1 = new THREE.BoxGeometry(1, 1, 1); own.geos.push(boxGeo1);
   const PROXY = new THREE.MeshBasicMaterial({ visible: false }); own.mats.push(PROXY);
@@ -324,7 +328,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
         const side = sideOf(p);
         if (p.door) { if (!plan.outdoor) mk(OUT_H - 2.15, headers, outerColour, 2.15); } else {
           mk(OUT_H, full[side], outerColour); mk(LOW_H, low[side], outerColour);
-          for (let s = 1.2; !plan.outdoor && s < len - 0.8; s += 3) {
+          for (let s = 1.2; !plan.outdoor && !plan.club && s < len - 0.8; s += 3) {
             const pane = box(horiz ? 1.1 : WALL + 0.04, 0.8, horiz ? WALL + 0.04 : 1.1, '#9fd3ea', { transparent: true, opacity: 0.6, roughness: 0.1 });
             const at = (horiz ? Math.min(p.x1, p.x2) : Math.min(p.z1, p.z2)) + s + 0.55;
             pane.position.set(horiz ? at : cx, 1.55, horiz ? cz : at); pane.castShadow = false; full[side].add(pane);
@@ -338,7 +342,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
         const leaf = box(0.06, 2.0, Math.min(0.85, len - 0.15), '#6b3f1d'); const hinge = horiz ? Math.min(p.x1, p.x2) + 0.05 : Math.min(p.z1, p.z2) + 0.05;
         if (horiz) { leaf.rotation.y = 0; leaf.position.set(hinge, 1.0, cz + 0.42); } else { leaf.rotation.y = Math.PI / 2; leaf.position.set(cx + 0.42, 1.0, hinge); }
         st.add(leaf);
-      } else mk(p.h || INNER_H, st, p.h ? '#e5e7eb' : innerColour);
+      } else mk(p.h || INNER_H, st, plan.club ? (p.h ? '#3b1f63' : innerColour) : p.h ? '#e5e7eb' : innerColour);
     }
     // Signboards over the shops on a street.
     for (const [text, x, z, w, front, posts] of floor.signs || []) {
@@ -386,9 +390,9 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     const person = ([x, z, rot, pose, role, act, kit], i, own) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const { gender: kitGender, ...look } = kit || {};
-      const id = own || `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' ? 'female' : kitGender || genderOf(id);
+      const id = own || `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' || role === 'hostess' ? 'female' : role === 'bouncer' ? 'male' : kitGender || genderOf(id);
       const ch = makeCharacter();
-      applyCharacterAppearance(ch, { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...look });
+      applyCharacterAppearance(ch, { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...(['clubber', 'bouncer', 'dj', 'hostess', 'bartender'].includes(role) ? partyLook(role, gender, i) : {}), ...look });
       if (pose === 'pray' || pose === 'kneel') posePrayer(ch, pose === 'pray' ? 0 : null);
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
@@ -523,7 +527,13 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   player.scale.setScalar(SCALE); scene.add(player);
   const youTag = textSprite('You', { bg: 'rgba(22,101,52,.92)', h: 0.32 }); youTag.position.y = 2.25 / SCALE; youTag.scale.multiplyScalar(1 / SCALE); player.add(youTag);
   const lantern = new THREE.PointLight('#ffb54d', 0, 7, 1.3); scene.add(lantern);
-  const start = arrive === 'home' && plan.gate ? plan.gate : entryPoint(plan);
+  // Clubs: the lights and shows inside, or the building at the end of a town's street.
+  const club = plan.club ? createClub(scene, plan, { own, scale: SCALE, nav: floors[0].nav, name: playerName,
+    makePerson: (kit, i) => { const ch = makeCharacter(); applyCharacterAppearance(ch, { ...npcLook(kit.gender, i * 7), ...kit }); return ch; } }) : null;
+  const palace = plan.clubAt ? createFront(plan.clubAt.id, own) : null;
+  if (palace) { palace.position.set(plan.clubAt.x, 0.04, plan.clubAt.z); scene.add(palace); }
+  let dusk = 0, minuteNow = 720;
+  const start = arrive === 'home' && plan.gate ? plan.gate : arrive === 'club' && plan.clubAt ? plan.clubAt.door : arrive?.x !== undefined ? arrive : entryPoint(plan);
   const me = { x: start.x, z: start.z, floor: 0, path: [], phase: 0, after: null, pace: big ? 3.9 : 2.6 };
   player.position.set(me.x, 0.04, me.z); player.rotation.y = Math.PI;
 
@@ -784,9 +794,19 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const wallRects = cameraWalls(plan, INNER_H, OUT_H);
   let orbitPitch = camPitch;
   let zoomed = false; // you zoomed yourself during a game
+  // Arriving in front of a club, the camera drops and steps back so you see the whole building.
+  let outFront = false, before = null, lift = 0;
+  function admire(dt, walking) {
+    const near = Math.abs(me.x - palace.position.x) < 9 && me.z < 3.4 && me.z > -8;
+    if (near !== outFront) { outFront = near; if (near) before = [camDist, camPitch]; else if (before && !zoomed) [camDist, camPitch] = before; }
+    const k = Math.min(1, dt * 2); lift += ((near && !zoomed ? 1.7 : 0) - lift) * k;
+    if (!near || zoomed || down || pinch) return;
+    camDist += (MAX_DIST - camDist) * k; camPitch += (.17 - camPitch) * k; if (!walking) camYaw = lerpAngle(camYaw, Math.PI, k);
+  }
   function followCamera(dt, walking) {
+    if (palace) admire(dt, walking);
     if (walking && !down && !pinch) camYaw = lerpAngle(camYaw, player.rotation.y, Math.min(1, dt * 3));
-    headV.set(player.position.x, .94, player.position.z);
+    headV.set(player.position.x, .94 + lift, player.position.z);
     const focus = routine.focus(); if (focus) headV.set(focus.x, focus.sit ? .8 : .9, focus.z);
     const distance = routine.frameBed(headV, focus ? Math.min(camDist, zoomed ? 9 : focus.sit ? 2.5 : 3.4) : camDist, pcam);
     orbitPitch = positionFollowCamera(pcam, headV, wallRects[me.floor], camYaw, camPitch, distance, orbitPitch, dt);
@@ -1096,6 +1116,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
           }
         }
         p.reading = !!reading;
+        if (p.act === 'clubline') p.ch.visible = !p.culled && clubOpen(e.minutes);
         if (p.arrival?.delay > 0) p.ch.visible = false;
       }
     }
@@ -1142,7 +1163,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
 
     const h = (e.minutes / 60) % 24, day = smooth(5.5, 7, h) * (1 - smooth(18, 19.5, h)), dark = 1 - day;
     hemi.intensity = deco ? 1.5 : .46 + 1.04 * day; sun.intensity = 0.08 + 1.82 * day; sun.color.set(day > 0.6 ? '#fff6e5' : '#ffb27a');
-    scene.background.copy(NIGHT).lerp(DAY, day);
+    scene.background.copy(NIGHT).lerp(DAY, day); dusk = dark; minuteNow = e.minutes;
     const lit = e.power ? dark : 0;
     floors.forEach((F, i) => F.lamps.forEach((L) => { L.light.intensity = i === me.floor ? lit * 3.4 : 0; L.bulb.material = lit > 0.25 ? bulbOn : bulbOff; L.bulb.visible = dark > 0.3; }));
     // Use scene lighting only indoors. A second screen-space mask also covered the controls.
@@ -1289,6 +1310,8 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     }
     nearby();
     const acting = routine.update(Date.now());
+    if (club) { club.light({ hemi, sun, lantern }); club.update(t, dt); club.pose(player, t); hype = Math.max(hype, club.hype); }
+    if (palace) { palace.visible = Math.abs(palace.position.x - me.x) < 60; if (palace.visible) palace.userData.update(t, dusk, minuteNow); }
     if (attendingClass && !acting) leaveClass();
     if (acting) lineAt = t;
     else if (wasPerforming) status.textContent = 'Done. Tap a place to choose your next action.';
@@ -1353,7 +1376,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
         const away = Math.hypot(p.ch.position.x - me.x, p.ch.position.z - me.z), shade = away < 5;
         if (p.shade !== shade) { p.shade = shade; p.ch.traverse((o) => { if (o.isMesh) { o.userData.cast ??= o.castShadow; o.castShadow = shade && o.userData.cast; } }); }
         if (away > (inside ? 12 : 17)) { if (p.ch.visible) { p.ch.visible = false; p.culled = true; } continue; }
-        if (p.culled) { p.culled = false; p.ch.visible = true; }
+        if (p.culled) { p.culled = false; p.ch.visible = p.act !== 'clubline' || clubOpen(minuteNow); }
       }
       if (p.stroll) { if (attending(p, dt)) p.lost = (p.lost || 0) + dt; else animateWalk(p.ch, (t + p.phase) * 8, 0.85); continue; }
       if (p.arrival) { fileIn(p, dt); continue; }
@@ -1379,7 +1402,13 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
-    presence, canConverse, emote, hideRooms, decorate, get plan() { return plan; },
+    presence, canConverse, emote, club, get spot() { return { x: me.x, z: me.z, floor: me.floor }; },
+    // A show in the club: yours, or another player's beside where they stand.
+    show(kind, info) {
+      club?.play(kind, { ...info, at: info.at || { x: me.x, z: me.z } }, t);
+      // Step back so your parade, your name board and the crowd fit on the screen.
+      if (club && info.mine && inside && kind !== 'song') { zoomed = true; camDist = Math.max(camDist, kind === 'dorime' || kind === 'bottle' ? 8.4 : 7); camPitch = Math.min(camPitch, .52); }
+    }, hideRooms, decorate, get plan() { return plan; },
     select: (ref) => { if (deco) select(ref); },
     // Turns the chosen item a quarter turn, sliding it a little if it needs the space.
     turnItem() {
@@ -1474,7 +1503,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     },
     dispose() {
       cancelApproach(); routine.finish();
-      hall?.dispose(); audienceView?.dispose();
+      hall?.dispose(); audienceView?.dispose(); club?.dispose();
       disposed = true; cancelAnimationFrame(frame); ro.disconnect();
       document.removeEventListener('visibilitychange', interruptWalk);
       removeEventListener('blur', releaseKeys);

@@ -153,3 +153,10 @@ test('a car nobody paid for looks like a keke, and a bought one shows as soon as
   const ride = (l) => [...l.peers.values()][0].ride; assert.equal(ride(a), 3, 'their own golf'); b.me.ride = 34; await nap(400); assert.equal(ride(a), 1, 'a gwagon they never bought');
   owned = ['golf', 'gwagon']; assert.equal(await b.cars(), true); await nap(300); assert.equal(ride(a), 34); a.me.ride = 34; await nap(400); assert.equal(ride(b), 34, 'no answer from the bank, no punishment');
 });
+test('a show in a club reaches the players in that club only, and nothing made up gets through', async (t) => {
+  const { player } = await campus(t), a = player('ada', { place: 'in:tozy:f0' }), b = player('bola', { place: 'in:tozy:f0' }), other = player('chidi', { place: 'in:kayzees:f0' }), out = player('dan'); await nap(400);
+  const club = (p) => p.got.filter((m) => m.t === 'club');
+  a.club('dorime', 1); a.club('dorime', 9); a.club('toString', 0); out.club('spray', 1); await nap(200);
+  assert.deepEqual(club(b), [{ t: 'club', from: 'ada', kind: 'dorime', n: 1 }]); assert.equal(club(a).length + club(other).length + club(out).length, 0);
+  for (let i = 0; i < 9; i++) a.club('spray', 0); await nap(200); assert.ok(club(b).length <= 5);
+});

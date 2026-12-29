@@ -70,7 +70,7 @@ test('pedestrians keep to walkable kerbs and stay in town', () => {
   }
 });
 test('every piece of street furniture and every vehicle has a model', () => {
-  for (const area of AREAS) { const F = planFor('lodge', { area }).floors[0]; for (const k of [...F.items.map((i) => i[0]), ...F.traffic.flatMap((l) => l.kinds)]) assert.ok(k.startsWith('own:') || FURNITURE_KINDS.includes(k), k); }
+  for (const area of AREAS) { const F = planFor('lodge', { area }).floors[0]; for (const k of [...F.items.map((i) => i[0]), ...F.traffic.flatMap((l) => l.kinds)]) assert.ok(/^(own|car):/.test(k) || FURNITURE_KINDS.includes(k), k); }
 });
 test('betting is limited to three tickets a day and the shop has the edge', () => {
   const bets = ACTIONS['area-giri'].filter((a) => /^Betting shop/.test(a.label)); assert.equal(bets.length, 3);

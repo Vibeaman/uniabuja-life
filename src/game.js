@@ -1,3 +1,4 @@
+import { CLUB_ACTIONS, CLUB_IDS, NO_DRIVING, doorAction, tipsy } from './clubs.js';
 import { speechAction } from './class-office.js';
 import { hasPerk } from './perks.js';
 import { roomLesson, fullMessage } from './lecture-seats.js';
@@ -154,7 +155,7 @@ function rideVariants(to, A, dest) {
     const outsideReturn = M.id === 'okada' && dest === 'keke';
     return { label: outsideReturn ? 'Okada to Outside Keke Park' : `${verb} ${to}`, mins: q.mins, cost: q.fare, ride: outsideReturn ? 'outside-park' : dest, mode: M.id,
       ...(M.id === 'okada' ? { hours: [6, 21] } : M.id === 'bus' ? { hours: [6, 20] } : {}),
-      ...(M.id === 'car' ? { show: (s) => !!myCar(s), cond: (s) => !!myCar(s), condMsg: () => 'You need a car (Cars app)' } : {}) };
+      ...(M.id === 'car' ? { show: (s) => !!myCar(s), cond: (s) => !!myCar(s) && !tipsy(s), condMsg: (s) => (tipsy(s) ? NO_DRIVING : 'You need a car (Cars app)') } : {}) };
   });
 }
 
@@ -403,7 +404,6 @@ const GWAGS = [
   { label: 'Shawarma & Chapman at a Gwags spot', seconds: 15, mins: 40, hours: [12, 24], cost: 3000, fx: { hunger: 40, fun: 15, social: 5 }, msg: 'Double sausage shawarma and a cold Chapman. Allowance well spent.' },
   { label: 'Sunday service at the Chapel of Love (mini campus)', seconds: 90, mins: 120, hours: [8, 13], cond: (s) => (s.day - 1) % 7 === 6, condMsg: () => 'Service is on Sundays, 8am to 1pm', fx: { social: 15, fun: 8 }, msg: 'Praise and worship was on fire at the Chapel of Love. You met coursemates after service.' },
   { label: 'Midweek fellowship at the Chapel of Love', seconds: 90, mins: 90, hours: [17, 20], cond: (s) => (s.day - 1) % 7 === 2, condMsg: () => 'Fellowship is on Wednesdays, 5pm to 8pm', fx: { social: 12, knowledge: 1 }, msg: 'Bible study and small chops at fellowship.' },
-  { label: 'Club night at a Gwags lounge', seconds: 120, mins: 240, hours: [22, 24], cost: 3000, fx: { fun: 55, social: 20, energy: -25, hygiene: -10 }, msg: 'The DJ played your song three times. Your legs are finished.' },
 ];
 // Paid work off campus. Each job can be done once a day in each town.
 const townJob = (id, label, mins, hours, earn, skill, fx, msg) => ({ label, seconds: 120, mins, hours, earn, skill, fx, gig: `town:${id}`,
@@ -422,7 +422,6 @@ const TOWN_ONLY = {
   gwagwalada: [
     ...GWAGS,
     townJob('gwags-trade', 'Sell goods for a market trader', 150, [7, 18], 2500, { business: 6 }, { energy: -14, social: 5 }, 'You sold out the tomatoes before evening.'),
-    townJob('gwags-lounge', 'Wait tables at the Gwags lounge', 180, [18, 24], 3200, { business: 4 }, { energy: -18, social: 8 }, 'Big tables, good tips.'),
   ],
 };
 // Sports betting: three tickets a day, and the shop always has the edge.
@@ -440,6 +439,10 @@ const gearBuy = (shop, id, what, hours) => { const G = GEAR.find((g) => g.id ===
 const quick = (label, cost, hours, fx, msg, more = {}) => ({ label, seconds: 15, mins: 15, hours, cost, fx, msg, ...more });
 // What each kind of shop sells. A town gets the actions of the places it has (see towns.js).
 const SHOPS = {
+  grill: () => [
+    quick('Fish & grill: roast croaker & chips', 4500, [12, 23], { hunger: 55, fun: 10 }, 'Fresh fish, hot pepper sauce, plantain on the side.', { haggle: true }),
+    quick('Fish & grill: catfish pepper soup', 3000, [12, 23], { hunger: 38, fun: 8, energy: 4 }, 'One spoon and your nose started running.'),
+  ],
   bet: () => [ticket('2 odds ticket (₦500 pays ₦1,000)', 500, 0.42, 1000), ticket('10 odds accumulator (₦500 pays ₦5,000)', 500, 0.07, 5000), ticket('virtual match (₦200 pays ₦500)', 200, 0.3, 500)],
   phones: (id) => [
     quick('Phone shop: charge your phone', 100, [7, 22], { social: 2 }, 'Phone at 100%.', { run: (s) => { chargeEverything(s); } }),
@@ -495,9 +498,11 @@ const townJobs = (id) => [
   townJob(`${id}-mamaput`, 'Serve customers at the mama put', 120, [7, 21], 1800, { business: 3 }, { energy: -12, social: 6 }, 'You served till the pot was empty. Mama added small meat for you.'),
   townJob(`${id}-game`, 'Attend to gamers at the game centre', 120, [10, 22], 1700, { tech: 3 }, { energy: -8, fun: 5 }, 'You collected the fees and settled two arguments.'),
 ];
-for (const A of AREAS) ACTIONS['area-' + A.id] = [...AREA_ACTIONS, ...TOWN_ONLY[A.id], ...townShops(A.id), ...townJobs(A.id), ...rideVariants('back to campus', A, 'keke'),
+for (const A of AREAS) ACTIONS['area-' + A.id] = [doorAction(A.id), ...AREA_ACTIONS, ...TOWN_ONLY[A.id], ...townShops(A.id), ...townJobs(A.id), ...rideVariants('back to campus', A, 'keke'),
   { label: '🚶 Trek back to campus (free)', mins: A.mins * 4, cost: 0, ride: 'keke', mode: 'foot', hours: [6, 19], cond: (s) => (s.money || 0) < A.fare, condMsg: () => 'Only when you cannot afford a ride' }];
-for (const A of AREAS) ACTIONS['area-' + A.id].splice(4, 0, ...HOME_LIFE, ...THING_ACTIONS, ...ROOMMATE_ACTIONS);
+for (const A of AREAS) ACTIONS['area-' + A.id].splice(5, 0, ...HOME_LIFE, ...THING_ACTIONS, ...ROOMMATE_ACTIONS);
+
+for (const id of CLUB_IDS) ACTIONS[id] = CLUB_ACTIONS[id];
 
 // Mood: one score from your needs. Very low single needs name the mood (Tired, Hungry…).
 // A good mood helps you learn a little more and do slightly better in tests; a bad one hurts.

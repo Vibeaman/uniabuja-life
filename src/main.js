@@ -52,6 +52,7 @@ import { contacts } from './phone-social.js';
 import { routeSeconds, startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
 import { mailbox } from './mail.js';
+import { CLOSED, CLUBS, NO_DRIVING, SHOUTS, clubIn, clubOpen, doorFee, isVip, payDoor, showInfo, spentTonight, tipsy } from './clubs.js';
 import { barHtml, swipeToReply } from './replies.js';
 import './replies.css';
 import { createInbox, finishSend, forgetChats, linesHtml, startSend, threadView, WHY } from './players.js';
@@ -393,7 +394,7 @@ function autoPlaces() {
   return world.locations.filter((L) => ACTIONS[L.actions]).map((L) => ({ id: L.id, key: L.actions, L, dist: Math.hypot(player.position.x - L.doorPoint.x, player.position.z - L.doorPoint.z) }));
 }
 function autoTick(now) {
-  if (!state || now < autoNext) return;
+  if (!state || now < autoNext || state.venue) return; // a night out is yours to run
   autoNext = now + 1200;
   if (autoBusy || busy || collapsing || taskActive() || now < autoPause || document.getElementById('npc-dialog') || document.querySelector('.gate-stop, #gate-stop')) return;
   if (travelRoute.length) return; // on the way somewhere (auto or your own trip)
@@ -556,6 +557,7 @@ document.body.append(wheelBar);
 wheelBar.onclick = (e) => { const b = e.target.closest('button'); if (b?.dataset.wheel === 'horn') audio.sfx.horn(); if (b?.dataset.wheel === 'out') getOut(); };
 function takeWheel() {
   const c = myCar(state); if (!c || riding || busy || panelOpen || !state.carPark) return;
+  if (tipsy(state)) return toast(NO_DRIVING, 'warn');
   if (taskActive() && occupied()) return taskNag();
   if (performance.now() - wheelAt > 600000) { if (state.money < spinFuel(c)) return toast(`You need ${fmtMoney(spinFuel(c))} for fuel.`, 'warn'); payFuel(c); }
   pauseAuto(); stopTravel();
@@ -1310,8 +1312,8 @@ function updateNearby() {
 }
 
 // ---------- place card ----------
-const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour', market: 'seller', ict: 'clerk', halls: 'lecturer', press: 'clerk', snooker: 'seller', minimart: 'seller', cyber: 'clerk', privatehostel: 'porter', square: 'student', mosque: 'imam' };
-const PLACE_ICON = { hostel: '🛏️', faculty: '🎓', library: '📚', cafeteria: '🍛', health: '🏥', senate: '🏛️', sug: '📣', sports: '⚽', gate: '🚧', keke: '🛺', lodge: '🏠', market: '🛒', mosque: '🕌', ict: '💻', halls: '🏫', press: '📖', snooker: '🎱', minimart: '🏪', cyber: '🖨️', privatehostel: '🏢', square: '🏟️' };
+const PLACE_ROLE = { hostel: 'porter', faculty: 'lecturer', library: 'librarian', cafeteria: 'cook', health: 'nurse', senate: 'clerk', sug: 'leader', sports: 'coach', gate: 'security', keke: 'driver', lodge: 'neighbour', kayzees: 'hostess', tozy: 'hostess', harmattan: 'hostess', market: 'seller', ict: 'clerk', halls: 'lecturer', press: 'clerk', snooker: 'seller', minimart: 'seller', cyber: 'clerk', privatehostel: 'porter', square: 'student', mosque: 'imam' };
+const PLACE_ICON = { hostel: '🛏️', faculty: '🎓', library: '📚', cafeteria: '🍛', health: '🏥', senate: '🏛️', sug: '📣', sports: '⚽', gate: '🚧', keke: '🛺', lodge: '🏠', kayzees: '👑', tozy: '⭐', harmattan: '🔥', market: '🛒', mosque: '🕌', ict: '💻', halls: '🏫', press: '📖', snooker: '🎱', minimart: '🏪', cyber: '🖨️', privatehostel: '🏢', square: '🏟️' };
 const greetings = new Map();
 function greeting(L) {
   const k = `${L.id}:${state.day}`;
@@ -1410,7 +1412,7 @@ function describe(a) {
 
 let panelSig = '', interior = null, station = null, mountToken = 0;
 // Which 3D interior a place uses: off-campus areas share the lodge compound.
-const interiorType = (L) => L?.id === 'outside-park' ? 'keke' : (L?.actions?.startsWith('area-') ? 'lodge' : L?.actions);
+const interiorType = (L) => L?.id && CLUBS[L.id] ? L.id : L?.id === 'outside-park' ? 'keke' : (L?.actions?.startsWith('area-') ? 'lodge' : L?.actions);
 const hasInterior = (L) => interiorTypes.has(interiorType(L));
 // The interior code is loaded the first time you walk into a building, not at start-up.
 let interiorsModule = null;
@@ -1528,7 +1530,7 @@ function openPanel(L) {
     const house = type === 'lodge' ? state.inspect?.area === L.id ? state.inspect.type : home ? houseType(state) : null : null, at = arrive; arrive = null;
     document.body.classList.add('inside'); $('panel').classList.add('interior-mode');
     $('panel-interior').innerHTML = '<p class="interior-loading">Opening the door…</p>';
-    audio.sfx.door(); audio.ambience(audio.BED_FOR[type]);
+    audio.sfx.door(); audio.ambience(audio.BED_FOR[type] || (CLUBS[type] ? 'busy' : undefined));
     if (!home) drop(type === 'lodge' ? null : type);
     loadInteriors().then(({ mountInterior }) => {
       if (token !== mountToken || !panelOpen || panelLoc !== L) return;
@@ -1536,11 +1538,14 @@ function openPanel(L) {
       if (said) toast(said, 'good', 'room');
       interior = mountInterior($('panel-interior'), type, {
         onDecorate: mineToo ? startDecor : null,
-        live, others:crowdInside, place:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
-        onExit: state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
+        live, others:crowdInside, place:CLUBS[L.id]?'in:'+L.id:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
+        vip: CLUBS[L.id] ? isVip(state, L.id) : true, playerName: inbox.name ? '@' + inbox.name : state.name.split(' ')[0],
+        onExit: CLUBS[L.id] ? () => leaveClub() : state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
         room: home ? (guestOf(state) ? sharedRoom(state) : ensureRoom(state)) : null, household: home && house ? household(state, homes.view) : null, car: home && house && !state.carPark ? myCar(state) : null, area: type === 'lodge' ? L.id : null, house, arrive: at, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
+          // A club has its own big generator.
+          if (CLUBS[L.id]) return { minutes: state.minutes, power: true, generator: !powerOn(state), lamp: false, open: clubOpen(state.minutes) };
           return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
             open: openVenue(L.id, day.minute), lesson: roomLesson(state, day.session, L.id, type === 'faculty' || type === 'halls') };
         },
@@ -1596,6 +1601,7 @@ async function doAction(a, automatic = false) {
     if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
     if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
   }
+  if (a.ask === 'shout' && !a.stage && actionStatus(state, a).ok) return askShout(a);
   const room = interior;
   const target = automatic || a.gig ? null : station;
   if (target?.npcId && !room?.canConverse(target.npcId)) {
@@ -1612,6 +1618,7 @@ async function doAction(a, automatic = false) {
     if (!arrived || interior !== room || taskActive()) return;
   }
   if (a.ride) return rideKeke(a.ride, a.mode);
+  if (a.venue) return clubDoor(a.venue);
   const before = state.money, txBefore = state.txId || 0, t0 = state.day * 1440 + state.minutes, here = state.here;
   busy = true;
   // Gestures play out in the room instead of behind the fade screen.
@@ -1641,7 +1648,9 @@ async function doAction(a, automatic = false) {
   toast(res.msg, res.kind);
   busy = false;
   void t0;
+  if (!res.fail && a.pass) { save(); return openClub(a.club, interior?.spot); } // the rope opens
   if (!res.fail) {
+    if (a.stage) clubShow(a);
     const bonus = (a.gig || a.earn) ? certBonus(state, a.label, state.money - before) : 0;
     if (bonus) { state.money += bonus; logTx('Certificate bonus', bonus, 'hustle'); toast(`🎓 Your certificate earned you an extra ${fmtMoney(bonus)}.`, 'good'); }
     if (a.party) setTimeout(() => trackAll({ type: 'party' }), 0);
@@ -1832,14 +1841,53 @@ function startDecor() {
 const endDecor = () => decorBar?.close(true);
 function openArea(id, at = null) {
   const A = AREAS.find((x) => x.id === id);
+  if (state.venue && at === null && clubIn(id)?.id === state.venue && clubOpen(state.minutes)) return openClub(state.venue);
+  delete state.venue;
   arrive = at;
   player.visible = false;
   openPanel({ id: A.id, name: A.name, blurb: A.blurb + (state.residence === A.id ? ` Your ${houseName(state)} is here.` : ''), actions: 'area-' + A.id });
 }
 
+// ---------- Night clubs ----------
+// You stay in the town (state.away) and state.venue says which club you are inside.
+function openClub(id, at = null) {
+  const C = CLUBS[id]; state.venue = id; arrive = at; player.visible = false;
+  openPanel({ id, name: C.name, blurb: C.blurb, actions: id, color: C.wall });
+}
+function leaveClub(msg = '') {
+  const area = state.away; delete state.venue; openArea(area, 'club'); if (msg) toast(msg, 'info'); save();
+}
+const naira = (n) => '₦' + n.toLocaleString('en-NG');
+function clubDoor(id) {
+  if (!clubOpen(state.minutes)) return toast(CLOSED, 'warn');
+  const C = CLUBS[id], enter = (vip) => { const r = payDoor(state, id, vip); if (!r.ok) return { keep: true, msg: r.msg, kind: 'bad' }; setTimeout(() => { save(); trackAll({ type: 'club', id }); openClub(id); }, 0); return { msg: vip ? `Welcome to ${C.name}. The VIP rope is open for you.` : `Welcome to ${C.name}!`, kind: 'good' }; };
+  const fee = doorFee(state, id), vipFee = doorFee(state, id, true), can = (n) => state.money >= n;
+  showDialog({ title: C.name, sub: 'Bouncer at the door', accent: '#6d28d9', appearance: { gender: 'male', full: 'suit', topColor: 'black', skin: 'dark', hair: 'short' }, line: fee ? 'Good evening. Eighteen and above. Regular or VIP?' : isVip(state, id) ? 'Welcome back, boss. Go straight in.' : 'I remember you. Go in.', closeLabel: 'Not tonight', closeSmall: 'Stay outside',
+    options: [{ label: fee ? 'Regular entry' : 'Go in', small: fee ? `${naira(fee)} for the night` : 'You already paid tonight', disabled: !can(fee), run: () => enter(false) },
+      ...(isVip(state, id) ? [] : [{ label: 'VIP entry', small: `${naira(vipFee)} · the roped lounge, big sofas and platters`, disabled: !can(vipFee), run: () => enter(true) }])] });
+}
+function askShout(a) {
+  showDialog({ title: 'DJ booth', sub: naira(a.cost), accent: '#6d28d9', line: 'What should I tell them?', closeLabel: 'Leave it', closeSmall: 'Pay nothing',
+    options: SHOUTS.map((t, i) => ({ label: `“${inbox.name ? '@' + inbox.name : state.name.split(' ')[0]} ${t}”`, small: '', run: () => { setTimeout(() => doAction({ ...a, stage: ['shout', i] }), 0); return {}; } })) });
+}
+// Your moment, on your own screen and for the real players in the club with you.
+function clubShow(a) { const [kind, n] = a.stage; interior?.show(kind, { ...showInfo(a.club, kind, n), mine: true }); live.club(kind, n); if (kind !== 'song') audio.sfx.cheer(); }
+function seeClub(m) {
+  if (!interior?.club || !state.venue) return; const p = [...live.peers.values()].find((x) => x.name === m.from), at = p?.trail.at(-1);
+  if (at) interior.show(m.kind, { ...showInfo(state.venue, m.kind, m.n), who: '@' + m.from, at: { x: at.x, z: at.z } });
+}
+// Lights on at four in the morning: everybody out, once you finish what you are doing.
+function clubTick() {
+  const C = state.venue && CLUBS[state.venue], town = !C && state.away && interior?.plan?.clubAt, song = C && interior?.club?.showing === 'dorime' ? 'dorime' : C?.music;
+  if (C && clubOpen(state.minutes)) audio.clubMusic(song, 1);
+  else if (town && clubOpen(state.minutes)) { const s = interior.spot, d = Math.hypot(s.x - town.door.x, s.z - town.door.z); audio.clubMusic(CLUBS[town.id].music, Math.max(0, 1 - d / 26) * .8, true); }
+  else audio.clubMusic(null);
+  if (C && !clubOpen(state.minutes) && !busy && !taskActive() && interior) { const n = spentTonight(state); leaveClub(`It is past 4 AM. ${C.name} has closed.${n ? ` You spent ${naira(n)} tonight.` : ''}`); }
+}
+
 const RIDE_VERB = { keke: 'Keke', okada: 'Okada', bus: 'School bus', car: 'Drive', foot: 'Trek' };
 function arriveOnCampus(L) {
-  state.away = null;
+  state.away = null; delete state.venue;
   player.visible = true;
   panelOpen = false;
   $('panel').classList.add('hidden');
@@ -1989,6 +2037,7 @@ async function rideKeke(dest, mode = 'keke', { automatic = false, home = false }
   const from = state.away && AREAS.find((x) => x.id === state.away);
   if (A && from && dest !== state.residence) return toast('Go back to campus first.', 'warn');
   if (A && from && A.id === from.id) return toast('You are already here.');
+  if (mode === 'car' && tipsy(state)) return toast(NO_DRIVING, 'warn');
   const q = tripQuote(dest, mode);
   if (!q.ok) return toast(q.reason, 'warn');
   const { fare, mins } = q, schoolBus = mode === 'bus';
@@ -2073,6 +2122,8 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v57';
 const WHATS_NEW = [
+  ['🪩 Night clubs are open', 'Kayzees Lounge in Iddo, Tozy Hotel in Gwagwalada and Club Harmattan in Giri. Doors open from 8 PM to 4 AM. Dance, order a bottle, do Dorime, spray money and have the DJ call your name. Real players in the club see it too.'],
+  ['💡 Street lights', 'The roads on campus are properly lit at night now. When NEPA takes light, everything goes dark.'],
   ['↩️ Reply to a message', 'In any chat with real players, swipe a message to the right to reply to it, or tap it and choose Reply. Your answer shows the message it belongs to.'],
   ['🎓 All faculties and departments', 'The game now has the university’s 16 faculties and 100 departments. Was yours missing? Open Student Portal on your phone and tap Change my department.'],
   ['🎲 Ludo with real players', 'Play Ludo online with 2 to 4 students. Open Hostel Games on your phone, start a table and invite friends, or join an open one. Free to play, and the server rolls the dice so it is fair.'],
@@ -3448,7 +3499,7 @@ $('phone-btn').onclick = togglePhone;
 // ---------- Real players ----------
 const crowd = createCrowd(scene,1,isTouch ? 8 : 16), greeted = new Set();
 let greetedAt = '';
-const herePlace = () => interior?.presence?.().place || (state.away ? 'away:' + state.away : panelOpen && panelLoc ? 'in:' + panelLoc.id : 'campus');
+const herePlace = () => interior?.presence?.().place || (state.venue ? 'in:' + state.venue : state.away ? 'away:' + state.away : panelOpen && panelLoc ? 'in:' + panelLoc.id : 'campus');
 const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOnline,
   heard: hearPlayer, blocked: () => state?.blocked || [],
   self: () => {
@@ -3834,6 +3885,7 @@ function hearPlayer(m) {
   if (m.t==='mail') return syncMail();
   if (!state || isBlocked(m.from)) return;
   if (/^ludo/.test(m.t)) return ludo.hear(m);
+  if (m.t === 'club') return seeClub(m);
   if (m.t === 'hey') return m.kind === 'cash' ? lookForGifts() : HEARD[m.kind] && playerToast(HEARD[m.kind].replace('@', '@' + m.from) + (/[?!]$/.test(HEARD[m.kind]) ? ' ' : '. ') + 'Tap to reply.', m.from);
   if (m.ticket) {
     if (!inbox.merge({who:m.from,text:m.text,ticket:m.ticket,at:Date.now(),mine:false})) return;
@@ -4609,7 +4661,8 @@ function juiceTick() {
     mix.engine = Math.max(near('keke', 32), near('gate', 28) * 0.8);
     mix.crowd = Math.max(openVenue('cafeteria', state.minutes) ? near('cafeteria', 30) : 0, campusNow().night ? 0 : near('sug', 24) * 0.6, campusNow().football ? near('sports', 26) * 0.5 : 0);
   }
-  if (state.radio) mix.lofi = Math.max(mix.lofi, 0.6);
+  clubTick(); if (state.venue) mix.engine = 0;
+  if (state.radio && !state.venue) mix.lofi = Math.max(mix.lofi, 0.6);
   audio.setLayers(mix);
 }
 updateCamera(true);
@@ -4621,8 +4674,9 @@ async function settleIn() {
   if (!state.coachDone && state.day <= 2) return; // the first-day tour needs them outside
   const T = taskActive() && !state.task.idle ? state.task : null;
   if (T && !T.place) return;
+  if (state.venue && !T) return;
   const own = locById(state.residence)?.actions === 'hostel' ? { id: state.residence, key: 'hostel' } : state.away === state.residence ? { id: state.away, key: 'area-' + state.away } : null;
-  const key = T && (state.away ? 'area-' + state.away : locById(T.place)?.actions);
+  const key = T && (state.venue ? state.venue : state.away ? 'area-' + state.away : locById(T.place)?.actions);
   const doing = T ? { id: T.place, action: [...dynamicActions(state, key), ...(ACTIONS[key] || [])].find((a) => a.label === T.act) } : nowDoing(state, own);
   if (!doing?.action) return;
   const L = state.away ? panelLoc : locById(doing.id);

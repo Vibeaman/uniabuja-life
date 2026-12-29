@@ -25,6 +25,7 @@ const LINES = {
 const NIGHT = { sports: ['Floodlights on: a late kickabout'], cafeteria: ['Last orders before closing'], library: ['Night readers are in for the long haul'], hostel: ['Lights out soon, the corridor is quieting down'] };
 const MORNING = { cafeteria: ['Breakfast rush: bread and tea'], faculty: ['Early students grabbing front seats'], sports: ['Morning joggers are out'] };
 
+LINES.kayzees = LINES.tozy = LINES.harmattan = ['The bass is shaking the glasses.', 'Table four just ordered another bottle.', 'The DJ is reading out names.', 'Somebody is spraying fifty naira notes like it is a wedding.', 'The queue outside is still long.'];
 export function placeLines(type, hour = 12) {
   const extra = hour >= 19 || hour < 5 ? NIGHT[type] : hour < 10 ? MORNING[type] : null;
   return [...(extra || []), ...(LINES[type] || [])];

@@ -64,7 +64,7 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
   function hear(m) {
     if (m.t === 'in') { fastMail=!!m.fastMail; tables=!!m.ludo; seated=!!m.seated; joins++; joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
     if (m.t === 'dm-back') { waiting.get(m.n)?.(m.why); return waiting.delete(m.n); }
-    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey' || /^ludo/.test(m.t)) return heard(m);
+    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey' || m.t === 'club' || /^ludo/.test(m.t)) return heard(m);
     if (m.t === 'act') { const p = peers.get(m.id); if (p) p.act = { kind: m.kind, at: now() }; return; }
     if (m.place && place!==m.place) { peers.clear(); place=m.place; }
     const t = now();
@@ -87,6 +87,7 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     },
     dressed() { const s = self(); if (!joined || !s) return; const look = lookOf(s), key = JSON.stringify(look); if (key !== sentLook) { sentLook = key; ws.send(JSON.stringify({ t: 'look', look })); } },
     act(kind, to) { if (joined) ws.send(JSON.stringify({ t: 'act', kind, to })); return joined; },
+    club(kind, n) { if (joined && ws?.readyState === 1) ws.send(JSON.stringify({ t: 'club', kind, n })); },
     // Sits, rolls and moves at a Ludo table (server/campus/ludo.mjs). The answer comes back through `heard`.
     ludo(what, more = {}) { if (!joined || !tables || ws?.readyState !== 1) return false; ws.send(JSON.stringify({ t: 'ludo', do: what, ...more })); return true; },
     // Which visit to the server this is, and whether a table was still being kept for you.

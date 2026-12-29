@@ -3,7 +3,8 @@
 // Coordinates are metres. The street runs along x at z 1..6: shops at the back (z -6..1) face it,
 // smaller places in front (z 6..11) face it too, and a lane or field runs behind (z -11..-6) with
 // a second row of shops on its far side (z -18..-11). The main road passes in front (z 11..18).
-export const TOWN_D = 36;
+import { clubIn } from './clubs.js';
+export const TOWN_D = 36, CLUB_W = 20;
 const MOVED = new Set(['mamaput', 'kiosk', 'keke', 'publictoilet', 'hang']);
 
 // Each place is written from its own left edge and shifted into position.
@@ -17,10 +18,10 @@ const PLACES = {
     items: [['suya', 1.4, -5.3], ['stove', 3.4, -5.35], ['counter', 2.4, -3.4, 0, 'dine'], ['drinks', 6.4, -5.5], ['dtable', 1.4, -1.0, 0, 'dine'], ['dtable', 5.6, -1.0, 0, 'dine'], ['dtable', 5.6, -3.4, 0, 'dine']],
     stations: [['dine', 'Shawarma spot', 'Shawarma|Date', 3.6, -2.2]],
     people: [[2.4, -4.3, 0, 'stand', 'seller'], [5.6, -4.15, 0, 'sit', 'student']] },
-  lounge: { w: 11, back: true, name: 'Gwags lounge', floor: 'red', door: 5.5, doorW: 2.4,
-    items: [['stage', 5.5, -4.85, 0, 'club'], ['counter', 9.4, -2.4, 270, 'loungejob'], ['drinks', 10.4, -5.4, 0], ['sofa', 0.7, -4.4, 90], ['sofa', 0.7, -1.4, 90], ['coffeetable', 1.9, -1.4, 90]],
-    stations: [['club', 'Dance floor', 'Club night', 5.5, -2.2], ['loungejob', 'Lounge bar', 'Wait tables', 8.4, -2.4]],
-    people: [[10.3, -2.4, 270, 'stand', 'seller'], [4.0, -2.6, 90, 'stand', 'student', 'cheer'], [7.0, -2.8, 270, 'stand', 'student', 'cheer']] },
+  grill: { w: 11, back: true, name: 'Fish & grill', floor: 'wood', door: 5.5, doorW: 2.4,
+    items: [['suya', 2.4, -5.3, 0, 'grill'], ['stove', 4.6, -5.35], ['counter', 3.4, -3.5, 0, 'grill'], ['drinks', 10.4, -5.4, 0], ['dtable', 8.2, -4.2, 0, 'grill'], ['dtable', 2.0, -1.0, 0, 'grill'], ['dtable', 8.8, -1.2, 0, 'grill']],
+    stations: [['grill', 'Fish & grill', '^Fish & grill', 5.6, -2.2]],
+    people: [[3.4, -4.4, 0, 'stand', 'seller', 'cook'], [8.2, -4.95, 0, 'sit', 'student', 'eat'], [8.8, -1.95, 0, 'sit', 'student', 'chat']] },
   joint: { w: 8, back: true, name: 'Suya joint', floor: 'cement', door: 4, doorW: 3,
     items: [['suya', 2.0, -5.2, 0, 'dine'], ['drinks', 7.4, -5.4], ['counter', 4.4, -5.3], ['dtable', 1.4, -1.6, 0, 'dine'], ['dtable', 6.6, -1.6, 0, 'dine']],
     stations: [['dine', 'Suya joint', 'Suya', 3.6, -3.4]],
@@ -101,7 +102,7 @@ const PLACES = {
 
 const TOWNS = {
   gwagwalada: {
-    w: 60, name: 'Gwagwalada', back: ['game', 'shawarma', 'lounge', 'pharmacy', 'cyber'], front: ['mini', 'chapel', 'bakery', 'rank', 'mamaput', 'barber', 'laundry', 'provision', 'toilet'],
+    w: 60, name: 'Gwagwalada', back: ['game', 'shawarma', 'grill', 'pharmacy', 'cyber'], front: ['mini', 'chapel', 'bakery', 'rank', 'mamaput', 'barber', 'laundry', 'provision', 'toilet'],
     far: ['fuel', 'bet', 'phones', 'market2', 'boutique', 'books'], yard: 'park',
     lane: { name: 'Gwagwalada market', floor: 'dirt',
       items: (x) => [...[2, 5, 8, 11].map((d) => ['mstall', x + d, -6.9, 180, 'market']), ...[14.5, 17.5, 20.5].map((d) => ['mstall', x + d, -6.9, 180, 'trade']), ...[24, 27, 30, 33].map((d) => ['mstall', x + d, -6.9, 180])],
@@ -135,11 +136,13 @@ export const townPlaces = (area) => { const T = TOWNS[area]; return T ? [...T.ba
 const cache = new Map();
 // The lodge compound plus the street outside it, as one plan.
 export function townPlan(area, lodge, house = '') {
-  const T = TOWNS[area];
-  if (!T) return null;
+  const T0 = TOWNS[area];
+  if (!T0) return null;
+  // The club stands at the right-hand end of the street, past the last shop.
+  const T = { ...T0, w: T0.w + CLUB_W }, club = clubIn(area);
   const key = area + ':' + house, Y = lodge.yard || { gen: [7.9, 4.9], pay: [7.0, 3.8], bench: [7.0, 0.9], person: [5.6, 4.9] };
   if (cache.has(key)) return cache.get(key);
-  const half = T.w / 2, ox = -half + 9, oz = -5, edge = -half + 18, F = lodge.floors[0];
+  const half = T.w / 2, end = half - CLUB_W, ox = -half + 9, oz = -5, edge = -half + 18, F = lodge.floors[0];
   const rooms = [], walls = [], items = [], stations = [], people = [], signs = [];
   // The compound, moved to the left end of the street, with a low fence and an open gate.
   for (const r of F.rooms) rooms.push({ ...r, rect: [r.rect[0] + ox, r.rect[1] + oz, r.rect[2] + ox, r.rect[3] + oz], plot: true, ...(r.own || house && /^Your/.test(r.name) ? {} : { lamp: false }) });
@@ -172,7 +175,7 @@ export function townPlan(area, lodge, house = '') {
   const shops = edge + 2; let x = shops;
   for (const k of T.back) { walls.push([x, -6, x, 1]); place(k, x); x += PLACES[k].w; }
   walls.push([x, -6, x, 1]);
-  rooms.push({ name: 'Alley', rect: [edge, -6, shops, 1], floor: 'dirt', small: true }, { name: 'Side alley', rect: [x, -6, half, 1], floor: 'dirt', small: true });
+  rooms.push({ name: 'Alley', rect: [edge, -6, shops, 1], floor: 'dirt', small: true }, { name: 'Side alley', rect: [x, -6, end, 1], floor: 'dirt', small: true });
   x = -half; let open = true;
   for (const k of T.front) {
     if (x > -half && !(open && PLACES[k].open)) walls.push([x, 6, x, 11]);
@@ -185,7 +188,7 @@ export function townPlan(area, lodge, house = '') {
     open = !!place(k, x, -12); x += PLACES[k].w;
     if (open) walls.push([x, -18, x, -11]);
   }
-  if (x < half) { if (!open) walls.push([x, -18, x, -11]); rooms.push({ name: 'Open plot', rect: [x, -18, half, -11], floor: 'pitchgrass', small: true }); items.push(['tree', half - 1.2, -16.5]); }
+  if (x < end) { if (!open) walls.push([x, -18, x, -11]); rooms.push({ name: 'Open plot', rect: [x, -18, end, -11], floor: 'pitchgrass', small: true }); items.push(['tree', end - 1.2, -16.5]); }
   // The back and the outer side of a house are real walls, so shelves and pictures have something behind them.
   const built = house ? Math.max(...F.rooms.filter((r) => r.rect[1] === -6 && !/yard/i.test(r.name)).map((r) => r.rect[2])) + ox : -half;
   if (house) walls.push([-half, -11, built, -11], [-half, -11, -half, 1]);
@@ -200,11 +203,19 @@ export function townPlan(area, lodge, house = '') {
     rooms.push({ name: 'Palm grove', rect: [-half, -18, edge, -11], floor: 'pitchgrass', small: true });
     for (const d of [2, 5.5, 9, 12.5, 16]) items.push(['tree', -half + d, d % 2 ? -16 : -13]);
   }
-  rooms.push({ name: `${T.name} street`, rect: [-half, 1, half, 6], floor: 'road', lamp: false }, { name: T.lane.name, rect: [edge, -11, half, -6], floor: T.lane.floor, lamp: false },
+  rooms.push({ name: `${T.name} street`, rect: [-half, 1, half, 6], floor: 'road', lamp: false }, { name: T.lane.name, rect: [edge, -11, end, -6], floor: T.lane.floor, lamp: false },
     { name: 'Main road', rect: [-half, 11, half, 18], floor: 'highway', lamp: false });
   items.push(...T.lane.items(edge));
   stations.push(...T.lane.stations(edge).map(([id, label, pattern, sx, sz]) => ({ id, label, pattern, at: [sx, sz] })));
   people.push(...T.lane.people(edge));
+  // The club: a big building at the back of its own forecourt, with a car park across the street.
+  const mid = end + CLUB_W / 2;
+  walls.push([end, -18, end, -8], [end, -8, end, 1, [[-1, 4]], 0.7], [end, 6, end, 11, [[8, 3]], 0.7]);
+  rooms.push({ name: club.name, rect: [end, -8, half, 1], floor: 'pavers', lamp: false }, { name: `${club.name} car park`, rect: [end, 6, half, 11], floor: 'asphalt', lamp: false, small: true });
+  items.push(['clubfront', mid, -13, 0, 'clubdoor'], ['car:gwagon:black', end + 2.4, -4.6, 0], ['car:venza:white', half - 2.4, -4.6, 0], ['palmpot', mid - 4.4, -.2], ['palmpot', mid + 4.4, -.2],
+    ['car:muscle:red', end + 5.5, 8.6, 0], ['car:corolla:silver', end + 9, 8.6, 0], ['car:gwagon:white', end + 14.5, 8.6, 0], ['streetlight', end + 17.5, 10.6, 180]);
+  stations.push({ id: 'clubdoor', label: `${club.name} door`, pattern: `^Enter ${club.name}`, at: [mid, -6.4] });
+  people.push([mid + 1.7, -7.0, 0, 'stand', 'bouncer', 'clubline'], [mid - 1.7, -7.0, 0, 'stand', 'bouncer', 'clubline'], ...[0, 1, 2, 3].map((i) => [mid - 3 - i * .8, -5.9, 90, 'stand', 'clubber', 'clubline']));
   // Across the main road: bus stop, POS stand and roadside food.
   const stop = entrance;
   items.push(['seats', stop + 5, 17.5, 180, 'busstop'], ['pos', stop - 3.6, 17.5, 180, 'posjob'], ['suya', stop - 7.4, 17.5, 180, 'roadside'], ['kiosk', stop + 9.4, 17.3, 180]);
@@ -215,7 +226,7 @@ export function townPlan(area, lodge, house = '') {
   // Pedestrians on the kerbs, in the lane and beside the main road.
   const strollers = [];
   for (const [z, x1, n] of [[1.42, -half + 1, T.crowd], [5.58, -half + 1, T.crowd], [-10.55, edge + 1, T.crowd - 1], [11.95, -half + 1, T.crowd - 1]]) for (let i = 0; i < n; i++)
-    strollers.push({ z, x1: x1 + i * 0.4, x2: half - 1 - i * 0.4, speed: 0.75 + ((i * 7 + Math.abs(z)) % 5) * 0.1, at: (i + 0.3) * 2 * (half - x1) / n });
+    strollers.push({ z, x1: x1 + i * 0.4, x2: (z < 0 ? end : half) - 1 - i * 0.4, speed: 0.75 + ((i * 7 + Math.abs(z)) % 5) * 0.1, at: (i + 0.3) * 2 * (half - x1) / n });
   const kinds = T.w > 50 ? [['car', 'bus', 'taxi', 'car', 'okada', 'car'], ['taxi', 'car', 'okada', 'bus', 'car', 'keke']] : [['car', 'bus', 'taxi', 'okada'], ['taxi', 'car', 'keke', 'car']];
   const traffic = [{ z: 15.3, dir: 1, kinds: kinds[0], stop: stop + 5 }, { z: 13.5, dir: -1, kinds: kinds[1], stop: stop + 2 },
     { z: 4.4, dir: 1, kinds: T.w > 50 ? ['keke', 'okada', 'keke'] : ['keke', 'okada'], slow: 0.75 }, { z: 2.7, dir: -1, kinds: T.w > 50 ? ['okada', 'keke', 'okada'] : ['okada', 'keke'], slow: 0.75 }];
@@ -223,7 +234,7 @@ export function townPlan(area, lodge, house = '') {
   // Roads carry on past the edge of town so nothing appears out of thin air.
   const outside = [-1, 1].flatMap((s) => [[4.4, 'road', 1, 6], [0, 'highway', 11, 18]].map(([, floor, z1, z2]) => ({ rect: s < 0 ? [-half - 28, z1, -half, z2] : [half, z1, half + 28, z2], floor })));
   signs.push([T.lane.name, edge + 1, -6, 2, false, true]);
-  const plan = { name: T.name, entrance, start: { x: entrance, z: 11.9 }, outdoor: true, town: T.name, w: T.w, d: TOWN_D, shift: [ox, oz], floors: [{ name: T.name, w: T.w, d: TOWN_D, rooms, walls, items, stations, people, signs, strollers, traffic, gaps, outside }] };
+  const plan = { name: T.name, entrance, start: { x: entrance, z: 11.9 }, outdoor: true, town: T.name, w: T.w, d: TOWN_D, shift: [ox, oz], clubAt: { id: club.id, x: mid, z: -13, door: { x: mid, z: -6.2 } }, floors: [{ name: T.name, w: T.w, d: TOWN_D, rooms, walls, items, stations, people, signs, strollers, traffic, gaps, outside }] };
   // Upstairs in a house: the same plot, with nothing around it.
   for (const up of lodge.floors.slice(1)) plan.floors.push({ name: up.name, w: T.w, d: TOWN_D, items: up.items.map((i) => [i[0], i[1] + ox, i[2] + oz, ...i.slice(3)]), people: up.people.map((p) => [p[0] + ox, p[1] + oz, ...p.slice(2)]),
     rooms: up.rooms.map((r) => ({ ...r, plot: true, rect: [r.rect[0] + ox, r.rect[1] + oz, r.rect[2] + ox, r.rect[3] + oz] })), stations: up.stations.map((s) => ({ ...s, at: [s.at[0] + ox, s.at[1] + oz] })),

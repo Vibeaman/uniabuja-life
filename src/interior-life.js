@@ -76,6 +76,18 @@ export function animate(p, t, dt, hype = 0) {
       if (head) head.rotation.x = -0.1 * up;
       break;
     }
+    case 'spin': { setArms(-1.0 + Math.sin(t * 4 + ph) * 0.12, Math.sin(t * 0.5) > 0.7 ? -2.7 : -1.0 + Math.cos(t * 6) * 0.12, -0.7, -0.6); nod(0.12 + Math.abs(Math.sin(t * 5.5)) * 0.2); break; }
+    case 'dance': {
+      // Four ways of dancing, all on the same beat.
+      const b = t * 5.9 + (ph % 1) * 0.6, way = Math.floor(ph / 1.7) % 4, s = Math.sin(b), up = Math.abs(s), slow = Math.sin(b / 2);
+      const lift = ch.userData.stride ?? 1, leg = (l, r) => { L.legL.rotation.x = l * lift; L.legR.rotation.x = r * lift; if (J) { J.kneeL.rotation.x = Math.max(0, -l) * 1.8 * lift + 0.1; J.kneeR.rotation.x = Math.max(0, -r) * 1.8 * lift + 0.1; } };
+      if (way === 0) { setArms(-0.9 - 0.5 * s, -0.9 + 0.5 * s, -1.2, -1.2); leg(-0.35 * Math.max(0, s), -0.35 * Math.max(0, -s)); }
+      else if (way === 1) { setArms(-2.5 + 0.3 * s, -2.5 - 0.3 * s, -0.6, -0.6); leg(-0.18 * up, -0.18 * up); }
+      else if (way === 2) { setArms(-0.4 + 0.4 * slow, -2.6 + 0.25 * s, -0.9, -0.4); leg(0.22 * slow, -0.22 * slow); }
+      else { setArms(-1.3 + 0.25 * s, -1.3 + 0.25 * s, -1.0 - 0.5 * up, -1.0 - 0.5 * up); leg(-0.3 * Math.max(0, slow), -0.3 * Math.max(0, -slow)); }
+      ch.position.y = (p.baseY ?? 0.04) + up * 0.05; ch.rotation.y = p.rot * Math.PI / 180 + slow * 0.35; nod(0.05 + up * 0.12);
+      break;
+    }
     case 'coach': { const k = Math.sin(t * 0.7 + ph) > 0.8; setArms(0, k ? -1.5 : 0, -0.1, k ? -0.1 : -0.2); ch.rotation.y = p.rot * Math.PI / 180 + Math.sin(t * 0.4 + ph) * 0.6; break; }
     case 'queue': {
       // Shuffle forward a little, then back to the end of the line.

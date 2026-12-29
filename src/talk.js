@@ -25,6 +25,11 @@ export const ROLES = {
   coach: { title: 'Coach', lines: ['Warm up before you play!', 'We need strikers for the inter-faculty cup.', 'Three laps, no excuses.'] },
   leader: { title: 'SUG official', lines: ['Come for the meeting on Friday.', 'We are fighting for better hostel water.', 'Vote wisely this election.'] },
   imam: { title: 'Imam', lines: ['Assalamu alaikum. You are welcome here.', 'Make your ablution well before you pray.', "The study circle meets after Asr. Come and join us.", 'Be patient with your exams. Hard work and prayer go together.'] },
+  dj: { title: 'DJ', lines: ['Request na twenty k and above, my guy.', 'If the floor is empty, blame NEPA, not me.', 'You wan make I call your name? Bring something.', 'This next one go finish una.'] },
+  bartender: { title: 'Bartender', lines: ['Chapman or something stronger?', 'Drink water too, abeg.', 'That bottle on top? E don pass your school fees.', 'Tips are welcome, thank you.'] },
+  bouncer: { title: 'Bouncer', lines: ['Easy. Everybody will enter.', 'No pass, no VIP. Simple.', 'Eighteen and above. Show me ID.', 'Fight inside and you sleep outside.'] },
+  hostess: { title: 'Hostess', lines: ['Welcome! Table or bar?', 'We need waiters tonight if you want work.', 'Big Dorime? I will arrange the girls and the lights.', 'Enjoy your night.'] },
+  clubber: { title: 'Clubber', lines: ['This DJ is mad!', 'My 8am lecture will hear it tomorrow.', 'I came with ₦10k. I am drinking water.', 'Who is that person spraying money?', 'My feet are finished but I am not going home.', 'They just did Dorime for table four!'] },
   neighbour: { title: 'Neighbour', lines: ['Abeg reduce your music small.', 'NEPA take light again, generator dey?', 'Landlord say rent go increase.'] },
 };
 
@@ -45,6 +50,11 @@ const HELP = {
   coach: { label: 'Help set out the cones', mins: 20, fx: { social: 4, energy: -3 }, msg: 'The coach noticed you. Maybe a spot on the team?' },
   leader: { label: 'Help paste election posters', mins: 30, earn: 400, fx: { social: 6, energy: -4 }, msg: 'Posters up all over. +₦400.' },
   imam: { label: 'Help roll up the prayer mats', mins: 15, fx: { social: 5, energy: -2 }, msg: 'Mats rolled and stacked. The imam prayed for your exams.' },
+  dj: { label: 'Hype the DJ', mins: 10, fx: { social: 5, fun: 3 }, msg: '"I feel you!" He pointed at you from the booth.' },
+  bartender: { label: 'Help polish the glasses', mins: 20, earn: 500, fx: { energy: -3, social: 3 }, msg: 'Fifty glasses. ₦500 and a free water.' },
+  bouncer: { label: 'Greet the bouncer properly', mins: 5, fx: { social: 4 }, msg: '"I will remember your face." That is a good thing.' },
+  hostess: { label: 'Help arrange the tables', mins: 20, earn: 500, fx: { energy: -4, social: 3 }, msg: 'Tables set. ₦500 for you.' },
+  clubber: { label: 'Take a photo for them', mins: 5, fx: { social: 5 }, msg: 'They took forty. You smiled in two.' },
   neighbour: { label: 'Help carry water up', mins: 20, earn: 200, fx: { energy: -4, social: 3 }, msg: 'Two jerrycans later, +₦200 and a happy neighbour.' },
 };
 

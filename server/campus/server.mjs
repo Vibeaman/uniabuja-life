@@ -17,6 +17,8 @@ export function cleanLook(look) {
 }
 // One line of plain text: no control or direction-changing characters.
 export const cleanText = (t) => (typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, 200) : '');
+const CLUB = /^in:(kayzees|tozy|harmattan):f0$/, SHOWS = { bottle: 4, dorime: 3, spray: 3, shout: 6, song: 1, battle: 1 }; // the same as src/clubs.js
+const isShow = (kind, n) => typeof kind === 'string' && Object.hasOwn(SHOWS, kind) && Number.isInteger(n) && n >= 0 && n < SHOWS[kind];
 const KINDS = ['wave', 'hi', 'howfar', 'morning', 'class', 'welldone', 'bye'];
 const cleanName = (n) => (typeof n === 'string' && /^[a-z][a-z0-9_]{2,19}$/.test(n) ? n : '');
 // so many at once, then one more each `every` milliseconds
@@ -75,7 +77,7 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
         clearTimeout(late);
         // The same player on another device: the newest one stays.
         players.get(name)?.ws.close(4009, 'elsewhere');
-        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], cars: null, mayAsk: limiter(4, 15000), mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500), mayInvite: limiter(8, 8000) };
+        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], cars: null, mayAsk: limiter(4, 15000), mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500), mayInvite: limiter(8, 8000), mayShow: limiter(4, 6000) };
         players.set(name, me); look4Cars(me, m.token);
         send(ws, { t: 'in', name, online: online(), fastMail:true, ludo: true, ...(ludo.seated(name) ? { seated: true } : {}) });
         return ludo.back(me);
@@ -88,6 +90,10 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
       else if (m.t === 'block' && Array.isArray(m.names)) me.blocked = new Set(m.names.map(cleanName).filter(Boolean).slice(0, 200));
       else if (m.t === 'cars') { if (typeof m.token === 'string' && m.token.length <= 3500 && me.mayAsk()) look4Cars(me, m.token); }
       else if (m.t === 'act') act(me, m);
+      else if (m.t === 'club') { // spraying, Dorime, a shout-out: everybody in the same club sees it
+        if (me.hidden || !CLUB.test(me.place) || !isShow(m.kind, m.n) || !me.mayShow()) return;
+        for (const p of players.values()) if (p !== me && p.place === me.place && !apart(me, p)) send(p.ws, { t: 'club', from: me.name, kind: m.kind, n: m.n });
+      }
       else if (m.t === 'ludo') send(ws, { t: 'ludo-back', do: typeof m.do === 'string' ? m.do.slice(0, 10) : '', why: m.do === 'ask' && !me.mayInvite() ? 'slow' : ludo.hear(me, m) });
       else if (m.t === 'dm') send(ws, { t: 'dm-back', n: Number(m.n) || 0, why: write(me, m) });
     });
