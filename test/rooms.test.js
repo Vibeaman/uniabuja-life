@@ -42,9 +42,9 @@ test('storing retains ownership, gives no refund, and free placing restores item
   assert.equal(decorateRoom(s, 'furniture', 'armchair', true).cost, 0);
   assert.equal(ensureRoom(s).equipped.seat, 'armchair'); assert.equal(s.money, money);
 });
-test('all colours and layouts are free and survive reload, including stored empty spots', () => {
+test('the first four colours and all layouts are free and survive reload, including stored empty spots', () => {
   const s = newState('Mayor');
-  for (const w of WALL_COLOURS) assert.equal(decorateRoom(s, 'wall', w.id, true).cost, 0);
+  for (const w of WALL_COLOURS.slice(0, 4)) assert.equal(decorateRoom(s, 'wall', w.id, true).cost, 0);
   for (const l of ROOM_LAYOUTS) assert.equal(decorateRoom(s, 'layout', l.id, true).cost, 0);
   for (const [kind] of ROOM_CATEGORIES) decorateRoom(s, 'store', kind, true);
   const copy = JSON.parse(JSON.stringify(s)); assert.deepEqual(ensureRoom(copy), ensureRoom(s));

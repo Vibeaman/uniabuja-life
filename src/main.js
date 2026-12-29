@@ -75,7 +75,7 @@ import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from '.
 import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, toggleBag, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, isVisitor, lookFor, looksFemale, featureShown, isVeil } from './wardrobe.js';
 import { drawAvatarPreview, portraitURL } from './preview.js';
 import { shop, shopHtml, paintShop, trialLook, tryOn, tryHtml, colourKey } from './fashion-shop.js';
-import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
+import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById, styleCost } from './rooms.js';
 import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
 import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, okadaRoute, rideQuote, RIDE_MODES, carName, CAR, feesPaid, feesBlocked, campusKekeQuote, WALK_SPEED, KEKE_SPEED } from './economy.js';
@@ -2163,7 +2163,8 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v63';
 const WHATS_NEW = [
-  ['🏠 Your home, by itself', 'Tap Home and see your whole house or hostel room on the screen. Tap Outside to go out, and Decorate to arrange it your way.'],
+  ['🏠 Your home, by itself', 'Tap Home and see your whole house or hostel room on the screen. Tap Outside to go out.'],
+  ['🎨 Paint your walls, lay your floors', 'Tap Decorate, then Walls or Floors. 14 colours and 12 floors, from tiles to black marble. Style one room or every room.'],
   ['⌄ One list at the top', 'Your chest, missions, tests, alerts and messages are all behind the arrow at the top, so the campus stays clear.'],
   ['📱 More room to see', 'On phones the buttons are smaller. Inside a building everything is in one row: you, Rooms, Actions, Exit and your phone.'],
   ['🧹 A cleaner screen', 'One card at a time, the most important first. Tap “more” to see the rest. Buy now shows when you are at home, and is under ••• everywhere else.'],
@@ -2577,7 +2578,7 @@ function renderPhone() {
       `<p class="ph-sub room-status">${home ? 'You are home. Pick furniture for each spot and try a layout.' : host ? `This is @${esc(host)}’s house, so they choose the furniture.` : 'Viewing only. Go to your own hostel or lodge to buy, place or decorate.'} </p>` + (home && interior ? '<button class="ph-row ph-btn" data-decorate><span>🛋️ Decorate your home<small>Move, turn, store, buy and sell anything</small></span><b>›</b></button>' : '') +
       (home ? '' : L ? `<button class="ph-row ph-btn" data-guide="${L.id}"><span>Directions home</span><b>›</b></button>` : state.away ? '<button class="ph-row ph-btn" data-ride="keke"><span>Keke back to campus first</span><b>›</b></button>' : `<button class="ph-row ph-btn" data-ride="${state.residence}"><span>Keke home to ${esc(A?.name || '')}</span><b>${fmtMoney(A?.fare || 0)}</b></button>`) +
       '<h3 class="ph-section">Wall colour · free</h3><div class="ph-chips">' +
-      WALL_COLOURS.map((w) => `<button data-room-wall="${w.id}" class="${room.wall === w.id ? 'on' : ''}" aria-pressed="${room.wall === w.id}" ${disabled}><i class="skin-swatch" style="background:${w.color}"></i>${w.name}</button>`).join('') +
+      WALL_COLOURS.map((w) => `<button data-room-wall="${w.id}" class="${room.wall === w.id ? 'on' : ''}" aria-pressed="${room.wall === w.id}" ${disabled}><i class="skin-swatch" style="background:${w.color}"></i>${w.name}${styleCost(room, 'w', w.id) ? ` · ${fmtMoney(w.price)}` : ''}</button>`).join('') +
       '</div><h3 class="ph-section">Layout · free</h3><div class="ph-chips">' +
       ROOM_LAYOUTS.map((l) => `<button data-room-layout="${l.id}" class="${room.layout === l.id ? 'on' : ''}" aria-pressed="${room.layout === l.id}" ${disabled}>${l.name}</button>`).join('') +
       '</div><h3 id="room-shop" class="ph-section">Furniture shop & storage</h3><div class="ph-chips room-tabs">' +
@@ -3452,7 +3453,7 @@ $('phone-screen').addEventListener('click', (e) => {
     const res = decorateRoom(state, op, id, atOwnHome() && !guestOf(state));
     if (!res.ok) return toast(res.msg, 'bad');
     rewardDream();
-    if (res.cost) logTx(`Room: ${furnitureById(id).name}`, -res.cost);
+    if (res.cost) logTx(`Room: ${res.label || furnitureById(id).name}`, -res.cost);
     renderHud(); renderPhone(); renderPanel(true); save();
     if (res.changed) { tidy(ensureRoom(state), homeOpts(state, isOffCampus(state) ? household(state, homes.view) : null)); toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); homes.sync(true); }
   }

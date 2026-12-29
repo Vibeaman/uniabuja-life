@@ -14,7 +14,7 @@ import { isYours, PLANS, INTERIORS, W as PLAN_W, D as PLAN_D, WALL, footprint, w
 import { fitHome } from './my-home.js';
 import { buildItem, mat, setScreens } from './interior-furniture.js';
 import { model as roomModel } from './room-view.js';
-import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
+import { canStyle, floorById, floorIn, furnitureById, styleKey, wallIn, WALL_COLOURS as PAINTS } from './rooms.js';
 import { NO, clash, snap } from './decor.js';
 import { thingById } from './decor-catalog.js';
 import { beside, pose, touchMenu, touchable } from './touch.js';
@@ -63,6 +63,10 @@ function floorTexture(kind) {
   } else if (kind === 'wood') {
     fill('#b07a45');
     for (let y = 0; y < 128; y += 16) { g.fillStyle = (y / 16) % 2 ? '#a36d3b' : '#ba8550'; g.fillRect(0, y, 128, 15); g.fillStyle = '#7b4f27'; g.fillRect(((y * 37) % 128), y, 2, 15); g.fillRect(0, y + 15, 128, 1); }
+  } else if (kind === 'marble' || kind === 'blackmarble') {
+    const dark = kind === 'blackmarble'; fill(dark ? '#17181c' : '#f4f3f0'); let s = 23; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 9; i++) { g.strokeStyle = dark ? `rgba(201,174,112,${.15 + r() * .35})` : `rgba(120,128,140,${.12 + r() * .25})`; g.lineWidth = .6 + r() * 1.6; g.beginPath(); let x = r() * 128, y = 0; g.moveTo(x, y); while (y < 128) { x += (r() - .42) * 26; y += 10 + r() * 16; g.lineTo(x, y); } g.stroke(); }
+    g.strokeStyle = dark ? '#2b2c33' : '#dcdad4'; g.lineWidth = 1.5; for (const i of [0, 64, 128]) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); }
   } else if (kind === 'terrazzo') {
     fill('#d8d2c6'); let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 260; i++) { g.fillStyle = ['#a8a090', '#8d8676', '#f4f1ea', '#b9a98f', '#6e6a62'][Math.floor(r() * 5)]; g.fillRect(r() * 128, r() * 128, 1 + r() * 3, 1 + r() * 3); }
@@ -485,12 +489,19 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
         hit.scale.set(Math.max(0.4, fp.x2 - fp.x1), hgt, Math.max(0.4, fp.z2 - fp.z1)); hit.position.set(x, hgt / 2, z); hit.userData.station = sid; hit.userData.fixture = it; put(hit);
       }
     });
-    // Paint the room's walls in the colour picked in My Room.
-    if (ownRoom && room) {
-      const [x1, z1, x2, z2] = ownRoom.rect, pm = new THREE.MeshStandardMaterial({ color: PAINTS.find((w) => w.id === room.wall)?.color || '#eee2ce', roughness: 0.95 }); res.mats.push(pm);
+    // Every room of your home in the walls and floor you chose for it (Decorate, Walls or Floors).
+    const pieces = room ? wallPieces(f, fi === 0 ? plan.entrance : null) : [], off = WALL / 2 + 0.012;
+    for (const q of room ? f.rooms.filter(canStyle) : []) {
+      const [x1, z1, x2, z2] = q.rect, key = styleKey(q, fi), floor = floorById(floorIn(room, key)), paint = PAINTS.find((w) => w.id === wallIn(room, key)) || (q === ownRoom ? PAINTS[0] : null);
+      if (floor?.kind) {
+        const t = floorTexture(floor.kind).clone(), size = { checker: 1.2, marble: 3, blackmarble: 3 }[floor.kind] || 2; t.repeat.set((x2 - x1) / size, (z2 - z1) / size); t.needsUpdate = true;
+        const fm = new THREE.MeshStandardMaterial({ map: t, color: floor.tint, roughness: /marble|checker/.test(floor.kind) ? .32 : .8 }), geo = new THREE.BoxGeometry(x2 - x1 - WALL, .012, z2 - z1 - WALL); res.mats.push(fm); res.geos.push(geo, t);
+        const slab = new THREE.Mesh(geo, fm); slab.position.set((x1 + x2) / 2, .046, (z1 + z2) / 2); slab.receiveShadow = true; slab.userData.floorSlab = true; put(slab);
+      }
+      if (!paint) continue;
+      const pm = new THREE.MeshStandardMaterial({ color: paint.color, roughness: 0.95 }); res.mats.push(pm);
       const panel = (len, h, horiz, x, z, parent) => { const geo = new THREE.BoxGeometry(horiz ? len : 0.02, h, horiz ? 0.02 : len); res.geos.push(geo); const m = new THREE.Mesh(geo, pm); m.position.set(x, h / 2 + 0.04, z); m.receiveShadow = true; put(m, parent); };
-      const off = WALL / 2 + 0.012;
-      for (const p of wallPieces(f, fi === 0 ? plan.entrance : null)) {
+      for (const p of pieces) {
         if (p.door) continue;
         const horiz = p.z1 === p.z2;
         const [a, b] = horiz ? [Math.max(Math.min(p.x1, p.x2), x1), Math.min(Math.max(p.x1, p.x2), x2)] : [Math.max(Math.min(p.z1, p.z2), z1), Math.min(Math.max(p.z1, p.z2), z2)];
@@ -509,7 +520,7 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
     for (const [id, m] of F.markers) m.visible = !deco && f.stations.some((x) => x.id === id);
   }
   let deco = null; // decorating: see below
-  const movable = (fi) => plan.floors[fi].rooms.some((r) => r.own) || plan.floors[fi].items.some((i) => i[5] === 'own');
+  const movable = (fi) => plan.floors[fi].rooms.some((r) => r.own) || plan.floors[fi].items.some((i) => i[5] === 'own') || !!room && plan.floors[fi].rooms.some(canStyle);
   floors.forEach((F, fi) => { if (movable(fi)) buildOwn(fi); });
 
   // Player avatar.
@@ -585,7 +596,7 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
   }
   // Decorating: straight down over one of your rooms, with space left at the bottom for the shop.
   function decoCamera() {
-    const w = canvas.clientWidth || 400, h = canvas.clientHeight || 260, aspect = w / h, top = Math.min(118, h * 0.2), free = Math.max(140, h - deco.space - top), halfW = Math.max(3.55, 3.7 * w / free) / deco.zoom, halfH = halfW / aspect, e = 1.33, dz = ((deco.space - top) / h) * halfH;
+    const w = canvas.clientWidth || 400, h = canvas.clientHeight || 260, aspect = w / h, top = Math.min(118, h * 0.2), free = Math.max(140, h - deco.space - top), halfW = Math.max(3.55, 3.7 * w / free) / deco.zoom, halfH = halfW / aspect, e = deco.tilt ? 0.98 : 1.33, dz = ((deco.space - top) / h) * halfH;
     camera.position.set(deco.x, Math.sin(e) * 40, deco.z + dz + Math.cos(e) * 40); camera.lookAt(deco.x, 0, deco.z + dz);
     camera.left = -halfW; camera.right = halfW; camera.top = halfH; camera.bottom = -halfH; camera.updateProjectionMatrix();
     for (const f of floors) for (const k of Object.keys(sides)) { f.full[k].visible = false; f.low[k].visible = true; }
@@ -1487,6 +1498,8 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
       status.textContent = why ? `It cannot turn here. ${NO[why] || ''}` : 'Turned.'; return why;
     },
     screenOf(x, z) { const v = new THREE.Vector3(x, 0.04, z).project(activeCam()), r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
+    // Choosing walls: seen from a slant, or there would be no walls to see.
+    decoTilt(on) { if (deco && !!deco.tilt !== on) { deco.tilt = on; placeCamera(); } },
     decoSpace(px) { if (deco && deco.space !== px) { deco.space = px; placeCamera(); } },
     decoView: () => deco && { floor: me.floor, x: deco.x, z: deco.z }, showRoom(fi, rect) { if (!deco) return; if (fi !== me.floor) { select(null); setFloor(fi); player.visible = false; } lookAtRoom(rect); }, talkNearest: () => talkNearest(),
     setExpression: expression => setPlayerExpression(player, expression),

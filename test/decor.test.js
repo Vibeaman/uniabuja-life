@@ -60,3 +60,15 @@ test('a roommate sees the house as it was decorated and never blocks a guest bed
 });
 test('a damaged save is cleaned, not trusted', () => { const s = student('flat'); s.rooms = { giri: { things: { x1: 'sofa', x2: 'nope', __proto__x: 'tv' }, place: { x1: [0, NaN, 1, 0], x2: [0, 1, 1, 0], 'h0-1': [0, 1, 1, 45], bed: 0 } } }; const r = ensureRoom(s); assert.deepEqual(r.things, { x1: 'sofa' }); assert.deepEqual(r.place, {}); });
 test('upstairs in the duplex is part of your home too', () => { const s = student('duplex', 'gwagwalada'), p = D.homePlan(D.homeOpts(s), ensureRoom(s)); assert.ok(p.floors[1].items.some((i) => /^h1-/.test(i[6]))); assert.ok(D.roomFor(p, 1, corner(p)[0] + 9, corner(p)[1] + 3)); });
+
+test('walls and floors: bought once, used in any room, kept for that room only', async () => {
+  const { FLOORS, WALL_COLOURS, canStyle, ensureRoom, floorById, floorIn, packed, styleKey, styleRooms, wallIn } = await import('../src/rooms.js'), { planFor } = await import('../src/interior-plans.js');
+  const s = { residence: 'giri', money: 20000 }; ensureRoom(s);
+  assert.equal(styleRooms(s, 'w', 'forest', ['own', '0:Your parlour']).cost, 2500); assert.equal(styleRooms(s, 'w', 'forest', ['0:Your kitchen']).cost, 0); assert.equal(s.money, 17500);
+  assert.equal(styleRooms(s, 'f', 'marble', ['own']).ok, false); assert.equal(s.money, 17500); assert.equal(styleRooms(s, 'f', 'chess', ['own']).cost, 12000); assert.equal(styleRooms(s, 'f', 'toString', ['own']).ok, false); assert.equal(styleRooms(s, 'f', 'tile', []).ok, false);
+  let r = ensureRoom(JSON.parse(JSON.stringify(s))); assert.equal(wallIn(r, 'own'), 'forest'); assert.equal(floorIn(r, 'own'), 'chess'); assert.equal(wallIn(r, '0:Your parlour'), 'forest'); assert.equal(floorIn(r, '0:Your parlour'), null); assert.deepEqual(r.paints, ['w:forest', 'f:chess']);
+  styleRooms(s, 'f', 'built', ['own']); assert.equal(floorIn(ensureRoom(s), 'own'), null); assert.deepEqual(packed(ensureRoom(s)).styles, {}); assert.equal(packed(ensureRoom(s)).paints.length, 2, 'what you bought moves with you');
+  r = ensureRoom({ residence: 'giri', rooms: { giri: { styles: { own: { f: 'nope' }, 'x:<b>': { w: 'navy' }, '0:Your hall': { w: 'navy', f: 'built' } }, paints: ['w:cream', 'f:marble', 7, 'z:marble', 'f:marble'] } } }); assert.deepEqual(r.styles, { '0:Your hall': { w: 'navy' } }); assert.deepEqual(r.paints, ['f:marble']);
+  assert.ok(WALL_COLOURS.every((w) => /^[a-z]{1,12}$/.test(w.id)) && FLOORS.every((f) => f.look) && floorById('tile').kind);
+  const names = (house) => planFor('lodge', { area: 'giri', house, room: r }).floors.flatMap((f, i) => f.rooms.filter(canStyle).map((q) => styleKey(q, i))); assert.deepEqual(names('faceme'), ['own'], 'the neighbours paint their own'); assert.equal(names('duplex').length, 13); assert.ok(names('duplex').every((k) => /^(own|[01]:[A-Za-z ]{1,24})$/.test(k)));
+});

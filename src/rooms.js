@@ -25,7 +25,41 @@ export const FURNITURE = [
 export const WALL_COLOURS = [
   { id: 'cream', name: 'Cream', color: '#eee2ce' }, { id: 'sage', name: 'Sage', color: '#b8c9ad' },
   { id: 'blue', name: 'Sky', color: '#bfdbfe' }, { id: 'rose', name: 'Rose', color: '#fecdd3' },
+  ...[['white', 'Bright white', '#f8fafc'], ['peach', 'Peach', '#fbc9a5'], ['lilac', 'Lilac', '#cdbdf0'], ['mustard', 'Mustard', '#d9a441'], ['terracotta', 'Terracotta', '#b85c3c'], ['teal', 'Teal', '#1f7a78'],
+    ['forest', 'Forest green', '#1d5a3c'], ['navy', 'Navy', '#24406f'], ['burgundy', 'Burgundy', '#6f2036'], ['charcoal', 'Charcoal', '#3a3f47']].map(([id, name, color]) => ({ id, name, color, price: 2500 })),
 ];
+// `kind` is a floor drawn in interiors.js and `tint` colours it. Paint and floors are bought once, then used in any room.
+export const FLOORS = [
+  { id: 'built', name: 'As it was built', price: 0, look: 'linear-gradient(135deg, #ded8cc 50%, #cfc6b4 50%)' },
+  ...[['tile', 'White tiles', 5000, 'tile', '#ffffff', '#ece9e2'], ['greytile', 'Grey tiles', 5000, 'tile', '#9aa4b0', '#8f98a3'], ['terrazzo', 'Terrazzo', 6000, 'terrazzo', '#ffffff', '#d3ccbe'],
+    ['bluecarpet', 'Blue carpet', 7000, 'carpet', '#ffffff', '#3d5a80'], ['redcarpet', 'Red carpet', 7000, 'red', '#ffffff', '#8f1d2c'], ['wood', 'Warm wood', 8000, 'wood', '#ffffff', '#b07a45'], ['darkwood', 'Dark wood', 9000, 'wood', '#8f6a58', '#6b4632']].map(([id, name, price, kind, tint, look]) => ({ id, name, price, kind, tint, look })),
+  { id: 'chess', name: 'Black and white', price: 12000, kind: 'checker', tint: '#ffffff', look: 'conic-gradient(#1b1d22 25%, #f2f2ee 0 50%, #1b1d22 0 75%, #f2f2ee 0) 0 0 / 50% 50%' },
+  { id: 'greenchess', name: 'Black and green', price: 12000, kind: 'checker', tint: '#7fc79c', look: 'conic-gradient(#101a15 25%, #7fc79c 0 50%, #101a15 0 75%, #7fc79c 0) 0 0 / 50% 50%' },
+  { id: 'marble', name: 'White marble', price: 45000, kind: 'marble', tint: '#ffffff', look: 'linear-gradient(120deg, #f6f5f2 40%, #cfd2d6 48%, #f6f5f2 56%)' },
+  { id: 'blackmarble', name: 'Black marble', price: 60000, kind: 'blackmarble', tint: '#ffffff', look: 'linear-gradient(120deg, #17181c 40%, #b9a26a 48%, #17181c 56%)' },
+];
+export const floorById = (id) => FLOORS.find((f) => f.id === id);
+// Each room of a home remembers its own style: 'own' is the bedroom, the others go by floor and name.
+export const styleKey = (r, fi) => (r.own ? 'own' : `${fi}:${r.name}`);
+export const canStyle = (r) => !!r && (!!r.own || !!r.plot && /^(Your |Second bedroom|Guest toilet|Landing|Stairs|Balcony)/.test(r.name));
+export const wallIn = (room, key) => (key === 'own' ? room.wall : room.styles?.[key]?.w || null);
+export const floorIn = (room, key) => room.styles?.[key]?.f || null;
+const styleOf = (what, id) => (what === 'w' ? WALL_COLOURS : FLOORS).find((x) => x.id === id);
+export const styleCost = (room, what, id) => { const s = styleOf(what, id); return !s || !s.price || room.paints?.includes(what + ':' + id) ? 0 : s.price; };
+// Paints the walls ('w') or lays the floor ('f') of these rooms.
+export function styleRooms(s, what, id, keys) {
+  const room = ensureRoom(s), style = styleOf(what, id), cost = styleCost(room, what, id);
+  if (!style || !keys.length) return { ok: false, msg: 'That style is not available.' };
+  if (cost && (!Number.isFinite(s.money) || s.money < cost)) return { ok: false, msg: 'Not enough money for this style.' };
+  const before = JSON.stringify([room.wall, room.styles]);
+  for (const key of keys) {
+    if (what === 'w' && key === 'own') { room.wall = id; continue; }
+    const now = { ...room.styles[key] }; if (id === 'built' && what === 'f') delete now.f; else now[what] = id;
+    if (Object.keys(now).length) room.styles[key] = now; else delete room.styles[key];
+  }
+  if (cost) { s.money -= cost; room.paints.push(what + ':' + id); }
+  return { ok: true, cost, changed: before !== JSON.stringify([room.wall, room.styles]), label: style.name, msg: cost ? `${style.name} bought. Use it in any room, any time.` : `${style.name} done.` };
+}
 export const ROOM_LAYOUTS = [
   { id: 'cosy', name: 'Cosy corner' }, { id: 'study', name: 'Study zone' }, { id: 'open', name: 'Open centre' },
 ];
@@ -58,6 +92,9 @@ function normaliseRoom(input = {}) {
   out.things = Object.fromEntries(Object.entries(r.things && typeof r.things === 'object' ? r.things : {}).filter(([k, id]) => /^x\d{1,4}$/.test(k) && thingById(id)).slice(0, MAX_THINGS));
   out.place = Object.fromEntries(Object.entries(r.place && typeof r.place === 'object' ? r.place : {}).filter(([k, p]) => (ROOM_CATEGORIES.some(([c]) => c === k) ? p !== 0 : out.things[k] || /^h\d-\d{1,3}$/.test(k) || (k.startsWith('g-') && Object.hasOwn(GEAR_SIZES, k.slice(2))))
     && (p === 0 || (Array.isArray(p) && p.length === 4 && p.every(Number.isFinite) && [0, 1].includes(p[0]) && Math.abs(p[1]) < 60 && Math.abs(p[2]) < 60 && [0, 90, 180, 270].includes(p[3])))));
+  out.styles = Object.fromEntries(Object.entries(r.styles && typeof r.styles === 'object' ? r.styles : {}).filter(([k]) => /^(own|[01]:[A-Za-z ]{1,24})$/.test(k)).slice(0, 24)
+    .map(([k, v]) => [k, { ...(k !== 'own' && WALL_COLOURS.some((x) => x.id === v?.w) ? { w: v.w } : {}), ...(FLOORS.some((x) => x.id === v?.f && x.kind) ? { f: v.f } : {}) }]).filter(([, v]) => Object.keys(v).length));
+  out.paints = Array.isArray(r.paints) ? [...new Set(r.paints.filter((p) => /^[wf]:/.test(p) && styleOf(p[0], p.slice(2))?.price))] : [];
   if (r.unpack) out.unpack = true;
   if (r.big) out.big = true;
   return out;
@@ -70,7 +107,7 @@ export function ensureRoom(s) {
   return s.rooms[home];
 }
 // Moving house: nothing is lost, but it all has to be put down again.
-export const packed = (room) => ({ ...room, equipped: { ...room.equipped }, things: { ...room.things }, place: {}, unpack: true });
+export const packed = (room) => ({ ...room, equipped: { ...room.equipped }, things: { ...room.things }, place: {}, styles: {}, unpack: true });
 export function decorateRoom(s, op, id, atHome = false) {
   const room = ensureRoom(s);
   if (!atHome) return { ok: false, msg: 'Go to your own hostel or lodge to decorate.' };
@@ -91,7 +128,8 @@ export function decorateRoom(s, op, id, atHome = false) {
     room.equipped[id] = null;
     return { ok: true, cost: 0, changed, msg: 'Stored safely. Place it again for free whenever you like.' };
   }
-  const choices = op === 'wall' ? WALL_COLOURS : op === 'layout' ? ROOM_LAYOUTS : [];
+  if (op === 'wall') return styleRooms(s, 'w', id, ['own']);
+  const choices = op === 'layout' ? ROOM_LAYOUTS : [];
   const choice = choices.find((x) => x.id === id);
   if (!choice) return { ok: false, msg: 'That room style is not available.' };
   const changed = room[op] !== id;
