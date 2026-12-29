@@ -1,12 +1,12 @@
 // Email and password accounts: the screens and the calls. Google stays the first choice.
 // `request(path, data, token)` talks to Supabase. A password is only ever held in memory.
 
-// Off until our own email sender is connected and tested. Until then, open the game with ?email=test to try it.
-export const EMAIL_LIVE = false;
+// The switch for email accounts. Turned off, players see Google only and ?email=test still opens it for us.
+export const EMAIL_LIVE = true;
 const TEST_KEY = 'uniabuja:email-test', STEP_KEY = 'uniabuja:email-step', HOUR = 3600000;
 const visit = () => { try { return globalThis.sessionStorage || null; } catch { return null; } };
-export function emailOpen(search = globalThis.location?.search || '') {
-  if (EMAIL_LIVE) return true;
+export function emailOpen(search = globalThis.location?.search || '', live = EMAIL_LIVE) {
+  if (live) return true;
   try { if (/[?&]email=test\b/.test(search)) visit()?.setItem(TEST_KEY, '1'); return visit()?.getItem(TEST_KEY) === '1'; } catch { return false; }
 }
 

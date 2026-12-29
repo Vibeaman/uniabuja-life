@@ -2129,8 +2129,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v58';
+const NEWS_VERSION = 'v59';
 const WHATS_NEW = [
+  ['✉️ Sign up with email', 'No Google account? Create a game account with your email and a password. Forgot it? We email you a code to choose a new one.'],
   ['🛋️ Touch your furniture', 'Tap anything in a room to use it. Sit on the sofa, lie on your bed, flip through TV channels, stand in front of the fan, open your wardrobe and more. It works in hostels, lodges and clubs.'],
   ['🎒 Take off your bag', 'Tap your face at the bottom of the screen, then Take off your bag. Tap again to carry it.'],
   ['🪩 Night clubs are open', 'Kayzees Lounge in Iddo, Tozy Hotel in Gwagwalada and Club Harmattan in Giri. Doors open from 8 PM to 4 AM. Dance, order a bottle, do Dorime, spray money and have the DJ call your name. Real players in the club see it too.'],

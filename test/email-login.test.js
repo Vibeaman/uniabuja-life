@@ -42,8 +42,9 @@ test('waiting for a code survives a reload for an hour, and never keeps the pass
   assert.deepEqual(savedStep(), { step: 'code', address: 'a@b.co', type: 'signup', signup: true });
   assert.equal(savedStep(Date.now() + 3600001), null);
 });
-test('email accounts stay hidden from players until they are switched on, but can be tried', (t) => {
-  store(t); assert.equal(emailOpen(''), false); assert.equal(emailOpen('?email=test'), true); assert.equal(emailOpen(''), true);
+test('email accounts are on for everyone; switched off, only the test address opens them', (t) => {
+  store(t); assert.equal(emailOpen(''), true);
+  assert.equal(emailOpen('', false), false); assert.equal(emailOpen('?email=test', false), true); assert.equal(emailOpen('', false), true);
 });
 test('every password screen says it is a game and not the student portal, and escapes what was typed', () => {
   const esc = (s) => String(s).replace(/</g, '&lt;').replace(/"/g, '&quot;');
