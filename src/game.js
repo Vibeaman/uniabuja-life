@@ -1,3 +1,4 @@
+import { beaten } from './fears.js';
 import { sleepLoss } from './noise.js';
 import { waterActions, waterNow, dry, canBath, useBucket, NEWS } from './water.js';
 import { CLUB_ACTIONS, CLUB_IDS, NO_DRIVING, doorAction, tipsy } from './clubs.js';
@@ -509,7 +510,7 @@ export function mood(s) {
   const avg = Object.values(needs).reduce((a, b) => a + b, 0) / 6;
   const [lowKey, low] = Object.entries(needs).sort((a, b) => a[1] - b[1])[0];
   // Sapa (being nearly broke) weighs on everyone.
-  const sapa = (s.money ?? 5000) < 2000;
+  const sapa = (s.money ?? 5000) < 2000 && !beaten(s, 'broke');
   const score = Math.round(clamp(avg - Math.max(0, 30 - low) - (sapa ? 8 : 0) + feelingsMoodBonus(s), 0, 100));
   let label, emoji;
   if (sapa && low >= 20 && score < 65) [label, emoji] = ['Sapa', '😩'];

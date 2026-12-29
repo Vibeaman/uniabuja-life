@@ -62,3 +62,10 @@ body.my-home:has(#task-pill:not(.hidden)) .interior-stage.full .interior-hud { b
 #yabbed div { display: flex; gap: 8px; } #yabbed button { flex: 1 1 auto; min-height: 44px; padding: 0 10px; border: 0; border-radius: 14px; background: #fff; color: inherit; box-shadow: 0 2px 0 #c9e2d8; font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; }
 #yabbed button:first-child { background: linear-gradient(#ffe27a, #f7bd2f); color: #3b2503; } #yabbed button:last-child { flex: 0 0 44px; }
 #yabbed button:focus-visible { outline: 3px solid #134e4a; outline-offset: 2px; }
+
+/* A fear showing its face: the edges of the screen close in with your heartbeat, and let go when you face it. */
+#npc-dialog.fear::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 35%, rgba(30, 8, 60, .85) 100%); animation: heartbeat .85s ease-in-out infinite alternate; transition: opacity .8s; }
+#npc-dialog.fear .gate-card { position: relative; }
+#npc-dialog.fear.calm::before { opacity: 0; animation: none; }
+@keyframes heartbeat { from { opacity: .65; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #npc-dialog.fear::before { animation: none; } }

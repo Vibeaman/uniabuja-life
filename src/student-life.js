@@ -77,10 +77,11 @@ const RECALL = {
   beaten: ['You beat me in that battle {ago}. I want a rematch.', 'You got lucky {ago}. The DJ was on your side.'],
   beatyou: ['The dance champion is greeting you 😌'],
   missed: ['You said you were coming to the club. We kept space for you.', 'I told everybody you were coming to the club. I looked stupid.'],
+  stood: ['How is that fear of yours? If it comes back, call me.', 'You held my hand so tight {ago}. I still have the mark 😂'],
   left: ['I was not okay {ago} and you said “bye bye”.'],
   pressed: ['You really chased me for that money.', 'You embarrassed me over small money {ago}.'],
 };
-const GOOD = ['helped', 'lent', 'listened', 'fed', 'kept', 'laughed', 'sorry', 'hosted', 'danced', 'cameout', 'beaten', 'beatyou'];
+const GOOD = ['helped', 'lent', 'listened', 'fed', 'kept', 'laughed', 'sorry', 'hosted', 'danced', 'cameout', 'beaten', 'beatyou', 'stood'];
 export const SORE = ['hurt', 'aired', 'lied', 'spread', 'heard', 'pressed', 'pretend', 'reported', 'missed', 'left'];
 export function recall(s, name) {
   const m = studentBy(name), mem = s.cast?.who?.[name]?.mem || []; if (!m || !mem.length) return null;
