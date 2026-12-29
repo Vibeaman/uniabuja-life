@@ -2226,8 +2226,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v66';
+const NEWS_VERSION = 'v68';
 const WHATS_NEW = [
+  ['🔊 Hostel life', 'Some nights your neighbour plays loud music and you hear it through the wall. Beg, shout, report or join them. Students also knock on your door now: open, say you are busy, or pretend to be asleep.'],
   ['🪣 Water days in the hostels', 'Two days a week there is no water upstairs in the Old and New hostels. Carry your bucket to the yard, join the line at the tank and fetch. One bucket is one bath. International and PG hostels always have water.'],
   ['🧑🏾‍🤝‍🧑🏽 Meet the 20 students', 'Chidi, Amaka, Tunde and the others each have their own character. They walk up to you, text you, borrow money and remember what you did. Tap one to gist, yab or ask a favour.'],
   ['🏠 Your home, by itself', 'Tap Home and see your whole house or hostel room on the screen. Tap Outside to go out.'],
