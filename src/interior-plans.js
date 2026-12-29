@@ -8,6 +8,7 @@ import { CLUBS, CLUB_IDS, clubPlan } from './clubs.js';
 import { furnitureById, ROOM_CATEGORIES } from './rooms.js';
 import { GEAR_SIZES, thingById } from './decor-catalog.js';
 import { townPlan } from './towns.js';
+import { justHome } from './my-home.js';
 import { EXTRA_BED, GUEST_BEDS, HOUSE_PLANS, SOLO_LAYOUTS } from './house-plans.js';
 
 export const W = 18, D = 12, WALL = 0.16, CELL = 0.5, RADIUS = 0.25;
@@ -911,8 +912,9 @@ export function footprint([kind, x, z, rot = 0]) {
 export function wallPieces(floor, entrance = null) {
   const W = floor.w || PLAN_W, D = floor.d || PLAN_D;
   const gaps = floor.gaps || {};
-  const segs = [[-W / 2, -D / 2, W / 2, -D / 2, gaps.back || [], true], [-W / 2, -D / 2, -W / 2, D / 2, gaps.left || [], true], [W / 2, -D / 2, W / 2, D / 2, gaps.right || [], true],
-    [-W / 2, D / 2, W / 2, D / 2, gaps.front || (entrance === null ? [] : [[entrance, 1.6]]), true], ...floor.walls.map((w) => [...w.slice(0, 4), w[4] || [], false, w[5]])];
+  const [ex1, ez1, ex2, ez2] = floor.edge || [-W / 2, -D / 2, W / 2, D / 2];
+  const segs = [[ex1, ez1, ex2, ez1, gaps.back || [], true], [ex1, ez1, ex1, ez2, gaps.left || [], true], [ex2, ez1, ex2, ez2, gaps.right || [], true],
+    [ex1, ez2, ex2, ez2, gaps.front || (entrance === null || floor.edge ? [] : [[entrance, 1.6]]), true], ...floor.walls.map((w) => [...w.slice(0, 4), w[4] || [], false, w[5]])];
   const pieces = [];
   for (const [x1, z1, x2, z2, doors, outer, h] of segs) {
     const horiz = z1 === z2, a = horiz ? x1 : z1, b = horiz ? x2 : z2;
@@ -974,6 +976,7 @@ export function buildNav(plan, floorIndex) {
     });
   }
   for (const it of floor.items) { const f = footprint(it); if (f.blocks) rects.push(f); }
+  if (floor.bounds) { const [x1, z1, x2, z2] = floor.bounds, far = 500; rects.push({ x1: -far, x2: x1, z1: -far, z2: far }, { x1: x2, x2: far, z1: -far, z2: far }, { x1: -far, x2: far, z1: -far, z2: z1 }, { x1: -far, x2: far, z1: z2, z2: far }); }
   const cx = (i) => -W / 2 + CELL / 2 + i * CELL, cz = (j) => -D / 2 + CELL / 2 + j * CELL;
   const hit = (x, z) => rects.some((r) => x > r.x1 - RADIUS && x < r.x2 + RADIUS && z > r.z1 - RADIUS && z < r.z2 + RADIUS);
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) blocked[j * cols + i] = hit(cx(i), cz(j)) ? 1 : 0;
@@ -1065,7 +1068,9 @@ export function visitorPlan(plan) {
     stations: hall.stations.filter((s) => s.id === 'shop').map((s) => ({ ...s, label: 'Porter & hostel shop', pattern: 'Buy noodles|porter|visitors' })),
     people: [...hall.people, [1.2, 6.2, 0, 'stand', 'student', 'chat'], [1.9, 5.5, 230, 'stand', 'student', 'chat']] }] };
 }
-export function planFor(type, { vip = true, room = null, area = null, visitor = false, house = null, household = null, car = null } = {}) {
+// `alone`: only your own home, cut out of its street or hostel (my-home.js).
+export function planFor(type, { alone = false, ...o } = {}) { const plan = wholePlan(type, o); return alone && plan ? justHome(plan) : plan; }
+function wholePlan(type, { vip = true, room = null, area = null, visitor = false, house = null, household = null, car = null } = {}) {
   if (visitor && type === 'hostel') return visitorPlan(planFor(type));
   if (CLUBS[type]) return { ...clubPlan(type, vip), type };
   const own = type === 'lodge' && HOUSE_PLANS[house] ? house : null, solo = !!own;

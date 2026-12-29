@@ -34,7 +34,7 @@ test('phone home is swipeable pages of app icons with search', () => {
 test('nudge pills: class, test, fees only when they block you, class group', () => {
   const n = main.slice(main.indexOf('function nudgeList('), main.indexOf('function paintNudges('));
   assert.match(n, /key: 'test'/); assert.match(n, /key: `class-/); assert.match(n, /feesBlocked\(state\)/); assert.match(n, /key: 'chat'/);
-  assert.match(n, /\.slice\(0, 2\)/);
+  assert.match(n, /n.key\] !== state.day/); // one shows at a time; the rest is in the drop-down
 });
 
 import { runInNewContext } from 'node:vm';

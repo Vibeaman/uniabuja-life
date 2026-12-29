@@ -16,7 +16,6 @@
   #left-stack .pill-x::after, #quest-card .qc-x::after { content: ''; position: absolute; inset: -7px; } /* small to see, easy to hit */
   #left-stack .dp-row { display: flex; gap: 6px; }
   #left-stack .dp-row .pill { max-width: none; padding: 3px 10px !important; }
-  #left-stack #more-cards { flex: none; min-width: 40px; min-height: 36px; justify-content: center; padding: 0 9px !important; border-radius: 18px; }
 
   /* Inside: tiny round camera buttons down the edge. */
   body.inside .interior-stage.full .interior-hud { top: calc(max(6px, env(safe-area-inset-top)) + 46px); right: 8px; gap: 7px; align-items: flex-end; }

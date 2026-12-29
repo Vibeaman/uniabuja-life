@@ -1,6 +1,7 @@
 import { fingerDown, tapSlop } from './fingers.js';
 import { readTier, tierCard } from './tiers.js';
 import { pickCards } from './one-card.js';
+import { trayCount, trayHtml } from './tray.js';
 import { arrivalNote, ask } from './move-home.js';
 import { createCloud, newStudentId, EVERY } from './cloud-save.js';
 import { expressionForMood, setExpression } from './face.js';
@@ -445,10 +446,13 @@ async function autoRun(plan) {
 $('stop-travel').onclick = () => { pauseAuto(); stopTravel(); };
 $('dock-me').onclick = () => { if (!busy) openCharSheet(); };
 $('dock-home').onclick = () => goHomeSheet();
-$('dock-buy').onclick = () => { if (busy) return; openPhone('room'); setDock('buy'); $('room-shop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+$('dock-buy').onclick = () => { if (busy) return; if (homeView && interior && !guestOf(state)) return startDecor(); openPhone('room'); setDock('buy'); $('room-shop')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 $('dock-map').onclick = () => toggleMap();
 $('dock-phone').onclick = () => phoneApp === 'home' ? closePhone() : openPhone('home');
 function setDock(id) {
+  // At home the middle button decorates the room in 3D; elsewhere it is not needed.
+  { const buy = $('dock-buy'), show = homeView && !!state && !guestOf(state) && !state.inspect; if (buy.hidden === show) buy.hidden = !show; }
+  if (!id && homeView) id = 'home';
   $('dock-map').setAttribute('aria-pressed', String(id === 'map'));
   $('dock-phone').setAttribute('aria-expanded', String(Boolean(phoneApp)));
   for (const key of ['home', 'buy', 'map', 'phone']) { const b = $(`dock-${key}`); b.classList.toggle('selected', key === id); if (key === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
@@ -852,17 +856,17 @@ function goHomeSheet() {
   if (!state || busy) return;
   if (occupied()) return taskNag();
   const L = locById(state.residence), A = AREAS.find((x) => x.id === state.residence), inside = panelOpen && panelLoc?.id === state.residence && !state.inspect;
-  if (inside) return openPhone('room');
+  if (inside) { closePhone(); dismissChoices(); return showHome(); }
   closePhone(); dismissChoices();
   const rows = [], place = A ? `${houseName(state)}, ${A.name}` : L.name;
   if (L && !state.away) {
     const metres = routeLength(player.position, L.doorPoint);
-    if (metres !== null && metres < 3.2) return showTrip({ icon: '🏠', title: 'Go home', sub: place, blurb: '', rows: [], here: { label: 'You are here · Go inside', go: () => openPanel(L) } });
+    if (metres !== null && metres < 3.2) return showTrip({ icon: '🏠', title: 'Go home', sub: place, blurb: '', rows: [], here: { label: 'You are here · Go inside', go: () => { arrive = 'home'; openPanel(L); } } });
     const q = metres === null ? null : rideOption(metres, L);
-    rows.push({ icon: '🚶', name: 'Walk', ...(metres === null ? { estimate: 'Check route' } : { seconds: metres / (exhausted ? 3 : WALK_SPEED) }), price: 'Free', ok: true, go: () => walkTo(L.doorPoint, L) });
+    rows.push({ icon: '🚶', name: 'Walk', ...(metres === null ? { estimate: 'Check route' } : { seconds: metres / (exhausted ? 3 : WALK_SPEED) }), price: 'Free', ok: true, go: () => { walkTo(L.doorPoint, L); homeBound = true; } });
     const drive = metres === null ? null : driveOption(L);
-    if (drive) rows.push({ icon: '🚗', name: 'Drive', seconds: drive.seconds, price: drive.fare ? `₦${drive.fare} fuel` : '—', ok: drive.ok, note: drive.reason, go: () => walkTo(L.doorPoint, L, { car: true }) });
-    if (q) rows.push({ icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => walkTo(L.doorPoint, L, { keke: q.fare }) });
+    if (drive) rows.push({ icon: '🚗', name: 'Drive', seconds: drive.seconds, price: drive.fare ? `₦${drive.fare} fuel` : '—', ok: drive.ok, note: drive.reason, go: () => { walkTo(L.doorPoint, L, { car: true }); homeBound = true; } });
+    if (q) rows.push({ icon: '🛺', name: 'Campus keke', seconds: q.seconds, price: q.fare ? `₦${q.fare}` : '—', ok: q.ok, note: q.reason, go: () => { walkTo(L.doorPoint, L, { keke: q.fare }); homeBound = true; } });
   }
   const dest = state.residence, modes = [...(L && !state.away ? [] : [['keke', '🛺', 'Keke']]), ...((L && !state.away) || !myCar(state) ? [] : [['car', '🚗', 'Drive']]), ...(L && !state.away ? [] : [...(!state.away && atOutsidePark() ? [['okada', '🏍️', 'Okada']] : []), ['foot', '🚶', 'Walk']])];
   for (const [mode, icon, name] of modes) {
@@ -1415,6 +1419,7 @@ function describe(a) {
   return parts.join(' · ');
 }
 
+let homeView = false, homeBound = false; // only your own home on the screen (my-home.js); on the way to it
 let panelSig = '', interior = null, station = null, mountToken = 0;
 // Which 3D interior a place uses: off-campus areas share the lodge compound.
 const interiorType = (L) => L?.id && CLUBS[L.id] ? L.id : L?.id === 'outside-park' ? 'keke' : (L?.actions?.startsWith('area-') ? 'lodge' : L?.actions);
@@ -1469,13 +1474,14 @@ function renderPanel(force = false) {
   $('panel').classList.toggle('at-station', !!station);
   if (interior) {
     const head = document.createElement('div'); head.className = 'actions-head';
-    const title = document.createElement('b'); title.textContent = station ? station.label : `${L.name} · all actions`;
+    const title = document.createElement('b'); title.textContent = station ? station.label : homeView ? 'At home' : `${L.name} · all actions`;
     const close = document.createElement('button'); close.className = 'actions-close'; close.textContent = '✕'; close.setAttribute('aria-label', 'Close actions');
     close.onclick = () => { dismissChoices(); $('panel-interior').querySelector('.interior-actions-btn')?.focus({ preventScroll: true }); };
     head.append(title, close); box.append(head);
     appendGreeting(box, station?.line);
   }
   list.forEach((a, i) => {
+    if (homeView && !station && interior?.elsewhere(a.label)) return; // only what you can do at home
     if (station && !extra.includes(a) && ((extra.length && !station.touch) || !new RegExp(station.pattern, 'i').test(a.label))) return;
     const st = statuses[i];
     const b = document.createElement('button');
@@ -1537,7 +1543,10 @@ function openPanel(L) {
   if (hasInterior(L)) {
     // Inside a building: the 3D interior fills the whole screen.
     const type = interiorType(L), token = ++mountToken, home = L.id === state.residence && state.inspect?.area !== L.id;
-    const house = type === 'lodge' ? state.inspect?.area === L.id ? state.inspect.type : home ? houseType(state) : null : null, at = arrive; arrive = null;
+    const house = type === 'lodge' ? state.inspect?.area === L.id ? state.inspect.type : home ? houseType(state) : null : null, at = arrive === null && homeBound && home ? 'home' : arrive; arrive = null; homeBound = false;
+    // Your home comes up by itself, without the street or the rest of the hostel round it.
+    homeView = at === 'home' && (!!house || type === 'hostel' && home && !isVisitor(L.id, state.gender));
+    document.body.classList.toggle('my-home', homeView); setDock(null);
     document.body.classList.add('inside'); $('panel').classList.add('interior-mode');
     $('panel-interior').innerHTML = '<p class="interior-loading">Opening the door…</p>';
     audio.sfx.door(); audio.ambience(audio.BED_FOR[type] || (CLUBS[type] ? 'busy' : undefined));
@@ -1547,10 +1556,10 @@ function openPanel(L) {
       const mineToo = home && !guestOf(state) && ['lodge', 'hostel'].includes(type), said = mineToo ? settleHome(state, house ? household(state, homes.view) : null) : '';
       if (said) toast(said, 'good', 'room');
       interior = mountInterior($('panel-interior'), type, {
-        onDecorate: mineToo ? startDecor : null,
+        alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
         live, others:crowdInside, place:CLUBS[L.id]?'in:'+L.id:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         vip: CLUBS[L.id] ? isVip(state, L.id) : true, playerName: inbox.name ? '@' + inbox.name : state.name.split(' ')[0],
-        onExit: CLUBS[L.id] ? () => leaveClub() : state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
+        onExit: homeView ? stepOut : CLUBS[L.id] ? () => leaveClub() : state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
         room: home ? (guestOf(state) ? sharedRoom(state) : ensureRoom(state)) : null, household: home && house ? household(state, homes.view) : null, car: home && house && !state.carPark ? myCar(state) : null, area: type === 'lodge' ? L.id : null, house, arrive: at, visitor: isVisitor(L.id, state.gender), sound: SOUND, guests: home && partyLive(state) ? state.party.guests : [], lines: placeLines(type, Math.floor(state.minutes / 60) % 24),
         env: () => {
           const day = campusNow();
@@ -1587,7 +1596,27 @@ function openPanel(L) {
   }
   promptKey = '__';
 }
+// Out of your home: to your gate on the street, or into the corridor of the hostel. And back in.
+function stepOut() {
+  if (!homeView || !panelLoc) return;
+  const L = panelLoc, at = interior?.outside || 'gate';
+  if (state.away) return openArea(state.away, 'gate');
+  arrive = at === 'gate' ? null : at; openPanel(L);
+}
+function showHome() {
+  if (homeView) return interior?.recentre();
+  if (state.away) return openArea(state.away, 'home');
+  arrive = 'home'; openPanel(panelLoc);
+}
+// Something that is done on the street or elsewhere in the hostel: go out first, then do it.
+async function outFor(label) {
+  if (!homeView || !interior?.elsewhere(label)) return;
+  const L = panelLoc; stepOut();
+  for (let i = 0; i < 100 && !(interior && !homeView); i++) await sleep(100);
+  return panelLoc?.id === L.id;
+}
 function closeInterior() {
+  homeView = false; document.body.classList.remove('my-home');
   mountToken++;
   endDecor(); interior?.dispose(); interior = null;
   $('panel-interior').replaceChildren();
@@ -1612,6 +1641,7 @@ async function doAction(a, automatic = false) {
     if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
   }
   if (a.ask === 'shout' && !a.stage && actionStatus(state, a).ok) return askShout(a);
+  if (homeView && !a.emote && !a.touch && interior?.elsewhere(a.label) && actionStatus(state, a).ok) { busy = true; let out = false; try { out = await outFor(a.label); } finally { busy = false; } if (!out) return; }
   const room = interior;
   const target = automatic || a.gig ? null : station;
   if (target?.npcId && !room?.canConverse(target.npcId)) {
@@ -2131,8 +2161,10 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v62';
+const NEWS_VERSION = 'v63';
 const WHATS_NEW = [
+  ['🏠 Your home, by itself', 'Tap Home and see your whole house or hostel room on the screen. Tap Outside to go out, and Decorate to arrange it your way.'],
+  ['⌄ One list at the top', 'Your chest, missions, tests, alerts and messages are all behind the arrow at the top, so the campus stays clear.'],
   ['📱 More room to see', 'On phones the buttons are smaller. Inside a building everything is in one row: you, Rooms, Actions, Exit and your phone.'],
   ['🧹 A cleaner screen', 'One card at a time, the most important first. Tap “more” to see the rest. Buy now shows when you are at home, and is under ••• everywhere else.'],
   ['🏟️ Bigger Sports Complex', 'A full pitch with five-a-side, a longer running track, three stands, more changing room and floodlights at night.'],
@@ -3208,13 +3240,13 @@ const moreMenu = Object.assign(document.createElement('div'), { id: 'more-menu',
 document.body.append(moreBtn, moreMenu);
 function paintMore() {
   const { next } = campusNow();
-  const view = cam.free ? 'free' : cam.aerial ? 'above' : 'close';
+  const atHome = homeView && interior, view = atHome ? (interior.closeUp ? 'close' : 'above') : cam.free ? 'free' : cam.aerial ? 'above' : 'close';
   moreMenu.innerHTML = `<button data-more="where"><span aria-hidden="true">📍</span><b>Where to?</b><small>Search every place</small></button>` +
     `<button data-more="radio"><span aria-hidden="true">📻</span><b>Radio</b><small>${state.radio ? 'UniAbuja FM (lo-fi) · on' : 'Off · tap to play lo-fi'}</small></button>` +
     `<button data-more="sound"><span aria-hidden="true">${audio.isMuted() ? '🔇' : '🔊'}</span><b>Sound</b><small>${audio.isMuted() ? 'Off' : 'On'}</small></button>` +
     `<button data-more="room"><span aria-hidden="true">🛏️</span><b>Your room</b><small>Furniture and gear</small></button>` +
     `<div class="mm-info"><span aria-hidden="true">🗓️</span><b>Next class</b><small>${next ? `${next.code} at ${p2(next.start)}:00` : 'No more classes today'}</small></div>` +
-    `<p class="bs-sec">View</p><div class="mm-views">${[['above', '🏙️', 'Above'], ['close', '👤', 'Close'], ['free', '🎥', 'Free look']].map(([id, i, n]) => `<button data-more="view" data-v="${id}" class="${view === id ? 'on' : ''}" aria-pressed="${view === id}"><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>` +
+    `<p class="bs-sec">View</p><div class="mm-views">${[['above', atHome ? '🏠' : '🏙️', 'Above'], ['close', '👤', 'Close'], ...(atHome ? [] : [['free', '🎥', 'Free look']])].map(([id, i, n]) => `<button data-more="view" data-v="${id}" class="${view === id ? 'on' : ''}" aria-pressed="${view === id}"><span aria-hidden="true">${i}</span>${n}</button>`).join('')}</div>` +
     `<button data-more="photo"><span aria-hidden="true">📸</span><b>Take a photo</b><small>Snap and share</small></button>` +
     (live.ready ? `<button data-more="players"><span aria-hidden="true">👥</span><b>Players</b><small>${liveLine()}</small></button>` : '') +
     (accountRequired() ? signedIn() ? `<button data-more="signout"><span aria-hidden="true">🚪</span><b>Sign out</b><small>${cloud.line()}</small></button>` : `<button data-more="signin"><span aria-hidden="true">👤</span><b>Sign in</b><small>Keep your student on any phone</small></button>` : '');
@@ -3241,6 +3273,7 @@ moreMenu.onclick = (e) => {
   if (k === 'photo') { toggleMore(false); return setTimeout(() => screenTools.photo(), 200); }
   if (k === 'view') {
     const v = b.dataset.v;
+    if (homeView) { interior?.setCloseUp(v === 'close'); return toggleMore(false); }
     if (mapMode) exitMap();
     if (v === 'free') setFreeCam(true);
     else { setFreeCam(false); cam.aerial = v === 'above'; cam.pitch = cam.aerial ? 1.05 : 0.38; cam.dist = cam.aerial ? ABOVE_DISTANCE : 10; updateCamera(true); }
@@ -3565,7 +3598,7 @@ function homeChanged(view, old) {
   } else if (old) for (const m of view.mates) if (!old.mates.some((x) => x.name === m.name)) toast(`🏠 @${m.name} moved in with you!`, 'good', 'house');
   for (const a of view.asks) if (!old?.asks.some((x) => x.name === a.name)) toastTo('house', `🏠 @${a.name} ${a.kind === 'invited' ? 'wants you to move in' : 'wants to live with you'}. Tap to answer.`, 'good');
   // Beds and people changed while you are standing in the house: draw it again.
-  if (atHome && !busy && !decorBar && !taskActive() && (r || (old && people(old) !== people(view)))) openArea(state.away, state.away === state.residence ? 'home' : null);
+  if (atHome && !busy && !decorBar && !taskActive() && (r || (old && people(old) !== people(view)))) openArea(state.away, state.away === state.residence ? homeView ? 'home' : 'gate' : null);
   if (phoneApp === 'house' && !$('phone-screen').contains(document.activeElement?.closest?.('input'))) { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; }
 }
 // An invitation waiting for an answer comes first in the app.
@@ -4225,7 +4258,7 @@ function startGame(s, pos, rot, fresh = false) {
   setTimeout(() => loadRich(), 9000);
   setTimeout(sendCash, 5000);
   player.visible = !state.away;
-  if (state.away) openArea(state.away);
+  if (state.away) openArea(state.away, state.away === state.residence ? 'home' : null);
   toast(`Welcome to UniAbuja, ${state.name}!`, 'good');
   if (!state.coachDone && state.day <= 2) setTimeout(() => coachStep(state.coach || 0), 900);
   else if (state.day <= 2) {
@@ -4244,28 +4277,54 @@ function startGame(s, pos, rot, fresh = false) {
 const leftStack = Object.assign(document.createElement('div'), { id: 'left-stack' });
 const nudgesEl = Object.assign(document.createElement('div'), { id: 'nudges' });
 document.body.append(leftStack); leftStack.append(nudgesEl, $('toasts'));
-// One card at a time, on every screen; the rest wait behind a small button. See one-card.js.
-const moreCards = Object.assign(document.createElement('button'), { id: 'more-cards', className: 'pill', type: 'button', hidden: true });
-leftStack.append(moreCards);
-let allCards = false, cardsSig = '';
+// One card at a time, and only what cannot wait. The rest is in the drop-down at the top. See one-card.js and tray.js.
+let cardsSig = '';
 function fitStack() {
-  // Buying furniture belongs at home; elsewhere it is under ⋯, Your room.
-  const buy = !(interior && document.querySelector('.interior-decorate')); if ($('dock-buy').hidden !== buy) $('dock-buy').hidden = buy;
   const cards = [[$('toasts').lastElementChild, 'toast'], [questEl.parentElement === leftStack && !questEl.classList.contains('hidden') ? questEl : null, questEl.dataset.kind],
     ...[...nudgesEl.children, ...dailyEl.children].map((el) => [el, el.dataset.kind])].filter(([el]) => el).map(([el, kind]) => ({ el, kind }));
-  const { show, waiting } = pickCards(cards, { all: allCards, learning: !!state && !state.coachDone && state.day <= 2 });
-  if (allCards && !cards.length) allCards = false;
-  const label = allCards ? 'Show less' : waiting ? `${waiting} more` : '', sig = cards.map((c) => c.kind + show.includes(c)).join() + label;
+  const { show } = pickCards(cards, { learning: !!state && !state.coachDone && state.day <= 2 }), sig = cards.map((c) => c.kind + show.includes(c)).join();
   for (const { el } of cards) { const wait = !show.some((c) => c.el === el); if (el.classList.contains('waiting') !== wait) el.classList.toggle('waiting', wait); }
-  if (sig === cardsSig) return; cardsSig = sig;
-  moreCards.hidden = !label; moreCards.innerHTML = label && `<span aria-hidden="true">${allCards ? '✕' : '📋'}</span> ${label}`; moreCards.setAttribute('aria-expanded', String(allCards));
+  if (sig !== cardsSig) { cardsSig = sig; paintTray(); }
 }
-moreCards.onclick = () => { allCards = !allCards; fitStack(); };
-// Going somewhere or opening something puts the list away again.
-addEventListener('pointerdown', (e) => { if (allCards && !e.target.closest('#left-stack')) { allCards = false; fitStack(); } });
+const trayBtn = Object.assign(document.createElement('button'), { id: 'tray-btn', type: 'button', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg><b></b>' });
+const trayEl = Object.assign(document.createElement('section'), { id: 'tray', hidden: true }); trayEl.setAttribute('aria-label', 'What is waiting for you');
+trayBtn.setAttribute('aria-expanded', 'false'); trayBtn.setAttribute('aria-controls', 'tray'); $('topbar').insertBefore(trayBtn, $('hud-sound') || $('money')); document.body.append(trayEl);
+let trayRuns = {}, traySig = '';
+function trayRows() {
+  if (!state) return [];
+  const rows = [], q = currentQuest(), add = (key, run, row) => { trayRuns[key] = run; rows.push({ key, ...row }); };
+  trayRuns = {};
+  if (q) add('quest', () => { if (q.app) openPhone(q.app); else if (q.go) { const L = locById(q.go); if (L) chooseTrip(L); else openPhone('map'); } }, { icon: q.icon, title: q.title, sub: q.sub, label: 'Go' });
+  for (const n of nudgeList()) add('n:' + n.key, n.run, { icon: n.icon, title: n.text, label: n.label });
+  if (state.ms) {
+    const done = state.ms.list.filter((m) => m.done).length, focus = following(state), def = focus && missionDef(focus.id), L = level(state.rep), st = state.checkin?.count || 0;
+    if (chestReady(state)) add('chest', () => { const r = openChest(state); applyRewards([r]); audio.sfx.bankAlert?.(); renderMissionChip(); }, { icon: '🎁', title: 'Daily chest', sub: 'Ready to open', label: 'Collect' });
+    if (focus && !focus.done) add('focus', () => goHustle(following(state)), { icon: def.icon, title: def.label, sub: `${def.unit === '₦' ? fmtMoney(focus.prog) : focus.prog} of ${def.unit === '₦' ? fmtMoney(def.goal) : def.goal}${def.unit === 'm' ? ' min' : ''} · +${fmtMoney(def.money)}`, label: 'Go', quiet: true });
+    add('hustles', openHustles, { icon: '🎯', title: `Today's missions ${done}/3`, sub: done === 3 ? 'All done. New ones tomorrow.' : missionDef(state.ms.list.find((m) => !m.done)?.id)?.label, quiet: true });
+    add('streak', openStreak, { icon: '🔥', title: `${st}-day streak`, sub: `Level ${L.idx} · ${L.name}`, quiet: true });
+  }
+  const alerts = unreadAlerts(state), chats = chatsWaiting();
+  add('alerts', () => openPhone('messages'), { icon: '🔔', title: alerts ? `${alerts} new alert${alerts === 1 ? '' : 's'}` : 'Alerts', sub: alerts ? 'What happened lately' : 'Nothing new', n: alerts });
+  add('chats', () => openPhone('chats'), { icon: '💬', title: chats ? `${chats} new message${chats === 1 ? '' : 's'}` : 'Messages', sub: chats ? 'Tap to read' : 'Nothing new', n: chats });
+  return rows;
+}
+function paintTray(force = false) {
+  const rows = trayRows(), n = trayCount(rows), badge = trayBtn.lastElementChild, text = n > 99 ? '99+' : n ? String(n) : '';
+  if (badge.textContent !== text) badge.textContent = text;
+  trayBtn.setAttribute('aria-label', n ? `What is waiting for you, ${n}` : 'What is waiting for you');
+  if (trayEl.hidden) return;
+  const sig = JSON.stringify(rows) + Math.floor(state.minutes); if (!force && sig === traySig) return; traySig = sig;
+  const y = trayEl.scrollTop, where = state.away ? AREAS.find((a) => a.id === state.away)?.name : 'Main Campus';
+  trayEl.innerHTML = trayHtml(esc, rows, { time: fmtTime(state.minutes), line: `${DAY_NAMES[(state.day - 1) % 7]} · Day ${state.day} · ${where}` }); trayEl.scrollTop = y;
+}
+function openTray(on) { if (on && !state) return; trayEl.hidden = !on; trayBtn.setAttribute('aria-expanded', String(on)); if (on) { if (phoneApp) closePhone(); dismissChoices(); toggleMore(false); paintTray(true); } }
+trayBtn.onclick = (e) => { e.stopPropagation(); openTray(trayEl.hidden); };
+trayEl.onclick = (e) => { const b = e.target.closest('[data-tray]'); if (!b) return; const key = b.dataset.tray, run = trayRuns[key]; if (key === 'chest') { run?.(); return paintTray(true); } openTray(false); if (key === 'close') trayBtn.focus(); else run?.(); };
+addEventListener('pointerdown', (e) => { if (!trayEl.hidden && !e.target.closest('#tray, #tray-btn')) openTray(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !trayEl.hidden) { openTray(false); trayBtn.focus(); } });
 new MutationObserver(() => requestAnimationFrame(fitStack)).observe(leftStack, { childList: true, subtree: true });
 addEventListener('resize', fitStack);
-setInterval(fitStack, 1000);
+setInterval(() => { fitStack(); paintTray(); }, 1000);
 let nudgeSig = '';
 function nudgeList() {
   if (!state || state.away && false) return [];
@@ -4281,7 +4340,7 @@ function nudgeList() {
   if (state.fees && !feesPaid(state) && (feesBlocked(state) || state.fees.payer === 'self')) out.push({ key: 'fees', icon: '💸', text: feesBlocked(state) ? 'School fees unpaid: you can\'t write tests' : 'Your school fees are due', label: 'Pay', run: () => openPhone('portal') });
   if ((state.chatUnread || 0) > 0) out.push({ key: 'chat', icon: '💬', text: `${state.chatUnread} new from your course rep`, label: 'Open', run: () => { groupTab = 'rep'; openPhone('whatsapp'); } });
   const hidden = state.nudgeHidden || {};
-  return out.filter((n) => hidden[n.key] !== state.day).slice(0, 2);
+  return out.filter((n) => hidden[n.key] !== state.day);
 }
 function paintNudges() {
   const list = (state && !busy && !phoneApp && !mapMode && !document.body.classList.contains('inside')) ? nudgeList() : [];
@@ -4730,6 +4789,7 @@ async function settleIn() {
     }
     for (let i = 0; i < 100 && !interior; i++) await sleep(100);
     if (!interior || panelLoc !== L || busy || (!T && taskActive() && !state.task.idle)) return;
+    if (homeView && interior.elsewhere(doing.action.label) && !await outFor(doing.action.label)) return;
     if (!await interior.walkToAction(doing.action, null, true)) return;
     const lesson = doing.action.lecture ? roomLesson(state, campusNow().session, state.here) : undefined;
     if (doing.action.lecture && !lesson) return;

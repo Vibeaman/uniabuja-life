@@ -1,9 +1,9 @@
-// The top of the screen shows one card at a time: the one that matters most right now. Everything else waits
-// behind a small button that says how many. Lower numbers matter more.
-export const RANK = { toast: 0, dept: 1, test: 1, class: 1, sick: 2, party: 2, case: 3, follow: 3, fees: 4, 'test-tomorrow': 4, chat: 5, chest: 6, season: 8, hustles: 9 };
+// The top of the screen shows one card at a time, and only when it cannot wait: a message, a class, a test,
+// being sick. Everything else is in the drop-down (tray.js). Lower numbers matter more.
+export const RANK = { toast: 0, dept: 1, test: 1, class: 1, sick: 2, party: 2, case: 3, follow: 3, fees: 4, 'test-tomorrow': 4, chat: 5, chest: 6, push: 7, season: 8, hustles: 9 };
 export const rankOf = (kind = '') => RANK[kind] ?? RANK[kind.split('-')[0]] ?? 5;
-// From this rank down a card never takes the screen by itself; it is there when you ask for it.
-export const QUIET = 8;
+// From this rank down a card never takes the screen by itself; it is in the drop-down.
+export const QUIET = 3;
 // cards: [{ kind }] that could be shown. Answers the ones to show and how many are waiting.
 // A new student who is still being shown round only sees messages and their class.
 export function pickCards(cards, { all = false, learning = false } = {}) {
