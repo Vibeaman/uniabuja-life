@@ -9,7 +9,10 @@ export function openStory({ esc, icon, draw, sound = () => {}, done, skip, leave
   el.innerHTML = '<header><button type="button" data-s="back" aria-label="Back">‹</button><div class="st-bar" role="progressbar" aria-valuemin="0" aria-label="Your story"><i></i></div><button type="button" data-s="skip">Skip</button></header><div class="st-scene"><div class="st-light" aria-hidden="true"></div><div class="st-figure" aria-hidden="true"></div></div><div class="st-card" aria-live="polite"></div>';
   document.body.append(el);
   const card = el.querySelector('.st-card'), figure = el.querySelector('.st-figure'), bar = el.querySelector('.st-bar i');
-  const picks = [], shown = STORY.map((v) => Math.floor(Math.random() * v.length)); let at = -1, gender = '', me = null, look = null, modest = false, waving = 0;
+  const picks = [], shown = STORY.map((v) => Math.floor(Math.random() * v.length)); let at = -1, gender = '', me = null, look = null, modest = false, waving = 0, seed = 0;
+  // The same seed is the same person, so changing the clothes never changes the face.
+  const dress = () => { let n = seed; look = dressFor(gender, me.traits, () => { n = (n * 1664525 + 1013904223) % 4294967296; return n / 4294967296; }, modest); };
+  const another = () => { seed = Math.floor(Math.random() * 4294967296); dress(); };
   const shade = dressFor('male', ['neat', 'neat'], () => .4);
   const paint = (wave) => { if (el.isConnected) draw(figure, look || shade, look ? .12 : 0, 'body', { h: Math.max(150, figure.clientHeight), transparent: true, wave }); };
   const fresh = () => paint();
@@ -27,7 +30,7 @@ export function openStory({ esc, icon, draw, sound = () => {}, done, skip, leave
     card.querySelector('h2')?.focus({ preventScroll: true }); card.scrollTop = 0;
     requestAnimationFrame(fresh); // the card's height decides how much room the figure has
   }
-  function reveal() { me = whoAreYou(picks); look = dressFor(gender, me.traits, Math.random, modest); at = QUESTIONS + 1; show(); setTimeout(wave, 60); sound(); }
+  function reveal() { me = whoAreYou(picks); another(); at = QUESTIONS + 1; show(); setTimeout(wave, 60); sound(); }
   el.onclick = (e) => {
     const s = e.target.closest('[data-s]')?.dataset.s; if (!s) return;
     if (s === 'skip') { close(); return skip(); }
@@ -36,8 +39,8 @@ export function openStory({ esc, icon, draw, sound = () => {}, done, skip, leave
     if (s === 'new') { shown[at] = (shown[at] + 1) % STORY[at].length; return show(); }
     if (/^a\d$/.test(s)) { picks[at] = [shown[at], +s[1]]; at++; return show(); }
     if (s === 'male' || s === 'female') { if (s !== gender) modest = false; gender = s; return reveal(); }
-    if (s === 'look') { look = dressFor(gender, me.traits, Math.random, modest); return wave(); }
-    if (s === 'modest') { modest = !modest; look = dressFor(gender, me.traits, Math.random, modest); show(); return void setTimeout(wave, 60); }
+    if (s === 'look') { another(); return wave(); }
+    if (s === 'modest') { modest = !modest; dress(); show(); return void setTimeout(wave, 60); }
     if (s === 'yes' || s === 'edit') { close(); done({ gender, look, ...me, edit: s === 'edit' }); }
   };
   show(); requestAnimationFrame(fresh);
