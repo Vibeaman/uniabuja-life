@@ -1,3 +1,4 @@
+import { waterActions, waterNow, dry, canBath, useBucket, NEWS } from './water.js';
 import { CLUB_ACTIONS, CLUB_IDS, NO_DRIVING, doorAction, tipsy } from './clubs.js';
 import { speechAction } from './class-office.js';
 import { hasPerk } from './perks.js';
@@ -76,6 +77,8 @@ function newDay(s, notify) {
 }
 
 function campusEvent(s, notify) {
+  // Hostels pay less than lodges but suffer more water wahala (water.js).
+  if (!offCampus(s) && dry(s)) notify(waterNow(s).empty ? NEWS.empty : NEWS.dry, 'warn');
   if (s.day === 3) {
     s.social = clamp(s.social + 10, 0, 100);
     return notify('Matriculation day! You took the oath as a bonafide UniAbuja student. +10 Social', 'good');
@@ -89,16 +92,10 @@ function campusEvent(s, notify) {
   } else if (r < 0.1 && !fuelScarce(s) && s.day > 4) {
     s.fuelScarce = s.day + 3;
     notify('⛽ Fuel scarcity! Petrol queues everywhere. Keke, okada and bus fares are up 60% and generator fuel costs double for 4 days.', 'bad');
-  } else if (r < 0.24 && !offCampus(s)) {
-    // Hostels pay less than lodges but suffer more water and light wahala.
-    s.energy = clamp(s.energy - 5, 0, 100);
-    s.money -= Math.min(s.money, 200);
-    s.noWaterDay = s.day;
-    notify('No water in the hostels today. You bought sachet water and queued at the borehole. −₦200, −5 Energy', 'bad');
-  } else if (r < 0.3 && s.money >= 1000) {
+  } else if (r >= 0.24 && r < 0.3 && s.money >= 1000) {
     s.money -= 1000;
     notify('Departmental dues collected. −₦1,000', 'bad');
-  } else if (r < 0.38) {
+  } else if (r >= 0.3 && r < 0.38) {
     s.social = clamp(s.social + 8, 0, 100);
     notify('Departmental week is on! Everyone is wearing their dinner outfits. +8 Social', 'good');
   }
@@ -196,8 +193,7 @@ export const ACTIONS = {
     visit('Ask the porter to call your friend down', { key: 'friend', mins: 45, fx: { social: 16, fun: 8 }, msg: 'Your friend came down and you gisted in the lobby until the porter started coughing.' }),
     { label: 'Sleep', home: true, mins: 480, sleep: true, nepa: true, fx: { energy: 75 } },
     { label: 'Take a nap', home: true, mins: 60, sleep: true, fx: { energy: 14 } },
-    { label: 'Take a bath', home: true, bath: true, mins: 20, cond: (s) => s.noWaterDay !== s.day, condMsg: () => 'No water today. Buy water to bath.', fx: { hygiene: 70 }, msg: 'Fresh! Bucket bath done.' },
-    { label: 'Bath with bought water', home: true, bath: true, mins: 20, cost: 300, fx: { hygiene: 70 }, msg: 'You bought two jerrycans of water and had a proper bath.' },
+    { label: 'Take a bath', home: true, bath: true, mins: 20, cond: canBath, condMsg: (s) => (waterNow(s).empty ? 'No water today. Buy a bucket from the mai ruwa in the yard.' : 'No water upstairs. Fetch a bucket from the yard first.'), fx: { hygiene: 70 }, run: (s) => ({ msg: 'Fresh! Bucket bath done.' + useBucket(s) }) },
     { label: 'Use the toilet', home: true, seconds: 8, mins: 10, fx: { bladder: 100 }, msg: 'Relief.' },
     { label: 'Cook noodles', home: true, seconds: 20, mins: 30, pantry: -1, fx: { hunger: 30 }, msg: 'Noodles and egg. A classic.' },
     { label: 'Buy noodles at hostel shop', visitors: true, mins: 10, cost: 600, pantry: 1, msg: 'You bought a pack of noodles.' },
@@ -375,6 +371,7 @@ const addFun = (s, n) => { s.fun = clamp((s.fun ?? 70) + n, 0, 100); };
 // Your own bathroom and kitchen, or the ones the whole compound shares.
 const ownPlace = (s) => ['selfcon', 'mini', 'flat', 'duplex'].includes(s.house?.type) && offCampus(s), sharedPlace = (s) => !ownPlace(s);
 const only = (show, a) => ({ ...a, show, cond: a.cond ? (s) => show(s) && a.cond(s) : show, condMsg: a.condMsg || (() => 'Not in this house') });
+ACTIONS.hostel.push(...waterActions(only));
 const QUEUES = ['Three people were ahead of you with their buckets. You danced on one leg for ten minutes.', '“Who is inside? Come out!” The whole passage was waiting.', 'Your neighbour used your water to flush. You fetched another bucket.'];
 const AREA_ACTIONS = [
   only(sharedPlace, { label: 'Bath at your lodge', home: true, bath: true, mins: 20, cost: 100, fx: { hygiene: 70 }, msg: 'You bought water from the mai ruwa and had a bath.' }),

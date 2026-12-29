@@ -72,6 +72,8 @@ export function pickPlan(s, places, { homeArea = null } = {}) {
     const R = NEEDS[u.need];
     const best = candidates(s, u.need, places)[0];
     if (best) return { need: u.need, why: R.why, verb: R.verb, place: best.place, action: best.action };
+    // No water upstairs: carry the bucket down first, and bath after.
+    if (u.need === 'hygiene') for (const P of places) { const a = (ACTIONS[P.key] || []).find((x) => x.water && (!x.cost || s.money > x.cost * 4) && actionStatus({ ...s, here: P.id }, x).ok); if (a) return { need: u.need, why: 'No water upstairs', verb: 'fetch a bucket', place: P, action: a }; }
     // Off-campus students go home to sleep: catch a keke from the Keke Park.
     if (u.need === 'energy' && homeArea && !s.away && isNight(s)) return { need: u.need, why: R.why, verb: 'go home to sleep', rideHome: true };
   }

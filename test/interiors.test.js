@@ -23,6 +23,7 @@ for (const type of Object.keys(PLANS)) {
   if (type === 'lodge') for (const area of ['giri', 'iddo', 'gwagwalada']) VARIANTS.push([`lodge ${area}`, planFor(type, { area }), area]);
 }
 
+VARIANTS.push(['hostel with the water yard', planFor('hostel', { room: ROOMS[0], yard: { dry: true } }), null], ['hostel yard, tank empty', planFor('hostel', { yard: { dry: true, empty: true } }), null]);
 const overlap = (a, b) => a.x1 < b.x2 - 1e-6 && b.x1 < a.x2 - 1e-6 && a.z1 < b.z2 - 1e-6 && b.z1 < a.z2 - 1e-6;
 // Furniture may sit flush against a wall (a few centimetres of tolerance).
 const T = WALL / 2 - 0.04;

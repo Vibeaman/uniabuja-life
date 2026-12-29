@@ -58,6 +58,7 @@ import { npcLook } from './campus-npcs.js';
 import { studentBy, isStudent } from './students.js';
 import { inside as studentsInside } from './student-life.js';
 import { studentLife } from './student-meet.js';
+import { waterOn, waterNow, dry as noWater, buckets, crowdAt, hasYard, jumpLine, answerJump } from './water.js';
 import { mailbox } from './mail.js';
 import { CLOSED, CLUBS, NO_DRIVING, SHOUTS, clubIn, clubOpen, doorFee, isVip, payDoor, showInfo, spentTonight, tipsy } from './clubs.js';
 import { touchActions } from './touch.js';
@@ -1560,7 +1561,7 @@ function openPanel(L) {
       const mineToo = home && !guestOf(state) && ['lodge', 'hostel'].includes(type), said = mineToo ? settleHome(state, house ? household(state, homes.view) : null) : '';
       if (said) toast(said, 'good', 'room');
       interior = mountInterior($('panel-interior'), type, {
-        present: studentsInside(L.id, type === 'faculty' ? 'faculty' : CLUBS[L.id] ? L.id : L.actions, { day: state.day, minute: state.minutes, gender: HOSTEL_GENDER[L.id] || null }), alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
+        present: studentsInside(L.id, type === 'faculty' ? 'faculty' : CLUBS[L.id] ? L.id : L.actions, { day: state.day, minute: state.minutes, gender: HOSTEL_GENDER[L.id] || null }), yard: yardFor(L), lives: HOSTEL_GENDER[L.id] || null, alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
         live, others:crowdInside, place:CLUBS[L.id]?'in:'+L.id:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         vip: CLUBS[L.id] ? isVip(state, L.id) : true, playerName: inbox.name ? '@' + inbox.name : state.name.split(' ')[0],
         onExit: homeView ? stepOut : CLUBS[L.id] ? () => leaveClub() : state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
@@ -1637,6 +1638,17 @@ function closePanel() {
   $('panel').classList.add('hidden');
 }
 
+// The yard behind a hostel that fetches water: whether the taps upstairs are dry, and how many people are in line.
+function yardFor(L) {
+  if (!hasYard(L.id) || isVisitor(L.id, state.gender)) return null;
+  const w = waterOn(L.id, (state.epochDay || 0) + state.day - 1); return { ...w, crowd: w.empty ? 2 : crowdAt(state.minutes, w.dry) };
+}
+// Somebody tries to fetch before you.
+function lineJumper() {
+  const known = studentsInside(state.residence, 'hostel', { day: state.day, minute: 1300, gender: state.gender }), name = known[Math.floor(Math.random() * known.length)], m = studentBy(name);
+  return new Promise((done) => { let said = false; showDialog({ title: name || 'Somebody', sub: 'Is jumping the line', appearance: m?.look, cls: 'talk', accent: '#7a4a1e', line: jumpLine(Math.floor(Math.random() * 9)), closeLabel: 'Say nothing', closeSmall: '', onClose: () => { if (!said) { said = true; done(); } },
+    options: [['talk', '“Go to the back!”', 'The line may support you'], ['let', 'Let them go', '+3 Social'], ['yab', '😂 Yab them', '']].map(([id, label, small]) => ({ label, small, run: () => answerJump(state, id, name) })) }); });
+}
 async function doAction(a, automatic = false) {
   if (busy) return;
   if (occupied()) return taskNag();
@@ -1661,6 +1673,11 @@ async function doAction(a, automatic = false) {
     try { arrived = await room.walkToAction(a, target); }
     finally { busy = false; }
     if (!arrived || interior !== room || taskActive()) return;
+  }
+  // The line at the taps: you stand in it until your bucket is full.
+  if (a.fetch && room) {
+    busy = true; let got = false; try { if (!automatic && Math.random() < .25) await lineJumper(); got = await room.fetchWater(); } finally { busy = false; }
+    if (!got || interior !== room) return;
   }
   if (a.touch && a.open) { interior?.stopAction?.(); return openPhone(a.open); }
   if (a.ride) return rideKeke(a.ride, a.mode);
@@ -2179,8 +2196,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v65';
+const NEWS_VERSION = 'v66';
 const WHATS_NEW = [
+  ['🪣 Water days in the hostels', 'Two days a week there is no water upstairs in the Old and New hostels. Carry your bucket to the yard, join the line at the tank and fetch. One bucket is one bath. International and PG hostels always have water.'],
   ['🧑🏾‍🤝‍🧑🏽 Meet the 20 students', 'Chidi, Amaka, Tunde and the others each have their own character. They walk up to you, text you, borrow money and remember what you did. Tap one to gist, yab or ask a favour.'],
   ['🏠 Your home, by itself', 'Tap Home and see your whole house or hostel room on the screen. Tap Outside to go out.'],
   ['🎨 Paint your walls, lay your floors', 'Tap Decorate, then Walls or Floors. 14 colours and 12 floors, from tiles to black marble. Style one room or every room.'],
@@ -4352,12 +4370,18 @@ new MutationObserver(() => requestAnimationFrame(fitStack)).observe(leftStack, {
 addEventListener('resize', fitStack);
 setInterval(() => { fitStack(); paintTray(); }, 1000);
 let nudgeSig = '';
+// Straight to the taps when you are in your hostel; otherwise, the way home first.
+function fetchTrip() {
+  if (panelOpen && panelLoc?.id === state.residence) return void doAction(ACTIONS.hostel.find((a) => (waterNow(state).empty ? /mai ruwa/ : /^Fetch a bucket/).test(a.label)));
+  const L = locById(state.residence); if (L) chooseTrip(L);
+}
 function nudgeList() {
   if (!state || state.away && false) return [];
   const out = [], h = state.minutes / 60;
   const fac = locById(state.faculty);
   if (courseByCode(state.deptCode)?.retired) out.push({ key: 'dept', icon: '🎓', text: `${state.dept} is no longer on the list. Pick your department`, label: 'Choose', run: () => openPhone('portal') });
   if (isExamDay(state) && !state.examDone && h < 15) out.push({ key: 'test', icon: '📝', text: 'Test today at your faculty (09:00–15:00)', label: 'Go', run: () => fac && openTrip(fac) });
+  if (!state.away && hasYard(state.residence) && noWater(state) && !buckets(state) && (state.hygiene ?? 80) < 70 && h >= 5 && h < 22) out.push({ key: 'water', icon: '🪣', text: waterNow(state).empty ? 'No water, and the tank has finished' : 'No water upstairs today', label: 'Fetch', run: fetchTrip });
   const { next } = campusNow();
   if (next && next.until <= 90) out.push({ key: `class-${next.start}`, icon: '🎓',
     text: `${next.code} · ${next.until <= 0 ? 'Lock by ' + p2(next.start) + ':30' : p2(next.start) + ':00'} · ${next.moved ? 'Moved to ' : ''}${next.place}`,

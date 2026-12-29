@@ -23,6 +23,8 @@ import { CLUBS, clubOpen } from './clubs.js';
 import { backgroundName, roleOf, ROLES, genderOf } from './talk.js';
 import { studentBy } from './students.js';
 import { makeLabel } from './world.js';
+import { waterYard } from './water-yard.js';
+import { TAPS, BACK, YARD_Z } from './hostel-yard.js';
 import { MAMA } from './gate.js';
 import { normaliseAppearance } from './wardrobe.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, posePrayer, animateEmote, resetEmote } from './character.js';
@@ -164,8 +166,8 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { alone = false, present = [], onHome = null, live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, vip = true, visitor = false, env = null, playerName = '',  sound = null } = {}) {
-  let plan = planFor(type, { vip, room, area, visitor, house, household, car, alone });
+export function mountInterior(host, type, { alone = false, present = [], yard = null, lives = null, onHome = null, live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, vip = true, visitor = false, env = null, playerName = '',  sound = null } = {}) {
+  let plan = planFor(type, { yard, vip, room, area, visitor, house, household, car, alone });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
   const W = plan.w || PLAN_W, D = plan.d || PLAN_D, big = W > PLAN_W, frame = plan.alone ? plan.frame : null, fcx = frame ? (frame[0] + frame[2]) / 2 : 0, fcz = frame ? (frame[1] + frame[3]) / 2 : 0;
@@ -260,14 +262,14 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 }); sun.shadow.bias = -0.0008;
   scene.add(sun, sun.target);
 
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(frame ? Math.hypot(frame[2] - frame[0], frame[3] - frame[1]) * 0.72 : big ? W * 0.85 : 19, 48), mat(plan.club ? '#15101f' : '#86b86f')); own.geos.push(ground.geometry);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(frame ? Math.hypot(frame[2] - frame[0], frame[3] - frame[1]) * 0.72 : plan.yard ? 32 : big ? W * 0.85 : 19, 48), mat(plan.club ? '#15101f' : '#86b86f')); own.geos.push(ground.geometry);
   ground.rotation.x = -Math.PI / 2; ground.position.set(fcx, -0.06, fcz); ground.receiveShadow = true; scene.add(ground);
   const paveTex = PAVING().clone(); paveTex.repeat.set((W + 3) / 2, (D + 3) / 2); paveTex.needsUpdate = true; own.texs.push(paveTex);
   const paveMat = new THREE.MeshStandardMaterial({ map: paveTex, color: '#c9b9a2', roughness: 0.9 }); own.mats.push(paveMat);
   const pave = frame ? box(frame[2] - frame[0] + 1.6, 0.1, frame[3] - frame[1] + 1.6, paveMat) : box(W + 3, 0.1, D + 3, paveMat); pave.position.set(fcx, -0.05, fcz); pave.castShadow = false; scene.add(pave);
   if (!frame || plan.gate) { const walk = box(1.8, 0.1, frame ? 3 : 5, paveMat); walk.position.set(frame ? plan.gate.x : plan.entrance, -0.04, frame ? frame[3] + 1.8 : D / 2 + 3.5); walk.castShadow = false; scene.add(walk); }
   // A home by itself keeps the grass round it clear, so nothing stands in front of it.
-  if (!frame) for (const [x, z] of [[-11.5, 8.5], [11.5, 8.5], [-12.5, -6], [12.5, -5], [-6, -9.5], [7, -9.8]]) {
+  if (!frame) for (const [x, z] of plan.yard ? [[-11.5, 8.5], [11.5, 8.5]] : [[-11.5, 8.5], [11.5, 8.5], [-12.5, -6], [12.5, -5], [-6, -9.5], [7, -9.8]]) {
     const t = new THREE.Group(); const k = box(0.3, 1.4, 0.3, '#6b4423'); k.position.y = 0.7; t.add(k);
     for (const [dx, dy, r] of [[0, 2.0, 1.0], [0.4, 2.5, 0.7], [-0.4, 2.4, 0.75]]) { const geo = new THREE.SphereGeometry(r, 10, 8); own.geos.push(geo); const b = new THREE.Mesh(geo, mat('#2f7d32')); b.position.set(dx, dy, 0); b.castShadow = true; t.add(b); }
     t.position.set(x * W / PLAN_W, 0, z * D / PLAN_D); scene.add(t);
@@ -401,6 +403,9 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     const guestRows = fi === 0 && (type === 'hostel' || type === 'lodge') ? guests.slice(0, 6).map((n, k) => [GUEST_SPOTS[k][0] + gx, GUEST_SPOTS[k][1] + gz, (k * 67) % 360, 'stand', 'student', k % 2 ? 'cheer' : 'chat', npcLook(genderFor(n), lookSeed(n))]) : [];
     const rows = [...(floor.people || []), ...(fi === 0 ? extraPeople(type) : []), ...guestRows, ...(floor.strollers || []).map((w) => [strollAt(w, 0).x, w.z, 90, 'stand', 'student', 'stroll'])];
     const firstStroller = rows.length - (floor.strollers || []).length;
+    // The lines at the taps. The yard is not drawn from a home by itself.
+    const inLine = plan.yard && !fi && !frame ? yard.crowd || 0 : 0, lineFrom = rows.length;
+    for (let i = 0; i < inLine; i++) rows.push([TAPS[i % 5].x, -17 + Math.floor(i / 5), 180, 'stand', 'student', 'queue']);
     // A change of venue uses the existing hall, reading room or Senate lobby.
     const visitors = rows.length;
     if (!fi && type === 'sug') rows.push([-7.5, 0, 90, 'stand', 'lecturer']);
@@ -412,10 +417,10 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     const person = ([x, z, rot, pose, role, act, kit], i, own) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const { gender: kitGender, ...look } = kit || {};
-      const id = own || `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' || role === 'hostess' ? 'female' : role === 'bouncer' ? 'male' : kitGender || genderOf(id);
+      const id = own || `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' || role === 'hostess' ? 'female' : role === 'bouncer' ? 'male' : kitGender || (lives && type === 'hostel' && (!role || role === 'student') ? lives : genderOf(id)); // only its own students live in a hostel
       const plain = !own && !kit && pose !== 'pray' && pose !== 'kneel' && pose !== 'lie' && act !== 'stroll' && (!role || role === 'student' || role === 'clubber') && type !== 'lodge', at = plain ? known.findIndex((k) => studentBy(k)?.gender === gender) : -1, me20 = at >= 0 ? studentBy(known.splice(at, 1)[0]) : null;
       const ch = makeCharacter();
-      applyCharacterAppearance(ch, me20 ? me20.look : { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...(['clubber', 'bouncer', 'dj', 'hostess', 'bartender'].includes(role) ? partyLook(role, gender, i) : {}), ...look });
+      applyCharacterAppearance(ch, me20 ? me20.look : { ...npcLook(gender, act === 'queue' ? lookSeed(id) : n * 2 + i + fi * 5 + type.length * 7), ...(['clubber', 'bouncer', 'dj', 'hostess', 'bartender'].includes(role) ? partyLook(role, gender, i) : {}), ...look });
       if (pose === 'pray' || pose === 'kneel') posePrayer(ch, pose === 'pray' ? 0 : null);
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
@@ -433,6 +438,7 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     // Someone at a computer sits on its chair, facing the screen.
     for (const r of rows) if (r[3] === 'sit') { const d = floor.items.find((i) => i[0] === 'pcdesk' && Math.hypot(i[1] - r[0], i[2] - r[1]) < .75); if (d) { const a = (d[3] || 0) * Math.PI / 180; r[0] = d[1] - Math.sin(a) * .3; r[1] = d[2] - Math.cos(a) * .3; r[2] = d[3] || 0; r[5] ??= 'write'; } }
     const people = rows.map((r, i) => person([...r], i)), nav = buildNav(plan, fi);
+    const taps = plan.yard && !fi && !frame ? waterYard({ group: g, people: people.slice(lineFrom, lineFrom + inLine), scale: SCALE, own }) : null;
     mergeStatic(st, own); mergeStatic(headers, own); for (const k of Object.keys(sides)) { mergeStatic(full[k], own); mergeStatic(low[k], own); }
     freezeStatic(g);
     for (const p of people) p.ch.traverse((c) => { c.matrixAutoUpdate = true; });
@@ -469,7 +475,7 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     });
     const ownG = new THREE.Group(); g.add(ownG);
     scene.add(g);
-    return { g, full, low, things, ownThings: [], headers, markers, people, lamps, spots, traffic, vehicles, ownG, match, live, nav };
+    return { g, full, low, things, ownThings: [], headers, markers, people, lamps, spots, traffic, vehicles, ownG, match, live, nav, taps };
   });
 
   // ---------- the player's own room (rebuilt when they redecorate) ----------
@@ -1030,7 +1036,7 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     const p = { x: h.point.x, z: h.point.z };
     if (frame && (p.x < frame[0] || p.x > frame[2] || p.z < frame[1] || p.z > frame[3])) { status.textContent = 'Tap “Outside” to go out.'; return; }
     if (me.floor === 0 && Math.abs(p.x - plan.entrance) < 1.2 && p.z > D / 2 - 0.2) return exitBuilding();
-    if (Math.abs(p.x) > W / 2 || Math.abs(p.z) > D / 2) { status.textContent = plan.town ? 'That is outside town. Take a ride from the keke rank to leave.' : 'Tap “Go outside” to leave.'; return; }
+    if (Math.abs(p.x) > W / 2 || p.z > D / 2 || p.z < (plan.yard && me.floor === 0 ? YARD_Z : -D / 2)) { status.textContent = plan.town ? 'That is outside town. Take a ride from the keke rank to leave.' : 'Tap “Go outside” to leave.'; return; }
     // The floor is always for walking. Furniture, people and room names start activities.
     selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`, false, true);
   }
@@ -1228,6 +1234,7 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     if (step === d) a.path.shift();
     if (!a.path.length) settle(p);
   }
+  const f0 = floors[0];
   function applyEnv() {
     const e = env ? env() : { minutes: 720, power: true };
     // The course keeps running independently of this player's activity.
@@ -1343,7 +1350,7 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     envT -= dt; if (envT <= 0) { envT = 0.5; applyEnv(); }
     const wasActing = routine.active();
     if (!wasActing && attendingClass) leaveClass();
-    if (wasActing) held.clear();
+    if (wasActing || f0.taps?.busy) held.clear();
     else if (me.aisle) {
       const aisle = me.aisle;
       if (held.size) {
@@ -1382,8 +1389,9 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     } else if (gesture) {
       if (t > gesture.until) endGesture();
       else { animateEmote(player, gesture.kind, t - gesture.start); if (gesture.P) animateEmote(gesture.P.ch, gesture.kind === 'treat' ? 'wave' : gesture.kind, t - gesture.start); }
-    } else animateWalk(player, me.phase, 0);
+    } else if (!f0.taps?.busy) animateWalk(player, me.phase, 0);
     if (gesture && (me.path.length || held.size)) endGesture();
+    if (f0.taps && me.floor === 0) { const T = f0.taps; T.update(dt, (p) => p && attendingStroll(p)); T.carry(me, player, me.path.length > 0 || held.size > 0); }
     player.position.set(me.x, 0.04, me.z);
     if (attendingClass) {
       const position = me.aisle || studentSeat;
@@ -1462,6 +1470,7 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
       if (p.stroll) { if (attending(p, dt)) p.lost = (p.lost || 0) + dt; else animateWalk(p.ch, (t + p.phase) * 8, 0.85); continue; }
       if (p.arrival) { fileIn(p, dt); continue; }
       if (p.staged) continue; // moved by the game they are playing
+      if (p.act === 'queue') { attending(p, dt); continue; } // moved by the line they are in
       if (!p.ch.visible || p.act === 'play') continue;
       if (attending(p, dt)) continue;
       // Everyone praying follows the same clock, so the rows move together behind the imam.
@@ -1487,7 +1496,7 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     thingOnScreen(kind) { const T = [...floors[me.floor].ownThings, ...floors[me.floor].things].find((x) => x.it[0] === kind); if (!T) return null; const v = T.box.getCenter(new THREE.Vector3()).project(activeCam()), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     alone: !!frame, outside: plan.outside || 'gate', get closeUp() { return inside; }, setCloseUp(on) { if (on !== inside) setInside(on); },
     // Is this done somewhere else in the building or street, not in this home?
-    elsewhere(label) { if (!frame) return false; const does = (x) => x.pattern && new RegExp(x.pattern, 'i').test(label); return !stations.some(does) && (wide ??= interiorStations(type, { vip, room, area, visitor, house, household, car })).some(does); },
+    elsewhere(label) { if (!frame) return false; const does = (x) => x.pattern && new RegExp(x.pattern, 'i').test(label); return !stations.some(does) && (wide ??= interiorStations(type, { yard, vip, room, area, visitor, house, household, car })).some(does); },
     recentre() { if (inside) setInside(false); zoom = 1; top = false; placeCamera(); },
     presence, canConverse, emote, club, get spot() { return { x: me.x, z: me.z, floor: me.floor }; },
     // A show in the club: yours, or another player's beside where they stand.
@@ -1564,6 +1573,14 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
       if (attendingClass) return leaveClass();
       wasPerforming = false; routine.finish(); status.textContent = 'Stopped.';
     },
+    // Join the shortest line at the taps and wait your turn. Says false if you left before your bucket was full.
+    async fetchWater(jumped) {
+      const T = f0.taps; if (!T || disposed || me.floor !== 0) return true;
+      held.clear(); cancelApproach(); endGesture();
+      const { ahead, done } = T.join(me, player); status.textContent = ahead ? `${ahead} ${ahead === 1 ? 'person' : 'people'} in front of you.` : 'Your turn!';
+      const ok = await done; if (ok && !disposed) { sound?.sfx?.done?.(); status.textContent = 'Bucket full!'; jumped?.(); }
+      return ok;
+    },
     performAction(action, until, lesson, idle = false) {
       if (disposed) return;
       yields = idle && !lesson;
@@ -1589,11 +1606,11 @@ export function mountInterior(host, type, { alone = false, present = [], onHome 
     // Photo mode: draw a fresh frame and copy it straight away (WebGL clears it after compositing).
     snapshot() { renderer.render(scene, activeCam()); return canvas.toDataURL('image/jpeg', 0.92); },
     setRoom(next) {
-      room = next; plan = planFor(type, { room, area, house, household, car, alone }); houseFloor = null;
+      room = next; plan = planFor(type, { yard, room, area, house, household, car, alone }); houseFloor = null;
       refreshOwn(); stations = stationsOf(plan); if (!deco) stepClear();
     },
     dispose() {
-      cancelApproach(); routine.finish();
+      cancelApproach(); routine.finish(); f0.taps?.drop();
       hall?.dispose(); audienceView?.dispose(); club?.dispose();
       shortNames?.disconnect(); hush?.disconnect(); disposed = true; cancelAnimationFrame(raf); ro.disconnect();
       document.removeEventListener('visibilitychange', interruptWalk);
