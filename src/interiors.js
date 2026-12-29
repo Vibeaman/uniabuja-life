@@ -1502,6 +1502,9 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
     // Is this done somewhere else in the building or street, not in this home?
     elsewhere(label) { if (!frame) return false; const does = (x) => x.pattern && new RegExp(x.pattern, 'i').test(label); return !stations.some(does) && (wide ??= interiorStations(type, { yard, vip, room, area, visitor, house, household, car })).some(does); },
     recentre() { if (inside) setInside(false); zoom = 1; top = false; placeCamera(); },
+    // Somebody in here by id, or a real player by name, for the bubbles round them.
+    find: (key) => floors[me.floor].people.find((p) => p.npc.id === key && p.ch.visible)?.ch || [...(peers?.bodies?.values() || [])].find((b) => b.name === key && b.mesh.visible)?.mesh || null,
+    get view() { return { cam: activeCam(), rect: canvas.getBoundingClientRect() }; },
     presence, canConverse, emote, club, get spot() { return { x: me.x, z: me.z, floor: me.floor }; },
     // A show in the club: yours, or another player's beside where they stand.
     show(kind, info) {

@@ -5,6 +5,7 @@ import { canCall, callOver, endCall } from './campus-npcs.js';
 import * as life from './student-life.js';
 import { nextKnock, atDoor, DOOR, answerDoor, seesHome, INSIDE, hostAct } from './visits.js';
 import * as out from './night-out.js';
+import { INTROS, firstHello } from './greet.js';
 
 const NEAR = [4, 24], FIRST_MEET = 45000, FIRST_TEXT = 100000, FIRST_KNOCK = 60000;
 export const CALLS = ['Abeg, one minute!', 'Hey! Wait for me!', 'My person! Come!', 'Can I ask you something?'];
@@ -31,7 +32,7 @@ export function studentLife(d) {
   function meet(name, { npc = null, more = null } = {}) {
     const s = S(), m = who(name); if (!s || !m) return;
     life.castDay(s);
-    const ask = life.askNow(s), theirs = ask?.via === 'meet' && ask.who === name; let view = theirs ? 'ask' : 'main', n = 0;
+    const ask = life.askNow(s), theirs = ask?.via === 'meet' && ask.who === name; let fresh = !life.feelingsOf(s, name).met && (s.rel?.[name]?.pts || 0) < 10, view = theirs ? 'ask' : fresh ? 'first' : 'main', n = 0;
     if (npc) { npc.pause = 1e6; npc.mesh.lookAt(d.at().x, 0, d.at().z); }
     const said = (r, next = 'main') => { tell(r); view = next; d.changed(); return { msg: r.say + (r.note ? `  (${r.note})` : ''), kind: r.kind === 'bad' || r.ok === false ? 'bad' : '', keep: true }; };
     const to = (v, msg) => ({ label: v === 'main' ? '‹ Something else' : '', run: () => { view = v; return { msg, keep: true }; } });
@@ -39,6 +40,7 @@ export function studentLife(d) {
     const options = () => {
       const w = life.feelingsOf(s, name);
       if (view === 'ask' && life.askNow(s)) return life.choices(s).map((o) => ({ label: o.label, small: o.small, disabled: o.off, run: () => said(life.answer(s, o.id)) }));
+      if (view === 'first') return INTROS.map((o) => ({ label: o.label, run: () => { life.gist(s, name); return said(firstHello(s, name, o.id)); } }));
       if (view === 'yab') return [...life.yabsFor(s, name, n).map((y) => ({ label: `“${y}”`, run: () => { n++; const r = life.yab(s, name); return said(r, r.ok && life.canYab(s, name) ? 'again' : 'main'); } })), to('main', 'You were about to say something. I saw it.')];
       if (view === 'again') return [{ label: '😂 Laugh', small: 'You both needed that', run: () => { s.fun = Math.min(100, (s.fun ?? 60) + 3); return said({ say: 'I’ll get you back. Sleep with one eye open.', note: '+3 Fun' }); } }, { label: 'Yab them again', small: 'Don’t push it too far', run: () => { view = 'yab'; return { msg: 'Oya, bring another one.', keep: true }; } }];
       if (view === 'favour') return [{ label: '💸 Borrow small money', small: 'They will come back for it', run: () => said(life.borrow(s, name)) }, { label: '📚 Ask for their notes', run: () => said(life.notes(s, name)) }, ...(d.lowPhone() ? [{ label: '🔋 Ask for a power bank', small: d.lowPhone(), run: () => { const r = d.powerBank(name); return said({ say: r.msg, kind: r.kind }); } }] : []), to('main', 'Okay, never mind.')];
@@ -58,7 +60,8 @@ export function studentLife(d) {
       return list.map((o) => ({ ...o, half: true }));
     };
     const mood = life.moodOf(name, s.day);
-    d.dialog({ title: name, sub: `${life.standing(s, name)} · ${mood.text}\n${life.aboutThem(s, name)}`, appearance: m.look, accent: '#7a4a1e', cls: 'talk', line: life.intro(s, name) + (theirs ? life.lineNow(s) : life.hello(s, name)), options,
+    d.dialog({ title: name, sub: `${life.standing(s, name)} · ${mood.text}\n${life.aboutThem(s, name)}`, appearance: m.look, accent: '#7a4a1e', cls: 'talk', near: d.near?.(name, npc),
+      line: life.intro(s, name) + (theirs ? life.lineNow(s) : fresh ? '…Hi?' : life.hello(s, name)), options,
       closeLabel: 'Bye', closeSmall: '', onClose: () => { if (life.askNow(s)?.via === 'meet') life.giveUp(s); if (npc) { npc.pause = .4; npc.chatCooldown = 6; } drop(); d.changed(); if (danced) d.dance(name); } });
     if (npc?.call) endCall(npc); if (caller === npc) caller = null;
     d.met(name);
