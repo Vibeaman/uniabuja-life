@@ -1,5 +1,6 @@
 // Real players on campus. Talks to server/campus and draws the others near you. With no server, no
 // connection or no sign-in the game simply carries on by itself.
+import { yabText } from './yabs.js';
 import { makeCharacter, animateEmote, animateWalk, applyCharacterAppearance, resetEmote } from './character.js';
 import { makeKeke, makeLabel, capLabel } from './world.js';
 import { readRide } from './cars.js';
@@ -34,9 +35,9 @@ export function follow(trail, at) {
 }
 
 // token() → sign-in token. self() → { x, z, r, ride, place, hidden, look } or null when there is nobody to show.
-export function createLive({ url, token, self, changed = () => {}, heard = () => {}, blocked = () => [], Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, patience = 8000 }) {
+export function createLive({ url, token, self, changed = () => {}, heard = () => {}, blocked = () => [], takesYabs = () => true, Socket = globalThis.WebSocket, now = () => performance.now(), later = setTimeout, patience = 8000 }) {
   const peers = new Map();
-  let fastMail=false, tables=false, seated=false, joins=0, place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
+  let fastMail=false, tables=false, yabs=false, seated=false, joins=0, place = '', ws = null, joined = false, online = null, name = null, wait = 2000, stopped = !url, why = '', opening = false, retry = 0, sentAt = 0, sentKey = '', sentLook = '';
   const lookOf = (s) => { const look = {}; for (const [k, v] of Object.entries(normaliseAppearance(s.look))) if (typeof v === 'string') look[k] = v; return look; };
   const waiting = new Map(); let letter = 0;
   const clear = () => { for (const f of waiting.values()) f('lost'); waiting.clear(); peers.clear(); joined = false; online = null; changed(); };
@@ -49,7 +50,7 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     const w = ws = new Socket(url);
     // On a weak network a connection can hang without failing. Drop it and try a fresh one.
     const slow = later(() => { if (w !== ws || joined) return; ws = null; clear(); wait = Math.min(wait, 4000); again(); try { w.close(); } catch { /* never opened */ } }, patience);
-    w.onopen = () => { const look = lookOf(self() || s); sentLook = JSON.stringify(look); w.send(JSON.stringify({ t: 'join', token: t, look })); };
+    w.onopen = () => { const look = lookOf(self() || s); sentLook = JSON.stringify(look); w.send(JSON.stringify({ t: 'join', token: t, look, ...(takesYabs() ? {} : { yabs: false }) })); };
     w.onmessage = (e) => { if (w === ws) hear(JSON.parse(e.data)); };
     w.onclose = (e) => {
       clearTimeout(slow);
@@ -62,10 +63,10 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
   }
   function again() { if (stopped || retry) return; retry = later(() => { retry = 0; open(); }, wait * (.7 + Math.random() * .6)); wait = Math.min(60000, wait * 1.8); }
   function hear(m) {
-    if (m.t === 'in') { fastMail=!!m.fastMail; tables=!!m.ludo; seated=!!m.seated; joins++; joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
+    if (m.t === 'in') { fastMail=!!m.fastMail; tables=!!m.ludo; yabs=!!m.yabs; seated=!!m.seated; joins++; joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
     if (m.t === 'dm-back') { waiting.get(m.n)?.(m.why); return waiting.delete(m.n); }
-    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey' || m.t === 'club' || /^ludo/.test(m.t)) return heard(m);
-    if (m.t === 'act') { const p = peers.get(m.id); if (p) p.act = { kind: m.kind, at: now() }; return; }
+    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey' || m.t === 'club' || m.t === 'yab-back' || /^ludo/.test(m.t)) return heard(m);
+    if (m.t === 'act') { const p = peers.get(m.id); if (p) p.act = { kind: m.kind, n: m.n, at: now() }; return; }
     if (m.place && place!==m.place) { peers.clear(); place=m.place; }
     const t = now();
     for (const id of m.gone || []) peers.delete(id);
@@ -87,6 +88,10 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     },
     dressed() { const s = self(); if (!joined || !s) return; const look = lookOf(s), key = JSON.stringify(look); if (key !== sentLook) { sentLook = key; ws.send(JSON.stringify({ t: 'look', look })); } },
     act(kind, to) { if (joined) ws.send(JSON.stringify({ t: 'act', kind, to })); return joined; },
+    // A ready-made yab by its number. The answer comes back as 'yab-back'.
+    yab(to, n) { if (!joined || !yabs || ws?.readyState !== 1) return false; ws.send(JSON.stringify({ t: 'yab', to, n })); return true; },
+    yabsOn(on) { if (joined && ws?.readyState === 1) ws.send(JSON.stringify({ t: 'yabs', on })); },
+    get canYab() { return joined && yabs; },
     club(kind, n) { if (joined && ws?.readyState === 1) ws.send(JSON.stringify({ t: 'club', kind, n })); },
     // Sits, rolls and moves at a Ludo table (server/campus/ludo.mjs). The answer comes back through `heard`.
     ludo(what, more = {}) { if (!joined || !tables || ws?.readyState !== 1) return false; ws.send(JSON.stringify({ t: 'ludo', do: what, ...more })); return true; },
@@ -111,7 +116,7 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
   };
 }
 
-export const PHRASES = { hi: 'Hi! 👋', howfar: 'How far? 😄', morning: 'Good morning! ☀️', class: 'Let’s go to class 📚', welldone: 'Well done! 👏', bye: 'See you later! ✌️' };
+export const PHRASES = { lol: '😂😂😂', hi: 'Hi! 👋', howfar: 'How far? 😄', morning: 'Good morning! ☀️', class: 'Let’s go to class 📚', welldone: 'Well done! 👏', bye: 'See you later! ✌️' };
 export const ACT_FOR = 4500;
 // Shows a wave or a phrase on a body: `b` keeps the bubble and pose, `a` is { kind, at }.
 export function showAct(b, mesh, a, now, camera) {
@@ -119,11 +124,11 @@ export function showAct(b, mesh, a, now, camera) {
   if (b.saying !== a) {
     if (b.bubble) { mesh.remove(b.bubble); b.bubble.material.map.dispose(); b.bubble.material.dispose(); b.bubble = null; }
     b.saying = a;
-    const says = a && (a.kind === 'wave' ? '👋' : PHRASES[a.kind]);
+    const says = a && (a.kind === 'wave' ? '👋' : a.kind === 'yab' ? yabText(a.n) : PHRASES[a.kind]);
     if (says && t < ACT_FOR) { b.bubble = makeLabel(says, { size: 40, scale: .44, depthTest: true, bg: 'rgba(255,255,255,.96)', color: '#0f3d2e' }); b.bubble.position.y = 3.15; mesh.add(b.bubble); }
   }
-  if (b.bubble) { b.bubble.visible = t < ACT_FOR; if (camera) capLabel(b.bubble, camera, .4); }
-  const posing = t < 3200;
+  if (b.bubble) { b.bubble.visible = t < ACT_FOR; if (camera) capLabel(b.bubble, camera, a?.kind === 'yab' ? .66 : .4); }
+  const posing = t < 3200 && a.kind !== 'yab';
   if (posing) animateEmote(mesh, 'wave', t / 1000); else if (b.posing) resetEmote(mesh);
   b.posing = posing;
 }

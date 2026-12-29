@@ -19,7 +19,8 @@ export function cleanLook(look) {
 export const cleanText = (t) => (typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, 200) : '');
 const CLUB = /^in:(kayzees|tozy|harmattan):f0$/, SHOWS = { bottle: 4, dorime: 3, spray: 3, shout: 6, song: 1, battle: 1 }; // the same as src/clubs.js
 const isShow = (kind, n) => typeof kind === 'string' && Object.hasOwn(SHOWS, kind) && Number.isInteger(n) && n >= 0 && n < SHOWS[kind];
-const KINDS = ['wave', 'hi', 'howfar', 'morning', 'class', 'welldone', 'bye'];
+const KINDS = ['wave', 'hi', 'howfar', 'morning', 'class', 'welldone', 'bye', 'lol'];
+const YABS = 24, YABS_EACH = 2, YAB_REST = 12 * 3600e3; // how many ready-made lines there are (src/yabs.js), and how many one player may send another before they answer
 const cleanName = (n) => (typeof n === 'string' && /^[a-z][a-z0-9_]{2,19}$/.test(n) ? n : '');
 // so many at once, then one more each `every` milliseconds
 const limiter = (most, every) => { let left = most, at = Date.now(); return () => { const now = Date.now(); left = Math.min(most, left + (now - at) / every); at = now; return left >= 1 && !!left--; }; };
@@ -77,9 +78,9 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
         clearTimeout(late);
         // The same player on another device: the newest one stays.
         players.get(name)?.ws.close(4009, 'elsewhere');
-        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], cars: null, mayAsk: limiter(4, 15000), mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500), mayInvite: limiter(8, 8000), mayShow: limiter(4, 6000) };
+        me = { ws, name, id: randomUUID().slice(0, 8), x: 0, z: 0, r: 0, ride: 0, place: 'campus', hidden: true, look: cleanLook(m.look), worn: 1, seq: 0, known: new Map(), blocked: new Set(), talked: new Set(), strangers: [], cars: null, mayAsk: limiter(4, 15000), mayAct: limiter(3, 1500), mayWrite: limiter(6, 1500), mayInvite: limiter(8, 8000), mayShow: limiter(4, 6000), mayYab: limiter(6, 10000), noYabs: m.yabs === false };
         players.set(name, me); look4Cars(me, m.token);
-        send(ws, { t: 'in', name, online: online(), fastMail:true, ludo: true, ...(ludo.seated(name) ? { seated: true } : {}) });
+        send(ws, { t: 'in', name, online: online(), fastMail:true, ludo: true, yabs: true, ...(ludo.seated(name) ? { seated: true } : {}) });
         return ludo.back(me);
       }
       if (m.t === 'at' && num(m.x, 5000) && num(m.z, 5000) && num(m.r, 100)) {
@@ -89,6 +90,8 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
       } else if (m.t === 'look') { me.look = cleanLook(m.look); me.worn++; }
       else if (m.t === 'block' && Array.isArray(m.names)) me.blocked = new Set(m.names.map(cleanName).filter(Boolean).slice(0, 200));
       else if (m.t === 'cars') { if (typeof m.token === 'string' && m.token.length <= 3500 && me.mayAsk()) look4Cars(me, m.token); }
+      else if (m.t === 'yabs') me.noYabs = m.on === false;
+      else if (m.t === 'yab') send(ws, { t: 'yab-back', to: cleanName(m.to), n: Number(m.n) || 0, why: yab(me, m) });
       else if (m.t === 'act') act(me, m);
       else if (m.t === 'club') { // spraying, Dorime, a shout-out: everybody in the same club sees it
         if (me.hidden || !CLUB.test(me.place) || !isShow(m.kind, m.n) || !me.mayShow()) return;
@@ -117,7 +120,20 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
     if (m.kind === 'cash') { if (to && to !== me && !apart(me, to)) send(to.ws, { t: 'hey', from: me.name, kind: 'cash' }); return; }
     if (!KINDS.includes(m.kind) || me.hidden) return;
     for (const p of players.values()) if (p.known.has(me.id) && !apart(me, p)) send(p.ws, { t: 'act', id: me.id, kind: m.kind });
-    if (to && to !== me && !apart(me, to) && to.place === me.place) send(to.ws, { t: 'hey', from: me.name, kind: m.kind });
+    if (to && to !== me && !apart(me, to) && to.place === me.place) { if (m.kind === 'lol') yabs.delete(to.name + '>' + me.name); send(to.ws, { t: 'hey', from: me.name, kind: m.kind }); }
+  }
+  // A ready-made yab, sent by its number. Two to the same person, then you wait until they yab or laugh back.
+  const yabs = new Map(); // "from>to" → { n, at }
+  const tired = (from, to) => { const y = yabs.get(from + '>' + to); return !!y && y.n >= YABS_EACH && Date.now() - y.at < YAB_REST; };
+  function yab(me, m) {
+    const to = players.get(cleanName(m.to)); if (!Number.isInteger(m.n) || m.n < 0 || m.n >= YABS) return 'away';
+    if (me.hidden) return 'hidden'; if (!to || to === me || apart(me, to) || to.hidden || to.place !== me.place || !to.known.has(me.id)) return 'away';
+    if (to.noYabs) return 'off'; if (tired(me.name, to.name)) return 'enough'; if (!me.mayYab()) return 'slow';
+    if (yabs.size > 5000) for (const [k, y] of yabs) if (Date.now() - y.at > YAB_REST) yabs.delete(k);
+    const key = me.name + '>' + to.name, y = yabs.get(key); yabs.set(key, { n: y && Date.now() - y.at < YAB_REST ? y.n + 1 : 1, at: Date.now() }); yabs.delete(to.name + '>' + me.name);
+    for (const p of players.values()) if (p.known.has(me.id) && !apart(me, p) && !apart(to, p)) send(p.ws, { t: 'act', id: me.id, kind: 'yab', n: m.n });
+    send(to.ws, { t: 'hey', from: me.name, kind: 'yab', n: m.n });
+    return '';
   }
   // Passes a message on. Answers why it could not be delivered, or an empty string.
   function write(me, m) {
