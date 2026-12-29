@@ -20,7 +20,9 @@ import { thingById } from './decor-catalog.js';
 import { beside, pose, touchMenu, touchable } from './touch.js';
 import { createClub, createFront, partyLook } from './club-stage.js';
 import { CLUBS, clubOpen } from './clubs.js';
-import { seededName, roleOf, ROLES, genderOf } from './talk.js';
+import { backgroundName, roleOf, ROLES, genderOf } from './talk.js';
+import { studentBy } from './students.js';
+import { makeLabel } from './world.js';
 import { MAMA } from './gate.js';
 import { normaliseAppearance } from './wardrobe.js';
 import { makeCharacter, applyCharacterAppearance, animateWalk, poseSit, posePrayer, animateEmote, resetEmote } from './character.js';
@@ -162,7 +164,7 @@ function mergeStatic(group, own) {
   }
 }
 
-export function mountInterior(host, type, { alone = false, onHome = null, live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, vip = true, visitor = false, env = null, playerName = '',  sound = null } = {}) {
+export function mountInterior(host, type, { alone = false, present = [], onHome = null, live, others, place, onPlayer, onStation, onExit, onStopAction, onActions, onDecorate, onRooms, onTalk, talkingTo, onLeaveTalk, onEvent, arrive = null, lines = [], guests = [], appearance, gender = null, wallColor, fullscreen = false, room = null, area = null, house = null, household = null, car = null, vip = true, visitor = false, env = null, playerName = '',  sound = null } = {}) {
   let plan = planFor(type, { vip, room, area, visitor, house, household, car, alone });
   host.replaceChildren();
   if (!plan) return { dispose() {} };
@@ -405,12 +407,15 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
     if (!fi && type === 'library') rows.push([-3, 0, 270, 'stand', 'lecturer']);
     if (!fi && type === 'senate') rows.push([1.9, 1.2, 180, 'stand', 'lecturer', 'idle'],
       [1.8, 3, 180, 'stand'], [.6, 3, 180, 'stand'], [-.6, 3, 180, 'stand']);
+    // Some of the students you know are here too. They take the place of somebody in the background.
+    const known = fi ? [] : [...present], res = own;
     const person = ([x, z, rot, pose, role, act, kit], i, own) => {
       const n = (i * 7 + fi * 3 + type.length) % SHIRTS.length;
       const { gender: kitGender, ...look } = kit || {};
       const id = own || `${type}:${area || ''}:${fi}:${i}`, gender = role === 'mamagate' || role === 'hostess' ? 'female' : role === 'bouncer' ? 'male' : kitGender || genderOf(id);
+      const plain = !own && !kit && pose !== 'pray' && pose !== 'kneel' && pose !== 'lie' && act !== 'stroll' && (!role || role === 'student' || role === 'clubber') && type !== 'lodge', at = plain ? known.findIndex((k) => studentBy(k)?.gender === gender) : -1, me20 = at >= 0 ? studentBy(known.splice(at, 1)[0]) : null;
       const ch = makeCharacter();
-      applyCharacterAppearance(ch, { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...(['clubber', 'bouncer', 'dj', 'hostess', 'bartender'].includes(role) ? partyLook(role, gender, i) : {}), ...look });
+      applyCharacterAppearance(ch, me20 ? me20.look : { ...npcLook(gender, n * 2 + i + fi * 5 + type.length * 7), ...(['clubber', 'bouncer', 'dj', 'hostess', 'bartender'].includes(role) ? partyLook(role, gender, i) : {}), ...look });
       if (pose === 'pray' || pose === 'kneel') posePrayer(ch, pose === 'pray' ? 0 : null);
       ch.scale.setScalar(SCALE); ch.position.set(x, 0.04, z); ch.rotation.y = rot * Math.PI / 180;
       if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE;
@@ -419,7 +424,9 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
       if (pose === 'lie') { ch.rotation.set(-Math.PI / 2, 0, 0); ch.position.set(x, 0.92, z + 0.72); }
       const r = roleOf(role || (type === 'lodge' ? 'neighbour' : 'student'));
       if (r === 'mamagate') { applyCharacterAppearance(ch, normaliseAppearance(MAMA.appearance)); if (pose === 'sit') ch.position.y = 0.04 + poseSit(ch) * SCALE; }
-      ch.userData.npc = { id, gender, name: r === 'mamagate' ? MAMA.name : seededName(id, gender), role: r, title: ROLES[r].title, floor: fi, index: i };
+      ch.userData.npc = { id: me20 ? 'known:' + me20.name : id, gender, name: r === 'mamagate' ? MAMA.name : me20?.name || backgroundName(id, gender), role: r, title: ROLES[r].title, floor: fi, index: i };
+      // Somebody you may know has their name over them, as they do outside.
+      if (me20) { const tag = makeLabel(me20.name, { size: 40, scale: .34, depthTest: true, bg: 'rgba(122,74,30,.9)' }); tag.position.y = 2.75; ch.add(tag); res.mats.push(tag.material); res.texs.push(tag.material.map); }
       g.add(ch);
       return { ch, x, z, rot, pose, visitor: !own && i >= visitors, stroll: floor.strollers?.[i - firstStroller], phase: i * 1.7, npc: ch.userData.npc, act: act || defaultAct(type, pose, role, i), baseY: ch.position.y, look: kit };
     };
@@ -631,7 +638,7 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
     if (game) { game.S.group.visible = false; hidden.push(() => { game.S.group.visible = true; }); }
     const names = [], S = createScene(layout, { parent: F.g, scale: SCALE, makePerson: (k) => {
       const known = game?.cast.filter((_, i) => i !== layout.mine)[k > layout.mine && layout.mine >= 0 ? k - 1 : k]?.npc, id = known?.id || `${type}:${area || ''}:friend:${act}:${layout.mine === 0 ? k : k + 5}`, g = known?.gender || (type === 'hostel' && gender && !visitor ? gender : genderOf(id)), ch = makeCharacter();
-      applyCharacterAppearance(ch, known ? game.cast.find((p) => p.npc === known).ch.userData.look || npcLook(g, lookSeed(id)) : { ...npcLook(g, lookSeed(id)), ...kitFor(act) }); names.push(known?.name || seededName(id, g)); return ch;
+      applyCharacterAppearance(ch, known ? game.cast.find((p) => p.npc === known).ch.userData.look || npcLook(g, lookSeed(id)) : { ...npcLook(g, lookSeed(id)), ...kitFor(act) }); names.push(known?.name || backgroundName(id, g)); return ch;
     } });
     const end = S.dispose; S.dispose = () => { end(); hidden.forEach((f) => f()); };
     routine.start('scene', until, null, S);
@@ -760,7 +767,7 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
   if (onTalk) {
     const talk = document.createElement('button'); talk.textContent = '💬 Talk to someone';
     talk.onclick = talkNearest = () => {
-      const near = floors[me.floor].people.filter((p) => p.ch.visible && !p.arrival && p.pose !== 'lie').sort((a, b) => Math.hypot(a.ch.position.x - me.x, a.ch.position.z - me.z) - Math.hypot(b.ch.position.x - me.x, b.ch.position.z - me.z))[0];
+      const near = floors[me.floor].people.filter((p) => p.ch.visible && !p.arrival && p.pose !== 'lie').map((p) => [Math.hypot(p.ch.position.x - me.x, p.ch.position.z - me.z) - (studentBy(p.npc.name) ? 6 : 0), p]).sort((a, b) => a[0] - b[0])[0]?.[1];
       if (near) talkTo(near.npc); else status.textContent = 'Nobody else is on this floor right now.';
     };
     controls.prepend(talk);
@@ -1501,7 +1508,7 @@ export function mountInterior(host, type, { alone = false, onHome = null, live, 
     // Choosing walls: seen from a slant, or there would be no walls to see.
     decoTilt(on) { if (deco && !!deco.tilt !== on) { deco.tilt = on; placeCamera(); } },
     decoSpace(px) { if (deco && deco.space !== px) { deco.space = px; placeCamera(); } },
-    decoView: () => deco && { floor: me.floor, x: deco.x, z: deco.z }, showRoom(fi, rect) { if (!deco) return; if (fi !== me.floor) { select(null); setFloor(fi); player.visible = false; } lookAtRoom(rect); }, talkNearest: () => talkNearest(),
+    decoView: () => deco && { floor: me.floor, x: deco.x, z: deco.z }, showRoom(fi, rect) { if (!deco) return; if (fi !== me.floor) { select(null); setFloor(fi); player.visible = false; } lookAtRoom(rect); }, talkNearest: () => talkNearest(), known: () => floors[me.floor].people.map((p) => p.npc.name).filter((n) => studentBy(n)),
     setExpression: expression => setPlayerExpression(player, expression),
     // The selected object wins over other rooms offering the same action.
     walkToAction(action, preferred, instantly = false) {

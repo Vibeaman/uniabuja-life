@@ -65,6 +65,9 @@ export function seededName(key, gender = genderOf(key)) {
   const list = gender === 'female' ? FEMALE_NAMES : MALE_NAMES;
   return list[hashKey(key) % list.length];
 }
+// People in the background, who are never one of the twenty students you get to know (students.js).
+const KNOWN = 10; // the first ten of each list are theirs
+export const backgroundName = (key, gender = genderOf(key)) => { const list = (gender === 'female' ? FEMALE_NAMES : MALE_NAMES).slice(KNOWN); return list[hashKey(key) % list.length]; };
 export const roleOf = (r) => (ROLES[r] ? r : 'student');
 export function lineFor(role, n = Math.random()) { const L = ROLES[roleOf(role)].lines; return L[Math.floor(n * L.length) % L.length]; }
 

@@ -56,6 +56,9 @@ import { gamesHome, gameClick, startGame as startHostelGame, aiStep, checkOver, 
 import { contacts } from './phone-social.js';
 import { routeSeconds, startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
+import { studentBy, isStudent } from './students.js';
+import { inside as studentsInside } from './student-life.js';
+import { studentLife } from './student-meet.js';
 import { mailbox } from './mail.js';
 import { CLOSED, CLUBS, NO_DRIVING, SHOUTS, clubIn, clubOpen, doorFee, isVip, payDoor, showInfo, spentTonight, tipsy } from './clubs.js';
 import { touchActions } from './touch.js';
@@ -63,7 +66,7 @@ import { barHtml, swipeToReply } from './replies.js';
 import './replies.css';
 import { createInbox, finishSend, forgetChats, linesHtml, startSend, threadView, WHY } from './players.js';
 import { createTalk, commentsView, crewHead, emptyRoom, feedView, foundList, groupTabs, groupView, linesView, makeForm, membersView, peopleList, roomOf, searchBar, sides, signInCard, threadScreen, whyText } from './campus-chat.js';
-import { COMPOSE, gistPosted, gistShowing, letter, writeCharacterMessage, ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
+import { openChat, COMPOSE, gistPosted, gistShowing, letter, writeCharacterMessage, ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
 import { dropCard, albumOf, ladderOf } from './collect.js';
 import { showPlaceCard, setupScreenTools, showWrapped, showImage } from './screens.js';
 import { buildWorld, makeLabel, makeKeke, capLabel } from './world.js';
@@ -1302,10 +1305,10 @@ function updateNearby() {
       let best = Infinity;
       for (const n of [...campusPeople, ...realPeople()]) {
         if (!canGreet(n,p)) continue;
-        const score = n.mesh.position.distanceTo(p) + (n.chatCooldown > 0 ? 3 : n.real ? -1 : 0);
+        const score = n.mesh.position.distanceTo(p) - (n.call ? 9 : 0) + (n.chatCooldown > 0 ? 3 : n.real ? -1 : 0);
         if (score < best) {
           best = score;
-          nearby = { type: 'npc', npc: n, key: n.charId || n.name };
+          nearby = { type: 'npc', npc: n, key: (n.charId || n.name) + (n.call ? ':call' : '') };
         }
       }
     }
@@ -1314,10 +1317,10 @@ function updateNearby() {
   if (key === promptKey) return;
   promptKey = key;
   if (!nearby) { $('prompt').classList.add('hidden'); $('interact-btn').classList.add('hidden'); return; }
-  const text = nearby.type === 'car' ? `Drive ${carName(state).replace(/^Your/, 'your')}` : nearby.type === 'loc' ? `Enter ${nearby.loc.name}` : `${nearby.npc.real ? 'Say hi to' : 'Chat with'} ${nearby.npc.name}`;
+  const text = nearby.type === 'car' ? `Drive ${carName(state).replace(/^Your/, 'your')}` : nearby.type === 'loc' ? `Enter ${nearby.loc.name}` : nearby.npc.call ? `${nearby.npc.name} wants to talk` : `${nearby.npc.real ? 'Say hi to' : 'Chat with'} ${nearby.npc.name}`;
   $('prompt').innerHTML = isTouch ? text : `<kbd>E</kbd>${text}`;
   $('prompt').classList.remove('hidden');
-  if (isTouch) { $('interact-btn').textContent = nearby.type === 'car' ? '🚗 Drive' : nearby.type === 'loc' ? 'Enter' : 'Chat'; $('interact-btn').classList.remove('hidden'); }
+  if (isTouch) { $('interact-btn').textContent = nearby.type === 'car' ? '🚗 Drive' : nearby.type === 'loc' ? 'Enter' : nearby.npc.call ? '💬 Talk' : 'Chat'; $('interact-btn').classList.remove('hidden'); }
 }
 
 // ---------- place card ----------
@@ -1374,6 +1377,7 @@ function chat(n) {
   player.rotation.y = Math.atan2(n.mesh.position.x-player.position.x,n.mesh.position.z-player.position.z);
   if (n.chatCooldown > 0) { toast(`${n.name} is busy right now. Try again later.`, 'warn'); return; }
   if (n.charId) return openCharacter(n);
+  if (isStudent(n.name)) return students.meet(n.name, { npc: n });
   if (n.isMama) {
     n.chatCooldown = 40;
     const off = hairOffence(state.appearance, state.gender), lines = ROLES.mamagate.lines;
@@ -1557,7 +1561,7 @@ function openPanel(L) {
       const mineToo = home && !guestOf(state) && ['lodge', 'hostel'].includes(type), said = mineToo ? settleHome(state, house ? household(state, homes.view) : null) : '';
       if (said) toast(said, 'good', 'room');
       interior = mountInterior($('panel-interior'), type, {
-        alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
+        present: studentsInside(L.id, type === 'faculty' ? 'faculty' : CLUBS[L.id] ? L.id : L.actions, { day: state.day, minute: state.minutes, gender: HOSTEL_GENDER[L.id] || null }), alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
         live, others:crowdInside, place:CLUBS[L.id]?'in:'+L.id:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         vip: CLUBS[L.id] ? isVip(state, L.id) : true, playerName: inbox.name ? '@' + inbox.name : state.name.split(' ')[0],
         onExit: homeView ? stepOut : CLUBS[L.id] ? () => leaveClub() : state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
@@ -1587,8 +1591,9 @@ function openPanel(L) {
           interior.hideRooms(); setAllActions(false);
           const line = lineFor(npc.role);
           drop(npc.role);
-          station = { line, label: `${npc.name} · ${npc.title}`, pattern: '(?!)', npcId: npc.id, extra: [...powerActions(state, npc), ...talkActions(npc, line), ...socialActions(state, npc)] };
-          renderPanel(true); $('panel-actions').scrollTop = 0;
+          const choicesFor = (list) => { station = { line, label: `${npc.name} · ${npc.title}`, pattern: '(?!)', npcId: npc.id, extra: list }; renderPanel(true); $('panel-actions').scrollTop = 0; };
+          if (isStudent(npc.name)) return students.meet(npc.name, { more: () => { if (interior && panelOpen && !busy) choicesFor(socialActions(state, npc)); } });
+          choicesFor([...powerActions(state, npc), ...talkActions(npc, line), ...socialActions(state, npc)]);
         },
       });
       renderPanel(true);
@@ -1939,16 +1944,16 @@ function arriveOnCampus(L) {
 
 // A dialogue box for campus characters and events: a portrait, what they say, and choices.
 // Each option's run() returns { msg, kind, mins } and may keep the box open with keep: true.
-function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose, closeLabel = 'Leave', closeSmall = 'Walk away' }) {
+function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose, closeLabel = 'Leave', closeSmall = 'Walk away', cls = '' }) {
   document.getElementById('npc-dialog')?.remove();
-  const el = document.createElement('div'); el.id = 'npc-dialog';
+  const el = document.createElement('div'); el.id = 'npc-dialog'; el.className = cls;
   const close = () => { el.remove(); renderHud(); renderPanel(true); save(); onClose?.(); };
   const paint = (said, kind = '') => {
     const opts = typeof options === 'function' ? options() : options;
     el.innerHTML = `<div class="gate-card dlg-card" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="border-top-color:${accent}">
       <div class="gate-head">${appearance ? '<div id="dlg-photo" aria-hidden="true"></div>' : ''}<div><h2 id="dlg-title" style="color:${accent}">${esc(title)}</h2><p>${esc(sub || '')}</p></div></div>
       <blockquote class="gate-line ${kind}">${esc(said)}</blockquote>
-      <div class="gate-opts">${opts.map((o, i) => `<button data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.small || '')}</small></button>`).join('')}<button data-i="close">${esc(closeLabel)}<small>${esc(closeSmall)}</small></button></div></div>`;
+      <div class="gate-opts">${opts.map((o, i) => `<button data-i="${i}" ${o.half ? 'class="half"' : ''} ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.small || '')}</small></button>`).join('')}<button data-i="close">${esc(closeLabel)}<small>${esc(closeSmall)}</small></button></div></div>`;
     if (appearance) drawAvatarPreview($('dlg-photo'), normaliseAppearance(appearance), 0.25, 'face', { h: 96, bg: 0xe0e7ff });
     el.querySelector('.gate-opts button[data-i]:not([data-i="close"]):not(:disabled)')?.classList.add('primary');
     el.querySelector('.gate-opts').onclick = (e) => {
@@ -1969,6 +1974,19 @@ function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a',
   document.body.append(el);
   paint(line);
 }
+// The twenty students you know: they remember you, walk up to you and text you (student-meet.js).
+const students = studentLife({
+  state: () => state, npcs, at: () => player.position, dialog: showDialog, toast,
+  changed: () => { renderHud(); save(); if (phoneApp === 'chats') renderPhone(); },
+  met: (name) => { stopTravel(); trackAll({ type: 'chat' }); recordFriend(state, name); rewardDream(); },
+  outside: () => !interior && !panelOpen && !state.away && !mapMode && !riding && !busy,
+  talking: () => !!document.getElementById('npc-dialog'),
+  free: () => !busy && !riding && !mapMode && !taskActive() && !phoneApp && !document.hidden && trayEl.hidden && !document.querySelector('#npc-dialog, #gate-stop') && (state.coachDone || state.day > 2),
+  phoneOff: () => phoneDead(state),
+  lowPhone: () => (phoneDead(state) ? 'Your phone is off' : batteryLow(state) ? `Your phone is at ${phonePercent(state)}%` : ''),
+  powerBank: (name) => { if (askedToday(state, name)) return { msg: 'You already asked me today. It is still charging.' }; markDone(state, `power:${name}`); const got = askPowerBank(state, name); paintBattery(); return got; },
+  texted: (name, line) => { audio.sfx.message?.(); toastTo('chats', `💬 ${name}: “${line}”`, 'info'); const el = $('toasts').lastElementChild; el?.addEventListener('click', () => { if (phoneApp !== 'chats') return; chatSide = 'game'; openChat(name); renderPhone(); }); },
+});
 function openCharacter(c) {
   const C = CHARACTERS[c.charId], name = characterName(c.charId, state);
   showDialog({ title: name, sub: `${C.title}${c.charId === 'hod' ? ` · ${state.dept}` : ''}`, appearance: C.look, line: C.lines[Math.floor(Math.random() * C.lines.length)],
@@ -2823,7 +2841,7 @@ function renderPhone() {
 function fillPortraits(root) {
   for (const img of root.querySelectorAll('img[data-portrait]')) {
     const n = img.dataset.portrait, me = n === state.name;
-    const url = me ? portraitURL(`me:${JSON.stringify(state.appearance)}`, state.appearance) : portraitURL(n, npcLook(genderFor(n), lookSeed(n)));
+    const url = me ? portraitURL(`me:${JSON.stringify(state.appearance)}`, state.appearance) : portraitURL(n, studentBy(n)?.look || npcLook(genderFor(n), lookSeed(n)));
     if (url) img.src = url; else img.replaceWith(Object.assign(document.createElement('span'), { className: img.className + ' pinit', textContent: n[0] || '?' }));
   }
 }
@@ -3444,7 +3462,8 @@ $('phone-screen').addEventListener('click', (e) => {
     renderPhone(); save();
     if (sr.scrollTo) $('phone-screen').querySelector(sr.scrollTo)?.scrollIntoView({ behavior: 'smooth' });
     if (sr.msg) toast(sr.msg, sr.kind === 'quiet' ? undefined : sr.kind);
-    if (sr.rel || sr.msg) trackAll({ type: 'chat' });
+    if (sr.talked) { trackAll({ type: 'chat' }); renderHud(); }
+    if (sr.rel || sr.msg && !sr.talked) trackAll({ type: 'chat' });
     return;
   }
   if (b.dataset.app) { if (b.dataset.app === 'chats') { resetChat(); making = false; findText = ''; } if (b.dataset.app === 'whatsapp') { roomFrom = ''; if (groupTab.startsWith('g:')) groupTab = 'all'; } if (b.dataset.app === 'players') talkTo = null; phoneApp = b.dataset.app; if (phoneApp === 'players') { phoneApp = 'chats'; chatSide = 'real'; } renderPhone(); }
@@ -4876,6 +4895,7 @@ function loop() {
     if (!interior) moveTraffic(dt, player, camera, day);
     updateStreetKekes(dt, day); endWheel();
     updateOutdoorChat(elapsed);
+    students.update(elapsed);
     mamaWatches(elapsed);
     live.tell();
     if (!interior) showAct(mySelf, player, myAct, performance.now(), camera);
@@ -4980,7 +5000,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { talk, vault, openPanel, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { students, talk, vault, openPanel, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));

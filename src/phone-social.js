@@ -5,6 +5,8 @@ import { fmtMoney } from './game.js';
 import { relList, stageOf, FRIEND_PTS } from './social.js';
 import { classTeam } from './academics.js';
 import { seededName, FEMALE_NAMES } from './talk.js';
+import { studentBy } from './students.js';
+import { textAsk, choices, answer, typed } from './student-life.js';
 import { backgroundOf, feesPaid } from './economy.js';
 import { levelOf } from './academics.js';
 import { cloutTier, fuelScarce, upcoming } from './festivals.js';
@@ -49,41 +51,49 @@ export function contacts(s) {
   if (bg.from) list.push({ name: bg.from, family: true, stage: 'Family', pts: 999 });
   const {contact:rep,role} = classTeam(s);
   list.push({ name: rep, stage: role==='rep' ? 'Assistant Course Rep' : 'Course rep', pts: 500, rep: true });
-  for (const r of relList(s)) if (r.pts > 0 && r.name !== rep) list.push(r);
-  return list;
+  const asking = textAsk(s)?.who;
+  for (const r of relList(s)) if ((r.pts > 0 || r.name === asking || s.dm?.log?.[r.name]?.length) && r.name !== rep) list.push(r);
+  // Whoever is waiting for your answer is at the top.
+  return asking ? list.sort((a, b) => (b.name === asking) - (a.name === asking)) : list;
 }
 // Today's message from someone, if they wrote today.
 export function todaysMessage(s, c) {
   if (c.family) return hash(`${c.name}:${s.day}`) % 2 === 0 ? pick(FAMILY, `${c.name}:${s.day}`) : null;
+  const know = studentBy(c.name), ask = know && textAsk(s, c.name);
+  if (ask) return s.dm?.log?.[c.name]?.at(-1)?.text || null;
   if (c.rep) return (s.day % 2 === 0) ? 'Abeg everybody should check the class group 🙏' : null;
   if (c.pts < 10) return null;
+  if (know) return hash(`${c.name}:${s.day}`) % 3 === 0 ? pick(know.txt, `${c.name}:${s.day}:m`) : null;
   return hash(`${c.name}:${s.day}`) % 3 !== 1 ? pick(LINES[c.stage] || LINES.Friend, `${c.name}:${s.day}:m`) : null;
 }
 const dm = (s) => (s.dm ??= { read: {}, log: {}, replied: {} });
-export function unreadChats(s) { const D = dm(s); return contacts(s).filter((c) => todaysMessage(s, c) && D.read[c.name] !== s.day).length; }
+const unseen = (s, c) => { const a = textAsk(s, c.name); return a ? !a.seen : !!todaysMessage(s, c) && dm(s).read[c.name] !== s.day; };
+export function unreadChats(s) { return contacts(s).filter((c) => unseen(s, c)).length; }
+export const openChat = (name) => { chatOpen = name; chatFilter = 'all'; };
 let chatOpen = null, chatFilter = 'all';
 // `top` is what main.js puts above the list: the Real people / Game characters switch.
 export function chatsApp(s, head, top = '') {
   const D = dm(s);
   if (chatOpen) {
     const c = contacts(s).find((x) => x.name === chatOpen); if (!c) { chatOpen = null; return chatsApp(s, head, top); }
-    D.read[c.name] = s.day;
+    const ask = textAsk(s, c.name); if (ask) ask.seen = true; else D.read[c.name] = s.day;
     const pr = presenceOf(c.name, s), msg = todaysMessage(s, c), log = (D.log[c.name] || []).filter((m) => m.day >= s.day - 2);
     let h = `<div class="ph-head chat-head"><button class="ph-back" data-chat-close="1" aria-label="Back">‹</button>${c.family ? `<span class="pface fam">${ico('house')}</span>` : face(c.name, 'sm')}<span><b>${esc(c.name)}</b><small>${c.family ? 'Family' : `${pr.online ? '<i class="dot-on"></i>Online now' : esc(pr.label)}`}</small></span></div>`;
-    h += '<div class="chat-thread">' + (msg ? `<div class="bub them">${esc(msg)}<small>${p2(8 + (hash(c.name) % 10))}:${p2(hash(c.name + 'm') % 60)}</small></div>` : '<p class="ph-sub">No new messages today. Say hi!</p>') +
+    h += '<div class="chat-thread">' + (ask || !msg && log.length ? '' : msg ? `<div class="bub them">${esc(msg)}<small>${p2(8 + (hash(c.name) % 10))}:${p2(hash(c.name + 'm') % 60)}</small></div>` : '<p class="ph-sub">No new messages today. Say hi!</p>') +
       log.map((m) => `<div class="bub ${m.me ? 'me' : 'them'}">${esc(m.text)}${m.go ? `<button class="chat-go" data-guide="${m.go}">Go there ›</button>` : ''}</div>`).join('') + '</div>';
     const done = D.replied[c.name] === s.day;
-    h += `<div class="chat-replies">${[['gist', '😂 Gist me'], ['where', '📍 Where you dey?'], ['thanks', '🙏 Thank you']].map(([k, t]) => `<button data-chat-reply="${k}" ${done ? 'disabled' : ''}>${t}</button>`).join('')}</div>` +
-      (done ? '<p class="ph-sub">More quick replies tomorrow. You can still type.</p>' : '');
+    if (ask) h += `<div class="chat-replies chat-answers">${choices(s).map((o) => `<button data-chat-answer="${o.id}" ${o.off ? 'disabled' : ''}>${esc(o.label)}${o.small ? `<small>${esc(o.small)}</small>` : ''}</button>`).join('')}</div>`;
+    else h += `<div class="chat-replies">${[['gist', '😂 Gist me'], ['where', '📍 Where you dey?'], ['thanks', '🙏 Thank you']].map(([k, t]) => `<button data-chat-reply="${k}" ${done ? 'disabled' : ''}>${t}</button>`).join('')}</div>` +
+      (done && !ask ? '<p class="ph-sub">More quick replies tomorrow. You can still type.</p>' : '');
     return h + '<form id="npc-compose" class="message-form"><input aria-label="Message game character" placeholder="Write a message…" maxlength="280" autocomplete="off" enterkeyhint="send" required><button>Send</button></form><p class="ph-sub">Game character · Replies are simulated.</p>';
   }
   const all = contacts(s);
-  const list = all.filter((c) => chatFilter === 'unread' ? todaysMessage(s, c) && D.read[c.name] !== s.day : chatFilter === 'online' ? presenceOf(c.name, s).online : true);
+  const list = all.filter((c) => chatFilter === 'unread' ? unseen(s, c) : chatFilter === 'online' ? presenceOf(c.name, s).online : true);
   const unread = unreadChats(s);
   let h = head('Chats') + (top || '') +
     `<div class="ph-chips chat-filter">${[['all', 'All'], ['unread', `Unread${unread ? ' ' + unread : ''}`], ['online', '● Online']].map(([k, t]) => `<button data-chat-filter="${k}" class="${chatFilter === k ? 'on' : ''}" aria-pressed="${chatFilter === k}">${t}</button>`).join('')}</div>`;
   h += list.length ? list.map((c) => {
-    const pr = presenceOf(c.name, s), msg = todaysMessage(s, c), un = msg && D.read[c.name] !== s.day;
+    const pr = presenceOf(c.name, s), msg = todaysMessage(s, c), un = unseen(s, c);
     return `<button class="chat-row ${un ? 'unread' : ''}" data-chat-open="${esc(c.name)}">${c.family ? `<span class="pface fam">${ico('house')}</span>` : `<span class="pwrap">${face(c.name)}${pr.online ? '<i class="dot-on"></i>' : ''}</span>`}` +
       `<span class="chat-mid"><b>${esc(c.name)}</b><span>${esc(msg || (D.log[c.name]?.slice(-1)[0]?.text) || c.stage)}</span><small>📍 ${c.family ? 'Home' : esc(pr.online ? 'Online now' : pr.label)}</small></span>` +
       `<span class="chat-end"><small>${msg ? `${p2(8 + (hash(c.name) % 10))}:${p2(hash(c.name + 'm') % 60)}` : ''}</small>${un ? '<em class="ph-count">1</em>' : ''}</span></button>`;
@@ -96,6 +106,10 @@ export function chatsClick(b, s, locFor) {
   if (b.dataset.chatOpen) { chatOpen = b.dataset.chatOpen; return { kind: 'quiet' }; }
   if (b.dataset.chatClose) { chatOpen = null; return { kind: 'quiet' }; }
   if (b.dataset.chatFilter) { chatFilter = b.dataset.chatFilter; return { kind: 'quiet' }; }
+  if (b.dataset.chatAnswer && chatOpen && textAsk(s, chatOpen)) {
+    const r = answer(s, b.dataset.chatAnswer); if (!r) return null;
+    return { kind: r.kind === 'bad' ? 'warn' : r.kind || 'quiet', msg: r.aired ? `You left ${r.who} on read.` : [r.note, r.up].filter(Boolean).join(' ') || undefined, talked: !r.aired };
+  }
   if (b.dataset.chatReply && chatOpen) {
     const c = contacts(s).find((x) => x.name === chatOpen); if (!c || D.replied[c.name] === s.day) return null;
     const k = b.dataset.chatReply, mine = { gist: 'Gist me 😂', where: 'Where you dey?', thanks: 'Thank you 🙏' }[k];
@@ -118,8 +132,8 @@ export function writeCharacterMessage(s, value) {
   if (!c) return false;
   const D = dm(s), log = D.log[c.name] ?? [];
   log.push({ day: s.day, me: true, text });
-  const reply = /where|dey where/i.test(text)
-    ? (c.family ? 'At home. How is school?' : presenceOf(c.name, s).label)
+  const reply = studentBy(c.name) && !/where/i.test(text) ? typed(s, c.name, text)
+    : /where|dey where/i.test(text) ? (c.family ? 'At home. How is school?' : presenceOf(c.name, s).label)
     : /thank/i.test(text) ? 'You’re welcome 😊'
     : c.family ? 'Good to hear from you. Have you eaten?' : pick(REPLIES.gist, text + c.name);
   log.push({ day: s.day, text: reply });
