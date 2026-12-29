@@ -61,6 +61,7 @@ import { inside as studentsInside } from './student-life.js';
 import { studentLife } from './student-meet.js';
 import { tonight, musicNow, through, noiseAct, NOISE_ACTS, partying } from './noise.js';
 import { homeLooks } from './visits.js';
+import { yabText, pickYabs, YAB_WHY } from './yabs.js';
 import { waterOn, waterNow, dry as noWater, buckets, crowdAt, hasYard, jumpLine, answerJump } from './water.js';
 import { mailbox } from './mail.js';
 import { CLOSED, CLUBS, NO_DRIVING, SHOUTS, clubIn, clubOpen, doorFee, isVip, payDoor, showInfo, spentTonight, tipsy } from './clubs.js';
@@ -2229,6 +2230,7 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v69';
 const WHATS_NEW = [
+  ['😂 Yab real players', 'Tap a player near you and choose Yab them. Pick a ready-made line, everybody nearby sees it, and they can laugh or yab you back. Not in the mood? Turn yabs off under ••• and Players.'],
   ['🔊 Hostel life', 'Some nights your neighbour plays loud music and you hear it through the wall. Beg, shout, report or join them. Students also knock on your door now: open, say you are busy, or pretend to be asleep.'],
   ['🪣 Water days in the hostels', 'Two days a week there is no water upstairs in the Old and New hostels. Carry your bucket to the yard, join the line at the tank and fetch. One bucket is one bath. International and PG hostels always have water.'],
   ['🔔 Phone notifications', 'Hear when a friend messages you, sends you money or asks you out, and when it is your turn in Ludo. Two a day at most. Turn them on under •••, Notifications.'],
@@ -3643,7 +3645,7 @@ const crowd = createCrowd(scene,1,isTouch ? 8 : 16), greeted = new Set();
 let greetedAt = '';
 const herePlace = () => interior?.presence?.().place || (state.venue ? 'in:' + state.venue : state.away ? 'away:' + state.away : panelOpen && panelLoc ? 'in:' + panelLoc.id : 'campus');
 const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOnline,
-  heard: hearPlayer, blocked: () => state?.blocked || [],
+  heard: hearPlayer, blocked: () => state?.blocked || [], takesYabs: () => !state?.noYabs,
   self: () => {
     if (!state || document.hidden) return null;
     const at=interior?.presence?.() || {x:player.position.x,z:player.position.z,r:player.rotation.y,ride:riding?.onboard ? riding.car ? rideCode(riding.car) : 1 : 0,place:herePlace()};
@@ -3995,7 +3997,8 @@ function askPlayers() {
   showDialog({ title: 'Players', sub: liveLine(), accent: '#1d4ed8', line: near.length ? `Near you: ${near.slice(0, 8).join(', ')}${near.length > 8 ? ` and ${near.length - 8} more` : ''}` : 'Nobody is near you right now. Real players have a blue @username over their head.', closeLabel: 'Close', closeSmall: 'Back to campus',
     options: [{ label: '💬 Messages', small: inbox.unread ? `${inbox.unread} unread` : 'Chat with real players', run: () => { setTimeout(() => { talkTo = null; openPhone('players'); }); return {}; } }, state.unseen
       ? { label: 'Show me to others', small: 'They see your username, clothes and where you are', run: () => { state.unseen = false; save(); syncMail(true); around.sync(true); toast('Other players can see you now.', 'good'); return {}; } }
-      : { label: 'Hide me', small: 'Also hides your student and when you were last on while you are away', run: () => { state.unseen = true; save(); syncMail(true); around.sync(true); toast('You are hidden from other players.'); return {}; } }] });
+      : { label: 'Hide me', small: 'Also hides your student and when you were last on while you are away', run: () => { state.unseen = true; save(); syncMail(true); around.sync(true); toast('You are hidden from other players.'); return {}; } },
+      { label: state.noYabs ? '😂 Turn yabs on' : 'Turn yabs off', small: state.noYabs ? 'Players can yab you with ready-made lines' : 'Nobody can yab you', run: () => setYabs(!!state.noYabs) }] });
 }
 // ---------- Campus Ballers (rich list) ----------
 let richBoard = null, richFailed = false, richAt = 0;
@@ -4041,13 +4044,15 @@ setInterval(lookForGifts, 60000);
 // ---------- Meeting real players ----------
 const realPeople = () => [...crowd.bodies.values()].filter((b) => b.mesh.visible && b.name).map((b) => ({ mesh: b.mesh, name: '@' + b.name, real: b.name, away: b.away, chatCooldown: 0 }));
 const isBlocked = (name) => !!state.blocked?.includes(name);
-const HEARD = { wave: '👋 @ waved at you', hi: '@ says hi', howfar: '@ says: How far?', morning: '@ says good morning', class: '@ says: Let’s go to class', welldone: '@ says well done', bye: '@ says: See you later' };
+const HEARD = { lol: '@ is laughing 😂', wave: '👋 @ waved at you', hi: '@ says hi', howfar: '@ says: How far?', morning: '@ says good morning', class: '@ says: Let’s go to class', welldone: '@ says well done', bye: '@ says: See you later' };
 function playerToast(msg, name) { toast(msg); const el = $('toasts').lastElementChild; el.style.cursor = 'pointer'; el.addEventListener('click', (e) => { if (!e.target.closest('button')) { el.remove(); openThread(name); } }); }
 function hearPlayer(m) {
   if (m.t==='mail') return syncMail();
   if (!state || isBlocked(m.from)) return;
   if (/^ludo/.test(m.t)) return ludo.hear(m);
   if (m.t === 'club') return seeClub(m);
+  if (m.t === 'yab-back') return yabSent(m);
+  if (m.t === 'hey' && m.kind === 'yab') return yabbed(m.from, m.n);
   if (m.t === 'hey') return m.kind === 'cash' ? lookForGifts() : HEARD[m.kind] && playerToast(HEARD[m.kind].replace('@', '@' + m.from) + (/[?!]$/.test(HEARD[m.kind]) ? ' ' : '. ') + 'Tap to reply.', m.from);
   if (m.ticket) {
     if (!inbox.merge({who:m.from,text:m.text,ticket:m.ticket,at:Date.now(),mine:false})) return;
@@ -4065,6 +4070,34 @@ function greet(kind, name) {
   return '';
 }
 let myAct = null;
+// ---------- Yabbing real players ----------
+// Ready-made lines only (yabs.js). The server keeps count, so nobody can be yabbed again and again without answering.
+let yabTurn = 0;
+function yabSent(m) {
+  if (m.why) return toast(`@${m.to}: ${YAB_WHY[m.why] || YAB_WHY.lost}`, 'warn');
+  myAct = { kind: 'yab', n: m.n, at: performance.now() }; state.fun = clamp((state.fun ?? 60) + 2, 0, 100); renderHud(); toast(`You yabbed @${m.to}: “${yabText(m.n)}”`);
+}
+function yabDialog(name) {
+  const send = (n) => { if (state.unseen) return { msg: YAB_WHY.hidden, kind: 'warn' }; if (!live.yab(name, n)) return { msg: YAB_WHY.lost, kind: 'warn' }; return {}; };
+  showDialog({ title: 'Yab @' + name, sub: 'Everyone nearby sees it', cls: 'talk', accent: '#1d4ed8', line: 'Pick one. Keep it friendly, they can yab you back.', closeLabel: 'Leave it', closeSmall: '',
+    options: () => [...pickYabs(yabTurn, new Date().getMinutes()).map((n) => ({ label: `“${yabText(n)}”`, run: () => send(n) })), { label: '🔄 Other ones', run: () => { yabTurn++; return { keep: true, msg: 'What about these?' }; } }] });
+}
+function setYabs(on) { state.noYabs = !on; live.yabsOn(on); save(); document.getElementById('yabbed')?.remove(); toast(on ? 'Players can yab you again.' : 'Yabs are off. Turn them on under ••• and Players.', 'good'); return {}; }
+// Somebody yabbed you: laugh, yab back, or leave it.
+function yabbed(from, n) {
+  const line = yabText(n); if (!line || state.noYabs || isBlocked(from)) return;
+  document.getElementById('yabbed')?.remove(); if (document.hidden) return;
+  const el = Object.assign(document.createElement('section'), { id: 'yabbed' }); el.setAttribute('role', 'status');
+  el.innerHTML = `<p><b>@${esc(from)}</b> “${esc(line)}”</p><div><button data-y="lol">😂 Laugh</button><button data-y="back">Yab back</button><button data-y="off">Stop yabs</button><button data-y="x" aria-label="Close">✕</button></div>`;
+  const off = setTimeout(() => el.remove(), 18000);
+  el.onclick = (e) => {
+    const y = e.target.closest('[data-y]')?.dataset.y; if (!y) return; clearTimeout(off); el.remove();
+    if (y === 'lol') { const no = greet('lol', from); if (no) return toast(no, 'warn'); state.fun = clamp((state.fun ?? 60) + 3, 0, 100); renderHud(); toast('You laughed. +3 Fun', 'good'); }
+    if (y === 'back') { if (busy || occupied()) return taskNag(); yabDialog(from); }
+    if (y === 'off') setYabs(false);
+  };
+  document.body.append(el); audio.sfx.talk?.();
+}
 const mySelf = {};
 // Their player is away. A wave would go unseen, but a message or cash waits for them.
 function meetAway(name) {
@@ -4085,13 +4118,14 @@ function meetPlayer(name) {
   if (!live.peers.size || ![...live.peers.values()].some((p) => p.name === name)) { if (away.people.some((p) => p.name === name)) return meetAway(name); }
   let more = false;
   const say = (kind) => { const no = greet(kind, name); return no ? { keep: true, msg: no, kind: 'bad' } : { msg: kind === 'wave' ? `You waved at @${name}.` : `You said “${PHRASES[kind]}”` }; };
-  showDialog({ title: '@' + name, sub: 'A real player', accent: '#1d4ed8', line: 'What would you like to do?', closeLabel: 'Close', closeSmall: 'Keep walking',
+  showDialog({ title: '@' + name, sub: 'A real player', cls: 'talk', accent: '#1d4ed8', line: 'What would you like to do?', closeLabel: 'Close', closeSmall: 'Keep walking',
     options: () => (more ? Object.entries(PHRASES).map(([k, t]) => ({ label: t, small: 'Everyone nearby sees it', run: () => say(k) })) : [
-      { label: '👋 Wave', small: 'They see you wave', run: () => say('wave') },
-      { label: '🗣️ Say something', small: 'Hi, how far, good morning…', run: () => { more = true; return { keep: true, msg: 'Pick what to say.' }; } },
-      { label: '💬 Message', small: 'Only the two of you see it', run: () => { setTimeout(() => openThread(name)); return {}; } },
-      { label: '🎲 Play Ludo', small: 'Invite them to a table', run: () => { setTimeout(() => { openPhone('ludo'); ludo.invite(name); }); return {}; } },
-      { label: '₦ Send cash', small: 'From your spending cash', run: () => { setTimeout(() => openThread(name, true)); return {}; } },
+      { half: true, label: '👋 Wave', run: () => say('wave') },
+      { half: true, label: '🗣️ Say hi', run: () => { more = true; return { keep: true, msg: 'Pick what to say.' }; } },
+      ...(live.canYab ? [{ half: true, label: '😂 Yab them', run: () => { setTimeout(() => yabDialog(name)); return {}; } }] : []),
+      { half: true, label: '💬 Message', run: () => { setTimeout(() => openThread(name)); return {}; } },
+      { half: true, label: '🎲 Play Ludo', run: () => { setTimeout(() => { openPhone('ludo'); ludo.invite(name); }); return {}; } },
+      { half: true, label: '₦ Send cash', run: () => { setTimeout(() => openThread(name, true)); return {}; } },
       ...[roommateCard(name), loveCard(name)].filter(Boolean),
       { label: 'Block or report', small: 'If they are bothering you', run: () => { setTimeout(() => keepSafe(name)); return {}; } },
     ]) });
@@ -5057,7 +5091,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { students, talk, vault, openPanel, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { students, meet: meetPlayer, talk, vault, openPanel, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));
