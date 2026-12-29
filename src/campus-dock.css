@@ -382,3 +382,6 @@ body.inside .interior-guide .interior-status { position: static; transform: none
 body.inside:has(#task-pill:not(.hidden), #panel.at-station, #panel.show-actions, .interior-side:not(.tucked)) .interior-guide, body.decorating .interior-near, body.phone-open .interior-guide { visibility: hidden; }
 @media (min-width: 641px) and (min-height: 541px) { .interior-guide { bottom: calc(var(--dock-edge) + 78px); max-width: min(760px, 62vw); } }
 @media (orientation: landscape) and (max-height: 540px) { .interior-guide { left: 10px; transform: none; align-items: flex-start; bottom: calc(var(--dock-edge) + 60px); max-width: 48vw; } .interior-near { flex-wrap: nowrap; justify-content: flex-start; max-width: 48vw; overflow-x: auto; padding-bottom: 5px; } #panel .interior-near button { flex: none; min-height: 42px; font-size: 14px; } }
+
+/* The bag button on the character sheet */
+.cs-bag { width: 100%; border: 0; box-shadow: 0 2px 6px rgba(16,71,86,.16); min-height: 48px; font: inherit; text-align: left; color: inherit; cursor: pointer; }

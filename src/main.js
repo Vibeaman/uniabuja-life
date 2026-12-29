@@ -67,7 +67,7 @@ import { drawMinimap as paintMinimap, mapColor, shortName, MAP_FONT } from './mi
 import { updateLighting as paintSky } from './sky.js';
 import { buildHud, renderHud as paintHud } from './hud.js';
 import { makeCharacter, animateWalk, applyCharacterAppearance, poseSit } from './character.js';
-import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, isVisitor, lookFor, looksFemale, featureShown, isVeil } from './wardrobe.js';
+import { OUTFITS, HAIRSTYLES, SKIN_TONES, buildsFor, feetOf, HEIGHTS, FACE_FEATURES, ensureWardrobe, changeAppearance, toggleBag, outfitById, normaliseAppearance, GENDERS, HOSTEL_GENDER, residenceAllowed, matchingHostel, isVisitor, lookFor, looksFemale, featureShown, isVeil } from './wardrobe.js';
 import { drawAvatarPreview, portraitURL } from './preview.js';
 import { shop, shopHtml, paintShop, trialLook, tryOn, tryHtml, colourKey } from './fashion-shop.js';
 import { ROOM_CATEGORIES, FURNITURE, WALL_COLOURS, ROOM_LAYOUTS, ensureRoom, decorateRoom, furnitureById } from './rooms.js';
@@ -2122,6 +2122,7 @@ function updateGuide() {
 
 const NEWS_VERSION = 'v57';
 const WHATS_NEW = [
+  ['🎒 Take off your bag', 'Tap your face at the bottom of the screen, then Take off your bag. Tap again to carry it.'],
   ['🪩 Night clubs are open', 'Kayzees Lounge in Iddo, Tozy Hotel in Gwagwalada and Club Harmattan in Giri. Doors open from 8 PM to 4 AM. Dance, order a bottle, do Dorime, spray money and have the DJ call your name. Real players in the club see it too.'],
   ['💡 Street lights', 'The roads on campus are properly lit at night now. When NEPA takes light, everything goes dark.'],
   ['↩️ Reply to a message', 'In any chat with real players, swipe a message to the right to reply to it, or tap it and choose Reply. Your answer shows the message it belongs to.'],
@@ -2541,7 +2542,7 @@ function renderPhone() {
     const tabs = [['shop', 'Shop'], ['mine', 'My clothes'], ['extras', 'Accessories'], ['body', 'Body & art']];
     if (wardrobeTab !== 'shop') shop.trial = null;
     h = head('Wardrobe') + (wardrobeTab === 'shop' ? mirror.replace(/<\/div>$/, tryHtml(state, fmtMoney) + '</div>').replace('class="fitting-mirror"', 'class="fitting-mirror in-shop"') : mirror) +
-      `<div class="ph-tabs wardrobe-tabs">${tabs.map(([id, n]) => `<button data-wtab="${id}" class="${wardrobeTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+      `<button class="ph-row ph-btn" data-bag-swap="1"><span>🎒 ${bagLabel()}<small>More bags are in the Shop, under Bags</small></span><b>${a.bag === 'none' ? 'Off' : 'On'}</b></button><div class="ph-tabs wardrobe-tabs">${tabs.map(([id, n]) => `<button data-wtab="${id}" class="${wardrobeTab === id ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     if (wardrobeTab === 'shop' || wardrobeTab === 'mine') {
       h += shopHtml(state, wardrobeTab, fmtMoney);
     } else if (wardrobeTab === 'extras') {
@@ -3017,6 +3018,7 @@ bigSheet.onclick = (e) => {
   if (k === 'close') return closeBigSheet();
   if (k === 'streak') return openStreak();
   if (k === 'chest') { applyRewards([openChest(state)]); renderMissionChip(); return bigSheetOn?.paint(); }
+  if (k === 'bag') { swapBag(); return bigSheetOn?.paint(true); }
   if (k === 'swap') { const r = swapHustle(state, i); toast(r.msg, r.ok ? 'good' : 'warn'); save(); renderMissionChip(); return bigSheetOn?.paint(); }
   if (k === 'go') return goHustle(state.ms.list[i]);
   if (k === 'tab') {
@@ -3040,6 +3042,12 @@ function lowestNeed(s) {
     .reduce((a, b) => needValue(s, b[0]) < needValue(s, a[0]) ? b : a);
   return `Lowest need · ${label} ${Math.round(needValue(s, key))}%`;
 }
+// One tap to drop your bag or pick it up again.
+function swapBag() {
+  const r = toggleBag(state); if (!r.ok) return toast(r.msg, 'bad');
+  applyCharacterAppearance(player, state.appearance); renderHud(); if (phoneApp) renderPhone(); save(); toast(r.on ? 'You are carrying your bag.' : 'Bag off.', 'good');
+}
+const bagLabel = () => ((state.appearance?.bag ?? 'none') === 'none' ? 'Carry a bag' : 'Take off your bag');
 function openCharSheet() {
   charTab = 'needs';
   let lastBody, lastSummary;
@@ -3050,7 +3058,8 @@ function openCharSheet() {
       const reason = feelings(state).reduce((best, f) => !best || Math.abs(f.score) > Math.abs(best.score) ? f : best, null);
       body = `<div class="cs-summary"><strong>${lowestNeed(state)}</strong>${reason ? `<small>${esc(reason.icon)} ${esc(reason.name)} · ${esc(reason.line)}</small>` : ''}</div>` +
         NEED_ROWS.map(([k, label, col, icon]) => { const v = Math.round(needValue(state, k)); return `<div class="cs-need"><span aria-hidden="true">${icon}</span><b>${label}</b><span class="cs-val">${v}%</span><div class="bs-bar"><i style="width:${v}%;background:${col}"></i></div></div>`; }).join('') +
-        `<p class="bs-note">CGPA ${gpa(state) === null ? '—' : gpa(state).toFixed(2)} · Noodles ${state.pantry || 0} · ${powerOn(state) ? '💡 Light dey' : '🕯️ No light'}</p>`;
+        `<p class="bs-note">CGPA ${gpa(state) === null ? '—' : gpa(state).toFixed(2)} · Noodles ${state.pantry || 0} · ${powerOn(state) ? '💡 Light dey' : '🕯️ No light'}</p>` +
+        `<button class="bs-card cs-bag" data-bs="bag"><span class="bs-ic" aria-hidden="true">🎒</span><span class="bs-main"><b>${bagLabel()}</b></span></button>`;
     } else if (charTab === 'feel') {
       const list = feelings(state);
       body = `<p class="bs-note">Mood ${m.score}/100: ${m.emoji} ${m.label}. These are the reasons.</p>` + (list.length ? list.map((f) => `<div class="bs-card cs-feel"><span class="bs-ic" aria-hidden="true">${f.icon}</span><div class="bs-main"><b>${esc(f.name)}</b><small>${esc(f.line)}</small></div><em class="${f.score >= 0 ? 'pos' : 'neg'}">${f.score >= 0 ? '+' : '−'}${Math.abs(f.score)}</em></div>`).join('') : '<p class="bs-note">Nothing special. A normal day on campus.</p>');
@@ -3394,10 +3403,12 @@ $('phone-screen').addEventListener('click', (e) => {
     renderHud(); renderPhone(); renderPanel(true); save();
     if (res.changed) { tidy(ensureRoom(state), homeOpts(state, isOffCampus(state) ? household(state, homes.view) : null)); toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); homes.sync(true); }
   }
+  else if (b.dataset.bagSwap) swapBag();
   else if (b.dataset.outfit || b.dataset.hair || b.dataset.skin || b.dataset.body || b.dataset.height) {
     const category = ['outfit', 'hair', 'skin', 'body', 'height'].find((k) => b.dataset[k]);
-    const id = b.dataset[category], res = changeAppearance(state, category, id);
+    const id = b.dataset[category], noBag = state.appearance.bag === 'none', res = changeAppearance(state, category, id);
     if (!res.ok) return toast(res.msg, 'bad');
+    if (category === 'outfit' && noBag) changeAppearance(state, 'bag', 'none'); // a set never puts a bag back on you
     if (res.cost) logTx(`Outfit: ${outfitById(id).name}`, -res.cost);
     applyCharacterAppearance(player, state.appearance);
     renderHud(); renderPhone(); renderPanel(true); save();

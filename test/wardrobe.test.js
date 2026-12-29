@@ -110,3 +110,9 @@ test('mix-and-match clothes: buy each piece once, colours are free, old saves ke
   for (const top of CLOTHES.top) for (const bottom of CLOTHES.bottom) for (const bag of CLOTHES.bag) applyCharacterAppearance(ch, { ...s.appearance, full: 'none', top: top.id, bottom: bottom.id, bag: bag.id });
   assert.ok(COLOURS.length >= 16);
 });
+
+test('one tap takes the bag off and the next brings the same bag back', async () => {
+  const { toggleBag, ensureWardrobe, changeAppearance } = await import('../src/wardrobe.js'); const { newState } = await import('../src/game.js');
+  const s = newState('A', { gender: 'male', residence: 'giri' }); s.money = 50000; ensureWardrobe(s); assert.equal(changeAppearance(s, 'bag', 'sling').ok, true); const m = s.money;
+  assert.equal(toggleBag(s).on, false); assert.equal(s.appearance.bag, 'none'); assert.equal(toggleBag(s).on, true); assert.equal(s.appearance.bag, 'sling'); assert.equal(s.money, m);
+});

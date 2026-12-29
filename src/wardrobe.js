@@ -247,6 +247,12 @@ export function ensureWardrobe(s) {
 export const saleOn = (s) => !!s.okrika && s.okrika === s.day;
 export const priceOf = (s, item) => (saleOn(s) ? Math.round(item.price * .75 / 50) * 50 : item.price);
 // What you would look like in something, without buying it.
+// Takes the bag off, or puts back the last one you carried.
+export function toggleBag(s) {
+  const on = s.appearance.bag !== 'none'; if (on) s.lastBag = s.appearance.bag;
+  const id = on ? 'none' : s.ownedItems.includes('bag:' + s.lastBag) ? s.lastBag : 'backpack', res = changeAppearance(s, 'bag', id);
+  return { ...res, on: !on };
+}
 export function wearLook(a, slot, id) {
   const item = itemOf(slot, id), next = { ...a, [slot]: id };
   if ((slot === 'top' || slot === 'bottom') && a.full !== 'none') next.full = 'none';
