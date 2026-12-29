@@ -59,6 +59,7 @@ import { routeSeconds, startRealtime, migrateRealtime, realAbs, gameAbs, catchUp
 import { npcLook } from './campus-npcs.js';
 import { studentBy, isStudent } from './students.js';
 import { inside as studentsInside } from './student-life.js';
+import { crewAt, arrive as walkedIn } from './night-out.js';
 import { studentLife } from './student-meet.js';
 import { tonight, musicNow, through, noiseAct, NOISE_ACTS, partying } from './noise.js';
 import { homeLooks } from './visits.js';
@@ -1566,7 +1567,7 @@ function openPanel(L) {
       const mineToo = home && !guestOf(state) && ['lodge', 'hostel'].includes(type), said = mineToo ? settleHome(state, house ? household(state, homes.view) : null) : '';
       if (said) toast(said, 'good', 'room');
       interior = mountInterior($('panel-interior'), type, {
-        present: studentsInside(L.id, type === 'faculty' ? 'faculty' : CLUBS[L.id] ? L.id : L.actions, { day: state.day, minute: state.minutes, gender: HOSTEL_GENDER[L.id] || null }), yard: yardFor(L), lives: HOSTEL_GENDER[L.id] || null, party: home && type === 'hostel' ? tonight(state) : null, alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
+        present: CLUBS[L.id] ? crewAt(state, L.id) : studentsInside(L.id, type === 'faculty' ? 'faculty' : L.actions, { day: state.day, minute: state.minutes, gender: HOSTEL_GENDER[L.id] || null }), yard: yardFor(L), lives: HOSTEL_GENDER[L.id] || null, party: home && type === 'hostel' ? tonight(state) : null, alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
         live, others:crowdInside, place:CLUBS[L.id]?'in:'+L.id:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         vip: CLUBS[L.id] ? isVip(state, L.id) : true, playerName: inbox.name ? '@' + inbox.name : state.name.split(' ')[0],
         onExit: homeView ? stepOut : CLUBS[L.id] ? () => leaveClub() : state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
@@ -1923,6 +1924,7 @@ function openArea(id, at = null) {
 function openClub(id, at = null) {
   const C = CLUBS[id]; state.venue = id; arrive = at; player.visible = false;
   openPanel({ id, name: C.name, blurb: C.blurb, actions: id, color: C.wall });
+  const here = walkedIn(state, id); if (here) setTimeout(() => state.venue === id && toast(here.msg, 'good'), 2500);
 }
 function leaveClub(msg = '') {
   const area = state.away; delete state.venue; openArea(area, 'club'); if (msg) toast(msg, 'info'); save();
@@ -1964,11 +1966,11 @@ function noiseDialog(after) {
     options: NOISE_ACTS(state, HOSTEL_GENDER[state.residence]).filter((o) => !o.off).map((o) => ({ label: o.label, small: o.small, run: () => { const r = noiseAct(state, o.id); if (r?.joined) audio.sfx.cheer(); nextDoor(); return r; } })) });
 }
 // Somebody at the door: a small card you can answer or leave. It goes away by itself.
-function knockCard(text, run) {
-  document.getElementById('knock')?.remove(); audio.sfx.knock();
-  const el = Object.assign(document.createElement('button'), { id: 'knock', type: 'button' }); el.setAttribute('role', 'status'); el.innerHTML = `<i aria-hidden="true">🚪</i><span><b>${esc(text)}</b><small>Tap to answer</small></span>`;
-  const again = setTimeout(() => { if (el.isConnected) audio.sfx.knock(); }, 7000), off = setTimeout(() => el.remove(), 26000);
-  el.onclick = () => { clearTimeout(again); clearTimeout(off); el.remove(); if (!busy && !taskActive() && atHomeNow()) run(); };
+function knockCard(text, run, icon = '🚪') {
+  const door = icon === '🚪', heard = () => (door ? audio.sfx.knock() : audio.sfx.message?.()); document.getElementById('knock')?.remove(); heard();
+  const el = Object.assign(document.createElement('button'), { id: 'knock', type: 'button' }); el.setAttribute('role', 'status'); el.innerHTML = `<i aria-hidden="true">${icon}</i><span><b>${esc(text)}</b><small>Tap to answer</small></span>`;
+  const again = setTimeout(() => { if (el.isConnected) heard(); }, 7000), off = setTimeout(() => el.remove(), 26000);
+  el.onclick = () => { clearTimeout(again); clearTimeout(off); el.remove(); if (!busy && !taskActive() && (door ? atHomeNow() : state.venue)) run(); };
   document.body.append(el);
 }
 function clubTick() {
@@ -2032,6 +2034,10 @@ const students = studentLife({
   // Your own room or house on the screen: what kind, how it looks, and a way to bring somebody in.
   home: () => (homeView && interior && atHomeNow() ? { kind: HOSTEL_GENDER[state.residence] || state.residence.startsWith('hostel') ? 'hostel' : 'house', token: mountToken, looks: homeLooks(guestOf(state) ? sharedRoom(state) : ensureRoom(state), state.house?.type), visitor: (n) => interior?.visitor(n) } : null),
   knock: knockCard,
+  // The club you are in, and moving your body there.
+  club: () => (interior && panelOpen && CLUBS[state?.venue] ? state.venue : null),
+  dance: (name) => { if (!busy) interior?.emote('dance', 'known:' + name, '', 7); }, cheer: () => audio.sfx.cheer(),
+  battle: () => clubShow({ club: state.venue, stage: ['battle', 0] }),
   phoneOff: () => phoneDead(state),
   lowPhone: () => (phoneDead(state) ? 'Your phone is off' : batteryLow(state) ? `Your phone is at ${phonePercent(state)}%` : ''),
   powerBank: (name) => { if (askedToday(state, name)) return { msg: 'You already asked me today. It is still charging.' }; markDone(state, `power:${name}`); const got = askPowerBank(state, name); paintBattery(); return got; },
@@ -2230,8 +2236,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v74';
+const NEWS_VERSION = 'v75';
 const WHATS_NEW = [
+  ['🪩 Night out with the students', 'They text you to come to the club, and wait for you if you say yes. Inside, dance with them, buy them a Chapman or battle them on the floor. Somebody will also bring wahala.'],
   ['🌫️ Harmattan, heat and rain', 'The campus now follows the real calendar: dusty harmattan from November to February, the hot months, then the rains from May.'],
   ['🎭 A new way to start', 'New students now begin as a shadow at the school gate. Answer 6 questions and the game finds out who you are: your character, your dream and your look.'],
   ['😂 Yab real players', 'Tap a player near you and choose Yab them. Pick a ready-made line, everybody nearby sees it, and they can laugh or yab you back. Not in the mood? Turn yabs off under ••• and Players.'],

@@ -73,10 +73,15 @@ const RECALL = {
   reported: ['You reported me to the porter {ago}. Over MUSIC!', 'So it was you that reported me {ago}. I have kept it.'],
   hosted: ['Your place is nice o. I’ve been telling people since {ago}.'],
   danced: ['You can DANCE! I’m still talking about {ago}.'],
+  cameout: ['{ago}, at the club! My legs are still paining me.', 'You were good company {ago}. I mean it.'],
+  beaten: ['You beat me in that battle {ago}. I want a rematch.', 'You got lucky {ago}. The DJ was on your side.'],
+  beatyou: ['The dance champion is greeting you 😌'],
+  missed: ['You said you were coming to the club. We kept space for you.', 'I told everybody you were coming to the club. I looked stupid.'],
+  left: ['I was not okay {ago} and you said “bye bye”.'],
   pressed: ['You really chased me for that money.', 'You embarrassed me over small money {ago}.'],
 };
-const GOOD = ['helped', 'lent', 'listened', 'fed', 'kept', 'laughed', 'sorry', 'hosted', 'danced'];
-export const SORE = ['hurt', 'aired', 'lied', 'spread', 'heard', 'pressed', 'pretend', 'reported'];
+const GOOD = ['helped', 'lent', 'listened', 'fed', 'kept', 'laughed', 'sorry', 'hosted', 'danced', 'cameout', 'beaten', 'beatyou'];
+export const SORE = ['hurt', 'aired', 'lied', 'spread', 'heard', 'pressed', 'pretend', 'reported', 'missed', 'left'];
 export function recall(s, name) {
   const m = studentBy(name), mem = s.cast?.who?.[name]?.mem || []; if (!m || !mem.length) return null;
   const x = mem.find((r) => !GOOD.includes(r.k)) && feelOf(s, name) < 0 ? mem.find((r) => !GOOD.includes(r.k)) : mem[0], set = RECALL[x.k]; if (!set) return null;
@@ -339,6 +344,8 @@ const ASKS = {
     pick(s, n, id) { const w = feelingsOf(s, n); if (!w.lent) return { say: 'We’re settled already.' }; if (id === 'pay') return payBack(s, n); w.lent.asks = (w.lent.asks || 0) + 1; shift(s, n, id === 'dodge' ? -9 : w.lent.asks > 1 ? -5 : -1); if (id === 'dodge') { remember(s, other(s, n, 'heard'), 'heard'); return { say: 'Which money?! WHICH MONEY?! Everybody will hear this.', kind: 'bad' }; } return { say: w.lent.asks > 1 ? 'You said that the last time.' : 'Okay. But I’m counting the days.' }; } },
 };
 export const ASK_IDS = Object.keys(ASKS);
+// night-out.js brings its own.
+export const addAsk = (id, ask) => { ASKS[id] = ask; };
 export const askIcon = (id) => ASKS[id]?.icon || '💬';
 
 // ---------- Beating around the bush ----------
@@ -415,7 +422,7 @@ export function typed(s, name, text) {
 }
 
 // Which of them are inside a place now: those whose day brings them there, plus one or two whose favourite spot it is.
-const SPOTS = { library: ['Ibrahim', 'Zainab', 'Aisha', 'Ifeoma'], cafeteria: ['Obinna', 'Chidi', 'Kemi', 'Segun', 'Tunde'], sports: ['Yusuf', 'Musa', 'Amaka'], sug: ['Musa', 'Ngozi', 'Chidi'], market: ['Hauwa', 'Emeka', 'Obinna'], ict: ['Aisha', 'Segun'], health: ['Sani'], kayzees: ['Danjuma', 'Chidi'], tozy: ['Danjuma', 'Kemi'], harmattan: ['Danjuma', 'Tunde'] };
+const SPOTS = { library: ['Ibrahim', 'Zainab', 'Aisha', 'Ifeoma'], cafeteria: ['Obinna', 'Chidi', 'Kemi', 'Segun', 'Tunde'], sports: ['Yusuf', 'Musa', 'Amaka'], sug: ['Musa', 'Ngozi', 'Chidi'], market: ['Hauwa', 'Emeka', 'Obinna'], ict: ['Aisha', 'Segun'], health: ['Sani'] };
 export function inside(place, kind, { day, minute, gender = null }) {
   const h = Math.floor(minute / 120), out = (SPOTS[kind] || []).filter((n) => hash(`${n}:${day}:${h}:in`) % 3);
   const home = STUDENTS.filter((m) => m.home === place && (minute >= 1140 || minute < 480 || hash(`${m.name}:${day}:${h}:home`) % 3 === 0)).map((m) => m.name);
