@@ -2228,7 +2228,7 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v69';
+const NEWS_VERSION = 'v71';
 const WHATS_NEW = [
   ['😂 Yab real players', 'Tap a player near you and choose Yab them. Pick a ready-made line, everybody nearby sees it, and they can laugh or yab you back. Not in the mood? Turn yabs off under ••• and Players.'],
   ['🔊 Hostel life', 'Some nights your neighbour plays loud music and you hear it through the wall. Beg, shout, report or join them. Students also knock on your door now: open, say you are busy, or pretend to be asleep.'],
