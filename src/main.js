@@ -2735,7 +2735,7 @@ function renderPhone() {
   }
   scr.innerHTML = h;
   if (phoneApp === 'style') paintPresets(scr);
-  if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone,leave:askSignOut});
+  if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{reopen:true,opay:phoneApp === 'money',finish:closePhone,leave:askSignOut});
   if (phoneApp === 'players') disconnectChat = mountPlayers(scr);
   paintAnswer();
   if (phoneApp === 'ludo') { ludo.painted(); disconnectChat = () => ludo.shut(); }
@@ -4384,7 +4384,7 @@ renderSoundBtn(); $('navigation-controls').append(soundBtn);
 const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
 // Saves from before accounts kept students get their id here, before the game or the account reads them.
 if (saved?.state && !saved.state.sid) { saved.state.sid = newStudentId(); localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); }
-const cloudReady = accountRequired() && signedIn() && !/[?&#](code|error|id_token)=/.test(location.href) ? cloud.start() : Promise.resolve('signed-out');
+const cloudReady = accountRequired() && signedIn() && !/[?&#](code|error|id_token|signed)=/.test(location.href) ? cloud.start() : Promise.resolve('signed-out');
 if (saved?.state) {
   $('continue').textContent = `Continue as ${saved.state.name} · Day ${saved.state.day}`;
   $('continue').classList.remove('hidden');

@@ -1,5 +1,6 @@
 import { campusTour } from './campus-tour.js';
 import { LIVE } from './move-home.js';
+import { EMAIL_ERRORS, checkCode, cleanCode, cleanEmail, createAccount, dropStep, emailOpen, emailView, goodPassword, keepStep, passwordLogin, savedStep, sendCode, setPassword } from './email-login.js';
 // Online game currency is independent of the editable single-player save.
 // Client publishable key only. Set both Vite overrides to use an isolated project.
 const env = import.meta.env || {};
@@ -25,7 +26,7 @@ const errors = {
   unknown_player:'No player has that username.', username_unavailable:'That username is taken.',
   same_player:'Choose another player.', insufficient_balance:'Your online balance is too low.',
   ticket_mismatch:'Transfer details changed. Check your activity.', invalid_transfer:'Check the amount.',
-  verified_account_required:'Sign in with Google to continue.',
+  verified_account_required:'Sign in to continue.',
   not_admin:'Enter your code again.', invalid_gift:'Check the amount.', too_late:'They have already collected it.', not_ranked:'They are not on Campus Ballers yet.'
 };
 let session;
@@ -163,12 +164,13 @@ export async function completeLink(code,storage=localStorage,request=post) {
 async function post(path,data,token,leaving=false) {
   const headers = {apikey:key,'Content-Type':'application/json'};
   if (token) headers.Authorization='Bearer '+token;
-  const res = await fetch(url+path,{method:'POST',headers,body:JSON.stringify(data),signal:AbortSignal.timeout(15000),keepalive:leaving && JSON.stringify(data).length<60000});
+  const res = await fetch(url+path,{method:path==='/auth/v1/user'?'PUT':'POST',headers,body:JSON.stringify(data),signal:AbortSignal.timeout(15000),keepalive:leaving && JSON.stringify(data).length<60000});
   const body = await res.json().catch(()=>null);
   if (!res.ok) {
-    const error = Error((Object.hasOwn(errors,body?.message) && errors[body.message]) || (res.status===429 ? 'Too many attempts. Try again later.' :
+    const reason = String(body?.error_code || body?.code || '');
+    const error = Error((Object.hasOwn(errors,body?.message) && errors[body.message]) || (path.startsWith('/auth/') && Object.hasOwn(EMAIL_ERRORS,reason) && EMAIL_ERRORS[reason]) || (res.status===429 ? 'Too many attempts. Try again later.' :
       res.status===401 ? 'Session expired. Sign in again.' : 'Could not complete this request. Check your connection and try again.'));
-    error.status = res.status;
+    error.status = res.status; error.reason = reason;
     error.expired = token && res.status===401;
     error.rejected = Object.hasOwn(errors,body?.message);
     error.code = /^[a-z_]{3,40}$/.test(body?.message) ? body.message : '';
@@ -180,8 +182,8 @@ export function walletEntry(account=false) {
   if (account && walletReady) return `<button class="ph-row ph-btn" data-app="account"><span>${signedIn()?'My online account':'Sign in or create account'}<small>Player profile · Campus tour</small></span><b>›</b></button>`;
   return walletReady ? '<button class="ph-row ph-btn" data-app="money"><span>Send game money<small>Online wallet · @username</small></span><b>›</b></button>' : '';
 }
-export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,signup=false,finish=()=>{},finishLabel="Back to campus",leave=null}={}) {
-  let google=false;
+export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay=false,quick=false,signup=false,finish=()=>{},finishLabel="Back to campus",leave=null,reopen=false}={}) {
+  let google=false, email=false, mail=null, typed=null, fresh=null;
   const root=screen.querySelector('.pay-players');
   let closed=false, busy=false, snapshot, review, tour;
   const rpc = async (operation,params={})=>{
@@ -206,11 +208,13 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     if (walletReady && defaults && !LIVE.includes(location.origin)) {
       return draw('<article><strong>Player accounts</strong><p>Use the live game for sign-in. Preview links cannot return to this browser address.</p></article>');
     }
+    if (mail) return draw(emailView(mail,esc));
     draw(`<article class="campus-welcome"><span>${signup?'STEP 1 OF 6':'🎓 UNIABUJA LIFE'}</span><strong>${signup?'First, save your game':'Sign in to your game'}</strong>
-      <p>Use a Google account to keep your student safe and play on any phone.${signup?' Next, you’ll create your student.':''}</p>
-      <p><b>UniAbuja Life is a game by Vibeaman, not the university.</b> We never ask for your student portal login, matric number, bank details or any password. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+      <p>${email?'Use Google or your email':'Use a Google account'} to keep your student safe and play on any phone.${signup?' Next, you’ll create your student.':''}</p>
+      <p><b>UniAbuja Life is a game by Vibeaman, not the university.</b> We never ask for your student portal login, matric number${email?' or bank details':', bank details or any password'}. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
       ${quick?'<small>Signing in leaves this chat. Copy your room invite first so you can rejoin.</small>':''}
       ${google ? '<button type="button" data-do="google">Continue with Google</button>' : ''}
+      ${email ? '<button type="button" class="quiet" data-do="mail-up">Create an account with email</button><button type="button" class="quiet" data-do="mail-in">Sign in with email</button>' : ''}
       </article>`);
   }
   function confirmView(retry=false) {
@@ -257,6 +261,42 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       <label>Amount in game naira<input name="amount" inputmode="numeric" placeholder="500" required maxlength="7"></label><button>Check recipient</button></form>
       <article><strong>Recent transfers</strong>${data.history.map(t=>`<p>${t.amount<0?'Sent to':'Received from'} @${esc(t.username)} · ${money(Math.abs(t.amount))}<br><small>${esc(new Date(t.sent_at).toLocaleString('en-NG'))}</small></p>`).join('') || '<p>No transfers yet.</p>'}<button data-do="refresh">Refresh balance</button></article>`);
   }
+  const step=(name,more={})=>{ mail={signup,...mail,step:name,...more}; auth(); };
+  function waitForCode(address,type) { step('code',{address,type}); keepStep(mail); }
+  // Signed in with email. The start screen carries on; anywhere else the game reopens, as it does after Google.
+  function entered(result) {
+    typed=fresh=mail=null; dropStep(); signIn(result);
+    if (reopen) { beforeRedirect(); location.assign(location.origin+'/?signed=1'); return; }
+    return rpc('view').then(data=>{ if (!closed) home(data); });
+  }
+  async function mailStep(op,fields) {
+    if (op==='mail-back') { typed=fresh=mail=null; dropStep(); return auth(); }
+    if (op==='mail-up' || op==='mail-in' || op==='mail-forgot') { dropStep(); return step({'mail-up':'up','mail-in':'in','mail-forgot':'forgot'}[op]); }
+    if (op==='mail-create') {
+      const address=cleanEmail(fields.get('email')), password=goodPassword(fields.get('password'),address);
+      if (await createAccount(request,address,password)==='exists') {
+        step('in',{address});
+        throw Error('This email already has an account. Sign in, or use Google if you joined that way.');
+      }
+      typed=password; return waitForCode(address,'signup');
+    }
+    if (op==='mail-login') {
+      const address=cleanEmail(fields.get('email')), password=String(fields.get('password')||'');
+      const result=await passwordLogin(request,address,password);
+      if (closed) return;
+      if (result==='code') { typed=password; return waitForCode(address,'signup'); }
+      return entered(result);
+    }
+    if (op==='mail-reset') { const address=cleanEmail(fields.get('email')); await sendCode(request,address,'recovery'); typed=null; return waitForCode(address,'recovery'); }
+    if (op==='mail-resend') { await sendCode(request,mail.address,mail.type); keepStep(mail); auth(); root.querySelector('[role=status]').textContent='A new code is on its way. Use the newest one.'; return; }
+    if (op==='mail-code') {
+      fresh=await checkCode(request,mail.address,cleanCode(fields.get('code')),mail.type); dropStep();
+      if (closed) return;
+      if (typed) try { await setPassword(request,fresh,typed); return await entered(fresh); } catch(e) { if (!fresh) throw e; }
+      return step('new');
+    }
+    if (op==='mail-password' && fresh) { await setPassword(request,fresh,goodPassword(fields.get('password'),mail.address)); return entered(fresh); }
+  }
   async function run(op,fields) {
     if (closed || busy) return;
     busy=true;
@@ -285,6 +325,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
         location.assign(target);
         return;
       }
+      if (op.startsWith('mail-')) return await mailStep(op,fields);
       if (op==='register') {
         const data=await rpc('register',{username:recipient(fields.get('username'))});
         if (!closed) home(data,'',true);
@@ -316,10 +357,10 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       if (!closed) home(data);
     } catch(e) {
       if (closed) return;
-      if (e.expired) { session=null; loadOptions(); }
+      if (e.expired) { session=mail=null; loadOptions(); }
       else if (op==='send' && !e.rejected) confirmView(true);
       else if (op==='send') { sessionStorage.removeItem(pendingKey()); home(snapshot); }
-      else if (op==='refresh') draw('<button data-do="refresh">Try again</button>'+(session?'':'<button data-do="logout">Sign out</button>'));
+      else if (op==='refresh' || (op.startsWith('mail-') && session)) draw('<button data-do="refresh">Try again</button>'+(session?'':'<button data-do="logout">Sign out</button>'));
       root.querySelector('[role=status]').textContent=e.message;
     } finally {
       busy=false;
@@ -328,6 +369,8 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
   }
   root.onsubmit=e=>{e.preventDefault();return run(e.target.dataset.do,new FormData(e.target));};
   root.onclick=e=>{
+    const peek=e.target.closest('button[data-peek]');
+    if (peek?.previousElementSibling) { const box=peek.previousElementSibling, show=box.type==='password'; box.type=show?'text':'password'; peek.textContent=show?'Hide':'Show'; peek.setAttribute('aria-label',(show?'Hide':'Show')+' password'); return; }
     const button=e.target.closest('button[data-do],button[data-amount]');
     if (!button || closed || busy) return;
     if (quick && button.dataset.amount) {
@@ -337,7 +380,7 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
     return run(button.dataset.do);
   };
   function loadOptions() {
-    google=false;
+    google=email=false;
     auth();
     if (walletReady && (!defaults || LIVE.includes(location.origin))) {
       const status=root.querySelector('[role=status]');
@@ -345,11 +388,13 @@ export function mountWallet(screen,esc,request=post,beforeRedirect=()=>{}, {opay
       fetch(url+'/auth/v1/settings',{headers:{apikey:key},signal:AbortSignal.timeout(10000)})
         .then(async res=>{
           if (!res.ok) throw Error();
-          const {external}=await res.json();
+          const {external,mailer_autoconfirm:confirms}=await res.json(); // email accounts only while addresses must be confirmed
           if (closed || session) return;
           google=external?.google===true;
+          email=external?.email===true && confirms===false && emailOpen();
+          if (email && !mail) mail=savedStep();
           if (busy) return;
-          if (!google) throw Error();
+          if (!google && !email) throw Error();
           auth();
         }).catch(()=>{ if (!closed && !busy) status.textContent='Sign-in unavailable. Reopen to retry or keep playing solo.'; });
     }
@@ -413,5 +458,8 @@ export function connectIntro(accountButton,dialog,esc,createStudent,changed=()=>
     if (failed) retry();
     else (callback.idToken ? completeDirect(callback) : completeLink(code)).then(()=>{ if (dialog.open) open(signup); else label(); }).catch(retry);
   }
+  // Back from Google's place in the phone, or from reading the code in a mail app that made this page reload.
+  else if (current.searchParams.has('signed')) { current.searchParams.delete('signed'); history.replaceState(null,'',current); if (signedIn()) open(false); }
+  else if (!signedIn() && emailOpen() && savedStep()) open(savedStep().signup);
   return ()=>open(true);
 }
