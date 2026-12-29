@@ -682,7 +682,7 @@ test('street lamps share a soft glow, fade at dawn and go dark during outages', 
 
 test('opening the map lifts the blackout and closing it restores the night scene', () => {
   const ctx = { scene:{}, hemi:{}, sun:{}, world:{}, state:{minutes:210}, mapMode:{}, interior:null,
-    campusNow:()=>({rain:true}), powerOn:()=>false, player:{position:{}},
+    campusNow:()=>({rain:true}), powerOn:()=>false, dustNow:()=>0, player:{position:{}},
     paintSky:({rain},hour,focus,power)=>{ctx.sky={hour,rain,power};},
     blackoutEl:{classList:{toggle:(key,active)=>{ctx.mask=active;}}}, darkNow:()=>.86 };
   const light=handler('updateLighting',ctx), blackout=handler('paintBlackout',ctx);

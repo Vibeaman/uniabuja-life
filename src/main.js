@@ -41,6 +41,7 @@ import { activity, following, toggleFollow, toggleFavourite, wallpaper, wallpape
 import './compat.js';
 import { campusDay, openVenue } from './campus-day.js';
 import { createRain } from './sky.js';
+import { CLIMATES, climateNow, climateOn } from './climate.js';
 import { routineKind } from './routines.js';
 import '@fontsource-variable/bricolage-grotesque';
 import * as THREE from 'three';
@@ -1818,9 +1819,10 @@ const mm = $('minimap'), mctx = mm.getContext('2d');
 function drawMinimap() { try { paintMinimap(mm, mctx, world, npcs, player); } catch (e) { console.warn('minimap', e); } }
 
 // ---------- lighting ----------
+const dustNow = () => CLIMATES[state ? climateNow(state) : climateOn(Date.now() / 864e5)].dust;
 function updateLighting(h) {
   // Match the phone map's daylight exposure without changing the simulation clock.
-  paintSky({ scene, hemi, sun, world, rain: !mapMode && state && campusNow().rain },
+  paintSky({ scene, hemi, sun, world, rain: !mapMode && state && campusNow().rain, dust: mapMode ? 0 : dustNow() },
     mapMode ? 11 : h, player.position, state ? powerOn(state) : true, Date.now());
 }
 
@@ -2228,8 +2230,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v72';
+const NEWS_VERSION = 'v73';
 const WHATS_NEW = [
+  ['🌫️ Harmattan, heat and rain', 'The campus now follows the real calendar: dusty harmattan from November to February, the hot months, then the rains from May.'],
   ['🎭 A new way to start', 'New students now begin as a shadow at the school gate. Answer 6 questions and the game finds out who you are: your character, your dream and your look.'],
   ['😂 Yab real players', 'Tap a player near you and choose Yab them. Pick a ready-made line, everybody nearby sees it, and they can laugh or yab you back. Not in the mood? Turn yabs off under ••• and Players.'],
   ['🔊 Hostel life', 'Some nights your neighbour plays loud music and you hear it through the wall. Beg, shout, report or join them. Students also knock on your door now: open, say you are busy, or pretend to be asleep.'],
@@ -2615,7 +2618,7 @@ function renderPhone() {
       <button class="pocket-tool" data-app="messages" aria-label="Notifications">🔔 Alerts <b id="alert-count">${unreadAlerts(state) || ''}</b></button>
       <button class="pocket-tool" data-app="wallpaper">Wallpaper</button><span class="ph-battery ${bat <= 15 ? 'low' : ''}" aria-label="Phone battery ${bat}%"><i style="width:${bat}%"></i></span><span>${bat}%</span></div>` +
       `<div class="ph-clock">${fmtTime(state.minutes)}</div><div class="ph-date">${DAY_NAMES[(state.day - 1) % 7]} · Day ${state.day} · ${esc(place)}</div>` +
-      `<div class="ph-pills"><span>${campusNow().rain ? '🌧️ Rain' : hour >= 6 && hour < 19 ? '☀️ Day mode' : '🌙 Night mode'}</span><span>${light ? '💡 Light dey' : '🕯️ No light'}</span><button data-app="news" class="${state.newsSeen === NEWS_VERSION ? '' : 'has-new'}">✨ What's new</button></div>` +
+      `<div class="ph-pills"><span>${campusNow().rain ? '🌧️ Rain' : hour >= 6 && hour < 19 ? `${CLIMATES[climateNow(state)].icon} ${CLIMATES[climateNow(state)].name}` : '🌙 Night mode'}</span><span>${light ? '💡 Light dey' : '🕯️ No light'}</span><button data-app="news" class="${state.newsSeen === NEWS_VERSION ? '' : 'has-new'}">✨ What's new</button></div>` +
       `<label class="ph-search"><span aria-hidden="true">🔍</span><input id="ph-search" type="search" placeholder="Search apps" autocomplete="off" aria-label="Search apps"></label><div class="ph-results" id="ph-results" hidden></div>` +
 
       (next && next.until <= 90 ?

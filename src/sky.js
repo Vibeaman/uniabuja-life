@@ -5,7 +5,7 @@ import { clamp } from './game.js';
 const SKY = [[0, '#0b1026'], [5, '#0b1026'], [6.3, '#f4a261'], [8, '#8ecae6'], [17, '#8ecae6'], [18.6, '#f28c5b'], [20, '#0b1026'], [24, '#0b1026']].map(([h, c]) => [h, new THREE.Color(c)]);
 const skyCol = new THREE.Color();
 const sunDir = new THREE.Vector3();
-const HAZE = new THREE.Color('#f3e7cf'), horizon = new THREE.Color(), top = new THREE.Color();
+const HAZE = new THREE.Color('#f3e7cf'), DUST = new THREE.Color('#dcc9a3'), horizon = new THREE.Color(), top = new THREE.Color();
 const day0 = (h) => clamp(Math.sin(((h - 6) / 12) * Math.PI) * 1.6, 0, 1);
 let dome = null;
 function makeDome(scene) {
@@ -60,12 +60,13 @@ function streetLightPools(targets) {
 }
 
 const across = new THREE.Vector3(), along = new THREE.Vector3(), still = new THREE.Vector3();
-export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, power = true, now = null) {
+export function updateLighting({ scene, hemi, sun, world, rain, dust = 0 }, h, focus, power = true, now = null) {
   for (let i = 0; i < SKY.length - 1; i++) {
     const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1];
     if (h >= h0 && h <= h1) { skyCol.copy(c0).lerp(c1, (h - h0) / (h1 - h0)); break; }
   }
   if (rain) skyCol.lerp(overcast, .76);
+  if (dust) skyCol.lerp(DUST, .5 * dust * day0(h));
   // A sky dome: deeper colour overhead, hazy horizon that the fog melts into.
   dome ??= makeDome(scene);
   horizon.copy(skyCol).lerp(HAZE, day0(h) * 0.45);
@@ -89,6 +90,7 @@ export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, powe
     sunDir.set(0.3, 1, 0.5).normalize();
   }
   if (rain) sun.intensity *= .36;
+  if (dust) sun.intensity *= 1 - .2 * dust;
   // Move the shadow map in whole pixels; otherwise every shadow edge crawls as you walk.
   const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.width;
   across.set(0, 1, 0).cross(sunDir).normalize(); along.crossVectors(sunDir, across);
