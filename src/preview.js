@@ -1,6 +1,6 @@
 import { setExpression } from './face.js';
 import * as THREE from 'three';
-import { makeCharacter, applyCharacterAppearance } from './character.js';
+import { makeCharacter, applyCharacterAppearance, animateEmote, resetEmote } from './character.js';
 
 // One reusable renderer, on demand; previews do not add another animation loop.
 let renderer, avatarScene, avatar, avatarCamera;
@@ -11,7 +11,7 @@ export function renderPreview(container, scene, camera, { h = 190, bg = 0x0b1220
   renderer.setSize(Math.max(80, container.clientWidth), h);
   renderer.setClearColor(bg, transparent ? 0 : 1);
   renderer.domElement.setAttribute('aria-label', '3D preview');
-  container.replaceChildren(renderer.domElement);
+  if (container.firstChild !== renderer.domElement || container.childNodes.length > 1) container.replaceChildren(renderer.domElement);
   renderer.render(scene, camera);
 }
 export function drawAvatarPreview(container, appearance, rotation = 0, focus = 'body', opts = {}) {
@@ -29,11 +29,13 @@ export function drawAvatarPreview(container, appearance, rotation = 0, focus = '
   applyCharacterAppearance(avatar, appearance);
   setExpression(avatar,opts.expression);
   avatar.rotation.y = rotation;
+  resetEmote(avatar);
   // Rest the weight on one foot in the fitting mirror.
   const { armL, armR, legL, legR } = avatar.userData.limbs;
   armL.rotation.x = .075; armR.rotation.x = .14;
   avatar.userData.joints.elbowR.rotation.x = -.38;
   legL.rotation.z = -.044; legR.rotation.z = .022; legL.rotation.y = -.19; legR.rotation.y = .1;
+  if (opts.wave != null) animateEmote(avatar, 'wave', opts.wave);
   // Body view shows the whole character; face view is a close-up of the head.
   const h = avatar.userData.body?.rig.scale.y || 1;
   const aspect = Math.max(80, container.clientWidth) / (opts.h || 190);

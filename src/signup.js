@@ -38,7 +38,8 @@ export function celebrateBirthday(s, today = lagosToday()) {
 }
 
 // Walks through the sections of `form`. `check(step)` returns what is still missing, or ''.
-export function createSteps(form, { check, enter, leave }) {
+// `skips()` says which steps the story at the gate has already answered.
+export function createSteps(form, { check, enter, leave, skips = () => [] }) {
   const sections = [...form.querySelectorAll('[data-step]')];
   const find = id => form.querySelector('#' + id);
   const first = 1, last = STEPS.length - 1;
@@ -49,11 +50,13 @@ export function createSteps(form, { check, enter, leave }) {
     next.disabled = Boolean(missing);
     next.textContent = missing || 'Next';
   }
-  function show(to, focus = true) {
-    step = Math.max(first, Math.min(last, to));
+  const open = (n, by) => { while (skips().includes(n) && n > first && n < last) n += by; return n; };
+  function show(to, focus = true, by = 1) {
+    step = open(Math.max(first, Math.min(last, to)), by);
     for (const s of sections) s.hidden = Number(s.dataset.step) !== step;
-    [...find('sg-bars').children].forEach((bar, i) => bar.classList.toggle('lit', i <= step));
-    find('sg-count').textContent = `${step + 1} of ${STEPS.length}`;
+    const out = skips(), asked = STEPS.map((_, i) => i).filter((i) => !out.includes(i));
+    [...find('sg-bars').children].forEach((bar, i) => { bar.hidden = out.includes(i); bar.classList.toggle('lit', i <= step); });
+    find('sg-count').textContent = `${asked.indexOf(step) + 1} of ${asked.length}`;
     find('sg-next').hidden = step === last;
     enter(step);
     refresh();
@@ -64,6 +67,6 @@ export function createSteps(form, { check, enter, leave }) {
   }
   const next = () => { if (!check(step) && step < last) show(step + 1); };
   find('sg-next').onclick = next;
-  find('sg-back').onclick = () => { if (step === first) leave(); else show(step - 1); };
+  find('sg-back').onclick = () => { if (step === first) leave(); else show(step - 1, true, -1); };
   return { show, next, refresh, get step() { return step; } };
 }
