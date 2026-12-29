@@ -52,6 +52,8 @@ import { contacts } from './phone-social.js';
 import { routeSeconds, startRealtime, migrateRealtime, realAbs, gameAbs, catchUp, awayText, taskSecs, actionSecs, actionDuration, TASK_STATS, taskDelta, stopTaskEarly } from './realtime.js';
 import { npcLook } from './campus-npcs.js';
 import { mailbox } from './mail.js';
+import { barHtml, swipeToReply } from './replies.js';
+import './replies.css';
 import { createInbox, finishSend, forgetChats, linesHtml, startSend, threadView, WHY } from './players.js';
 import { createTalk, commentsView, crewHead, emptyRoom, feedView, foundList, groupTabs, groupView, linesView, makeForm, membersView, peopleList, roomOf, searchBar, sides, signInCard, threadScreen, whyText } from './campus-chat.js';
 import { COMPOSE, gistPosted, gistShowing, letter, writeCharacterMessage, ico, iconSrc, chatsApp, chatsClick, resetChat, unreadChats, gramApp, gramClick, addGramPost, gistApp, gistClick, walletTop, walletClick, albumApp, albumClick, ladderApp, genderFor, lookSeed } from './phone-social.js';
@@ -2069,8 +2071,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v56';
+const NEWS_VERSION = 'v57';
 const WHATS_NEW = [
+  ['↩️ Reply to a message', 'In any chat with real players, swipe a message to the right to reply to it, or tap it and choose Reply. Your answer shows the message it belongs to.'],
   ['🎓 All faculties and departments', 'The game now has the university’s 16 faculties and 100 departments. Was yours missing? Open Student Portal on your phone and tap Change my department.'],
   ['🎲 Ludo with real players', 'Play Ludo online with 2 to 4 students. Open Hostel Games on your phone, start a table and invite friends, or join an open one. Free to play, and the server rolls the dice so it is fair.'],
   ['🎲 Really playing', 'Activities now happen for real: sit at the Ludo board, move chess pieces, play Whot, table tennis, snooker and FIFA with other students, join the five-a-side, gist in a circle and more. New: chess and Whot in the hostel, chess and draughts at the SUG.'],
@@ -2672,6 +2675,7 @@ function renderPhone() {
   if (phoneApp === 'style') paintPresets(scr);
   if ((phoneApp === 'money' || phoneApp === 'account') && walletReady) disconnectChat = mountWallet(scr,esc,undefined,save,{opay:phoneApp === 'money',finish:closePhone,leave:askSignOut});
   if (phoneApp === 'players') disconnectChat = mountPlayers(scr);
+  paintAnswer();
   if (phoneApp === 'ludo') { ludo.painted(); disconnectChat = () => ludo.shut(); }
   if (phoneApp === 'whatsapp' && roomFrom === 'chats' && !groupTab.startsWith('g:')) { const back = scr.querySelector('.ph-back'); if (back) back.dataset.app = 'chats'; }
   if (phoneApp === 'whatsapp' && groupNow() !== 'rep' && !crewOpen) { const key = groupNow(); if (key !== shownRoom) requestAnimationFrame(() => { scr.scrollTop = scr.scrollHeight; }); shownRoom = key; } else shownRoom = '';
@@ -3613,6 +3617,8 @@ setInterval(() => {
   if (page !== talkPage) { if (!page) { talkMenu = null; talk.open(0); } talkPage = page; if (page) return askTalk(); }
   if (page && Date.now() - talkAt > (page[0] === 'w' ? 4000 : 12000)) askTalk();
 }, 700);
+// The choices under the last message must not hide behind the box you type in.
+const showTools = () => $('phone-screen').querySelector('.ct-tools')?.scrollIntoView({ block: 'nearest' });
 async function talkClick(what) {
   const [op, a, b] = what.split(':'), id = Number(a);
   if (op === 'side') { chatSide = a; making = false; findText = ''; resetChat(); renderPhone(); $('phone-screen').scrollTop = 0; return askTalk(); }
@@ -3628,8 +3634,8 @@ async function talkClick(what) {
       options: [{ label: out ? 'Leave the group' : 'Yes, remove them', small: 'It happens now', run: () => { talk.crew(op, { group: crewId(), username: a }).then((r) => { if (r.why) return toast(whyText(r), 'warn'); if (out) { groupTab = 'all'; crewOpen = null; chatSide = 'real'; openPhone('chats'); toast('You left the group.', 'good'); } else { crewOpen = r; openPhone('whatsapp'); } }); return {}; } }] });
   }
   if (op === 'tab') { groupTab = a; talkMenu = null; talk.open(0); renderPhone(); return askTalk(); }
-  if (op === 'menu') { talkMenu = id && talkMenu?.id !== id ? { id } : null; return paintTalk(); }
-  if (op === 'why') { talkMenu = { id, report: true }; return paintTalk(); }
+  if (op === 'menu') { talkMenu = id && talkMenu?.id !== id ? { id } : null; paintTalk(); return showTools(); }
+  if (op === 'why') { talkMenu = { id, report: true }; paintTalk(); return showTools(); }
   if (op === 'starter') { const t = $('gx-text'); t.value = drafts.gist = COMPOSE[id]; return t.focus(); }
   if (op === 'open') { talkMenu = null; talk.open(id); renderPhone(); $('phone-screen').scrollTop = 0; return; }
   if (op === 'like' || op === 'unlike') { const r = talk.like(id, op === 'like'); paintTalk(); if ((await r).why) { toast(whyText(await r), 'warn'); askTalk(); } return; }
@@ -3648,12 +3654,13 @@ $('phone-screen').addEventListener('submit', async (e) => {
   const key = f.dataset.talkForm, field = f.querySelector('input,textarea'), text = field.value.trim(), note = (t) => { const n = $('phone-screen').querySelector('[data-talk-note]'); if (n) n.textContent = t; };
   if (!text) return;
   // The same words keep the same ticket until they arrive, so trying again never posts twice.
-  if (drafts.sent?.key !== key + text) drafts.sent = { key: key + text, ticket: crypto.randomUUID() };
+  const re = answering(), same = `${key}${re?.id || ''}${text}`;
+  if (drafts.sent?.key !== same) drafts.sent = { key: same, ticket: crypto.randomUUID() };
   const room = key === 'gist' || key === 'comment' ? 'gist' : roomOf(key, state.deptCode), go = f.querySelector('button:not([type="button"])');
   posting = true; go.disabled = true; note('');
-  let r; try { r = await talk.post(room, text, drafts.sent.ticket, key === 'comment' ? talk.thread?.id : null); } finally { posting = false; go.disabled = false; }
+  let r; try { r = await talk.post(room, text, drafts.sent.ticket, key === 'comment' ? talk.thread?.id : null, re?.id || null); } finally { posting = false; go.disabled = false; }
   if (r.why) return note(whyText(r));
-  drafts.sent = null; drafts[key] = ''; field.value = ''; talkMenu = null;
+  drafts.sent = null; drafts[key] = ''; field.value = ''; talkMenu = null; if (answering()?.id === re?.id) setAnswer(null);
   if (key === 'gist') { const first = gistPosted(state); save(); renderHud(); toast(`Posted. Everybody can see it.${first ? ' +1 Clout' : ''}`, 'good'); if (phoneApp === 'gist') { renderPhone(); $('phone-screen').scrollTop = 0; } }
   else if ($('phone-screen').contains(field)) field.focus();
   audio.sfx.waPop?.(); state.social = clamp((state.social ?? 60) + 1, 0, 100);
@@ -3902,7 +3909,7 @@ let talkTo = null, paying = false;
 const readingThread=()=>!document.hidden && phoneOn() && phoneApp==='players' &&
   talkTo && $('phone-screen').querySelector('.pl-log') ? talkTo : null;
 const mail=mailbox({
-  call: params=>accountCall('campus_mail_v1',params),
+  call: ({reply_to,operation,...params})=>reply_to ? accountCall('campus_reply_v1',{...params,reply_to}) : accountCall('campus_mail_v1',{operation,...params}),
   player:()=>state && signedIn() && accountRequired() ? accountId() : null,
   inbox, prefs:()=>({blocked_names:state.blocked||[],invisible:!!state.unseen}),
   apply(data) {
@@ -3947,13 +3954,39 @@ document.addEventListener('visibilitychange',()=>{
   if (thread) { inbox.read(thread); paintLines(); }
   syncMail();
 });
-function openThread(name, pay = false) { talkTo = name; paying = pay; disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players') renderPhone(); else openPhone('players'); }
+function openThread(name, pay = false) { talkTo = name; pickedLine = ''; paying = pay; disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players') renderPhone(); else openPhone('players'); }
 const paintPlayers = () => { disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players' && !talkTo) { phoneApp = 'chats'; chatSide = 'real'; } renderPhone(); };
 function playersHtml(head) {
   if (talkTo) { if (phoneOn() && !document.hidden) inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying, status: statusOf(talkTo) }); }
   return head('Chats');
 }
-function paintLines() { const log = $('phone-screen').querySelector('.pl-log'); if (log) { log.innerHTML = linesHtml(esc, inbox.log(talkTo), talkTo); log.lastElementChild?.scrollIntoView({ block: 'nearest' }); } }
+function paintLines() { const log = $('phone-screen').querySelector('.pl-log'); if (log) { log.innerHTML = linesHtml(esc, inbox.log(talkTo), talkTo, pickedLine); (pickedLine ? log.querySelector('.rp-pick') : log.lastElementChild)?.scrollIntoView({ block: 'nearest' }); } }
+// ---------- Replying to one message ----------
+// Which message you are answering, and in which chat. It waits there while you look around.
+let answer = null, pickedLine = '';
+const chatNow = () => (phoneApp === 'players' && talkTo ? '@' + talkTo : phoneApp === 'whatsapp' && groupNow() !== 'rep' ? roomOf(groupTab, state.deptCode) : phoneApp === 'gist' && talk.thread ? 'gist:' + talk.thread.id : '');
+const linesNow = () => (phoneApp === 'players' ? inbox.log(talkTo) : phoneApp === 'gist' ? talk.thread?.comments : talk.lines(roomOf(groupTab, state.deptCode))) || [];
+const answering = () => (answer && answer.chat === chatNow() ? answer : null);
+function paintAnswer() { const el = $('phone-screen').querySelector('[data-reply-bar]'); if (el) el.innerHTML = barHtml(esc, answering()); }
+function setAnswer(a) { answer = a; paintAnswer(); }
+function replyTo(id) {
+  const m = linesNow().find((x) => String(x.id) === String(id)), chat = chatNow(); if (!m || !chat) return;
+  setAnswer({ chat, id: m.id, text: m.text.slice(0, 90), mine: !!m.mine, who: m.mine ? 'yourself' : '@' + (m.who || talkTo) });
+  if (pickedLine) { pickedLine = ''; paintLines(); } if (talkMenu) { talkMenu = null; paintTalk(); }
+  $('phone-screen').querySelector('[data-write] input, [data-talk-form] input')?.focus();
+}
+swipeToReply($('phone-screen'), replyTo);
+$('phone-screen').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-reply]'), q = e.target.closest('[data-jump]');
+  if (b) { const v = b.dataset.reply; if (v === '0') return setAnswer(null); if (v === 'off') { pickedLine = ''; return paintLines(); } return replyTo(v); }
+  if (q) { const to = $('phone-screen').querySelector(`[data-line="${CSS.escape(q.dataset.jump)}"]`); if (!to) return toast('That message is further back.'); to.scrollIntoView({ block: 'center', behavior: 'smooth' }); to.classList.remove('rp-flash'); void to.offsetWidth; return to.classList.add('rp-flash'); }
+  if (e.target.closest('button, a, input')) return;
+  // Tapping a message opens its choices, with Reply first.
+  const line = e.target.closest('.pl-log .bub[data-line], .ct-bub'); if (!line || String(getSelection() || '')) return;
+  const id = line.closest('[data-line]').dataset.line;
+  if (phoneApp === 'players') { pickedLine = pickedLine === id ? '' : id; paintLines(); } else talkClick('menu:' + id);
+});
+$('phone-screen').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('.pl-log .bub[data-line]')) { e.preventDefault(); replyTo(e.target.dataset.line); } });
 function mountPlayers(scr) {
   const note = (t) => { const n = scr.querySelector('[data-note]'); if (n) n.textContent = t; };
   paintLines();
@@ -3965,8 +3998,9 @@ function mountPlayers(scr) {
     field.value = ''; note('');
     const ticket=crypto.randomUUID();
     if (!inbox.name || isBlocked(to)) { field.value=text; return note('Wait for your account to connect before sending.'); }
-    const line = inbox.add(to,text,true,'',{ticket,pending:true}); paintLines();
-    const why = await mail.send(to,text,ticket);
+    const re = answering(); setAnswer(null); pickedLine = '';
+    const line = inbox.add(to,text,true,'',{ticket,pending:true,...(re&&{re:{id:re.id,text:re.text,mine:re.mine}})}); paintLines();
+    const why = await mail.send(to,text,ticket,re?.id||null);
     delete line.pending;
     inbox.save();
     if (talkTo===to) paintLines();

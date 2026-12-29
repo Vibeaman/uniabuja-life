@@ -1,6 +1,7 @@
 // Talking to real players: the list of chats, one conversation, and sending cash.
 import { statusText } from './away-sims.js';
 export const QUICK = [500, 1000, 5000, 10000], SEND_MIN = 100, SEND_MAX = 50000, SEND_DAY = 100000;
+import { quoteHtml } from './replies.js';
 const KEEP = 60, PEOPLE = 40;
 const cash = (n) => '₦' + n.toLocaleString('en-NG');
 export const WHY = { uncertain:'Delivery unconfirmed. Check your chat before sending again.', unavailable:'This player is unavailable.', away: 'They are not online right now, so this was not delivered.', slow: 'You are sending too fast. Wait a moment.', strangers: 'You have messaged many new people. Take a short break.', lost: 'Not sent. You are not connected right now.', empty: 'Write something first.' };
@@ -21,12 +22,12 @@ export function createInbox(storage, now = Date.now) {
       if (old?.id || (old && !row.id)) return false;
       if (log?.length>=KEEP && row.at<log[0].at) return false;
       if (old) {
-        Object.assign(old,{id:row.id,at:row.at,text:row.text});
+        Object.assign(old,{id:row.id,at:row.at,text:row.text}); if (row.re) old.re=row.re; else delete old.re;
         delete old.failed;
         delete old.pending;
         log.sort((a,b)=>a.at-b.at);
         keep();
-      } else this.add(row.who,row.text,row.mine,'',{id:row.id,at:row.at,ticket:row.ticket});
+      } else this.add(row.who,row.text,row.mine,'',{id:row.id,at:row.at,ticket:row.ticket,...(row.re&&{re:row.re})});
       return !old;
     },
     add(who, text, mine, failed = '', extra={}) {
@@ -82,6 +83,6 @@ export function threadView({ esc, name, blocked, paying, status = null }) {
     (paying ? `<form class="pl-pay" data-pay><b>Send spending cash to @${n}</b><div class="ph-chips">${QUICK.map((q) => `<button type="button" data-amount="${q}">${cash(q)}</button>`).join('')}</div><label>Amount<input inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="${SEND_MIN} to ${SEND_MAX.toLocaleString('en-NG')}" required></label><button class="pl-go">Send cash</button><small>It leaves your cash now and cannot be taken back.</small></form>` : '') +
     '<small class="ph-sub">New chats can sync across devices for 30 days. Keep personal details private.</small>' +
     '<div class="player-log pl-log" role="log" aria-label="Messages"></div><p class="ph-sub" data-note role="status"></p>' +
-    '<form class="message-form" data-write><input aria-label="Message" placeholder="Write a message…" autocomplete="off" maxlength="200" enterkeyhint="send" required><button>Send</button></form>';
+    '<form class="message-form rp-form" data-write><div data-reply-bar></div><input aria-label="Message" placeholder="Write a message…" autocomplete="off" maxlength="200" enterkeyhint="send" required><button>Send</button></form>';
 }
-export const linesHtml = (esc, log, name) => (log.length ? log.map((m) => `<div class="bub ${m.mine ? 'me' : 'them'}${m.failed ? ' lost' : ''}">${esc(m.text)}<small>${when(m.at)}${m.failed==='uncertain' ? ' · Unconfirmed' : m.failed ? ' · Not delivered' : m.pending ? ' · Sending…' : ''}</small></div>`).join('') : `<p class="ph-sub">Say hello to @${esc(name)}.</p>`);
+export const linesHtml = (esc, log, name, picked = '') => (log.length ? log.map((m) => `<div class="bub ${m.mine ? 'me' : 'them'}${m.failed ? ' lost' : ''}"${m.id ? ` data-line="${esc(m.id)}" tabindex="0"` : ''}>${quoteHtml(esc, m.re, name)}${esc(m.text)}<small>${when(m.at)}${m.failed==='uncertain' ? ' · Unconfirmed' : m.failed ? ' · Not delivered' : m.pending ? ' · Sending…' : ''}</small></div>${m.id && picked === m.id ? `<div class="ct-tools rp-pick ${m.mine ? 'me' : ''}"><button data-reply="${esc(m.id)}">↩ Reply</button><button data-reply="off">Cancel</button></div>` : ''}`).join('') : `<p class="ph-sub">Say hello to @${esc(name)}.</p>`);

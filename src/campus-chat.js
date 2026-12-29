@@ -1,5 +1,6 @@
 // Real group chat and the real Campus Gist: what players say to everyone. The database decides who may post and
 // what may be seen; this keeps a copy, asks for what is new, and draws the screens. No DOM or 3D.
+import { quoteHtml } from './replies.js';
 export const MAX = { line: 200, gist: 280 };
 export const WHY_TALK = { number: 'Leave out phone and account numbers. Everybody here can see this.', link: 'Links and email addresses are not allowed here.', slow: 'You are going too fast. Wait a moment and send it again.',
   again: 'You just said that.', today: 'You have posted a lot today. Post again tomorrow.', gone: 'That post is no longer there.', not_in: 'You are not in this group any more.', no_group: 'That group is no longer there.', not_yours: 'Only the person who runs the group can do that.', bad_name: 'Give your group a name of 2 to 30 letters.', rude_name: 'Choose another name for the group.', many_groups: 'You already run five groups.', in_many: 'You are in 20 groups. Leave one first.',
@@ -29,7 +30,7 @@ export function createTalk({ call, self, changed = () => {}, now = Date.now }) {
     room: (room) => once(room, async () => {
       const had = rooms[room]?.lines || [], r = await ask('room', { room, after: had.at(-1)?.id || 0 });
       if (r.why) { if (!rooms[room] || r.why === 'not_in') changed('failed', r.why === 'not_in' ? room : null); return r; }
-      const up = new Set(r.ids), lines = [...had.filter((l) => up.has(l.id)), ...r.lines.filter((l) => !had.some((h) => h.id === l.id))].slice(-60), moved = !rooms[room] || r.lines.length || lines.length !== had.length;
+      const up = new Set(r.ids), lines = [...had.filter((l) => up.has(l.id)), ...r.lines.filter((l) => !had.some((h) => h.id === l.id))].slice(-60).map((l) => (l.re?.text && !up.has(l.re.id) && (r.ids.length < 60 || l.re.id > r.ids[0]) ? { ...l, re: { id: l.re.id } } : l)), moved = !rooms[room] || r.lines.length || lines.length !== had.length;
       rooms[room] = { lines }; if (lines.length) mark(room.startsWith('d:') ? 'dept' : room, lines.at(-1).id);
       if (moved) changed('room', room);
       return r;
@@ -50,7 +51,7 @@ export function createTalk({ call, self, changed = () => {}, now = Date.now }) {
       for (const k of ['all', 'dept', 'gist']) s[k] ??= r.top; // the first look starts from now
       news = r; changed('news', old);
     },
-    async post(room, text, ticket, on = null) { return ask('post', { room, text, ticket, ...(on && { on }) }); },
+    async post(room, text, ticket, on = null, reply = null) { return ask('post', { room, text, ticket, ...(on && { on }), ...(reply && { reply }) }); },
     find: (username) => ask('find', { username }),
     // Groups: make, rename, ask, join, refuse, leave, remove, members.
     async crew(operation, params = {}) { const r = await ask(operation, params); if (!r.why && operation !== 'members') await api.sync(true); return r; },
@@ -74,20 +75,20 @@ export function createTalk({ call, self, changed = () => {}, now = Date.now }) {
 export const since = (at, now = Date.now()) => { const m = Math.max(0, Math.floor((now - at) / 60000)); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd'; };
 const clock = (at) => { const d = new Date(at), t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${t}`; };
 // The small row that opens under one message: chat to them, block them or report it.
-export function tools(esc, m, menu) {
+export function tools(esc, m, menu, reply = '') {
   if (menu?.id !== m.id) return '';
-  if (m.mine) return `<div class="ct-tools"><button data-talk="delete:${m.id}">Delete</button><button data-talk="menu:0">Cancel</button></div>`;
+  if (m.mine) return `<div class="ct-tools">${reply}<button data-talk="delete:${m.id}">Delete</button><button data-talk="menu:0">Cancel</button></div>`;
   if (menu.report) return `<div class="ct-tools"><b>What is wrong with it?</b>${REASONS.map(([k, t]) => `<button data-talk="report:${m.id}:${k}">${t}</button>`).join('')}<button data-talk="menu:0">Cancel</button></div>`;
-  return `<div class="ct-tools"><button data-player="${esc(m.who)}">Message</button><button data-talk="why:${m.id}">Report</button><button data-talk="block:${esc(m.who)}">Block</button><button data-talk="menu:0">Cancel</button></div>`;
+  return `<div class="ct-tools">${reply}<button data-player="${esc(m.who)}">Message</button><button data-talk="why:${m.id}">Report</button><button data-talk="block:${esc(m.who)}">Block</button><button data-talk="menu:0">Cancel</button></div>`;
 }
-const dots = (esc, m, menu) => `<button class="ct-dots" data-talk="menu:${m.id}" aria-expanded="${menu?.id === m.id}" aria-label="${m.mine ? 'Delete your message' : `Message, report or block @${esc(m.who)}`}">•••</button>`;
+const dots = (esc, m, menu) => `<button class="ct-dots" data-talk="menu:${m.id}" aria-expanded="${menu?.id === m.id}" aria-label="${m.mine ? 'Reply to or delete your message' : `Reply, message, report or block @${esc(m.who)}`}">•••</button>`;
 export function linesView(esc, lines, menu, empty) {
   if (!lines) return '<p class="ph-sub" role="status">Loading messages…</p>';
   if (!lines.length) return `<p class="ph-sub">${empty}</p>`;
   return lines.map((m, i) => { const same = lines[i - 1]?.who === m.who && m.at - lines[i - 1].at < 300000;
-    return `<div class="ct-line ${m.mine ? 'me' : ''}${same ? ' same' : ''}"><div class="ct-bub">${m.mine || same ? '' : `<button class="ct-who" data-player="${esc(m.who)}">@${esc(m.who)}</button>`}<p>${esc(m.text)}</p><small>${clock(m.at)}</small></div>${dots(esc, m, menu)}${tools(esc, m, menu)}</div>`; }).join('');
+    return `<div class="ct-line ${m.mine ? 'me' : ''}${same ? ' same' : ''}" data-line="${m.id}"><div class="ct-bub">${m.mine || same ? '' : `<button class="ct-who" data-player="${esc(m.who)}">@${esc(m.who)}</button>`}${quoteHtml(esc, m.re)}<p>${esc(m.text)}</p><small>${clock(m.at)}</small></div>${dots(esc, m, menu)}${tools(esc, m, menu, `<button data-reply="${m.id}">↩ Reply</button>`)}</div>`; }).join('');
 }
-export const writeForm = (esc, { key, draft = '', label, max = MAX.line, button = 'Send' }) => `<form class="message-form ct-write" data-talk-form="${key}"><p class="ct-note" data-talk-note role="status"></p><input aria-label="${esc(label)}" placeholder="${esc(label)}" value="${esc(draft)}" maxlength="${max}" autocomplete="off" enterkeyhint="send" required><button>${button}</button></form>`;
+export const writeForm = (esc, { key, draft = '', label, max = MAX.line, button = 'Send' }) => `<form class="message-form ct-write" data-talk-form="${key}"><p class="ct-note" data-talk-note role="status"></p><div data-reply-bar></div><input aria-label="${esc(label)}" placeholder="${esc(label)}" value="${esc(draft)}" maxlength="${max}" autocomplete="off" enterkeyhint="send" required><button>${button}</button></form>`;
 export const signInCard = (what) => `<section class="ag-card"><b>${what}</b><p>Sign in and choose a username to join. Playing is still free.</p><div><button class="ag-main" data-app="account">Sign in</button></div></section>`;
 export function groupTabs(tab, dept, un, rep) {
   const n = (x) => (x ? ` <em class="ph-count">${x > 98 ? '99+' : x}</em>` : '');

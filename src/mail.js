@@ -38,13 +38,13 @@ export function mailbox({call, player, inbox, prefs, apply, received, notify, le
     })().finally(()=>{active=null;});
     return active;
   }
-  async function send(to,text,ticket) {
+  async function send(to,text,ticket,reply=null) {
     const id=player();
     if (!id) return 'lost';
     if (!inbox.name) await sync();
     if (player()!==id) return 'lost';
     if (unavailable) return legacy(to,text);
-    const params={operation:'send',username:to,message_text:text,request_id:ticket};
+    const params={operation:'send',username:to,message_text:text,request_id:ticket,...(reply?{reply_to:reply}:{})};
     for(let attempt=0;attempt<2;attempt++){
       try {
         const row=await call(params);
@@ -55,6 +55,8 @@ export function mailbox({call, player, inbox, prefs, apply, received, notify, le
         try { notify(to,row); } catch { /* Saved already. Polling also checks for new mail. */ }
         return '';
       } catch(e) {
+        // Before the database knows about replies, the words still go, without the quote.
+        if (e.missing && params.reply_to) { delete params.reply_to; attempt--; continue; }
         if (e.missing) return legacy(to,text);
         if (e.status || id!==player()) return 'lost';
       }
