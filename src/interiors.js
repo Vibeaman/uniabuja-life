@@ -1,3 +1,4 @@
+import { fingerDown, tapSlop } from './fingers.js';
 import { createCrowd, indoorPresence } from './campus-live.js';
 import { setExpression as setPlayerExpression } from './face.js';
 import { lectureRoom, lobbyClass } from './lecture-room.js';
@@ -842,7 +843,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
   canvas.onpointerdown = (e) => {
     if (deco) return decoDown(e);
-    if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingerDown(fingers, e) < 2) pinch = null;
     if (fingers.size === 2) { pinch = { d: spread(), zoom, camDist }; down = null; dragged = true; return; }
     down = { x: e.clientX, y: e.clientY, az, yaw: camYaw, pitch: camPitch }; dragged = false; canvas.setPointerCapture?.(e.pointerId);
   };
@@ -856,7 +857,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     }
     if (!down) { hover(e); return; }
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
-    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) dragged = true;
+    if (Math.hypot(dx, dy) > tapSlop(e)) dragged = true;
     if (!dragged) return;
     if (inside) { camYaw = down.yaw - dx * 0.008; camPitch = Math.max(0.05, Math.min(1.1, down.pitch + dy * 0.005)); }
     else { az = down.az - dx * 0.008; placeCamera(); }
@@ -892,6 +893,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     return best;
   }
   function decoDown(e) {
+    if (e.isPrimary) { fingers.clear(); pinch = null; }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture?.(e.pointerId);
     if (fingers.size === 2) { if (deco.drag?.ref) letGo(); deco.drag = null; pinch = { d: spread(), zoom: deco.zoom }; return; }
     const p = floorPoint(e); if (!p) return;
@@ -954,7 +956,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   }
   function hover(e) { const h = firstUseful(cast(e)); const t = h && tagOf(h.object); canvas.style.cursor = t && (t.goRoom || t.liveName || t.npc || t.station || t.stairs || t.exit) ? 'pointer' : 'default'; }
   function pick(e) {
-    if (occupied()) return;
+    if (occupied()) { status.textContent = 'You are busy. Tap Stop to move.'; return; }
     const hits = cast(e);
     if (me.aisle) {
       const point = ray.ray.intersectPlane(aislePlane,new THREE.Vector3());

@@ -1,3 +1,4 @@
+import { fingerDown, tapSlop } from './fingers.js';
 import { arrivalNote, ask } from './move-home.js';
 import { createCloud, newStudentId, EVERY } from './cloud-save.js';
 import { expressionForMood, setExpression } from './face.js';
@@ -323,7 +324,7 @@ const cv = renderer.domElement;
 // Two fingers pinch to zoom (phones); one finger drags the camera or taps to walk.
 const touches = new Map(); let pinch = null;
 const pinchDist = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { pinch = { d: pinchDist(), dist: cam.dist }; drag = null; } });
+cv.addEventListener('pointerdown', (e) => { if (fingerDown(touches, e) < 2) pinch = null; if (touches.size === 2) { pinch = { d: pinchDist(), dist: cam.dist }; drag = null; } });
 cv.addEventListener('pointermove', (e) => {
   if (!touches.has(e.pointerId)) return;
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -339,7 +340,7 @@ cv.addEventListener('pointerdown', (e) => {
 cv.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   if (pinch) return;
-  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < (e.pointerType === 'touch' ? 14 : 8)) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < tapSlop(e)) return;
   drag.moved = true;
   if (mapMode) { panMap(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; return; }
   cam.yaw -= (e.clientX - drag.x) * 0.006; camTouched = performance.now();
