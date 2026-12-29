@@ -2162,12 +2162,12 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v63';
+const NEWS_VERSION = 'v64';
 const WHATS_NEW = [
+  ['🔔 Phone notifications', 'Hear when a friend messages you, sends you money or asks you out, and when it is your turn in Ludo. Two a day at most. Turn them on under •••, Notifications.'],
   ['🏠 Your home, by itself', 'Tap Home and see your whole house or hostel room on the screen. Tap Outside to go out.'],
   ['🎨 Paint your walls, lay your floors', 'Tap Decorate, then Walls or Floors. 14 colours and 12 floors, from tiles to black marble. Style one room or every room.'],
   ['⌄ One list at the top', 'Your chest, missions, tests, alerts and messages are all behind the arrow at the top, so the campus stays clear.'],
-  ['🔔 Phone notifications', 'Hear when a friend messages you, sends you money or asks you out, and when it is your turn in Ludo. Two a day at most. Turn them on under •••, Notifications.'],
   ['📱 More room to see', 'On phones the buttons are smaller. Inside a building everything is in one row: you, Rooms, Actions, Exit and your phone.'],
   ['🧹 A cleaner screen', 'One card at a time, the most important first. Tap “more” to see the rest. Buy now shows when you are at home, and is under ••• everywhere else.'],
   ['🏟️ Bigger Sports Complex', 'A full pitch with five-a-side, a longer running track, three stands, more changing room and floodlights at night.'],
