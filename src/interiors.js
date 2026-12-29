@@ -188,7 +188,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   const status = document.createElement('p'); status.className = 'interior-note'; status.setAttribute('aria-live', 'polite'); status.textContent = arrive === 'home' ? (plan.home ? 'You are home.' : 'Look round every room, then open House Agent.') : plan.town ? `You're in ${plan.town}. Walk down the street and look around.` : plan.visitor ? 'Visitors can stay in the lobby. Tap Go outside to leave.' : fullscreen && !plan.outdoor ? 'Tap a room’s name to go there. Tap Go outside to leave.' : 'You came in through the front door.';
   const floorsBar = document.createElement('div'); floorsBar.className = 'interior-stations interior-floors';
   const controls = document.createElement('div'); controls.className = 'interior-stations';
-  let rooms, hideRooms = () => false;
+  let rooms, shortNames = null, hush = null, hideRooms = () => false;
   if (fullscreen) {
     // Full-screen mode: the 3D view fills the host and the controls float over it.
     stage.classList.add('full');
@@ -229,6 +229,9 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     }
     host.append(stage);
     host._corner = corner;
+    // Phones show the picture and one short word (compact.css). The full text stays for bigger screens.
+    const SHORT = { 'Go outside': 'Exit', 'Leave class': 'Leave' }, tell = () => { for (const b of stage.querySelectorAll('.interior-corner button, .interior-view')) { const [icon, ...rest] = b.textContent.split(' '), word = rest.join(' '), short = SHORT[word] || word; if (b.dataset.short !== short) { b.dataset.icon = icon; b.dataset.short = short; } } };
+    shortNames = new MutationObserver(tell); shortNames.observe(corner, { childList: true, characterData: true, subtree: true }); shortNames.observe(hud, { childList: true, characterData: true, subtree: true });
   } else host.append(note, stage, status, floorsBar, controls);
 
   // ---------- scene ----------
@@ -734,10 +737,14 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   }
   // Where you are, and every room you can step into from here, as big buttons. Nobody should have to guess.
   const near = document.createElement('div'); near.className = 'interior-near'; near.setAttribute('role', 'group'); near.setAttribute('aria-label', 'Rooms next to you');
-  if (fullscreen && showDoors) { const guide = document.createElement('div'); guide.className = 'interior-guide'; guide.append(status, near); stage.append(guide); }
+  if (fullscreen && showDoors) { const guide = document.createElement('div'); guide.className = 'interior-guide'; guide.append(status, near); stage.append(guide);
+    // On a phone the rooms next to you open the Rooms list instead of covering the floor.
+    if (matchMedia('(max-width: 640px) and (orientation: portrait)').matches) controls.before(near); }
+  // What just happened is worth a few seconds, not a permanent place on the screen.
+  if (fullscreen) { let quiet = 0; const say = () => { clearTimeout(quiet); status.classList.remove('said'); quiet = setTimeout(() => status.classList.add('said'), 4500); }; hush = new MutationObserver(say); hush.observe(status, { childList: true, characterData: true, subtree: true }); say(); }
   // A sign between the camera and you would only cover you.
   const ahead = (s) => !inside || Math.hypot(s.position.x - pcam.position.x, s.position.z - pcam.position.z) > Math.hypot(me.x - pcam.position.x, me.z - pcam.position.z) + 0.2;
-  let nearKey = '', whereNow = '';
+  let nearKey = '', whereNow = ''; const small = matchMedia('(max-width: 640px) and (orientation: portrait)').matches;
   function goRoom(room, floor) {
     if (occupied()) { status.textContent = 'Finish your current action first.'; return; }
     if (pending) return redirectApproach(() => goRoom(room, floor));
@@ -752,7 +759,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     const key = busy ? 'busy' : `${me.floor}:${here?.name}`; if (key === nearKey) return; nearKey = key;
     near.replaceChildren(); near.hidden = busy; if (busy) return;
     const add = (text, run, cls = '') => { const b = document.createElement('button'); b.textContent = text; if (cls) b.className = cls; b.onclick = run; near.append(b); };
-    whereNow = showDoors && here ? `📍 ${here.name.replace(/ · yours$/, ' (yours)')} · ` : ''; floorTag.textContent = whereNow + plan.floors[me.floor].name;
+    whereNow = showDoors && here ? `📍 ${here.name.replace(/ · yours$/, ' (yours)')} · ` : ''; floorTag.textContent = small && whereNow ? whereNow.replace(' · ', '') : whereNow + plan.floors[me.floor].name;
     if (plan.visitor) return;
     const mineAt = plan.home ? plan.floors.findIndex((f) => f.rooms.some((r) => r.own)) : -1, mine = plan.floors[mineAt]?.rooms.find((r) => r.own);
     if (mine && here !== mine) add('🛏️ My room', () => goRoom(mine, mineAt), 'mine');
@@ -1223,7 +1230,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       if (floorTag.textContent !== text) floorTag.textContent = text;
       return;
     }
-    floorTag.textContent = whereNow + plan.floors[me.floor].name + (source ? ' · ' + source : '');
+    floorTag.textContent = small && whereNow ? whereNow.replace(' · ', '') : whereNow + plan.floors[me.floor].name + (source ? ' · ' + source : '');
   }
 
   // ---------- loop ----------
@@ -1544,7 +1551,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     dispose() {
       cancelApproach(); routine.finish();
       hall?.dispose(); audienceView?.dispose(); club?.dispose();
-      disposed = true; cancelAnimationFrame(frame); ro.disconnect();
+      shortNames?.disconnect(); hush?.disconnect(); disposed = true; cancelAnimationFrame(frame); ro.disconnect();
       document.removeEventListener('visibilitychange', interruptWalk);
       removeEventListener('blur', releaseKeys);
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);

@@ -2131,8 +2131,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v61';
+const NEWS_VERSION = 'v62';
 const WHATS_NEW = [
+  ['📱 More room to see', 'On phones the buttons are smaller. Inside a building everything is in one row: you, Rooms, Actions, Exit and your phone.'],
   ['🧹 A cleaner screen', 'One card at a time, the most important first. Tap “more” to see the rest. Buy now shows when you are at home, and is under ••• everywhere else.'],
   ['🏟️ Bigger Sports Complex', 'A full pitch with five-a-side, a longer running track, three stands, more changing room and floodlights at night.'],
   ['💸 Send more money with Tiers', 'The longer you stay and play, the more you can send: up to ₦2 million a day at Tier 4. Open UniBank on your phone to see your Tier.'],

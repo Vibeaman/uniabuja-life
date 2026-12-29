@@ -1,0 +1,50 @@
+/* Phones held upright: small controls, so the world gets the screen. Loaded last. */
+@media (max-width: 640px) and (orientation: portrait) {
+  /* The bar at the top. */
+  #hud { padding: 1px 2px 1px 12px !important; min-height: 0; }
+  #hud-plus { flex-basis: 34px; width: 34px; height: 34px; font-size: 17px; }
+  #hud #money { padding: 4px 8px !important; }
+  /* One slim card, with what is waiting beside it instead of below it. */
+  #left-stack, body.inside #left-stack { top: calc(max(6px, env(safe-area-inset-top)) + 44px); flex-flow: row wrap; align-items: center; gap: 6px; }
+  #left-stack :is(#daily-pills, #nudges, #toasts) { display: contents !important; }
+  #left-stack :is(#daily-pills, #nudges):not(:has(> :not(.waiting))) { display: none !important; }
+  #left-stack .pill, #left-stack #quest-card { flex: 0 1 auto; min-height: 0; max-width: calc(100% - 58px); margin: 0; padding: 3px 5px 3px 6px !important; gap: 6px; font-size: 12.5px !important; line-height: 1.25; box-sizing: border-box; }
+  #left-stack #quest-card { width: auto; }
+  #left-stack .pill > i { width: 24px; height: 24px; font-size: 14px; } #left-stack .pill.toast > i { width: 8px; height: 8px; }
+  #left-stack .pill-go, #quest-card .qc-go { min-height: 32px; padding: 0 12px; font-size: 12.5px; }
+  #left-stack .pill-x, #quest-card .qc-x { position: relative; width: 28px; height: 28px; font-size: 11px; flex: none; }
+  #left-stack .pill-x::after, #quest-card .qc-x::after { content: ''; position: absolute; inset: -7px; } /* small to see, easy to hit */
+  #left-stack .dp-row { display: flex; gap: 6px; }
+  #left-stack .dp-row .pill { max-width: none; padding: 3px 10px !important; }
+  #left-stack #more-cards { flex: none; min-width: 40px; min-height: 36px; justify-content: center; padding: 0 9px !important; border-radius: 18px; }
+
+  /* Inside: tiny round camera buttons down the edge. */
+  body.inside .interior-stage.full .interior-hud { top: calc(max(6px, env(safe-area-inset-top)) + 46px); right: 8px; gap: 7px; align-items: flex-end; }
+  body.inside .interior-stage.full .interior-floor { font-size: 10.5px; padding: 3px 8px; max-width: 42vw; overflow: hidden; text-overflow: ellipsis; opacity: .85; order: 9; }
+  body.inside .interior-stage.full .interior-hud button { min-width: 0; min-height: 0; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: #ffffffe0; color: #104756; box-shadow: 0 2px 6px #00243540; font-size: 18px; }
+  body.inside .interior-stage.full .interior-hud .interior-view { font-size: 0; }
+  body.inside .interior-stage.full .interior-hud .interior-view::before { content: attr(data-icon); font-size: 19px; }
+  body.inside .interior-stage.full .interior-hud .iz { height: 34px; border-radius: 17px 17px 0 0; } body.inside .interior-stage.full .interior-hud .iz + .iz { margin-top: -7px; border-radius: 0 0 17px 17px; }
+  body.inside:has(#panel.at-station, #panel.show-actions, .interior-side:not(.tucked)) .interior-hud { visibility: hidden; }
+
+  /* Inside a building with a door: one row at the bottom. You, Rooms, Actions, Exit, Phone. */
+  body.inside:has(.interior-exit) { --choice-edge: calc(var(--dock-edge) + 64px); }
+  body.inside:has(.interior-exit) #mobile-dock { gap: 0; width: min(372px, calc(100vw - 16px)); justify-content: space-between; pointer-events: none; } /* its empty middle must not swallow taps on Rooms, Actions and Exit */
+  body.inside:has(.interior-exit) #mobile-dock button { pointer-events: auto; }
+  body.inside:has(.interior-exit) #mobile-dock .campus-links { display: none; }
+  body.inside:has(.interior-exit) #panel .interior-corner { bottom: var(--dock-edge); z-index: 37; width: min(238px, calc(100vw - 152px)); gap: 6px; }
+  body.inside.phone-open #panel .interior-corner { visibility: hidden; }
+  body.inside #panel .interior-corner button { display: flex !important; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 0; height: 52px; padding: 0 2px; font-size: 0; }
+  body.inside #panel .interior-corner button::before { content: attr(data-icon); font-size: 19px; line-height: 1; }
+  body.inside #panel .interior-corner button::after { content: attr(data-short); font-size: 11.5px; line-height: 1.1; font-weight: 800; }
+  /* On a street there is no door, so the map stays and Places and Actions sit above it, small. */
+  body.inside:not(:has(.interior-exit)) { --choice-edge: calc(var(--dock-edge) + 104px); }
+  body.inside:not(:has(.interior-exit)) #panel .interior-corner { bottom: calc(var(--dock-edge) + 62px); }
+  body.inside:not(:has(.interior-exit)) #panel .interior-corner button { flex: none; flex-direction: row; height: 38px; padding: 0 14px; gap: 6px; }
+  body.inside:not(:has(.interior-exit)) #panel .interior-corner button::before { font-size: 15px; } body.inside:not(:has(.interior-exit)) #panel .interior-corner button::after { font-size: 13px; }
+
+  /* What just happened: shown, then gone. The rooms next to you are first in the Rooms list. */
+  .interior-guide { bottom: calc(var(--choice-edge) + 6px); }
+  body.inside .interior-status { bottom: calc(var(--choice-edge) + 6px); transition: opacity .5s; padding: 5px 12px; } body.inside .interior-status.said { opacity: 0; pointer-events: none; }
+  #panel .interior-side .interior-near { justify-content: flex-start; padding: 2px 0 10px; } #panel .interior-side .interior-near button { min-height: 42px; font-size: 14px; }
+}
