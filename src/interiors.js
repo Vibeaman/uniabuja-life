@@ -9,12 +9,13 @@ import { cameraWalls, positionFollowCamera } from './indoor-view.js';
 import { createScene, kitFor, planScene, sceneFor, TABLE_GAMES } from './scenes.js';
 import { roomStation, diningSeat, makeRoutine, fixtureFor, routineKind } from './routines.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLANS, INTERIORS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, doorsOf, nextRooms } from './interior-plans.js';
+import { isYours, PLANS, INTERIORS, W as PLAN_W, D as PLAN_D, WALL, footprint, wallPieces, buildNav, entryPoint, landing, interiorStations, planFor, doorsOf, nextRooms } from './interior-plans.js';
 import { buildItem, mat, setScreens } from './interior-furniture.js';
 import { model as roomModel } from './room-view.js';
 import { furnitureById, WALL_COLOURS as PAINTS } from './rooms.js';
 import { NO, clash, snap } from './decor.js';
 import { thingById } from './decor-catalog.js';
+import { beside, pose, touchMenu, touchable } from './touch.js';
 import { createClub, createFront, partyLook } from './club-stage.js';
 import { CLUBS, clubOpen } from './clubs.js';
 import { seededName, roleOf, ROLES, genderOf } from './talk.js';
@@ -357,12 +358,13 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       const board = box(w, 0.62, 0.08, face), y = posts ? 2.45 : 2.2; board.position.set(x, y, z + (front ? -0.16 : 0.16)); g.add(board); boards.push(board);
       if (posts) for (const side of [-1, 1]) { const post = box(0.1, y, 0.1, '#6b4423'); post.position.set(x + side * (w / 2 - 0.1), y / 2, z); st.add(post); }
     }
-    // Furniture.
+    // Furniture. `things` are the ones you can touch, each with the space it fills (see touch.js).
+    const things = [];
     floor.items.forEach((it, i) => {
       if (it[5] === 'own') return; // the player's room is built separately so it can change
       const [kind, x, z, rot = 0, sid] = it;
       const o = buildItem(kind, i + fi * 100); o.position.set(x, 0.04, z); o.rotation.y = rot * Math.PI / 180;
-      st.add(o);
+      st.add(o); if (touchable(kind)) things.push({ it, box: new THREE.Box3().setFromObject(o).expandByScalar(.07) });
       if (sid) {
         // Invisible tap target: the furniture itself is merged into static batches below.
         const f = footprint(it), hgt = kind.startsWith('stairs') ? 1.4 : kind === 'rug' || kind === 'cone' || kind === 'ball' ? 0.3 : 1.1;
@@ -444,14 +446,14 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     });
     const ownG = new THREE.Group(); g.add(ownG);
     scene.add(g);
-    return { g, full, low, headers, markers, people, lamps, spots, traffic, vehicles, ownG, match, live, nav };
+    return { g, full, low, things, ownThings: [], headers, markers, people, lamps, spots, traffic, vehicles, ownG, match, live, nav };
   });
 
   // ---------- the player's own room (rebuilt when they redecorate) ----------
   function buildOwn(fi) {
     const F = floors[fi], f = plan.floors[fi], ownRoom = f.rooms.find((r) => r.own);
     if (F.ownRes) { for (const o of F.ownRes.objs) o.parent?.remove(o); F.ownRes.geos.forEach((x) => x.dispose()); F.ownRes.mats.forEach((x) => x.dispose()); }
-    const res = F.ownRes = { objs: [], geos: [], mats: [] }; F.pieces = new Map();
+    const res = F.ownRes = { objs: [], geos: [], mats: [] }; F.pieces = new Map(); F.ownThings = [];
     const put = (o, parent = F.ownG) => { parent.add(o); res.objs.push(o); };
     f.items.forEach((it, i) => {
       if (it[5] !== 'own') return;
@@ -465,9 +467,10 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       const y = 0.04 + (thingById(kind.slice(2))?.y || 0);
       o.position.set(x, y, z); o.rotation.y = rot * Math.PI / 180; put(o);
       if (it[6]) F.pieces.set(it[6], { o, it, y });
+      if (touchable(kind)) F.ownThings.push({ it, box: new THREE.Box3().setFromObject(o).expandByScalar(.07) });
       if (sid) {
         const fp = footprint(it), hgt = 1.1, hit = new THREE.Mesh(boxGeo1, PROXY);
-        hit.scale.set(Math.max(0.4, fp.x2 - fp.x1), hgt, Math.max(0.4, fp.z2 - fp.z1)); hit.position.set(x, hgt / 2, z); hit.userData.station = sid; put(hit);
+        hit.scale.set(Math.max(0.4, fp.x2 - fp.x1), hgt, Math.max(0.4, fp.z2 - fp.z1)); hit.position.set(x, hgt / 2, z); hit.userData.station = sid; hit.userData.fixture = it; put(hit);
       }
     });
     // Paint the room's walls in the colour picked in My Room.
@@ -608,6 +611,20 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       camYaw = seat.rot + (layout.sit ? base : [base, -base, 1.4, -1.4, 2.4, -2.4, Math.PI].find(open) ?? base); }
     const two = names.map((n) => n.split(' ')[0]), who = two.length > 1 ? `${two.slice(0, -1).join(', ')} and ${two.at(-1)}` : two[0];
     status.textContent = who ? `${action.label.replace(/ with (your )?(roommates|friends|a friend).*$/i, '')} · with ${who}` : action.label;
+  }
+  // Goes up to one piece of furniture and remembers how to use it.
+  function walkToThing(action, from) {
+    if (disposed || routine.active()) return Promise.resolve(false);
+    const it = from?.thing, F = floors[me.floor]; if (!it || from.floor !== me.floor) return Promise.resolve(false);
+    held.clear(); cancelApproach();
+    const spot = beside(F.nav, it, me); if (!spot) { status.textContent = 'You cannot reach that from here.'; return Promise.resolve(false); }
+    const seat = pose(it, action, spot, (x, z) => F.people.some((p) => p.ch.visible && Math.hypot(p.ch.position.x - x, p.ch.position.z - z) < .5));
+    if (seat === undefined) { status.textContent = 'Somebody is sitting there already.'; return Promise.resolve(false); }
+    selected = { id: 'touch', floor: me.floor, touching: true, seat: { fixture: seat } };
+    return new Promise((resolve) => {
+      pending = resolve;
+      walkTo(spot, me.floor, () => { player.rotation.y = faceToward({ floor: me.floor }, it); pending = null; resolve(true); }, 'Walking there…', true);
+    });
   }
   function cancelApproach() {
     if (pending) { pending(false); pending = null; }
@@ -955,6 +972,8 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     if (t.goRoom && plan.visitor) { status.textContent = STOP; return; }
     if (t.goRoom) return goRoom(t.goRoom.room, t.goRoom.floor);
     if (t.npc) return talkTo(t.npc);
+    // The first thing your finger lands on, not something behind it.
+    if (!plan.visitor || !t.stairs) { const real = hits.find((x) => x.object.material?.visible !== false) || hits[0], it = thingAt(real.point) || (t.fixture && touchable(t.fixture[0]) ? t.fixture : null); if (it) return touch(it); }
     if (t.station && stationAt(t.station)) return goStation(stationAt(t.station), t.fixture);
     if (t.stairs && plan.visitor) { status.textContent = STOP; return; }
     if (t.stairs) {
@@ -967,6 +986,21 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     if (Math.abs(p.x) > W / 2 || Math.abs(p.z) > D / 2) { status.textContent = plan.town ? 'That is outside town. Take a ride from the keke rank to leave.' : 'Tap “Go outside” to leave.'; return; }
     // The floor is always for walking. Furniture, people and room names start activities.
     selected = null; walkTo(p, me.floor, () => { status.textContent = roomAt(p) || 'Here.'; }, `Walking to ${roomAt(p) || 'that spot'}…`, false, true);
+  }
+  // ---------- touching the furniture ----------
+  function thingAt(p) {
+    let best = null, size = Infinity; const F = floors[me.floor];
+    for (const { it, box: b } of [...F.things, ...F.ownThings]) if (b.containsPoint(p)) { const v = (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z); if (v < size) { size = v; best = it; } }
+    return best;
+  }
+  function touch(it) {
+    if (pending) return redirectApproach(() => touch(it));
+    const room = plan.floors[me.floor].rooms.find((r) => it[1] >= r.rect[0] && it[1] <= r.rect[2] && it[2] >= r.rect[1] && it[2] <= r.rect[3]);
+    const own = /^(own|art|x|g):/.test(it[0]) || it[5] === 'own' || !!(plan.home && room && isYours(room)) || (it[0] === 'bed' && !!plan.club), menu = touchMenu(it, { own }), s = it[4] && stationAt(it[4]);
+    if (!menu) return;
+    me.path = []; me.after = null; held.clear(); selected = null; status.textContent = `${menu.name} · choose an action`;
+    // What the spot already offered (the sofa's gist, the kitchen's cooking) stays in the list.
+    onStation?.({ id: s?.id || 'touch', floor: me.floor, label: `${menu.icon} ${menu.name}`, pattern: [menu.real, s?.pattern].filter(Boolean).join('|') || '(?!)', touch: menu.acts, fixture: it, thing: it });
   }
   function talkTo(npc) {
     if (occupied()) return;
@@ -1402,6 +1436,8 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
   resize(); if (fullscreen) setInside(true); frame = requestAnimationFrame(tick);
 
   return {
+    // Where a thing is on the screen right now (tests tap it there).
+    thingOnScreen(kind) { const T = [...floors[me.floor].ownThings, ...floors[me.floor].things].find((x) => x.it[0] === kind); if (!T) return null; const v = T.box.getCenter(new THREE.Vector3()).project(activeCam()), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     presence, canConverse, emote, club, get spot() { return { x: me.x, z: me.z, floor: me.floor }; },
     // A show in the club: yours, or another player's beside where they stand.
     show(kind, info) {
@@ -1426,9 +1462,11 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       if (me.aisle) returnToBuilding();
       const label = action.label;
       const fits = (x) => !x.for || !gender || x.for === gender;
+      if (action.touch) return walkToThing(action, preferred);
       let target = stationAt(preferred?.id, preferred?.floor) || stations.find(x => x.pattern && fits(x) && new RegExp(x.pattern, 'i').test(label));
       // Brothers pray in the main hall, sisters in the women's section, whichever spot was selected.
       if (target && !fits(target)) { target = stations.find((x) => x.pattern === target.pattern && fits(x)) || target; preferred = null; }
+      if (!target && preferred?.thing) return walkToThing(action, preferred);
       if (!target) { selected = null; return Promise.resolve(true); }
       if (disposed || routine.active()) return Promise.resolve(false);
       const staged = action.lecture || action.gst ? null : stageFor(label, target, target.approach);
@@ -1477,8 +1515,8 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
       if (disposed) return;
       yields = idle && !lesson;
       held.clear(); me.path = []; me.after = null; endGesture();
-      const kind = routineKind(action), staged = action.lecture || action.gst ? null : selected?.staged || stageFor(action.label, null, { x: me.x, z: me.z });
-      const fixture = selected?.seat?.fixture || fixtureFor(plan.floors[me.floor], selected, kind);
+      const kind = routineKind(action), staged = action.lecture || action.gst || action.touch ? null : selected?.staged || stageFor(action.label, null, { x: me.x, z: me.z });
+      const fixture = action.touch ? selected?.seat?.fixture || null : selected?.seat?.fixture || fixtureFor(plan.floors[me.floor], selected, kind);
       if (action.lecture || action.gst) {
         hall ??= lectureRoom({scene,box,mergeStatic,own,scale:SCALE,textSprite});
         hall.teach(lesson.code);

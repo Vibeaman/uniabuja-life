@@ -15,6 +15,7 @@ export function roomStation(floor, { x, z }) {
 
 export function routineKind(a) {
   const l = a.label || '';
+  if (a.touch) return a.pose === 'lie' ? 'sleep' : a.pose; // see touch.js
   if (a.bath || /\b(bath|shower)\b/i.test(l)) return 'bath';
   if (/\btoilet\b/i.test(l)) return 'toilet';
   if (/\bpray|salah|jumu'ah/i.test(l)) return 'pray';
@@ -130,7 +131,7 @@ export function makeRoutine(player, box) {
       rotations: joints.map(j => j.rotation.clone()), position: rig.position.clone(), bag: bagG.visible };
     if (scene) { current.scene = scene; current.last = Date.now(); if (scene.layout.sit) bagG.visible = false; return; }
     if (props[kind]) props[kind].visible = true;
-    if (['bath','sleep','toilet','pray'].includes(kind) || (kind === 'study' && fixture) || ['sofa','dining-seat'].includes(fixture?.[0])) bagG.visible = false;
+    if (['bath','sleep','toilet','pray'].includes(kind) || (kind === 'study' && fixture) || ['sofa','dining-seat','seat'].includes(fixture?.[0])) bagG.visible = false;
   }
   function update(now) {
     if (!current || now >= current.until) { finish(); return false; }
@@ -147,7 +148,7 @@ export function makeRoutine(player, box) {
     for (const j of joints.slice(0,8)) j.rotation.set(0,0,0);
     rig.position.y = 0.009*breath;
     const lecture = f?.[0] === 'lecture-seat';
-    const sofa = f?.[0] === 'sofa', dining = f?.[0] === 'dining-seat';
+    const seat = f?.[0] === 'seat', sofa = f?.[0] === 'sofa' || seat, dining = f?.[0] === 'dining-seat';
     if (f) {
       player.position.x = f[1]; player.position.z = f[2]; player.rotation.y = (f[3] || 0)*Math.PI/180;
     }
@@ -208,6 +209,15 @@ export function makeRoutine(player, box) {
         spoon.position.x = 0.1*wave; spoon.position.z = 0.08*Math.cos(t*3);
         spoon.rotation.z = -0.32; elbowR.rotation.x = -0.92+0.25*wave;
       } else { elbowR.rotation.x = -0.95-1.45*bite; armR.rotation.x -= 0.34*bite; head.rotation.x = 0.18*bite; }
+    } else if (kind === 'sit') {
+      // Hands on the thighs, looking around the room.
+      armL.rotation.x = armR.rotation.x = -.62; elbowL.rotation.x = elbowR.rotation.x = -.55;
+      head.rotation.y = .5*Math.sin(t*.45); head.rotation.x = .05*breath;
+    } else if (kind === 'look') {
+      armL.rotation.x = -.35; elbowL.rotation.x = -1.7; armL.rotation.z = -.12; // hand on the hip
+      armR.rotation.x = -.08*wave; head.rotation.x = .1*Math.sin(t*.8); head.rotation.y = .22*Math.sin(t*.6);
+    } else if (kind === 'drink') {
+      const sip = (1+Math.sin(t*1.8))/2; armR.rotation.x = -.9-.35*sip; elbowR.rotation.x = -1.2-.95*sip; armR.rotation.z = -.2; head.rotation.x = -.22*sip;
     } else if (kind === 'exercise') {
       animateWalk(player,t*9,1); rig.position.y = 0.08*Math.abs(Math.sin(t*9));
       elbowL.rotation.x = elbowR.rotation.x = -1.4;
@@ -232,7 +242,7 @@ export function makeRoutine(player, box) {
         const sit = THREE.MathUtils.smoothstep(blend, .25, 1);
         const delta = player.rotation.y - current.yaw;
         player.rotation.y = current.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn;
-        const seatedHip = ((dining || lecture ? 0.475 : sofa ? 0.55 : 0.57) + 0.07) / player.scale.y; // Cushion top plus hip clearance.
+        const seatedHip = ((seat ? f[4] : dining || lecture ? 0.475 : sofa ? 0.55 : 0.57) + 0.07) / player.scale.y; // Cushion top plus hip clearance.
         rig.position.y = THREE.MathUtils.lerp(current.position.y, seatedHip - h, sit);
         if (lecture) {
           props.study.position.set(0, (.86/player.scale.y - rig.position.y)/h, .42/player.scale.y);

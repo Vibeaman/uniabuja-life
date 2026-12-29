@@ -53,6 +53,7 @@ import { routeSeconds, startRealtime, migrateRealtime, realAbs, gameAbs, catchUp
 import { npcLook } from './campus-npcs.js';
 import { mailbox } from './mail.js';
 import { CLOSED, CLUBS, NO_DRIVING, SHOUTS, clubIn, clubOpen, doorFee, isVip, payDoor, showInfo, spentTonight, tipsy } from './clubs.js';
+import { touchActions } from './touch.js';
 import { barHtml, swipeToReply } from './replies.js';
 import './replies.css';
 import { createInbox, finishSend, forgetChats, linesHtml, startSend, threadView, WHY } from './players.js';
@@ -1401,6 +1402,7 @@ function chat(n) {
 
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder', fun: 'Fun' };
 function describe(a) {
+  if (a.open) return a.open === 'wardrobe' ? '👕 Opens your wardrobe' : '💇🏾 Opens your looks';
   const parts = [`⏱ ${actionDuration(a, state)}`];
   if (a.cost) parts.push(`−${fmtMoney(actionCost(state, a))}`);
   if (a.earn) parts.push(`+${fmtMoney(a.earn)}`);
@@ -1418,7 +1420,10 @@ const hasInterior = (L) => interiorTypes.has(interiorType(L));
 let interiorsModule = null;
 const loadInteriors = () => (interiorsModule ??= import('./interiors.js').catch(error=>{ interiorsModule=null; throw error; }));
 const SOUND = { sfx: audio.sfx, isMuted: audio.isMuted, setMuted: (m) => { audio.setMuted(m); renderSoundBtn(); } };
-const choiceIcons = { pray: '🤲🏾', bath: '🚿', toilet: '🚽', sleep: '🌙', cook: '🍳', eat: '🍲', exercise: '⚽', dance: '🎵', phone: '📱', study: '📚', talk: '💬', interact: '✨' };
+// The tap that opens a menu must not also press the choice that appears under your finger.
+let menuAt = 0;
+$('panel-actions').addEventListener('click', (e) => { if (Date.now() - menuAt < 380) { e.stopPropagation(); e.preventDefault(); } }, true);
+const choiceIcons = { sit: '🪑', look: '👀', drink: '🥤', pray: '🤲🏾', bath: '🚿', toilet: '🚽', sleep: '🌙', cook: '🍳', eat: '🍲', exercise: '⚽', dance: '🎵', phone: '📱', study: '📚', talk: '💬', interact: '✨' };
 
 function setAllActions(open) {
   $('panel').classList.toggle('show-actions', open);
@@ -1443,10 +1448,12 @@ function appendGreeting(box, line) {
   box.append(quote);
 }
 
+// Is there light for the TV, the fan and the fridge where you are standing?
+const touchLight = () => (panelLoc && CLUBS[panelLoc.id] ? true : indoorPower(state, powerOn(state), state.here === state.residence).power);
 function renderPanel(force = false) {
   if (!panelOpen) return;
   const L = panelLoc;
-  const extra = station?.extra || [];
+  const extra = station?.touch ? touchActions(state, station.touch, touchLight) : station?.extra || [];
   const list = [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]].filter((a) => !a.show || a.show(state));
   const statuses = list.map((a) => actionStatus(state, a));
   const sig = Math.floor(state.minutes) + '|' + statuses.map((s) => s.ok + (s.reason || '')).join('|') + state.pantry + (state.story ? state.story.id + state.story.step : '');
@@ -1466,7 +1473,7 @@ function renderPanel(force = false) {
     appendGreeting(box, station?.line);
   }
   list.forEach((a, i) => {
-    if (station && !extra.includes(a) && (extra.length || !new RegExp(station.pattern, 'i').test(a.label))) return;
+    if (station && !extra.includes(a) && ((extra.length && !station.touch) || !new RegExp(station.pattern, 'i').test(a.label))) return;
     const st = statuses[i];
     const b = document.createElement('button');
     b.className = 'action' + (a.storyOpt !== undefined ? ' story' : '');
@@ -1483,7 +1490,7 @@ function renderPanel(force = false) {
     if (interior) {
       const icon = document.createElement('span');
       icon.className = 'choice-icon'; icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = a.storyOpt !== undefined ? '💭' : choiceIcons[routineKind(a)] || '✨';
+      icon.textContent = a.storyOpt !== undefined ? '💭' : choiceIcons[routineKind(a)] || (a.touch ? '👋🏾' : '✨');
       b.append(icon);
     }
     b.append(strong, small);
@@ -1549,7 +1556,7 @@ function openPanel(L) {
           return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
             open: openVenue(L.id, day.minute), lesson: roomLesson(state, day.session, L.id, type === 'faculty' || type === 'halls') };
         },
-        onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = s; renderPanel(true); $('panel-actions').scrollTop = 0; },
+        onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = s; menuAt = Date.now(); renderPanel(true); $('panel-actions').scrollTop = 0; },
         onRooms: dismissChoices,
         onActions: () => {
           const open = !$('panel').classList.contains('show-actions');
@@ -1617,6 +1624,7 @@ async function doAction(a, automatic = false) {
     finally { busy = false; }
     if (!arrived || interior !== room || taskActive()) return;
   }
+  if (a.touch && a.open) { interior?.stopAction?.(); return openPhone(a.open); }
   if (a.ride) return rideKeke(a.ride, a.mode);
   if (a.venue) return clubDoor(a.venue);
   const before = state.money, txBefore = state.txId || 0, t0 = state.day * 1440 + state.minutes, here = state.here;
@@ -2120,8 +2128,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v57';
+const NEWS_VERSION = 'v58';
 const WHATS_NEW = [
+  ['🛋️ Touch your furniture', 'Tap anything in a room to use it. Sit on the sofa, lie on your bed, flip through TV channels, stand in front of the fan, open your wardrobe and more. It works in hostels, lodges and clubs.'],
   ['🎒 Take off your bag', 'Tap your face at the bottom of the screen, then Take off your bag. Tap again to carry it.'],
   ['🪩 Night clubs are open', 'Kayzees Lounge in Iddo, Tozy Hotel in Gwagwalada and Club Harmattan in Giri. Doors open from 8 PM to 4 AM. Dance, order a bottle, do Dorime, spray money and have the DJ call your name. Real players in the club see it too.'],
   ['💡 Street lights', 'The roads on campus are properly lit at night now. When NEPA takes light, everything goes dark.'],
