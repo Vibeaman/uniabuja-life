@@ -19,6 +19,22 @@ function makeDome(scene) {
   scene.add(m);
   return m;
 }
+const POOL = .5;
+// A soft ball of light around every lamp head, so a lit road can be seen from far away. One draw.
+function streetHalos(heads) {
+  const size = 64, pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const r = Math.min(1, Math.hypot(x + .5 - size/2, y + .5 - size/2) / (size/2)), a = (1 - r) ** 2.4;
+    pixels.set([255, 236, 190, Math.round(255 * a)], 4 * (y * size + x));
+  }
+  const map = new THREE.DataTexture(pixels, size, size); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
+  const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(heads.flat(), 3));
+  const halos = new THREE.Points(geometry, new THREE.PointsMaterial({ map, size: 4.2, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+  halos.frustumCulled = false; return halos;
+}
+// NEPA does not switch off politely. How much of the light is left, `ms` after it went or came back.
+const OUT = [1, .15, .9, .3, .05, .6, 0], BACK = [.7, 0, .5, .1, 1, .6, 1];
+export const flicker = (on, ms) => { const steps = on ? BACK : OUT, i = Math.floor(ms / 130); return steps[Math.min(i, steps.length - 1)]; };
 // A single transparent draw for the whole campus, with no per-lamp shadow passes.
 function streetLightPools(targets) {
   const size = 64, pixels = new Uint8Array(size * size * 4);
@@ -31,10 +47,10 @@ function streetLightPools(targets) {
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   const material = new THREE.MeshBasicMaterial({
-    map: texture, color: 0xffcc80, opacity: .23, transparent: true,
+    map: texture, color: 0xffc26b, opacity: POOL, transparent: true,
     blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
   });
-  const plane = new THREE.PlaneGeometry(13,13).rotateX(-Math.PI/2);
+  const plane = new THREE.PlaneGeometry(17,17).rotateX(-Math.PI/2);
   const pools = new THREE.InstancedMesh(plane,material,targets.length);
   const matrix = new THREE.Matrix4();
   // Road junctions sit at y=.14. Keep the glow just above them to avoid flicker.
@@ -44,7 +60,7 @@ function streetLightPools(targets) {
 }
 
 const across = new THREE.Vector3(), along = new THREE.Vector3(), still = new THREE.Vector3();
-export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, power = true) {
+export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, power = true, now = null) {
   for (let i = 0; i < SKY.length - 1; i++) {
     const [h0, c0] = SKY[i], [h1, c1] = SKY[i + 1];
     if (h >= h0 && h <= h1) { skyCol.copy(c0).lerp(c1, (h - h0) / (h1 - h0)); break; }
@@ -82,7 +98,9 @@ export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, powe
   sun.target.position.copy(still);
   // Street lamps light up at night, unless NEPA has taken light.
   const dusk = 1 - THREE.MathUtils.smoothstep(day, .05, .3);
-  const glow = power ? dusk : 0;
+  const grid = (world.grid ??= { on: power, at: -1e9 });
+  if (grid.on !== power) { grid.on = power; grid.at = now ?? -1e9; }
+  const mains = flicker(power, now === null ? 1e9 : now - grid.at), glow = mains * dusk;
   world.lampMat.emissiveIntensity = 3 * glow;
   if (glow && !world.lampPools && world.lampTargets?.length) {
     world.lampPools = streetLightPools(world.lampTargets);
@@ -90,10 +108,22 @@ export function updateLighting({ scene, hemi, sun, world, rain }, h, focus, powe
   }
   if (world.lampPools) {
     world.lampPools.visible = glow > 0;
-    world.lampPools.material.opacity = .23 * glow;
+    world.lampPools.material.opacity = POOL * glow;
+  }
+  if (world.lampHeads?.length) {
+    if (!world.halos) { world.halos = streetHalos(world.lampHeads); scene.add(world.halos); }
+    world.halos.visible = glow > 0; world.halos.material.opacity = .85 * glow;
+    // Two real lights stand under the two nearest lamps, so people and cars are lit as they pass.
+    if (!world.lampLights) { world.lampLights = [0, 1].map(() => new THREE.PointLight(0xffd08a, 0, 17, 1.5)); scene.add(...world.lampLights); }
+    if (glow) {
+      const near = world.lampHeads.map((p) => [(p[0] - focus.x) ** 2 + (p[2] - focus.z) ** 2, p]).sort((a, b) => a[0] - b[0]);
+      // A light fades as its lamp falls behind, so it never jumps.
+      const edge = Math.sqrt(near[2]?.[0] ?? 900);
+      world.lampLights.forEach((L, i) => { const n = near[i]; if (!n) return; L.position.set(n[1][0], n[1][1] - .4, n[1][2]); L.intensity = 55 * glow * clamp((edge - Math.sqrt(n[0])) / 5, 0, 1); });
+    } else for (const L of world.lampLights) L.intensity = 0;
   }
   // Lit windows and the Senate's coloured uplights.
-  for (const m of world.nightMats || []) m.emissiveIntensity = day < 0.35 && power ? m.userData.glow : 0;
+  for (const m of world.nightMats || []) m.emissiveIntensity = m.userData.glow * glow;
 }
 
 const overcast = new THREE.Color('#748797');

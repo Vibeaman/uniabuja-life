@@ -1147,7 +1147,7 @@ export function mountInterior(host, type, { live, others, place, onPlayer, onSta
     floors.forEach((F, i) => F.lamps.forEach((L) => { L.light.intensity = i === me.floor ? lit * 3.4 : 0; L.bulb.material = lit > 0.25 ? bulbOn : bulbOff; L.bulb.visible = dark > 0.3; }));
     // Use scene lighting only indoors. A second screen-space mask also covered the controls.
     lantern.intensity = e.power ? (big ? 1.7 * dark : 0) : (e.lamp ? 4.2 : 1.85) * dark;
-    setScreens(e.power);
+    setScreens(e.power, dark);
     if (lastPower !== null && lastPower !== e.power) {
       if (!routine.active() && !me.path.length) {
         status.textContent = e.generator ? 'Generator running.' : e.power ? 'Light don come back!' : 'Lights and fans are off.';

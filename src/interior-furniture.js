@@ -378,8 +378,9 @@ rope(k) { for (const x of [-0.72, 0.72]) { k.box(0.24, 0.04, 0.24, x, 0.02, 0, M
 
 Object.assign(B, THING_MODELS);
 // Power cuts: screens, lamps and machines go dark; fire (the suya grill) keeps glowing.
-export function setScreens(on) {
+export function setScreens(on, dark = 1) {
   for (const m of mats.values()) {
+    if (m.emissive.getHexString() === 'ffe9a8') { m.emissiveIntensity = on ? 2.6 * dark : 0; continue; } // street lamps: only after dark
     if (m.emissive.getHex() === 0 || m.emissive.getHexString() === 'ea580c') continue;
     m.userData.base ??= m.emissiveIntensity;
     m.emissiveIntensity = on ? m.userData.base : 0;

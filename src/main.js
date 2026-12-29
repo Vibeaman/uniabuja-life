@@ -1744,7 +1744,7 @@ function drawMinimap() { try { paintMinimap(mm, mctx, world, npcs, player); } ca
 function updateLighting(h) {
   // Match the phone map's daylight exposure without changing the simulation clock.
   paintSky({ scene, hemi, sun, world, rain: !mapMode && state && campusNow().rain },
-    mapMode ? 11 : h, player.position, state ? powerOn(state) : true);
+    mapMode ? 11 : h, player.position, state ? powerOn(state) : true, performance.now());
 }
 
 const camTarget = new THREE.Vector3(), camDesired = new THREE.Vector3();

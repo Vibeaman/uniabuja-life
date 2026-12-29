@@ -524,6 +524,7 @@ function addSquare(scene, L, out) {
   for (let i = 0; i < 3; i++) scene.add(mesh(new THREE.BoxGeometry(2.4, 0.3 * (i + 1), 0.5), std(0xe2e8f0), x, 0.15 * (i + 1), sz + 2.2 + 1.25 - i * 0.5));
   out.boxes.push({ minX: x - 3.5, maxX: x + 3.5, minZ: sz - 2.2, maxZ: sz + 2.2 });
   // Front lawns: trees, low concrete planters with red shrubs, lamp posts.
+  const gateLamp = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xffd27a, emissiveIntensity: 0 }); gateLamp.userData.glow = 3; (out.nightMats ??= new Set()).add(gateLamp);
   const shrub = std(0xb91c1c), leaf = std(0x2f7d32), trunk = std(0x5b3a1e);
   for (const s of [-1, 1]) {
     const px = x + s * (w / 2 - 5.5), pz = front - 2.2;
@@ -537,7 +538,7 @@ function addSquare(scene, L, out) {
     for (const lz of [z - 4, z + 4]) {
       const lx = x + s * 7.5;
       scene.add(mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.5, 6), steel, lx, 2.75, lz));
-      scene.add(mesh(new THREE.BoxGeometry(0.9, 0.2, 0.35), std(0xfef9c3, { emissive: 0xfef3c7, emissiveIntensity: 0.3 }), lx, 5.55, lz));
+      scene.add(mesh(new THREE.BoxGeometry(0.9, 0.2, 0.35), gateLamp, lx, 5.55, lz));
       out.circles.push({ x: lx, z: lz, r: 0.2 });
     }
   }
@@ -713,27 +714,31 @@ export function buildWorld(scene) {
   const inFence = (x, z, m) => x > F.minX + m && x < F.maxX - m && z > F.minZ + m && z < F.maxZ - m;
   // Street lights along every road, alternating sides, kept off junctions, walkways and buildings.
   const lampPos = [];
-  out.lampTargets = [];
+  out.lampTargets = []; out.lampHeads = [];
+  const lampAim = [];
   for (const [a, b] of ROAD_SEGS) {
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), nx = -dz / len, nz = dx / len;
-    for (let s = 7, i = 0; s < len - 5; s += 18, i++) {
-      const side = i % 2 ? 1 : -1, x = a[0] + (dx * s) / len + nx * 5.5 * side, z = a[1] + (dz * s) / len + nz * 5.5 * side;
+    for (let s = 7, i = 0; s < len - 5; s += 13, i++) for (const side of i % 2 ? [1, -1] : [-1, 1]) {
+      const x = a[0] + (dx * s) / len + nx * 5.5 * side, z = a[1] + (dz * s) / len + nz * 5.5 * side;
       if (nearestRoad(x, z).dist < 5.2 || !inFence(x, z, 1.5) || pathDist(x, z) < 2.5 || noTree.some((r) => inRect(x, z, r)) || lampPos.some(([px, pz]) => Math.hypot(px - x, pz - z) < 8)) continue;
       lampPos.push([x, z]);
       // Aim the light partly onto the road rather than into the grass behind the pole.
       out.lampTargets.push([x - nx * side * 2.4, z - nz * side * 2.4]);
+      out.lampHeads.push([x - nx * side * 1.5, 4.95, z - nz * side * 1.5]); lampAim.push(Math.atan2(-nx * side, -nz * side));
+      break;
     }
   }
   const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 4.6, 6);
   poleGeo.translate(0, 2.3, 0);
-  const bulbGeo = new THREE.SphereGeometry(0.32, 10, 8);
-  bulbGeo.translate(0, 4.7, 0);
+  // An arm reaches over the road and carries a flat lamp.
+  const armGeo = new THREE.CylinderGeometry(0.05, 0.07, 1.6, 6); armGeo.rotateX(Math.PI / 2 - 0.3); armGeo.translate(0, 4.8, 0.72);
+  const bulbGeo = new THREE.BoxGeometry(0.42, 0.12, 0.85); bulbGeo.translate(0, 5.0, 1.55);
   out.lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0xffd27a, emissiveIntensity: 0 });
-  const poles = new THREE.InstancedMesh(poleGeo, std(0x4b5563), lampPos.length);
+  const poles = new THREE.InstancedMesh(mergeGeometries([poleGeo, armGeo]), std(0x4b5563), lampPos.length);
   const bulbs = new THREE.InstancedMesh(bulbGeo, out.lampMat, lampPos.length);
   const m4 = new THREE.Matrix4();
   lampPos.forEach(([x, z], i) => {
-    m4.makeTranslation(x, 0, z);
+    m4.makeRotationY(lampAim[i]).setPosition(x, 0, z);
     poles.setMatrixAt(i, m4);
     bulbs.setMatrixAt(i, m4);
     out.circles.push({ x, z, r: 0.15 });

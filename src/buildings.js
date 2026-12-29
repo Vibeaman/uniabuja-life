@@ -31,13 +31,20 @@ const shade = (hex, k) => { const c = col(hex); c.multiplyScalar(k); return `#${
 
 // One tile = one bay (3 m) by one floor (3.5 m). The corners stay plain wall colour so roofs
 // and floors (mapped to a corner) read as solid.
+// Only the glass lights up at night, brighter near the ceiling bulb.
+const lit = (key, panes) => canvasTex(key + ':lit', 128, 128, (g, W, H) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  for (const [x0, y0, x1, y1] of panes) { const s = g.createLinearGradient(0, y0, 0, y1); s.addColorStop(0, '#fff'); s.addColorStop(1, '#8a8a8a'); g.fillStyle = s; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect((x0 + x1) / 2 - 1.5, y0, 3, y1 - y0); }
+});
 function facade(style, wall, glass = '#2d4756', extra = {}) {
   const key = `f:${style}:${wall}:${glass}:${JSON.stringify(extra)}`;
   if (matCache.has(key)) return matCache.get(key);
+  const panes = style === 'ribbon' ? [[0, 34, 128, 88]] : style === 'glass' ? [[6, 6, 122, 104]] : [];
   const t = canvasTex(key, 128, 128, (g, W, H) => {
     g.fillStyle = wall; g.fillRect(0, 0, W, H);
     g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(0, H - 6, W, 6); // floor line
     const win = (x0, y0, x1, y1) => {
+      panes.push([x0, y0, x1, y1]);
       g.fillStyle = shade(wall, 0.72); g.fillRect(x0 - 3, y0 - 3, x1 - x0 + 6, y1 - y0 + 7);
       g.fillStyle = glass; g.fillRect(x0, y0, x1 - x0, y1 - y0);
       g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(x0, y0, (x1 - x0) * 0.3, y1 - y0);
@@ -71,8 +78,8 @@ function facade(style, wall, glass = '#2d4756', extra = {}) {
     }
     g.fillStyle = wall; g.fillRect(0, 0, 6, 6); // plain corner for roofs and floors
   });
-  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, ...(extra.glow ? { emissive: col('#ffd28a'), emissiveIntensity: 0, emissiveMap: t } : {}) });
-  if (extra.glow) m.userData.glow = 0.55;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, ...(panes.length ? { emissive: col('#ffd28a'), emissiveIntensity: 0, emissiveMap: lit(key, panes) } : {}) });
+  if (panes.length) m.userData.glow = extra.glow ? 0.9 : 0.6;
   matCache.set(key, m);
   return m;
 }
