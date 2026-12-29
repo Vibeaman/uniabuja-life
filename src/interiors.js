@@ -1,5 +1,6 @@
 import { fingerDown, tapSlop } from './fingers.js';
 import { createCrowd, indoorPresence } from './campus-live.js';
+import { silhouette } from './bubbles.js';
 import { setExpression as setPlayerExpression } from './face.js';
 import { lectureRoom, lobbyClass } from './lecture-room.js';
 import { fullMessage, lecturerFor, studentSeat, aislePath } from './lecture-seats.js';
@@ -129,7 +130,7 @@ function textSprite(text, { size = 34, bg = 'rgba(15,23,34,.78)', fg = '#fff', h
 let shared = null;
 function getRenderer() {
   if (!shared) {
-    shared = new THREE.WebGLRenderer({ antialias: true });
+    shared = new THREE.WebGLRenderer({ stencil: true, antialias: true });
     shared.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
     shared.shadowMap.enabled = true; shared.shadowMap.type = THREE.PCFShadowMap;
     shared.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1502,6 +1503,18 @@ export function mountInterior(host, type, { alone = false, present = [], yard = 
     // Is this done somewhere else in the building or street, not in this home?
     elsewhere(label) { if (!frame) return false; const does = (x) => x.pattern && new RegExp(x.pattern, 'i').test(label); return !stations.some(does) && (wide ??= interiorStations(type, { yard, vip, room, area, visitor, house, household, car })).some(does); },
     recentre() { if (inside) setInside(false); zoom = 1; top = false; placeCamera(); },
+    // Where a thing or a spot stands, and a white line round its shape, for the bubbles.
+    spot3(s) {
+      if (s.floor !== undefined && s.floor !== me.floor) return null; const it = s.thing || s.fixture;
+      if (!it) return s.at ? { x: s.at[0], z: s.at[1], low: .04, high: 1.1 } : null;
+      const T = [...floors[me.floor].ownThings, ...floors[me.floor].things].find((x) => x.it === it); return { x: it[1], z: it[2], low: .04, high: Math.min(2.3, T ? T.box.max.y : 1.1) };
+    },
+    glow(s) {
+      const it = s.thing || s.fixture; if (!it || deco) return null; let o; try { o = buildItem(it[0], Math.max(0, plan.floors[me.floor].items.indexOf(it)) + me.floor * 100); } catch { return null; }
+      const geos = new Set(); o.traverse((c) => { if (c.isMesh) geos.add(c.geometry); });
+      o.position.set(it[1], .04 + (thingById(it[0].slice(2))?.y || 0), it[2]); o.rotation.y = (it[3] || 0) * Math.PI / 180; scene.add(o); const undo = silhouette(o, '#ffffff', frame ? .075 : .045);
+      return () => { undo(); scene.remove(o); for (const g of geos) if (g !== boxGeo1) g.dispose(); };
+    },
     // Somebody in here by id, or a real player by name, for the bubbles round them.
     find: (key) => floors[me.floor].people.find((p) => p.npc.id === key && p.ch.visible)?.ch || [...(peers?.bodies?.values() || [])].find((b) => b.name === key && b.mesh.visible)?.mesh || null,
     get view() { return { cam: activeCam(), rect: canvas.getBoundingClientRect() }; },

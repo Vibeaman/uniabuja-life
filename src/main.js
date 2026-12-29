@@ -94,7 +94,7 @@ import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay,
 import { TRAITS, DREAMS, DREAM_GROUPS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
 import { socialActions, addRel, relList, friendsCount, relOf, stageOf } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
-import { MAMA, mamaStatus, mamaNote, callOut, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
+import { MAMA, mamaStatus, mamaNote, callOut, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood, MAMA_HELLO, MAMA_PASS_PTS, mamaActs, mamaDo } from './gate.js';
 import { ROLES } from './talk.js';
 import { logTx as ledgerLog } from './ledger.js';
 import { CAMPUS_APPS, campusApp, campusClick, gistHeader, gearHtml } from './phone-campus.js';
@@ -1381,24 +1381,24 @@ function tryInteract() {
   else approachPerson(nearby.npc);
 }
 
+// Mama Gate on her chair. Being good to her is how you get a pass one day.
+function mamaTalk(n) {
+  let r = null; const first = MAMA_HELLO[Math.floor(state.minutes / 60) % MAMA_HELLO.length], fear = state.fears?.now?.gate;
+  showDialog({ near: nearBody(() => mama.ch), title: 'Mama Gate', sub: relOf(state, MAMA.name).pts >= MAMA_PASS_PTS ? 'She lets you pass now' : `${relOf(state, MAMA.name).pts} of ${MAMA_PASS_PTS} to a free pass`, line: first, onClose: () => { n.chatCooldown = 5; },
+    options: () => mamaActs(state).map((o) => ({ label: o.label, small: o.small, disabled: o.off, run: () => {
+      r = mamaDo(state, o.id); if (r.cost) logTx('Water for Mama Gate', -r.cost, 'food');
+      trackAll({ type: 'chat' }); drop('mamagate'); const up = r.pts ? addRel(state, MAMA.name, r.pts, MAMA.title) : null; if (up && r.pts > 0) toast(up + ' She might let you pass one day.', 'good');
+      if (o.id === 'greet' && fear && !beaten(state, 'gate')) { const f = meetFear(state, 'gate', 'face'); if (f) { if (f.won) audio.sfx.cheer(); return { keep: true, msg: `${f.msg}  (${f.note})` }; } }
+      return { keep: true, msg: r.say + (r.note ? `  (${r.note})` : ''), kind: r.kind };
+    } })) });
+}
 function chat(n) {
   if (!canGreet(n,player.position)) return toast(`${n.name} has moved on.`, 'warn');
   player.rotation.y = Math.atan2(n.mesh.position.x-player.position.x,n.mesh.position.z-player.position.z);
   if (n.chatCooldown > 0) { toast(`${n.name} is busy right now. Try again later.`, 'warn'); return; }
   if (n.charId) return openCharacter(n);
   if (isStudent(n.name)) return students.meet(n.name, { npc: n });
-  if (n.isMama) {
-    n.chatCooldown = 40;
-    const off = hairOffence(state.appearance, state.gender), lines = ROLES.mamagate.lines;
-    toast(`Mama Gate: "${off ? `Is that ${off} I am seeing? Hmm. ` : ''}${lines[Math.floor(Math.random() * lines.length)]}"`);
-    const up = addRel(state, MAMA.name, 3, MAMA.title);
-    rewardDream();
-    drop('mamagate');
-    state.social = clamp(state.social + 3, 0, 100);
-    if (up) toast(up + ' She might let you pass one day.', 'good');
-    renderHud(); save();
-    return;
-  }
+  if (n.isMama) return mamaTalk(n);
   n.pause = 1e6;
   n.mesh.lookAt(player.position.x, 0, player.position.z);
   let said = false;
@@ -1465,11 +1465,26 @@ function appendGreeting(box, line) {
 
 // Is there light for the TV, the fan and the fridge where you are standing?
 const touchLight = () => (panelLoc && CLUBS[panelLoc.id] ? true : indoorPower(state, powerOn(state), state.here === state.residence).power);
+// Everything you could do in this place; `at` is the thing or spot you picked, if any.
+function actionsHere(at) {
+  const L = panelLoc, extra = at?.touch ? touchActions(state, at.touch, touchLight) : at?.extra || [];
+  return { extra, list: [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]].filter((a) => !a.show || a.show(state)) };
+}
+const belongs = (at, a, extra) => extra.includes(a) || !(extra.length && !at.touch) && new RegExp(at.pattern, 'i').test(a.label);
+const seatsNote = (a) => { const { seats, code } = roomLesson(state, campusNow().session, panelLoc.id, a.gst); return lecturerFor(code).name + ' · ' + seats.free + ' of 100 seats left · '; };
+// You tapped a thing: its choices float round it. Picking one is the same as picking it from the list.
+function thingBubbles(s) {
+  const { extra, list } = actionsHere(s), mine = list.filter((a) => belongs(s, a, extra)).map((a) => [a, actionStatus(state, a)]).filter(([, st]) => st.ok || st.reason !== "You don't live here" && st.reason !== RESIDENTS_ONLY).sort((x, y) => y[1].ok - x[1].ok || extra.includes(x[0]) - extra.includes(y[0]));
+  const none = !mine.length, room = interior;
+  showDialog({ near: nearThing(s), thing: true, title: s.label, sub: '', line: none ? 'Nothing to do here right now.' : s.line || '', onClose: () => {}, options: mine.map(([a, st]) => ({ label: a.label.replace(/ \([^)]*\)$/, ''), small: st.ok ? (a.lecture || a.gst ? seatsNote(a) : '') + brief(a) : st.reason, disabled: !st.ok,
+    run: () => { setTimeout(() => { if (interior !== room || busy) return; station = s; Promise.resolve(doAction(a)).finally(() => { if (station === s) { station = null; renderPanel(true); } }); }, 0); return {}; } })) });
+}
+// The price and the main thing you get, short enough for a bubble.
+const brief = (a) => { const d = describe(a); if (a.open) return ''; const p = d.split(' · ').slice(1); return [p.find((x) => x.startsWith('−₦')), p.find((x) => /^\+/.test(x))].filter(Boolean).join(' · '); };
 function renderPanel(force = false) {
   if (!panelOpen) return;
   const L = panelLoc;
-  const extra = station?.touch ? touchActions(state, station.touch, touchLight) : station?.extra || [];
-  const list = [...extra, ...extraActions(state, L.actions), ...storyActions(state, L.id), ...dynamicActions(state, L.actions), ...ACTIONS[L.actions]].filter((a) => !a.show || a.show(state));
+  const { extra, list } = actionsHere(station);
   const statuses = list.map((a) => actionStatus(state, a));
   const sig = Math.floor(state.minutes) + '|' + statuses.map((s) => s.ok + (s.reason || '')).join('|') + state.pantry + (state.story ? state.story.id + state.story.step : '');
   if (!force && sig === panelSig) return;
@@ -1489,7 +1504,7 @@ function renderPanel(force = false) {
   }
   list.forEach((a, i) => {
     if (homeView && !station && interior?.elsewhere(a.label)) return; // only what you can do at home
-    if (station && !extra.includes(a) && ((extra.length && !station.touch) || !new RegExp(station.pattern, 'i').test(a.label))) return;
+    if (station && !belongs(station, a, extra)) return;
     const st = statuses[i];
     const b = document.createElement('button');
     b.className = 'action' + (a.storyOpt !== undefined ? ' story' : '');
@@ -1499,10 +1514,7 @@ function renderPanel(force = false) {
     strong.textContent = a.label;
     const small = document.createElement('small');
     small.textContent = st.ok ? describe(a) : st.reason;
-    if (st.ok && (a.lecture || a.gst)) {
-      const { seats, code } = roomLesson(state, campusNow().session, L.id, a.gst);
-      small.textContent = lecturerFor(code).name + ' · ' + seats.free + ' of 100 seats left · ' + small.textContent;
-    }
+    if (st.ok && (a.lecture || a.gst)) small.textContent = seatsNote(a) + small.textContent;
     if (interior) {
       const icon = document.createElement('span');
       icon.className = 'choice-icon'; icon.setAttribute('aria-hidden', 'true');
@@ -1575,7 +1587,7 @@ function openPanel(L) {
           return { ...indoorPower(state, powerOn(state), home), party: home && !!musicNow(state, powerOn(state)), football: day.football, practice: day.practice, rain: day.rain,
             open: openVenue(L.id, day.minute), lesson: roomLesson(state, day.session, L.id, type === 'faculty' || type === 'halls') };
         },
-        onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = s; menuAt = Date.now(); renderPanel(true); $('panel-actions').scrollTop = 0; },
+        onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = null; audio.sfx.done?.(); thingBubbles(s); },
         onRooms: dismissChoices,
         onActions: () => {
           const open = !$('panel').classList.contains('show-actions');
@@ -2033,10 +2045,21 @@ function nearBody(find) {
     on() { const b = find(); if (b) undo = outline(b, '#ffffff', .032); }, off() { undo?.(); undo = null; },
   };
 }
+// The same for a bed, a counter or a spot on the floor.
+function nearThing(s) {
+  let undo = null; const room = interior;
+  return {
+    where() {
+      const p = interior === room && room.spot3(s); if (!p) return null; const { cam, rect: R } = room.view; headAt.set(p.x, p.high, p.z).project(cam); feetAt.set(p.x, p.low, p.z).project(cam); if (headAt.z > 1) return null;
+      return { x: R.left + (headAt.x + feetAt.x + 2) / 4 * R.width, top: R.top + (1 - headAt.y) / 2 * R.height, bottom: R.top + (1 - feetAt.y) / 2 * R.height };
+    },
+    on() { undo = room.glow(s); }, off() { undo?.(); undo = null; },
+  };
+}
 const canvas3d = () => renderer.domElement.getBoundingClientRect();
 const nearPlayer = (name) => nearBody(() => (interior ? interior.find(name) : [...crowd.bodies.values()].find((b) => b.name === name)?.mesh));
 let talkFrom = 0, bubbleWith = null; // who inside a building is standing still for you
-function showBubbles({ title, sub, line, options, onClose, near }) {
+function showBubbles({ title, sub, line, options, onClose, near, thing = false }) {
   const el = document.createElement('div'), born = Date.now(); el.id = 'npc-dialog'; el.className = 'bubbles'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'dlg-title');
   let stop = null, seen = { x: innerWidth / 2, top: innerHeight * .4, bottom: innerHeight * .56 }, page = 0, opts = [], shown = '';
   const gone = new MutationObserver(() => { if (!el.isConnected) { gone.disconnect(); stop?.(); near.off(); removeEventListener('keydown', esc_); if (!document.querySelector('#npc-dialog.bubbles')) { bubbleWith = null; document.body.classList.remove('choosing'); back(); } } });
@@ -2049,8 +2072,8 @@ function showBubbles({ title, sub, line, options, onClose, near }) {
   document.body.classList.add('choosing');
   const paint = (said, kind = '') => {
     opts = (typeof options === 'function' ? options() : options).filter((o) => o.label); const key = opts.map((o) => o.label).join('|'); if (key !== shown) { page = 0; shown = key; }
-    const long = isLong(opts.map((o) => o.label)), per = long ? PAGE.stack : PAGE.sides, pages = opts.length > per + 1 ? Math.ceil(opts.length / per) : 1, from = pages > 1 ? page * per : 0, list = opts.slice(from, pages > 1 ? from + per : undefined);
-    el.innerHTML = `<div class="bub-say"><h2 id="dlg-title">${esc(title)}</h2>${sub ? `<p class="bub-sub">${esc(sub.split('\n')[0])}</p>` : ''}<p class="bub-line ${kind}" role="status">${esc(said)}</p><button type="button" data-i="close" aria-label="Close">✕</button></div>
+    const long = isLong(opts.map((o) => o.label), thing ? 44 : undefined), per = long ? PAGE.stack : PAGE.sides, pages = opts.length > per + 1 ? Math.ceil(opts.length / per) : 1, from = pages > 1 ? page * per : 0, list = opts.slice(from, pages > 1 ? from + per : undefined);
+    el.innerHTML = `<div class="bub-say ${thing ? 'thing' : ''}"><h2 id="dlg-title">${esc(title)}</h2>${sub ? `<p class="bub-sub">${esc(sub.split('\n')[0])}</p>` : ''}${said ? `<p class="bub-line ${kind}" role="status">${esc(said)}</p>` : ''}<button type="button" data-i="close" aria-label="Close">✕</button></div>
       <div class="bub-ring ${long ? 'long' : ''}">${list.map((o, i) => `<button type="button" style="--i:${i}" data-i="${from + i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.small || '')}</small></button>`).join('')}${pages > 1 ? `<button type="button" class="more" style="--i:${list.length}" data-i="more">${page < pages - 1 ? 'More choices…' : '‹ First choices'}</button>` : ''}</div>`;
     stop?.(); stop = follow(el, where, { long });
     el.querySelector('.bub-ring button:not(:disabled)')?.focus({ preventScroll: true });
@@ -2059,7 +2082,7 @@ function showBubbles({ title, sub, line, options, onClose, near }) {
     if (Date.now() - born < 300) return; // the tap that opened it
     const b = e.target.closest('button[data-i]'); if (!b) return e.target.closest('.bub-say') ? undefined : close(); if (b.disabled) return;
     if (b.dataset.i === 'close') return close();
-    if (b.dataset.i === 'more') { const n = Math.ceil(opts.length / (isLong(opts.map((o) => o.label)) ? PAGE.stack : PAGE.sides)); page = (page + 1) % n; return paint(el.querySelector('.bub-line').textContent); }
+    if (b.dataset.i === 'more') { const n = Math.ceil(opts.length / (el.querySelector('.bub-ring.long') ? PAGE.stack : PAGE.sides)); page = (page + 1) % n; return paint(el.querySelector('.bub-line')?.textContent || ''); }
     const r = choose(opts[Number(b.dataset.i)]);
     if (r.keep) return paint(r.msg, r.kind === 'bad' ? 'bad' : '');
     close(); if (r.msg) toast(r.msg, r.kind);
@@ -2075,9 +2098,9 @@ function choose(o) {
   if (state.money !== before) audio.sfx[state.money > before ? 'coin' : 'spend']();
   rewardDream(); return r;
 }
-function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose, closeLabel = 'Leave', closeSmall = 'Walk away', cls = '', near = null }) {
+function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose, closeLabel = 'Leave', closeSmall = 'Walk away', cls = '', near = null, thing = false }) {
   document.getElementById('npc-dialog')?.remove();
-  if (near) return showBubbles({ title, sub, line, options, onClose, near });
+  if (near) return showBubbles({ title, sub, line, options, onClose, near, thing });
   const el = document.createElement('div'); el.id = 'npc-dialog'; el.className = cls;
   const close = () => { el.remove(); renderHud(); renderPanel(true); save(); onClose?.(); };
   const paint = (said, kind = '') => {
@@ -2315,8 +2338,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v77';
+const NEWS_VERSION = 'v78';
 const WHATS_NEW = [
+  ['🛏️ Tap anything', 'Beds, chairs, the TV, the cooker, the cafeteria counter: tap one and what you can do floats around it. Mama Gate has choices too. Greet her, buy her water, and one day she may let you pass.'],
   ['💭 Tap a person', 'What you can do now floats around them in little bubbles, for students and real players. First time meeting somebody? Pick a friendly, funny or rude hello. They may remember it.'],
   ['😨 Fears', 'Bad days can leave your student afraid of something: tests, the dark, Mama Gate, speaking in class, sapa, even a lizard. Face it on three days and it ends for good, with something small you keep for life. See them under Feelings.'],
   ['🪩 Night out with the students', 'They text you to come to the club, and wait for you if you say yes. Inside, dance with them, buy them a Chapman or battle them on the floor. Somebody will also bring wahala.'],
@@ -5204,7 +5228,7 @@ loop();
 bootStage(4, 'Campus ready');
 requestAnimationFrame(() => $('campus-boot')?.remove());
 
-if (import.meta.env.DEV) window.__dbg = { students, meet: meetPlayer, talk, vault, openPanel, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
+if (import.meta.env.DEV) window.__dbg = { students, chat, meet: meetPlayer, talk, vault, openPanel, takeWheel, getOut, parked, bringCar, get riding() { return riding; }, joy, startDecor, love, sendLove, homes, sendHome, live, goHomeSheet, agentClick, openArea, get interior() { return interior; }, rideKeke, mama, mamaLook: MAMA.appearance, away, around, openPhone, openThread, player, world, camera, cam, npcs, navigator, walkTo, doAction, ACTIONS, streetKekes, flagKeke, get hailed() { return hailedKeke; }, get state() { return state; }, get route() { return travelRoute; } };
 
 // A new student takes the place of the one here, so say so first.
 const beginNew = () => (saved?.state ? ask('Start a new student?', `${saved.state.name} · Day ${saved.state.day} will be replaced when your new student moves in.`, [[`Keep ${saved.state.name}`], ['Start a new student', () => showSteps(true)]]) : showSteps(true));

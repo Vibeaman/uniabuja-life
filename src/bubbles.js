@@ -2,7 +2,8 @@
 // bubbles on both sides, and a white line round the person you picked.
 import * as THREE from 'three';
 
-// ---------- The white line: every part of the body once more, a little bigger, inside out ----------
+// ---------- The white line ----------
+// People: every part of the body once more, a little bigger, inside out.
 export function outline(body, colour = '#ffffff', size = .028) {
   const mat = new THREE.MeshBasicMaterial({ color: colour, side: THREE.BackSide, toneMapped: false, fog: false });
   mat.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${size.toFixed(3)};`); };
@@ -11,12 +12,23 @@ export function outline(body, colour = '#ffffff', size = .028) {
   for (const o of parts) { const m = new THREE.Mesh(o.geometry, mat); m.raycast = () => {}; m.userData.outline = true; m.frustumCulled = o.frustumCulled; o.add(m); made.push([o, m]); }
   return () => { for (const [o, m] of made) o.remove(m); mat.dispose(); };
 }
+// Things: one clean line round the whole shape, however many parts it has. The shape is stamped first (you do
+// not see it), then a slightly bigger one is drawn only where there is no stamp. Needs a stencil buffer.
+// Furniture is made of blocks round their own middle, so growing from there keeps the corners.
+export function silhouette(shape, colour = '#ffffff', size = .05) {
+  const base = { side: THREE.DoubleSide, toneMapped: false, fog: false, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1 };
+  const stamp = new THREE.MeshBasicMaterial({ ...base, colorWrite: false, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }), line = new THREE.MeshBasicMaterial({ ...base, color: colour, stencilFunc: THREE.NotEqualStencilFunc });
+  line.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + clamp(position * 60., -1., 1.) * ${size.toFixed(3)};`); };
+  const parts = []; shape.traverse((o) => { if (o.isMesh) parts.push(o); });
+  for (const o of parts) { o.material = stamp; o.renderOrder = 50; o.castShadow = o.receiveShadow = false; const m = new THREE.Mesh(o.geometry, line); m.renderOrder = 51; m.raycast = o.raycast = () => {}; o.add(m); }
+  return () => { stamp.dispose(); line.dispose(); };
+}
 
 // ---------- Where everything goes ----------
 // `at` is the person on the screen { x, top, bottom }; `say` the size of the speech bubble; `pills` their sizes.
 // Two columns with a gap for the person when they fit; one stack under them when the words are long.
 export const PAGE = { sides: 6, stack: 5 };
-export const isLong = (labels) => labels.some((t) => t.length > 27);
+export const isLong = (labels, most = 27) => labels.some((t) => t.length > most);
 export function place({ at, say, pills, W, H, long, top = 64, foot = 16, edge = 8, gap = 10 }) {
   const cl = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v)), x = cl(at.x, 40, W - 40), tall = cl(at.bottom - at.top, 50, H * .36), spots = [], rows = [];
   const wide = Math.max(0, ...pills.map((p) => p.w)), hole = cl(tall * .26, 26, 58), sides = !long && pills.length > 1 && wide * 2 + edge * 2 + 14 <= W;

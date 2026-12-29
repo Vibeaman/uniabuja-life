@@ -123,3 +123,25 @@ export const SALON = [
 export function restyle(s, hair) {
   s.appearance = { ...(s.appearance || {}), hair, hairColor: 'black' };
 }
+
+// ---------- Talking to her on her chair ----------
+export const MAMA_HELLO = ['Good. Somebody that can stop and greet. How are your people at home?', 'Yes, my child? Stand well when you are talking to me.', 'You are not in class? Hmm. Talk.', 'Come under the umbrella. This sun is not for human beings.'];
+const TALES = ['In 2011 a boy entered with a bucket on his head. He said it was raining. It was January.', 'One professor came through this gate as a student. I pursued him with a slipper. Today he greets me first.', 'I have six children. This gate is the seventh, and the most stubborn.', 'There was a goat that entered every morning by 8. It had better attendance than you people.'];
+const said = (s) => { const g = (s.gate ??= {}); if (g.talkDay !== s.day) { g.talkDay = s.day; g.talk = []; } return g.talk; };
+const COLD = 100, veiled = (a) => a?.hat === 'hijab' || a?.hat === 'khimar';
+export function mamaActs(s) {
+  const did = said(s), once = (id, o) => ({ id, ...o, ...(did.includes(id) ? { off: true, small: 'Done today' } : {}) });
+  return [once('greet', { label: '🙇🏾 Greet her well', small: 'Friendship' }), once('water', { label: '💧 Buy her cold water', small: `₦${COLD}`, off: s.money < COLD }),
+    // Nobody who covers their hair is ever asked about it.
+    ...(veiled(s.appearance) ? [] : [once('hair', { label: '💇🏾 “Is my hair okay, ma?”' })]), once('tale', { label: '📖 Ask for a story', small: '+Fun' }), once('yab', { label: '😂 Yab her', small: 'Are you sure?' })];
+}
+export function mamaDo(s, id, rng = Math.random) {
+  const did = said(s); if (did.includes(id)) return { say: 'You have done that one today.' }; if (id === 'water' && s.money < COLD) return { say: 'Keep your money, my child.' };
+  did.push(id); const add = (k, n) => { s[k] = Math.max(0, Math.min(100, (s[k] ?? 60) + n)); };
+  if (id === 'greet') { add('social', 3); return { say: 'Good morning, my child. See? It does not cost money.', pts: 3, note: '+3 Social' }; }
+  if (id === 'water') { s.money -= COLD; return { say: 'You bought this for ME? With your own small money? God will bless your CGPA.', pts: 5, cost: COLD, note: '+5 with Mama Gate' }; }
+  if (id === 'hair') { const o = hairOffence(s.appearance, s.gender); return o ? { say: `With that ${o}? You are asking me? Go to the salon before I finish this sentence.`, kind: 'bad' } : { say: 'It is decent. Your parents tried.', pts: 1 }; }
+  if (id === 'tale') { add('fun', 6); return { say: TALES[(s.day + (s.gate.tale = (s.gate.tale || 0) + 1)) % TALES.length], pts: 2, note: '+6 Fun' }; }
+  if (rng() < .35) { add('fun', 10); return { say: '…HA! Hahaha! You have mouth! Pass before I remember my work.', pts: 4, note: '+10 Fun' }; }
+  add('fun', 3); return { say: 'WHAT did you say? I have seen your face. I have SAVED your face.', pts: -5, note: '+3 Fun, −5 with Mama Gate', kind: 'bad' };
+}

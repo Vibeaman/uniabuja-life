@@ -89,4 +89,5 @@ body.my-home:has(#task-pill:not(.hidden)) .interior-stage.full .interior-hud { b
 @media (prefers-reduced-motion: reduce) { .bub-ring button { animation: none; } }
 /* While you choose, the buttons under the bubbles step aside. */
 #mobile-dock, #hail-btn, #interact-btn, #wants, #more-btn, #prompt, #nudges, #joystick, .interior-corner { transition: opacity .18s; }
-body.choosing :is(#mobile-dock, #hail-btn, #interact-btn, #wants, #more-btn, #prompt, #nudges, #joystick, #tray-btn, .interior-guide, .interior-corner button, .place-card, #place-card) { opacity: 0 !important; pointer-events: none; }
+body.choosing :is(#mobile-dock, #hail-btn, #interact-btn, #wants, #more-btn, #prompt, #nudges, #joystick, #tray-btn, .interior-guide, .interior-note, .interior-corner button, #task-pill, .place-card, #place-card) { opacity: 0 !important; pointer-events: none; }
+.bub-say.thing { padding: 10px 42px 10px 16px; border-radius: 22px; background: #0f5d54; color: #fff; } .bub-say.thing::after { background: #0f5d54; } .bub-say.thing button { color: #d8f3ea; } .bub-say.thing .bub-line { font-size: 14px; }
