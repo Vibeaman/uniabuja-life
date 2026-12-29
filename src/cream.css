@@ -247,8 +247,6 @@ dialog#account-dialog > form button { color: var(--cr-ink); }
 }
 .hustle-dots span { background: linear-gradient(#cfe0da, #cfe0da); } .hustle-dots .filled { background: linear-gradient(#16a34a, #16a34a); }
 #left-stack .waiting { display: none !important; }
-#more-cards { order: 9; align-self: flex-start; min-height: 40px; padding: 6px 16px !important; font: inherit; font-weight: 700; cursor: pointer; }
-#more-cards[hidden] { display: none !important; }
 
 /* "Flag a keke" sits above the building card instead of behind it. */
 body.touch:has(.place-card:not(.hidden)) #hail-btn { bottom: calc(env(safe-area-inset-bottom, 0px) + 160px); }
@@ -462,6 +460,5 @@ body.driving #wants, body.driving #more-btn, body.driving .want-stack { visibili
 
 /* One card at a time at the top; empty groups take no space. */
 #left-stack :is(#daily-pills, #nudges):not(:has(> :not(.waiting))) { display: none !important; }
-#more-cards { display: inline-flex; align-items: center; gap: 6px; }
 #mobile-dock button[hidden] { display: none !important; }
 #phone-screen .ph-older > summary { padding: 14px 6px; font-weight: 700; cursor: pointer; color: inherit; }

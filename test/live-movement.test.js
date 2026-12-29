@@ -429,7 +429,7 @@ test('a floor tap replaces an approach but cannot interrupt an active routine', 
     onLeaveTalk: () => { ctx.left = true; },
     cast: () => [{ object: {}, point: { x: 3, z: 2 } }], firstUseful: hits => hits[0],
     tagOf: () => ({}), plan: { floors: [{}], entrance: 0 }, W: 20, D: 20,
-    roomAt: () => 'Plaza', roomStation: () => null, thingAt: () => null, selected: {},
+    roomAt: () => 'Plaza', roomStation: () => null, thingAt: () => null, selected: {}, frame: null,
     floors: [{ nav: { path: (_, p) => [p] } }],
   };
   const old = new Promise(resolve => { ctx.pending = resolve; });
