@@ -9,6 +9,7 @@ import { furnitureById, ROOM_CATEGORIES } from './rooms.js';
 import { GEAR_SIZES, thingById } from './decor-catalog.js';
 import { townPlan } from './towns.js';
 import { justHome } from './my-home.js';
+import { withYard } from './hostel-yard.js';
 import { EXTRA_BED, GUEST_BEDS, HOUSE_PLANS, SOLO_LAYOUTS } from './house-plans.js';
 
 export const W = 18, D = 12, WALL = 0.16, CELL = 0.5, RADIUS = 0.25;
@@ -21,6 +22,7 @@ export const FOOTPRINTS = {
   readtable: [1.2, 0.7], chair: [0.5, 0.5, false], sofa: [2.0, 0.9], armchair: [0.9, 0.9], coffeetable: [1.2, 0.6],
   tv: [1.6, 0.5], rug: [2.4, 1.6, false], counter: [2.0, 0.7], kcounter: [3.0, 0.7], fridge: [0.8, 0.7],
   drinks: [0.8, 0.7], sink: [1.2, 0.5], wc: [1.1, 1.3], shower: [1.1, 1.1], basins: [2.0, 0.5],
+  watertank: [4.4, 3.0], tap: [0.5, 0.3], tapoff: [0.5, 0.3], drain: [12, 0.3, false], clothesline: [5.0, 0.2], ruwacart: [1.0, 1.9],
   bucket: [0.4, 0.4, false], notice: [1.6, 0.1, false], bench: [1.6, 0.5], water: [0.4, 0.4], plant: [0.5, 0.5],
   shelf: [2.4, 0.5], shelf2: [2.4, 0.8], longtable: [3.0, 2.2], carrel: [1.0, 1.3], pcdesk: [1.2, 1.2],
   copier: [0.9, 0.7], deskrow: [4.0, 0.9], lectern: [0.6, 0.6], board: [3.0, 0.1, false], screen: [2.4, 0.1, false],
@@ -932,7 +934,7 @@ export function wallPieces(floor, entrance = null) {
 // Every doorway between two rooms: where it is, and what is on each side of it.
 export function doorsOf(floor) {
   const at = (x, z) => floor.rooms.find((r) => x > r.rect[0] && x < r.rect[2] && z > r.rect[1] && z < r.rect[3]);
-  return wallPieces(floor).filter((p) => p.door && !p.outer && !p.h).map((p) => {
+  return wallPieces(floor).filter((p) => p.door && !p.h).map((p) => {
     const x = (p.x1 + p.x2) / 2, z = (p.z1 + p.z2) / 2, across = p.z1 === p.z2;
     return { x, z, across, sides: across ? [at(x, z - 0.4), at(x, z + 0.4)] : [at(x - 0.4, z), at(x + 0.4, z)] };
   }).filter((d) => d.sides[0] && d.sides[1] && d.sides[0] !== d.sides[1]);
@@ -940,7 +942,9 @@ export function doorsOf(floor) {
 // The rooms you can walk straight into from this one, nearest first, each once.
 export function nextRooms(floor, me) {
   const here = floor.rooms.find((r) => me.x >= r.rect[0] && me.x <= r.rect[2] && me.z >= r.rect[1] && me.z <= r.rect[3]), seen = new Set(), out = [];
-  for (const d of doorsOf(floor).filter((q) => q.sides.includes(here)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))) {
+  // The way to the water yard is by the stairs, which are open to the corridor.
+  const byStairs = (q) => here?.small && q.sides.some((r) => r.name === 'Water yard') && !q.sides.includes(here);
+  for (const d of doorsOf(floor).map((q) => (byStairs(q) ? { ...q, sides: q.sides.map((r) => (r.small ? here : r)) } : q)).filter((q) => q.sides.includes(here)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))) {
     const room = d.sides[0] === here ? d.sides[1] : d.sides[0]; if (!seen.has(room)) { seen.add(room); out.push({ room, door: d }); }
   }
   return { here, rooms: out };
@@ -1069,7 +1073,8 @@ export function visitorPlan(plan) {
     people: [...hall.people, [1.2, 6.2, 0, 'stand', 'student', 'chat'], [1.9, 5.5, 230, 'stand', 'student', 'chat']] }] };
 }
 // `alone`: only your own home, cut out of its street or hostel (my-home.js).
-export function planFor(type, { alone = false, ...o } = {}) { const plan = wholePlan(type, o); return alone && plan ? justHome(plan) : plan; }
+// `yard`: { dry, empty } for a hostel with the water yard behind it (hostel-yard.js).
+export function planFor(type, { alone = false, yard = null, ...o } = {}) { const whole = wholePlan(type, o), plan = yard && whole && type === 'hostel' && !o.visitor ? withYard(whole, yard) : whole; return alone && plan ? justHome(plan) : plan; }
 function wholePlan(type, { vip = true, room = null, area = null, visitor = false, house = null, household = null, car = null } = {}) {
   if (visitor && type === 'hostel') return visitorPlan(planFor(type));
   if (CLUBS[type]) return { ...clubPlan(type, vip), type };

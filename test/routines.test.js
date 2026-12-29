@@ -24,7 +24,7 @@ test('bathroom taps isolate bathroom actions, including both fixtures upstairs',
   assert.equal(at(0,1,-1), null);
   const bath = at(1,0,-3);
   const choices = ACTIONS.hostel.filter(a => new RegExp(bath.pattern, 'i').test(a.label));
-  assert.deepEqual(choices.map(routineKind), ['bath','bath','toilet']);
+  assert.deepEqual(choices.map(routineKind), ['bath','toilet']);
   assert.equal(fixtureFor(plan.floors[1], bath, 'bath')[0], 'shower');
   assert.equal(fixtureFor(plan.floors[1], bath, 'toilet')[0], 'wc');
   const floor = plan.floors[0];
