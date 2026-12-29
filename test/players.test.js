@@ -21,7 +21,7 @@ test('sending cash: leaves once, comes back only on a clear no, and survives a d
   assert.equal(startSend(s, 'bola', 4000, 't1'), ''); assert.equal(s.money, 6000); assert.match(startSend(s, 'bola', 500, 't2'), /still going/);
   assert.equal((await finishSend(now, async () => { throw Error('network'); })).state, 'waiting'); assert.equal((await finishSend(now, async () => { throw Object.assign(Error(), { status: 401 }); })).state, 'waiting'); assert.equal(s.money, 6000);
   const asked = []; assert.equal((await finishSend(now, async (p) => { asked.push(p); })).state, 'sent'); assert.deepEqual(asked, [{ username: 'bola', amount: 4000, ticket: 't1' }]); assert.equal(s.money, 6000); assert.equal(s.sending, undefined); assert.equal((await finishSend(now, null)).state, 'none');
-  startSend(s, 'bola', 1000, 't3'); const r = await finishSend(now, async () => { throw Object.assign(Error(), { status: 400, code: 'daily_limit' }); }); assert.equal(r.state, 'refused'); assert.match(r.msg, /100,000 a day/); assert.equal(s.money, 6000);
+  startSend(s, 'bola', 1000, 't3'); const r = await finishSend(now, async () => { throw Object.assign(Error(), { status: 400, code: 'daily_limit' }); }); assert.equal(r.state, 'refused'); assert.match(r.msg, /your Tier can send/); assert.equal(s.money, 6000);
 });
 test('typed game conversations escape input, stay local and cannot farm social points', () => {
   const s = newState('Ada'), c = contacts(s)[0], social = s.social; resetChat();

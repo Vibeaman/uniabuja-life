@@ -11,7 +11,7 @@ begin
   -- With the bank open, the money has to be there first.
   if to_regprocedure('public.campus_bank_v1(text,bigint,jsonb)') is not null then update auth.users set created_at=now()-interval '9 days' where id=p[1]; execute 'select public.campus_bank_v1(''student-send'',200000)'; end if;
   perform public.campus_send_v1('@Send_Bola',5000,t); perform public.campus_send_v1('send_bola',5000,t);
-  for c in select * from (values ('send_bola',6000::bigint,t,'ticket_mismatch'),('send_ada',500,gen_random_uuid(),'same_player'),('nobody_x',500,gen_random_uuid(),'unknown_player'),('send_bola',99,gen_random_uuid(),'invalid_transfer'),('send_bola',50001,gen_random_uuid(),'invalid_transfer'),('send_bola',-5,gen_random_uuid(),'invalid_transfer')) v(who,n,k,want) loop
+  for c in select * from (values ('send_bola',6000::bigint,t,'ticket_mismatch'),('send_ada',500,gen_random_uuid(),'same_player'),('nobody_x',500,gen_random_uuid(),'unknown_player'),('send_bola',99,gen_random_uuid(),'invalid_transfer'),('send_bola',2000001,gen_random_uuid(),'invalid_transfer'),('send_bola',-5,gen_random_uuid(),'invalid_transfer')) v(who,n,k,want) loop
     begin perform public.campus_send_v1(c.who,c.n,c.k); raise exception 'accepted %',c.want; exception when others then if sqlerrm<>c.want then raise; end if; end;
   end loop;
   perform public.campus_send_v1('send_bola',50000,gen_random_uuid());

@@ -1,7 +1,10 @@
 // Talking to real players: the list of chats, one conversation, and sending cash.
 import { statusText } from './away-sims.js';
-export const QUICK = [500, 1000, 5000, 10000], SEND_MIN = 100, SEND_MAX = 50000, SEND_DAY = 100000;
 import { quoteHtml } from './replies.js';
+import { leftToSend, tierLine } from './tiers.js';
+export const SEND_MIN = 100, SEND_MAX = 50000; // the most at once until the server tells us your Tier
+// Quick amounts that fit what you can still send.
+export const quickAmounts = (tier) => { const top = tier ? leftToSend(tier) : SEND_MAX, all = [500, 1000, 5000, 10000, 50000, 100000, 500000, 1000000, 2000000].filter((n) => n <= top); return tier ? all.slice(-4) : all.slice(0, 4); };
 const KEEP = 60, PEOPLE = 40;
 const cash = (n) => '₦' + n.toLocaleString('en-NG');
 export const WHY = { uncertain:'Delivery unconfirmed. Check your chat before sending again.', unavailable:'This player is unavailable.', away: 'They are not online right now, so this was not delivered.', slow: 'You are sending too fast. Wait a moment.', strangers: 'You have messaged many new people. Take a short break.', lost: 'Not sent. You are not connected right now.', empty: 'Write something first.' };
@@ -48,14 +51,16 @@ export const forgetChats = (storage) => { for (let i = storage.length - 1; i >= 
 
 // ---------- Cash ----------
 // The cash leaves your student first and the send is remembered, so a dropped network can neither lose it nor send it twice.
-export function startSend(s, to, amount, ticket) {
+export function startSend(s, to, amount, ticket, tier = null) {
+  const most = tier ? leftToSend(tier) : SEND_MAX;
   if (s.sending) return 'Your last payment is still going through. Try again in a moment.';
-  if (!Number.isInteger(amount) || amount < SEND_MIN || amount > SEND_MAX) return `Send between ${cash(SEND_MIN)} and ${cash(SEND_MAX)}.`;
+  if (tier && most < SEND_MIN) return `You have sent your ${cash(tier.send)} for today. Try again tomorrow.`;
+  if (!Number.isInteger(amount) || amount < SEND_MIN || amount > most) return `Send between ${cash(SEND_MIN)} and ${cash(most)}.`;
   if (amount > s.money) return `You only have ${cash(Math.floor(s.money))}.`;
   s.money -= amount; s.sending = { to, amount, ticket };
   return '';
 }
-const REFUSED = { daily_limit: `You can send ${cash(SEND_DAY)} a day, or ₦10,000 in your first three days. Try again tomorrow.`, unknown_player: 'No player has that username any more.', not_enough: 'The bank could not see that much money in your account yet. Wait a minute and try again.', they_are_full: 'They have received a lot today. Try again tomorrow.', register_first: 'Choose a username first.' };
+const REFUSED = { daily_limit: 'That is more than your Tier can send in 24 hours. Open UniBank to see your limit.', unknown_player: 'No player has that username any more.', not_enough: 'The bank could not see that much money in your account yet. Wait a minute and try again.', they_are_full: 'That is more than their Tier can receive in 24 hours. Send less, or try tomorrow.', register_first: 'Choose a username first.' };
 // Answers { state: 'none' | 'sent' | 'waiting' | 'refused', to, amount, msg }.
 export async function finishSend(current, call) {
   const s = current(), p = s?.sending;
@@ -75,12 +80,12 @@ export async function finishSend(current, call) {
 
 // ---------- Screens ----------
 const when = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-export function threadView({ esc, name, blocked, paying, status = null }) {
+export function threadView({ esc, name, blocked, paying, status = null, tier = null }) {
   const n = esc(name);
   if (blocked) return `<div class="ph-head"><button class="ph-back" data-app="players" aria-label="Back to Chats">‹</button><b>@${n}</b></div><p class="ph-sub">You blocked @${n}. You cannot see or message each other.</p><button class="ph-row ph-btn" data-pl="unblock"><span>Unblock</span><b>›</b></button>`;
   return `<div class="ph-head"><button class="ph-back" data-app="players" aria-label="Back to Chats">‹</button><b>@${n}</b></div><p class="pl-status${status?.on ? ' on' : ''}" data-status>${statusText(status)}</p>` +
     `<div class="ph-chips pl-do"><button data-pl="wave">👋 Wave</button><button data-pl="ludo">🎲 Ludo</button><button data-pl="pay" aria-expanded="${!!paying}">₦ Send cash</button><button data-pl="safety">Block or report</button></div>` +
-    (paying ? `<form class="pl-pay" data-pay><b>Send spending cash to @${n}</b><div class="ph-chips">${QUICK.map((q) => `<button type="button" data-amount="${q}">${cash(q)}</button>`).join('')}</div><label>Amount<input inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="${SEND_MIN} to ${SEND_MAX.toLocaleString('en-NG')}" required></label><button class="pl-go">Send cash</button><small>It leaves your cash now and cannot be taken back.</small></form>` : '') +
+    (paying ? `<form class="pl-pay" data-pay><b>Send spending cash to @${n}</b><div class="ph-chips">${quickAmounts(tier).map((q) => `<button type="button" data-amount="${q}">${cash(q)}</button>`).join('')}</div><label>Amount<input inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="${SEND_MIN} to ${(tier ? leftToSend(tier) : SEND_MAX).toLocaleString('en-NG')}" required></label><button class="pl-go">Send cash</button>${tier ? `<small>${tierLine(tier)}</small>` : ''}<small>It leaves your cash now and cannot be taken back.</small></form>` : '') +
     '<small class="ph-sub">New chats can sync across devices for 30 days. Keep personal details private.</small>' +
     '<div class="player-log pl-log" role="log" aria-label="Messages"></div><p class="ph-sub" data-note role="status"></p>' +
     '<form class="message-form rp-form" data-write><div data-reply-bar></div><input aria-label="Message" placeholder="Write a message…" autocomplete="off" maxlength="200" enterkeyhint="send" required><button>Send</button></form>';

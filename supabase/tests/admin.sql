@@ -44,7 +44,7 @@ begin
   perform public.campus_admin_v1(k,'cancel',gift_id=>g); if exists(select 1 from campus_gifts.gifts where id=g) then raise exception 'not cancelled'; end if;
   select id into g from campus_gifts.gifts where owner=p[2];
   perform set_config('request.jwt.claim.sub',p[2]::text,true); r := public.campus_gifts_v1('collect','student-b',g); if r->0->>'amount'<>'750000000000' or r->0->>'from' is not null then raise exception 'collect %',r; end if;
-  begin perform public.campus_send_v1('adm_boss',50001,gen_random_uuid()); raise exception 'player limit gone'; exception when others then if sqlerrm<>'invalid_transfer' then raise; end if; end;
+  begin perform public.campus_send_v1('adm_boss',2000001,gen_random_uuid()); raise exception 'player limit gone'; exception when others then if sqlerrm<>'invalid_transfer' then raise; end if; end;
   perform public.campus_rich_v1('report',750000007200);
   perform set_config('request.jwt.claim.sub',p[1]::text,true);
   begin perform public.campus_admin_v1(k,'cancel',gift_id=>g); raise exception 'took back spent money'; exception when others then if sqlerrm<>'too_late' then raise; end if; end;

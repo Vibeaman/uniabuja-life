@@ -1,4 +1,5 @@
 import { fingerDown, tapSlop } from './fingers.js';
+import { readTier, tierCard } from './tiers.js';
 import { arrivalNote, ask } from './move-home.js';
 import { createCloud, newStudentId, EVERY } from './cloud-save.js';
 import { expressionForMood, setExpression } from './face.js';
@@ -2129,8 +2130,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v59';
+const NEWS_VERSION = 'v60';
 const WHATS_NEW = [
+  ['💸 Send more money with Tiers', 'The longer you stay and play, the more you can send: up to ₦2 million a day at Tier 4. Open UniBank on your phone to see your Tier.'],
   ['✉️ Sign up with email', 'No Google account? Create a game account with your email and a password. Forgot it? We email you a code to choose a new one.'],
   ['🛋️ Touch your furniture', 'Tap anything in a room to use it. Sit on the sofa, lie on your bed, flip through TV channels, stand in front of the fan, open your wardrobe and more. It works in hostels, lodges and clubs.'],
   ['🎒 Take off your bag', 'Tap your face at the bottom of the screen, then Take off your bag. Tap again to carry it.'],
@@ -2407,6 +2409,7 @@ function openPhone(app = 'home') {
   phoneApp = app;
   if (app === 'players' && !talkTo) { phoneApp = app = 'chats'; chatSide = 'real'; }
   if (app === 'whatsapp' && roomFrom !== 'chats' && groupTab.startsWith('g:')) groupTab = 'all';
+  if (app === 'bank') syncTier();
   if (app==='players' || app==='chats') syncMail();
   setDock(app === 'room' ? 'home' : app === 'map' ? 'map' : 'phone');
   const phone = $('phone');
@@ -2672,6 +2675,7 @@ function renderPhone() {
   } else if (phoneApp === 'bank') {
     h = head('UniBank') + `<div class="ph-bal">${fmtMoney(state.money)}<small>Current account</small></div><div class="ph-bal sm">${fmtMoney(state.savings)}<small>Savings · earns 1% every day</small></div>` +
       `<div class="ph-chips">${[['dep:1000', 'Save ₦1k'], ['dep:5000', 'Save ₦5k'], ['wd:1000', 'Withdraw ₦1k'], ['wd:all', 'Withdraw all']].map(([k, n]) => `<button data-bank="${k}">${n}</button>`).join('')}</div>` +
+      (myTier && tierFor === accountId() ? tierCard(myTier) : '') +
       '<button class="ph-row ph-btn" data-bank="ask"><span>Ask home for money<small>Once every 3 days. No promises.</small></span><b>›</b></button>';
   } else if (phoneApp === 'gist') {
     h = talk.thread && canTalk() ? threadScreen({ esc, face: letter, talk, menu: talkMenu, saved: new Set(state.gistSaved || []), draft: drafts.comment })
@@ -4031,7 +4035,7 @@ document.addEventListener('visibilitychange',()=>{
 function openThread(name, pay = false) { talkTo = name; pickedLine = ''; paying = pay; disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players') renderPhone(); else openPhone('players'); }
 const paintPlayers = () => { disconnectChat?.(); disconnectChat = null; if (phoneApp === 'players' && !talkTo) { phoneApp = 'chats'; chatSide = 'real'; } renderPhone(); };
 function playersHtml(head) {
-  if (talkTo) { if (phoneOn() && !document.hidden) inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying, status: statusOf(talkTo) }); }
+  if (talkTo) { if (phoneOn() && !document.hidden) inbox.read(talkTo); return threadView({ esc, name: talkTo, blocked: isBlocked(talkTo), paying, tier: myTier, status: statusOf(talkTo) }); }
   return head('Chats');
 }
 function paintLines() { const log = $('phone-screen').querySelector('.pl-log'); if (log) { log.innerHTML = linesHtml(esc, inbox.log(talkTo), talkTo, pickedLine); (pickedLine ? log.querySelector('.rp-pick') : log.lastElementChild)?.scrollIntoView({ block: 'nearest' }); } }
@@ -4084,7 +4088,7 @@ function mountPlayers(scr) {
     const field = pay.querySelector('input');
     pay.onclick = (e) => { const b = e.target.closest('[data-amount]'); if (b) field.value = b.dataset.amount; };
     pay.onsubmit = (e) => {
-      e.preventDefault(); const to = talkTo, no = startSend(state, to, Number(field.value), crypto.randomUUID());
+      e.preventDefault(); const to = talkTo, no = startSend(state, to, Number(field.value), crypto.randomUUID(), myTier);
       if (no) return note(no);
       paying = false; save(); renderHud(); paintPlayers(); sendCash();
     };
@@ -4098,6 +4102,19 @@ setInterval(() => { if (state && !document.hidden) bankIt(); }, 30000);
 // Other players see your car only once the bank agrees you own it, so tell the campus when that may have changed.
 let carsTold = '';
 async function bankIt() { await vault.settle(); if (!state || !live.joined) return; const mine = accountId() + JSON.stringify(garage(state).map((c) => c.id)); if (mine !== carsTold && await live.cars()) carsTold = mine; }
+// Your Tier: how much you can send and receive today. Asked when you open the bank or the pay form, and after a payment.
+let myTier = null, tierFor = null, tierBusy = false;
+async function syncTier() {
+  if (!state || !accountRequired() || !signedIn() || tierBusy) return;
+  const who = accountId(); if (tierFor !== who) { myTier = null; tierFor = who; }
+  tierBusy = true; let got = null;
+  try { got = readTier(await accountCall('campus_tier_v1', {})); } catch { /* keep the last answer */ } finally { tierBusy = false; }
+  if (!got || accountId() !== who || JSON.stringify(got) === JSON.stringify(myTier)) return;
+  myTier = got;
+  if (!phoneOn()) return;
+  if (phoneApp === 'bank') renderPhone();
+  else if (phoneApp === 'players' && talkTo && paying && !$('phone-screen').querySelector('[data-pay] input')?.value) paintPlayers();
+}
 let sendingCash = false;
 async function sendCash() {
   if (!state?.sending || sendingCash || !signedIn()) return;
@@ -4105,6 +4122,7 @@ async function sendCash() {
   await vault.settle(); // the server must know about your latest money before it can move it
   const r = await finishSend(() => state, (p) => accountCall('campus_send_v1', p)).finally(() => { sendingCash = false; });
   if (r.state === 'waiting') return toast('The network is slow. Your cash will go through when it is back.', 'warn');
+  if (r.state !== 'none') syncTier();
   if (r.state === 'refused') { save(); renderHud(); return toast(`${r.msg} Your ${fmtMoney(r.amount)} is back in your cash.`, 'warn'); }
   if (r.state !== 'sent') return;
   logTx(`Sent to @${r.to}`, -r.amount, 'gift'); save(); cloud.push(); renderHud();
@@ -4120,7 +4138,7 @@ $('phone-screen').addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.pl === 'wave') { const no = greet('wave', talkTo), n = $('phone-screen').querySelector('[data-note]'); if (n) n.textContent = no || (([...live.peers.values()].some((p) => p.name === talkTo)) ? 'You waved.' : 'You waved, but they are not near you.'); }
   if (b.dataset.pl === 'ludo') { const n = talkTo; openPhone('ludo'); ludo.invite(n); }
-  if (b.dataset.pl === 'pay') { paying = !paying; paintPlayers(); }
+  if (b.dataset.pl === 'pay') { paying = !paying; paintPlayers(); if (paying) syncTier(); }
   if (b.dataset.pl === 'safety') { const n = talkTo; closePhone(); keepSafe(n); }
   if (b.dataset.pl === 'unblock') { setBlocked(talkTo, false); paintPlayers(); }
 }, true);
