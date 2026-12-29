@@ -4304,6 +4304,11 @@ function trayRows() {
     add('hustles', openHustles, { icon: '🎯', title: `Today's missions ${done}/3`, sub: done === 3 ? 'All done. New ones tomorrow.' : missionDef(state.ms.list.find((m) => !m.done)?.id)?.label, quiet: true });
     add('streak', openStreak, { icon: '🔥', title: `${st}-day streak`, sub: `Level ${L.idx} · ${L.name}`, quiet: true });
   }
+  // Who is on right now, by name when you know them or they are beside you.
+  if (live.ready) {
+    const on = live.joined && !state.unseen ? [...new Set([...[...live.peers.values()].map((p) => p.name), ...knownPlayers().filter((n) => statusOf(n)?.on)])].filter((n) => !isBlocked(n)) : [];
+    add('players', askPlayers, { icon: '👥', title: live.joined && live.online > 1 ? `${live.online} players online` : 'Players online', sub: on.length ? on.slice(0, 3).map((n) => '@' + n).join(', ') + (on.length > 3 ? ` and ${on.length - 3} more` : '') : live.joined && live.online > 1 && !state.unseen ? 'See who is near you' : liveLine(), quiet: true });
+  }
   const alerts = unreadAlerts(state), chats = chatsWaiting();
   add('alerts', () => openPhone('messages'), { icon: '🔔', title: alerts ? `${alerts} new alert${alerts === 1 ? '' : 's'}` : 'Alerts', sub: alerts ? 'What happened lately' : 'Nothing new', n: alerts });
   add('chats', () => openPhone('chats'), { icon: '💬', title: chats ? `${chats} new message${chats === 1 ? '' : 's'}` : 'Messages', sub: chats ? 'Tap to read' : 'Nothing new', n: chats });
