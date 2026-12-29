@@ -59,6 +59,8 @@ import { npcLook } from './campus-npcs.js';
 import { studentBy, isStudent } from './students.js';
 import { inside as studentsInside } from './student-life.js';
 import { crewAt, arrive as walkedIn } from './night-out.js';
+import { PAGE, follow, isLong, outline } from './bubbles.js';
+import { HELLOS, greetStranger } from './greet.js';
 import { studentLife } from './student-meet.js';
 import { tonight, musicNow, through, noiseAct, NOISE_ACTS, partying } from './noise.js';
 import { homeLooks } from './visits.js';
@@ -89,7 +91,7 @@ import { drawRoomPreview } from './room-view.js';
 import { ACTIONS, newState, advance, perform, actionStatus, powerOn, mood, isExamDay, gpa, fmtMoney, fmtTime, fmtDur, DAY_NAMES, clamp, dynamicActions } from './game.js';
 import { BACKGROUNDS, backgroundOf, rollBackground, applyBackground, economyDay, feeBill, sessionOf, sessionStart, FEE_WINDOW, okadaRoute, rideQuote, RIDE_MODES, carName, CAR, feesPaid, feesBlocked, campusKekeQuote, WALK_SPEED, KEKE_SPEED } from './economy.js';
 import { TRAITS, DREAMS, DREAM_GROUPS, setTraits, setDream, careerById, checkDream, SKILLS, skillLevel, dreamProgress, jobTitle } from './career.js';
-import { socialActions, addRel, relList, friendsCount } from './social.js';
+import { socialActions, addRel, relList, friendsCount, relOf, stageOf } from './social.js';
 import { LIFE_APPS, lifeApp, lifeClick, feesHtml } from './phone-life.js';
 import { MAMA, mamaStatus, mamaNote, callOut, gateCheck, recordTurnBack, begMama, sneakIn, SNEAK_MINS, hairOffence, sweetMood } from './gate.js';
 import { ROLES } from './talk.js';
@@ -1396,26 +1398,19 @@ function chat(n) {
     renderHud(); save();
     return;
   }
-  n.chatCooldown = 40;
-  n.pause = 3;
+  n.pause = 1e6;
   n.mesh.lookAt(player.position.x, 0, player.position.z);
-  state.social = clamp(state.social + 6, 0, 100);
-  toast(`${n.name}: "${n.line || LINES[Math.floor(Math.random() * LINES.length)]}"  (+6 Social)`);
-  trackAll({ type: 'chat' });
-  recordFriend(state, n.name);
-  const up = addRel(state, n.name, 3, 'Student');
-  rewardDream();
-  if (up) toast(up, 'good');
-  renderHud(); save();
-  // With a low or dead phone, you can ask them for a power bank.
-  if ((phoneDead(state) || batteryLow(state)) && !askedToday(state, n.name)) {
-    showDialog({ title: n.name, sub: 'Student', accent: '#0f766e', line: n.line || 'How far? You good?', options: [
-      { label: '🔋 Ask for a power bank', small: phoneDead(state) ? 'Your phone is off' : `Your phone is at ${phonePercent(state)}%`, run: () => {
-        markDone(state, `power:${n.name}`);
-        const got = askPowerBank(state, n.name); paintBattery(); renderHud();
-        return { msg: got.msg, kind: got.kind };
-      } }] });
-  }
+  let said = false;
+  const power = () => ((phoneDead(state) || batteryLow(state)) && !askedToday(state, n.name) ? [{ label: '🔋 Ask for a power bank', small: phoneDead(state) ? 'Your phone is off' : `Your phone is at ${phonePercent(state)}%`, run: () => {
+    markDone(state, `power:${n.name}`); const got = askPowerBank(state, n.name); paintBattery(); return { ...got, keep: true };
+  } }] : []);
+  const hello = (kind) => {
+    said = true; const r = greetStranger(state, kind, n.line || LINES[Math.floor(Math.random() * LINES.length)]);
+    trackAll({ type: 'chat' }); recordFriend(state, n.name); const up = addRel(state, n.name, r.pts, 'Student'); if (up && r.pts > 0) toast(up, 'good');
+    return { keep: true, msg: `${r.say}  (${r.note})`, kind: r.kind };
+  };
+  showDialog({ near: nearBody(() => n.mesh), title: n.name, sub: `Student · ${stageOf(relOf(state, n.name).pts)}`, line: said ? '' : '…Yes?', onClose: () => { n.pause = .4; n.chatCooldown = said ? 40 : 4; },
+    options: () => [...(said ? [] : HELLOS.map((h) => ({ label: h.label, run: () => hello(h.id) }))), ...power(), ...(said ? [{ label: 'Bye 👋', run: () => ({}) }] : [])] });
 }
 
 const FX_NAMES = { energy: 'Energy', hunger: 'Food', social: 'Social', knowledge: 'Test prep', hygiene: 'Hygiene', bladder: 'Bladder', fun: 'Fun' };
@@ -1590,14 +1585,20 @@ function openPanel(L) {
           $('panel-actions').scrollTop = 0;
         },
         onEvent: (ev) => { if (ev.type === 'goal') drop('goal', { sure: true }); },
-        talkingTo: id => station?.npcId === id,
+        talkingTo: id => station?.npcId === id || bubbleWith === id,
         onLeaveTalk: () => { if (station?.npcId && !busy) dismissChoices(); },
         onTalk: (npc) => {
           if (!panelOpen || busy) return;
           interior.hideRooms(); setAllActions(false);
           const line = lineFor(npc.role);
           drop(npc.role);
-          const choicesFor = (list) => { station = { line, label: `${npc.name} · ${npc.title}`, pattern: '(?!)', npcId: npc.id, extra: list }; renderPanel(true); $('panel-actions').scrollTop = 0; };
+          // Choices round the person. Each one is a normal action, done with them.
+          const choicesFor = (list) => {
+            station = null; bubbleWith = npc.id;
+            showDialog({ near: nearBody(() => interior?.find(npc.id)), title: npc.name, sub: npc.title, line, onClose: () => {}, options: list.map((a) => { const st = actionStatus(state, a);
+              return { label: a.label, small: st.ok ? describe(a).replace(/^⏱ [^·]*(· )?/, '') : st.reason.replace(/^Get to know .* first \((.*)\)$/, '🔒 $1').replace(/^Become close friends.*$/, '🔒 Close friend'), disabled: !st.ok, run: () => { setTimeout(() => { const at = station = { npcId: npc.id, label: npc.name, pattern: '(?!)', extra: list }; Promise.resolve(doAction(a)).finally(() => { if (station === at) { station = null; renderPanel(true); } }); }, 0); return {}; } }; }) });
+          };
+          bubbleWith = npc.id;
           if (isStudent(npc.name)) return students.meet(npc.name, { more: () => { if (interior && panelOpen && !busy) choicesFor(socialActions(state, npc)); } });
           choicesFor([...powerActions(state, npc), ...talkActions(npc, line), ...socialActions(state, npc)]);
         },
@@ -2017,8 +2018,65 @@ function arriveOnCampus(L) {
 
 // A dialogue box for campus characters and events: a portrait, what they say, and choices.
 // Each option's run() returns { msg, kind, mins } and may keep the box open with keep: true.
-function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose, closeLabel = 'Leave', closeSmall = 'Walk away', cls = '' }) {
+// The person on the screen, for the bubbles round them. `find` gives their 3D body, or null once they are gone.
+const headAt = new THREE.Vector3(), feetAt = new THREE.Vector3();
+function nearBody(find) {
+  let undo = null;
+  return {
+    where() {
+      const b = find(); if (!b || !b.visible) return null;
+      const cam = interior ? interior.view.cam : camera, R = interior ? interior.view.rect : canvas3d(); b.getWorldPosition(feetAt); headAt.copy(feetAt); headAt.y += 2.05 * b.scale.y;
+      headAt.project(cam); feetAt.project(cam); if (headAt.z > 1) return null;
+      return { x: R.left + (headAt.x + 1) / 2 * R.width, top: R.top + (1 - headAt.y) / 2 * R.height, bottom: R.top + (1 - feetAt.y) / 2 * R.height };
+    },
+    on() { const b = find(); if (b) undo = outline(b, '#ffffff', .032); }, off() { undo?.(); undo = null; },
+  };
+}
+const canvas3d = () => renderer.domElement.getBoundingClientRect();
+const nearPlayer = (name) => nearBody(() => (interior ? interior.find(name) : [...crowd.bodies.values()].find((b) => b.name === name)?.mesh));
+let talkFrom = 0, bubbleWith = null; // who inside a building is standing still for you
+function showBubbles({ title, sub, line, options, onClose, near }) {
+  const el = document.createElement('div'), born = Date.now(); el.id = 'npc-dialog'; el.className = 'bubbles'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'dlg-title');
+  let stop = null, seen = { x: innerWidth / 2, top: innerHeight * .4, bottom: innerHeight * .56 }, page = 0, opts = [], shown = '';
+  const gone = new MutationObserver(() => { if (!el.isConnected) { gone.disconnect(); stop?.(); near.off(); removeEventListener('keydown', esc_); if (!document.querySelector('#npc-dialog.bubbles')) { bubbleWith = null; document.body.classList.remove('choosing'); back(); } } });
+  const close = () => { el.remove(); renderHud(); renderPanel(true); save(); onClose?.(); };
+  const esc_ = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+  // Outside, the camera comes closer while you talk and goes back after.
+  const far = !interior && !cam.free && !mapMode ? (talkFrom ||= cam.dist) : 0, closer = Math.min(far, 10.5);
+  const where = () => { if (far) cam.dist += (closer - cam.dist) * .14; return (seen = near.where() || seen); };
+  const back = () => { if (document.querySelector('#npc-dialog.bubbles')) return; if (far && !interior && !mapMode && !cam.free && Math.abs(cam.dist - far) > .1) { cam.dist += (far - cam.dist) * .16; requestAnimationFrame(back); } else talkFrom = 0; };
+  document.body.classList.add('choosing');
+  const paint = (said, kind = '') => {
+    opts = (typeof options === 'function' ? options() : options).filter((o) => o.label); const key = opts.map((o) => o.label).join('|'); if (key !== shown) { page = 0; shown = key; }
+    const long = isLong(opts.map((o) => o.label)), per = long ? PAGE.stack : PAGE.sides, pages = opts.length > per + 1 ? Math.ceil(opts.length / per) : 1, from = pages > 1 ? page * per : 0, list = opts.slice(from, pages > 1 ? from + per : undefined);
+    el.innerHTML = `<div class="bub-say"><h2 id="dlg-title">${esc(title)}</h2>${sub ? `<p class="bub-sub">${esc(sub.split('\n')[0])}</p>` : ''}<p class="bub-line ${kind}" role="status">${esc(said)}</p><button type="button" data-i="close" aria-label="Close">✕</button></div>
+      <div class="bub-ring ${long ? 'long' : ''}">${list.map((o, i) => `<button type="button" style="--i:${i}" data-i="${from + i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.small || '')}</small></button>`).join('')}${pages > 1 ? `<button type="button" class="more" style="--i:${list.length}" data-i="more">${page < pages - 1 ? 'More choices…' : '‹ First choices'}</button>` : ''}</div>`;
+    stop?.(); stop = follow(el, where, { long });
+    el.querySelector('.bub-ring button:not(:disabled)')?.focus({ preventScroll: true });
+  };
+  el.onclick = (e) => {
+    if (Date.now() - born < 300) return; // the tap that opened it
+    const b = e.target.closest('button[data-i]'); if (!b) return e.target.closest('.bub-say') ? undefined : close(); if (b.disabled) return;
+    if (b.dataset.i === 'close') return close();
+    if (b.dataset.i === 'more') { const n = Math.ceil(opts.length / (isLong(opts.map((o) => o.label)) ? PAGE.stack : PAGE.sides)); page = (page + 1) % n; return paint(el.querySelector('.bub-line').textContent); }
+    const r = choose(opts[Number(b.dataset.i)]);
+    if (r.keep) return paint(r.msg, r.kind === 'bad' ? 'bad' : '');
+    close(); if (r.msg) toast(r.msg, r.kind);
+  };
+  document.body.append(el); gone.observe(document.body, { childList: true }); addEventListener('keydown', esc_); near.on(); paint(line);
+}
+// What pressing a choice does to your money and time, in a card or in a bubble.
+function choose(o) {
+  const before = state.money, txBefore = state.txId || 0, r = o.run() || {};
+  if (r.mins) spend(r.mins, o.label);
+  const logged = (state.tx || []).filter((x) => x.id > txBefore).reduce((a, x) => a + x.amt, 0);
+  if (state.money !== before + logged) logTx(o.label, state.money - before - logged);
+  if (state.money !== before) audio.sfx[state.money > before ? 'coin' : 'spend']();
+  rewardDream(); return r;
+}
+function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a', onClose, closeLabel = 'Leave', closeSmall = 'Walk away', cls = '', near = null }) {
   document.getElementById('npc-dialog')?.remove();
+  if (near) return showBubbles({ title, sub, line, options, onClose, near });
   const el = document.createElement('div'); el.id = 'npc-dialog'; el.className = cls;
   const close = () => { el.remove(); renderHud(); renderPanel(true); save(); onClose?.(); };
   const paint = (said, kind = '') => {
@@ -2032,13 +2090,7 @@ function showDialog({ title, sub, appearance, line, options, accent = '#1e3a8a',
     el.querySelector('.gate-opts').onclick = (e) => {
       const b = e.target.closest('button[data-i]'); if (!b || b.disabled) return;
       if (b.dataset.i === 'close') return close();
-      const o = opts[Number(b.dataset.i)], before = state.money, txBefore = state.txId || 0;
-      const r = o.run() || {};
-      if (r.mins) spend(r.mins, o.label);
-      const logged = (state.tx || []).filter((x) => x.id > txBefore).reduce((a, x) => a + x.amt, 0);
-      if (state.money !== before + logged) logTx(o.label, state.money - before - logged);
-      if (state.money !== before) audio.sfx[state.money > before ? 'coin' : 'spend']();
-      rewardDream();
+      const r = choose(opts[Number(b.dataset.i)]);
       if (r.keep) return paint(r.msg, r.kind === 'bad' ? 'bad' : '');
       close(); if (r.msg) toast(r.msg, r.kind);
     };
@@ -2059,6 +2111,7 @@ const students = studentLife({
   home: () => (homeView && interior && atHomeNow() ? { kind: HOSTEL_GENDER[state.residence] || state.residence.startsWith('hostel') ? 'hostel' : 'house', token: mountToken, looks: homeLooks(guestOf(state) ? sharedRoom(state) : ensureRoom(state), state.house?.type), visitor: (n) => interior?.visitor(n) } : null),
   knock: knockCard,
   // The club you are in, and moving your body there.
+  near: (name, npc) => nearBody(() => (npc ? npc.mesh : interior?.find('known:' + name) || interior?.find('visitor:' + name) || null)),
   club: () => (interior && panelOpen && CLUBS[state?.venue] ? state.venue : null),
   dance: (name) => { if (!busy) interior?.emote('dance', 'known:' + name, '', 7); }, cheer: () => audio.sfx.cheer(), lost: () => newFear(takeFear(state, 'crowd', .5)),
   battle: () => clubShow({ club: state.venue, stage: ['battle', 0] }),
@@ -2070,7 +2123,7 @@ const students = studentLife({
 function openCharacter(c) {
   const C = CHARACTERS[c.charId], name = characterName(c.charId, state);
   showDialog({ title: name, sub: `${C.title}${c.charId === 'hod' ? ` · ${state.dept}` : ''}`, appearance: C.look, line: C.lines[Math.floor(Math.random() * C.lines.length)],
-    accent: c.charId === 'hod' ? '#1e3a8a' : c.charId === 'plug' ? '#111827' : '#b45309', options: () => characterOptions(c.charId, state) });
+    accent: c.charId === 'hod' ? '#1e3a8a' : c.charId === 'plug' ? '#111827' : '#b45309', near: c.mesh ? nearBody(() => c.mesh) : null, options: () => characterOptions(c.charId, state) });
 }
 // Statement of Result for a semester (the current one by default), ready to save or share.
 async function showResultSlip(sem, onClose) {
@@ -2261,8 +2314,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v74';
+const NEWS_VERSION = 'v75';
 const WHATS_NEW = [
+  ['💭 Tap a person', 'What you can do now floats around them in little bubbles, for students and real players. First time meeting somebody? Pick a friendly, funny or rude hello. They may remember it.'],
   ['😨 Fears', 'Bad days can leave your student afraid of something: tests, the dark, Mama Gate, speaking in class, sapa, even a lizard. Face it on three days and it ends for good, with something small you keep for life. See them under Feelings.'],
   ['🪩 Night out with the students', 'They text you to come to the club, and wait for you if you say yes. Inside, dance with them, buy them a Chapman or battle them on the floor. Somebody will also bring wahala.'],
   ['🌫️ Harmattan, heat and rain', 'The campus now follows the real calendar: dusty harmattan from November to February, the hot months, then the rains from May.'],
@@ -3922,7 +3976,7 @@ setHeart(() => love.view?.with?.name);
 // Adds "dating @someone" under a player's name, for people who use dating themselves.
 function showTaken(name) {
   if (love.off || love.view?.me !== 'open') return;
-  love.act('look', { username: name }).then((r) => { const p = document.querySelector('#npc-dialog .gate-head p'); if (r.look?.with && p && document.getElementById('dlg-title')?.textContent === '@' + name) p.textContent += ` · ❤️ dating @${r.look.with}`; });
+  love.act('look', { username: name }).then((r) => { const p = document.querySelector('#npc-dialog .gate-head p, #npc-dialog .bub-sub'); if (r.look?.with && p && document.getElementById('dlg-title')?.textContent === '@' + name) p.textContent += ` · ❤️ dating @${r.look.with}`; });
 }
 // Only adults who switched dating on see anything about it on another player's card.
 function loveCard(name) {
@@ -4092,7 +4146,7 @@ function yabSent(m) {
 }
 function yabDialog(name) {
   const send = (n) => { if (state.unseen) return { msg: YAB_WHY.hidden, kind: 'warn' }; if (!live.yab(name, n)) return { msg: YAB_WHY.lost, kind: 'warn' }; return {}; };
-  showDialog({ title: 'Yab @' + name, sub: 'Everyone nearby sees it', cls: 'talk', accent: '#1d4ed8', line: 'Pick one. Keep it friendly, they can yab you back.', closeLabel: 'Leave it', closeSmall: '',
+  showDialog({ near: nearPlayer(name), title: 'Yab @' + name, sub: 'Everyone nearby sees it', cls: 'talk', accent: '#1d4ed8', line: 'Pick one. Keep it friendly, they can yab you back.', closeLabel: 'Leave it', closeSmall: '',
     options: () => [...pickYabs(yabTurn, new Date().getMinutes()).map((n) => ({ label: `“${yabText(n)}”`, run: () => send(n) })), { label: '🔄 Other ones', run: () => { yabTurn++; return { keep: true, msg: 'What about these?' }; } }] });
 }
 function setYabs(on) { state.noYabs = !on; live.yabsOn(on); save(); document.getElementById('yabbed')?.remove(); toast(on ? 'Players can yab you again.' : 'Yabs are off. Turn them on under ••• and Players.', 'good'); return {}; }
@@ -4115,7 +4169,7 @@ const mySelf = {};
 // Their player is away. A wave would go unseen, but a message or cash waits for them.
 function meetAway(name) {
   const p = away.people.find((x) => x.name === name), s = around.of(name) || (p && { on: false, ago: p.ago });
-  showDialog({ title: '@' + name, sub: `Away · ${statusText(s && { ...s, on: false })}`, accent: '#475569', line: 'Their player is not here right now, so this student is living their own day. Leave a message and they will get it when they come back.', closeLabel: 'Close', closeSmall: 'Keep walking',
+  showDialog({ near: nearPlayer(name), title: '@' + name, sub: `Away · ${statusText(s && { ...s, on: false })}`, accent: '#475569', line: 'Their player is not here right now, so this student is living their own day. Leave a message and they will get it when they come back.', closeLabel: 'Close', closeSmall: 'Keep walking',
     options: [
       { label: '💬 Leave a message', small: 'It waits for them', run: () => { setTimeout(() => openThread(name)); return {}; } },
       { label: '₦ Send cash', small: 'They collect it when they return', run: () => { setTimeout(() => openThread(name, true)); return {}; } },
@@ -4131,7 +4185,7 @@ function meetPlayer(name) {
   if (!live.peers.size || ![...live.peers.values()].some((p) => p.name === name)) { if (away.people.some((p) => p.name === name)) return meetAway(name); }
   let more = false;
   const say = (kind) => { const no = greet(kind, name); return no ? { keep: true, msg: no, kind: 'bad' } : { msg: kind === 'wave' ? `You waved at @${name}.` : `You said “${PHRASES[kind]}”` }; };
-  showDialog({ title: '@' + name, sub: 'A real player', cls: 'talk', accent: '#1d4ed8', line: 'What would you like to do?', closeLabel: 'Close', closeSmall: 'Keep walking',
+  showDialog({ near: nearPlayer(name), title: '@' + name, sub: 'A real player', cls: 'talk', accent: '#1d4ed8', line: 'What would you like to do?', closeLabel: 'Close', closeSmall: 'Keep walking',
     options: () => (more ? Object.entries(PHRASES).map(([k, t]) => ({ label: t, small: 'Everyone nearby sees it', run: () => say(k) })) : [
       { half: true, label: '👋 Wave', run: () => say('wave') },
       { half: true, label: '🗣️ Say hi', run: () => { more = true; return { keep: true, msg: 'Pick what to say.' }; } },
