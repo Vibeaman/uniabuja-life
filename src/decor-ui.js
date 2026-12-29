@@ -2,12 +2,12 @@
 import { NO, buyThing, describe, homeOpts, homePlan, moveTo, putAway, sellThing, shopList, stored, takeOut, tidy } from './decor.js';
 import { THING_GROUPS } from './decor-catalog.js';
 import { isYours } from './interior-plans.js';
-import { ensureRoom } from './rooms.js';
+import { FLOORS, WALL_COLOURS, canStyle, ensureRoom, floorIn, styleCost, styleKey, styleRooms, wallIn } from './rooms.js';
 
 const HOUSE_NAMES = { sofa: 'Sofa', armchair: 'Armchair', coffeetable: 'Centre table', rug: 'Rug', tv: 'Old TV', plant: 'Plant', fan: 'Fan', shelf: 'Shelf', dtable: 'Dining table', fridge: 'Fridge', wardrobe: 'Wardrobe', filing: 'Cabinet', chair: 'Chair', readtable: 'Table', bucket: 'Bucket', drum: 'Water drum', seats: 'Bench' };
 export function openDecor({ state, room3d, household, esc, money, toast, paid, onClose }) {
   const o = homeOpts(state, household), bar = document.createElement('section');
-  let tab = 'mine', group = THING_GROUPS[0], sel = null, sure = false, open = true;
+  let tab = 'mine', group = THING_GROUPS[0], sel = null, sure = false, open = true, every = false;
   const redraw = () => { room3d.setRoom(ensureRoom(state)); };
   const ok = room3d.decorate({
     onSelect(ref) { sel = ref; sure = false; paint(); },
@@ -15,7 +15,14 @@ export function openDecor({ state, room3d, household, esc, money, toast, paid, o
   });
   if (!ok) return null;
   bar.id = 'decor-bar'; bar.setAttribute('aria-label', 'Decorate your home'); document.body.append(bar); document.body.classList.add('decorating');
-  const roomsOf = () => room3d.plan.floors.flatMap((f, fi) => f.rooms.filter(isYours).map((r) => ({ fi, rect: r.rect, name: r.name })));
+  const styling = () => tab === 'w' || tab === 'f';
+  const roomsOf = () => room3d.plan.floors.flatMap((f, fi) => f.rooms.filter(styling() ? canStyle : isYours).map((r) => ({ fi, rect: r.rect, name: r.name, key: styleKey(r, fi) })));
+  const looking = (rooms = roomsOf(), v = room3d.decoView()) => rooms.find((r) => v && r.fi === v.floor && v.x > r.rect[0] && v.x < r.rect[2] && v.z > r.rect[1] && v.z < r.rect[3]);
+  // The walls or floors you can choose for the room you are looking at, or for every room at once.
+  function styleList(room) {
+    const rooms = roomsOf(), at = looking(rooms) || rooms[0], keys = every ? rooms.map((r) => r.key) : at ? [at.key] : [], now = (k) => (tab === 'w' ? wallIn(room, k) : floorIn(room, k) || 'built');
+    return `<div class="dc-list dc-styles">${(tab === 'w' ? WALL_COLOURS : FLOORS).map((x) => { const cost = styleCost(room, tab, x.id), on = keys.length && keys.every((k) => now(k) === x.id); return `<button data-dc="style:${x.id}" aria-pressed="${!!on}" ${state.money < cost ? 'disabled' : ''}><i aria-hidden="true" style="background:${x.look || x.color}"></i><b>${esc(x.name)}</b><span>${on ? 'In use' : cost ? money(cost) : x.price ? 'Yours' : 'Free'}</span></button>`; }).join('')}</div>`;
+  }
   function paint() {
     const room = ensureRoom(state), keep = bar.querySelector('.dc-list')?.scrollLeft || 0; let h = '';
     if (sel) {
@@ -24,12 +31,13 @@ export function openDecor({ state, room3d, household, esc, money, toast, paid, o
         <div class="dc-do"><button data-dc="turn">⟳ Turn</button>${sel === 'bed' ? '' : '<button data-dc="store">📦 Store</button>'}${d.sell ? `<button data-dc="sell" class="${sure ? 'sure' : ''}">${sure ? `Tap again: ${money(d.sell)}` : `Sell · ${money(d.sell)}`}</button>` : ''}</div>`;
     } else {
       const put = stored(state), rooms = roomsOf(), now = room3d.decoView();
-      h = `<header><div class="dc-tabs"><button data-dc="tab:mine" aria-pressed="${tab === 'mine'}">Storage${put.length ? ` (${put.length})` : ''}</button><button data-dc="tab:shop" aria-pressed="${tab === 'shop'}">Shop</button></div><button data-dc="fold" aria-label="${open ? 'Hide' : 'Show'} the list" aria-expanded="${open}">${open ? '▾' : '▴'}</button><button class="dc-done" data-dc="done">✓ Finish</button></header>`;
-      if (rooms.length > 1) h += `<div class="dc-chips">${rooms.map((r, i) => `<button data-dc="room:${i}" aria-pressed="${now && r.fi === now.floor && now.x > r.rect[0] && now.x < r.rect[2] && now.z > r.rect[1] && now.z < r.rect[3]}">${esc(r.name.replace(/^Your /, '').replace(/^./, (c) => c.toUpperCase()))}</button>`).join('')}</div>`;
+      h = `<header><div class="dc-tabs"><button data-dc="tab:mine" aria-pressed="${tab === 'mine'}">Storage${put.length ? ` (${put.length})` : ''}</button><button data-dc="tab:shop" aria-pressed="${tab === 'shop'}">Shop</button><button data-dc="tab:w" aria-pressed="${tab === 'w'}">Walls</button><button data-dc="tab:f" aria-pressed="${tab === 'f'}">Floors</button></div><button data-dc="fold" aria-label="${open ? 'Hide' : 'Show'} the list" aria-expanded="${open}">${open ? '▾' : '▴'}</button><button class="dc-done" data-dc="done">✓ Finish</button></header>`;
+      if (rooms.length > 1) h += `<div class="dc-chips">${styling() ? `<button data-dc="every" aria-pressed="${every}">Every room</button>` : ''}${rooms.map((r, i) => `<button data-dc="room:${i}" aria-pressed="${!(styling() && every) && now && r.fi === now.floor && now.x > r.rect[0] && now.x < r.rect[2] && now.z > r.rect[1] && now.z < r.rect[3]}">${esc(r.name.replace(/^Your /, '').replace(/^./, (c) => c.toUpperCase()))}</button>`).join('')}</div>`;
+      if (open && styling()) h += styleList(room);
       if (open && tab === 'shop') h += `<div class="dc-chips">${THING_GROUPS.map((g) => `<button data-dc="group:${g}" aria-pressed="${g === group}">${g}</button>`).join('')}</div><div class="dc-list">${shopList(state, group).map((t) => `<button data-dc="buy:${t.id}" ${state.money < t.price ? 'disabled' : ''}><b><i aria-hidden="true">${t.icon}</i> ${esc(t.name)}</b><small>${esc(t.blurb || '')}</small><span>${money(t.price)}</span></button>`).join('')}</div>`;
       if (open && tab === 'mine') h += put.length ? `<div class="dc-list">${put.map((t) => `<article><b><i aria-hidden="true">${t.icon}</i> ${esc(t.name)}</b><button data-dc="out:${t.ref}">Place</button>${t.sell ? `<button data-dc="sellout:${t.ref}">Sell ${money(t.sell)}</button>` : ''}</article>`).join('')}</div>` : '<p>Nothing in storage. Tap an item in the room to turn, store or sell it, or open the Shop.</p>';
     }
-    bar.innerHTML = h;
+    bar.innerHTML = h; room3d.decoTilt?.(tab === 'w' && !sel);
     if (!sel) room3d.decoSpace(innerWidth > innerHeight && innerHeight <= 540 ? 0 : bar.offsetHeight); // the room stays above the panel
     const list = bar.querySelector('.dc-list'); if (list) list.scrollLeft = keep;
   }
@@ -50,8 +58,10 @@ export function openDecor({ state, room3d, household, esc, money, toast, paid, o
     if (op === 'sellout') return after(sellThing(state, id));
     if (op === 'out') return after(takeOut(state, id, o, near));
     if (op === 'buy') return after(buyThing(state, id, o, near));
+    if (op === 'style') { const rooms = roomsOf(), at = looking(rooms) || rooms[0], r = styleRooms(state, tab, id, every ? rooms.map((q) => q.key) : [at.key]); if (!r.ok) return toast(r.msg, 'warn'); if (r.cost) paid(`Home: ${r.label}`, -r.cost); redraw(); toast(r.msg, 'good'); return paint(); }
+    if (op === 'every') every = !every;
     if (op === 'tab') { tab = id; open = true; } if (op === 'group') group = id; if (op === 'fold') open = !open;
-    if (op === 'room') { const r = roomsOf()[Number(id)]; room3d.showRoom(r.fi, r.rect); }
+    if (op === 'room') { every = false; const r = roomsOf()[Number(id)]; room3d.showRoom(r.fi, r.rect); }
     paint();
   };
   function close(quiet = false) { bar.remove(); document.body.classList.remove('decorating'); if (!quiet) room3d.decorate(null); onClose?.(quiet); }
