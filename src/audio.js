@@ -72,6 +72,7 @@ export const sfx = {
   // "UP NEPA!": the light comes back and the whole hostel shouts.
   nepaBack() { tone(110, 0.4, { type: 'square', vol: 0.03, to: 440 }); burst(1.2, { freq: 900, q: 0.7, vol: 0.14, at: 0.15 }); burst(0.9, { freq: 1500, q: 0.9, vol: 0.06, at: 0.35 }); },
   // A goal: the referee's whistle and the crowd roars.
+  knock() { for (const at of [0, .19, .38]) { tone(190, .09, { type: 'triangle', vol: .3, at, to: 90 }); burst(.05, { freq: 420, vol: .35, at, type: 'lowpass' }); } },
   cheer() { tone(2600, 0.25, { type: 'square', vol: 0.04 }); tone(2400, 0.2, { type: 'square', vol: 0.04, at: 0.3 }); burst(1.6, { freq: 800, q: 0.6, vol: 0.22, at: 0.1 }); burst(1.2, { freq: 1400, q: 0.8, vol: 0.1, at: 0.4 }); },
   // Low energy: a slow heartbeat.
   heartbeat() { tone(62, 0.12, { vol: 0.16, to: 45 }); tone(58, 0.14, { vol: 0.11, at: 0.24, to: 42 }); },
@@ -188,10 +189,11 @@ function makeClub() {
   return { g, lp, play(k) { if (G[k] && k !== style) { style = k; n = 0; } }, stop() { clearInterval(timer); g.disconnect(); } };
 }
 // style: which groove, or null for silence. Outside the door only the bass comes through.
+// `outside` can also be how clear it is, in hertz: a neighbour's music through a wall.
 export function clubMusic(style, level = 1, outside = false) {
   if (!ctx) return;
   if (!style || level <= 0.01) { if (clubBox) { const b = clubBox; clubBox = null; b.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.25); setTimeout(() => b.stop(), 1400); } return; }
-  clubBox ??= makeClub(); clubBox.play(style); clubBox.g.gain.setTargetAtTime(level * 0.34, ctx.currentTime, 0.4); clubBox.lp.frequency.setTargetAtTime(outside ? 260 : 9000, ctx.currentTime, 0.2);
+  clubBox ??= makeClub(); clubBox.play(style); clubBox.g.gain.setTargetAtTime(level * 0.34, ctx.currentTime, 0.4); clubBox.lp.frequency.setTargetAtTime(typeof outside === 'number' ? outside : outside ? 260 : 9000, ctx.currentTime, 0.2);
 }
 const MAKERS = { engine: makeEngine, crowd: makeCrowd, lofi: makeLofi };
 // mix: { engine: 0..1, crowd: 0..1, lofi: 0..1 }. Layers start lazily and stop when silent for a while.

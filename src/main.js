@@ -58,6 +58,8 @@ import { npcLook } from './campus-npcs.js';
 import { studentBy, isStudent } from './students.js';
 import { inside as studentsInside } from './student-life.js';
 import { studentLife } from './student-meet.js';
+import { tonight, musicNow, through, noiseAct, NOISE_ACTS, partying } from './noise.js';
+import { homeLooks } from './visits.js';
 import { waterOn, waterNow, dry as noWater, buckets, crowdAt, hasYard, jumpLine, answerJump } from './water.js';
 import { mailbox } from './mail.js';
 import { CLOSED, CLUBS, NO_DRIVING, SHOUTS, clubIn, clubOpen, doorFee, isVip, payDoor, showInfo, spentTonight, tipsy } from './clubs.js';
@@ -1561,7 +1563,7 @@ function openPanel(L) {
       const mineToo = home && !guestOf(state) && ['lodge', 'hostel'].includes(type), said = mineToo ? settleHome(state, house ? household(state, homes.view) : null) : '';
       if (said) toast(said, 'good', 'room');
       interior = mountInterior($('panel-interior'), type, {
-        present: studentsInside(L.id, type === 'faculty' ? 'faculty' : CLUBS[L.id] ? L.id : L.actions, { day: state.day, minute: state.minutes, gender: HOSTEL_GENDER[L.id] || null }), yard: yardFor(L), lives: HOSTEL_GENDER[L.id] || null, alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
+        present: studentsInside(L.id, type === 'faculty' ? 'faculty' : CLUBS[L.id] ? L.id : L.actions, { day: state.day, minute: state.minutes, gender: HOSTEL_GENDER[L.id] || null }), yard: yardFor(L), lives: HOSTEL_GENDER[L.id] || null, party: home && type === 'hostel' ? tonight(state) : null, alone: homeView, onDecorate: mineToo && homeView ? startDecor : null, onHome: mineToo && !homeView && type === 'hostel' ? () => { if (busy) return; if (occupied()) return taskNag(); showHome(); } : null,
         live, others:crowdInside, place:CLUBS[L.id]?'in:'+L.id:state.away?'away:'+state.away:'in:'+L.id, onPlayer:meetPlayer,
         vip: CLUBS[L.id] ? isVip(state, L.id) : true, playerName: inbox.name ? '@' + inbox.name : state.name.split(' ')[0],
         onExit: homeView ? stepOut : CLUBS[L.id] ? () => leaveClub() : state.away ? null : closePanel, onStopAction: () => cancelTask(), appearance: state.appearance, gender: state.gender, wallColor: L.color, fullscreen: true,
@@ -1570,7 +1572,7 @@ function openPanel(L) {
           const day = campusNow();
           // A club has its own big generator.
           if (CLUBS[L.id]) return { minutes: state.minutes, power: true, generator: !powerOn(state), lamp: false, open: clubOpen(state.minutes) };
-          return { ...indoorPower(state, powerOn(state), home), football: day.football, practice: day.practice, rain: day.rain,
+          return { ...indoorPower(state, powerOn(state), home), party: home && !!musicNow(state, powerOn(state)), football: day.football, practice: day.practice, rain: day.rain,
             open: openVenue(L.id, day.minute), lesson: roomLesson(state, day.session, L.id, type === 'faculty' || type === 'halls') };
         },
         onStation: (s) => { if (!panelOpen || busy) return; pauseAuto(); interior.hideRooms(); setAllActions(false); station = s; menuAt = Date.now(); renderPanel(true); $('panel-actions').scrollTop = 0; },
@@ -1653,7 +1655,8 @@ async function doAction(a, automatic = false) {
   if (busy) return;
   if (occupied()) return taskNag();
   if (a.sleep && !a._roomieDone && actionStatus(state, a).ok) {
-    const ev = roommateEvent(state);
+    if (!automatic && !state.gear?.earplugs && atHomeNow() && musicNow(state, powerOn(state))) return noiseDialog(() => doAction({ ...a, _roomieDone: true }, automatic));
+    const ev = atHomeNow() && tonight(state) ? null : roommateEvent(state);
     if (ev) addFeeling(state, 'roommate', '🔊', 'Noisy roommate', 'Music at midnight. Who does that?', -4, 6);
     if (ev) return showDialog({ title: ev.who, sub: state.away ? 'Your neighbour' : 'Your roommate', line: ev.line, accent: '#7c3aed', options: ev.options, onClose: () => doAction({ ...a, _roomieDone: true }, automatic) });
   }
@@ -1940,11 +1943,35 @@ function seeClub(m) {
   if (at) interior.show(m.kind, { ...showInfo(state.venue, m.kind, m.n), who: '@' + m.from, at: { x: at.x, z: at.z } });
 }
 // Lights on at four in the morning: everybody out, once you finish what you are doing.
+// ---------- The neighbour's music ----------
+const atHomeNow = () => !!interior && panelOpen && (state.away || panelLoc?.id) === state.residence;
+let heardNoise = '';
+function nextDoor() {
+  const m = atHomeNow() && musicNow(state, powerOn(state)); if (!m) return audio.clubMusic(null);
+  const at = interior.spot, hostel = panelLoc?.actions === 'hostel', hall = hostel && !homeView && at.floor === 1, door = Math.hypot(at.x - 8.75, at.z - 1.5);
+  const h = through({ inside: partying(state) || hall && at.x > 4.5 && at.z > 1.5, corridor: hall && at.z <= 1.5 && at.z >= -2 ? door : null, floor: hostel ? at.floor : 1 }, m.level);
+  audio.clubMusic(m.style, h.level * (taskActive() && state.task.sleep ? .5 : 1), h.cut);
+  if (heardNoise !== m.night + '' && !busy && !document.getElementById('npc-dialog')) { heardNoise = m.night + ''; toast(`🔊 ${m.who} just started playing music. Open the list at the top to do something.`, 'warn'); }
+}
+function noiseDialog(after) {
+  const m = musicNow(state, powerOn(state)); if (!m) return after?.();
+  const look = studentBy(m.who)?.look;
+  showDialog({ title: m.who, sub: 'Playing music next door', appearance: look, cls: 'talk', accent: '#7c3aed', line: `It’s ${fmtTime(state.minutes)} and the wall is shaking. What will you do?`, closeLabel: after ? 'Try to sleep like that' : 'Leave it', closeSmall: '', onClose: after,
+    options: NOISE_ACTS(state, HOSTEL_GENDER[state.residence]).filter((o) => !o.off).map((o) => ({ label: o.label, small: o.small, run: () => { const r = noiseAct(state, o.id); if (r?.joined) audio.sfx.cheer(); nextDoor(); return r; } })) });
+}
+// Somebody at the door: a small card you can answer or leave. It goes away by itself.
+function knockCard(text, run) {
+  document.getElementById('knock')?.remove(); audio.sfx.knock();
+  const el = Object.assign(document.createElement('button'), { id: 'knock', type: 'button' }); el.setAttribute('role', 'status'); el.innerHTML = `<i aria-hidden="true">🚪</i><span><b>${esc(text)}</b><small>Tap to answer</small></span>`;
+  const again = setTimeout(() => { if (el.isConnected) audio.sfx.knock(); }, 7000), off = setTimeout(() => el.remove(), 26000);
+  el.onclick = () => { clearTimeout(again); clearTimeout(off); el.remove(); if (!busy && !taskActive() && atHomeNow()) run(); };
+  document.body.append(el);
+}
 function clubTick() {
   const C = state.venue && CLUBS[state.venue], town = !C && state.away && interior?.plan?.clubAt, song = C && interior?.club?.showing === 'dorime' ? 'dorime' : C?.music;
   if (C && clubOpen(state.minutes)) audio.clubMusic(song, 1);
   else if (town && clubOpen(state.minutes)) { const s = interior.spot, d = Math.hypot(s.x - town.door.x, s.z - town.door.z); audio.clubMusic(CLUBS[town.id].music, Math.max(0, 1 - d / 26) * .8, true); }
-  else audio.clubMusic(null);
+  else nextDoor();
   if (C && !clubOpen(state.minutes) && !busy && !taskActive() && interior) { const n = spentTonight(state); leaveClub(`It is past 4 AM. ${C.name} has closed.${n ? ` You spent ${naira(n)} tonight.` : ''}`); }
 }
 
@@ -1998,6 +2025,9 @@ const students = studentLife({
   outside: () => !interior && !panelOpen && !state.away && !mapMode && !riding && !busy,
   talking: () => !!document.getElementById('npc-dialog'),
   free: () => !busy && !riding && !mapMode && !taskActive() && !phoneApp && !document.hidden && trayEl.hidden && !document.querySelector('#npc-dialog, #gate-stop') && (state.coachDone || state.day > 2),
+  // Your own room or house on the screen: what kind, how it looks, and a way to bring somebody in.
+  home: () => (homeView && interior && atHomeNow() ? { kind: HOSTEL_GENDER[state.residence] || state.residence.startsWith('hostel') ? 'hostel' : 'house', token: mountToken, looks: homeLooks(guestOf(state) ? sharedRoom(state) : ensureRoom(state), state.house?.type), visitor: (n) => interior?.visitor(n) } : null),
+  knock: knockCard,
   phoneOff: () => phoneDead(state),
   lowPhone: () => (phoneDead(state) ? 'Your phone is off' : batteryLow(state) ? `Your phone is at ${phonePercent(state)}%` : ''),
   powerBank: (name) => { if (askedToday(state, name)) return { msg: 'You already asked me today. It is still charging.' }; markDone(state, `power:${name}`); const got = askPowerBank(state, name); paintBattery(); return got; },
@@ -4381,6 +4411,7 @@ function nudgeList() {
   const fac = locById(state.faculty);
   if (courseByCode(state.deptCode)?.retired) out.push({ key: 'dept', icon: '🎓', text: `${state.dept} is no longer on the list. Pick your department`, label: 'Choose', run: () => openPhone('portal') });
   if (isExamDay(state) && !state.examDone && h < 15) out.push({ key: 'test', icon: '📝', text: 'Test today at your faculty (09:00–15:00)', label: 'Go', run: () => fac && openTrip(fac) });
+  if (atHomeNow() && musicNow(state, powerOn(state))) out.push({ key: 'noise', icon: '🔊', text: 'Loud music next door', label: 'Do something', run: () => noiseDialog() });
   if (!state.away && hasYard(state.residence) && noWater(state) && !buckets(state) && (state.hygiene ?? 80) < 70 && h >= 5 && h < 22) out.push({ key: 'water', icon: '🪣', text: waterNow(state).empty ? 'No water, and the tank has finished' : 'No water upstairs today', label: 'Fetch', run: fetchTrip });
   const { next } = campusNow();
   if (next && next.until <= 90) out.push({ key: `class-${next.start}`, icon: '🎓',

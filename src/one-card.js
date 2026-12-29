@@ -1,6 +1,6 @@
 // The top of the screen shows one card at a time, and only when it cannot wait: a message, a class, a test,
 // being sick. Everything else is in the drop-down (tray.js). Lower numbers matter more.
-export const RANK = { toast: 0, dept: 1, test: 1, class: 1, sick: 2, party: 2, water: 3, case: 3, follow: 3, fees: 4, 'test-tomorrow': 4, chat: 5, chest: 6, push: 7, season: 8, hustles: 9 };
+export const RANK = { toast: 0, dept: 1, test: 1, class: 1, sick: 2, party: 2, water: 3, noise: 3, case: 3, follow: 3, fees: 4, 'test-tomorrow': 4, chat: 5, chest: 6, push: 7, season: 8, hustles: 9 };
 export const rankOf = (kind = '') => RANK[kind] ?? RANK[kind.split('-')[0]] ?? 5;
 // From this rank down a card never takes the screen by itself; it is in the drop-down.
 export const QUIET = 3;

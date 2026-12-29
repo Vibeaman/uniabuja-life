@@ -1,3 +1,4 @@
+import { sleepLoss } from './noise.js';
 import { waterActions, waterNow, dry, canBath, useBucket, NEWS } from './water.js';
 import { CLUB_ACTIONS, CLUB_IDS, NO_DRIVING, doorAction, tipsy } from './clubs.js';
 import { speechAction } from './class-office.js';
@@ -600,6 +601,8 @@ export function perform(s, a, notify, opts = {}) {
     msg = 'NEPA took light! It was too hot to sleep well.';
     kind = 'warn';
   }
+  const loud = a.sleep ? sleepLoss(s, powerOn(s)) : 0;
+  if (loud) { fx.energy = Math.round(fx.energy * (1 - loud)); msg = 'The music next door did not let you sleep well. You woke up tired.'; kind = 'warn'; }
   if (a.home && a.sleep && kind === 'good' && lit(s) && atHomeHas(s, 'ac')) { fx.energy += 12; fx.fun = (fx.fun || 0) + 4; msg = 'The AC ran all night. You slept like a big man.'; }
   for (const [k, v] of Object.entries(fx)) s[k] = clamp(s[k] + v, 0, 100);
   if (a.cost) s.money -= actionCost(s, a);

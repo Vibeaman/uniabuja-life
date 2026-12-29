@@ -3,8 +3,9 @@
 import { studentBy, isStudent } from './students.js';
 import { canCall, callOver, endCall } from './campus-npcs.js';
 import * as life from './student-life.js';
+import { nextKnock, atDoor, DOOR, answerDoor, seesHome, INSIDE, hostAct } from './visits.js';
 
-const NEAR = [4, 24], FIRST_MEET = 45000, FIRST_TEXT = 100000;
+const NEAR = [4, 24], FIRST_MEET = 45000, FIRST_TEXT = 100000, FIRST_KNOCK = 60000;
 export const CALLS = ['Abeg, one minute!', 'Hey! Wait for me!', 'My person! Come!', 'Can I ask you something?'];
 
 export function studentLife(d) {
@@ -30,7 +31,7 @@ export function studentLife(d) {
         ...(low ? [{ label: '💛 Ask what is wrong', small: 'They don’t look okay', run: () => said(life.listen(s, name)) }] : []),
         ...(w.lent ? [{ label: `Pay back ₦${w.lent.amt.toLocaleString('en-NG')}`, disabled: s.money < w.lent.amt, run: () => said(life.payBack(s, name)) }] : []),
         ...(w.owes && life.canNag(s, name) ? [{ label: `Ask for your ₦${w.owes.amt.toLocaleString('en-NG')}`, run: () => said(life.nag(s, name)) }] : []),
-        ...(w.feel < 0 && ['hurt', 'aired', 'lied', 'spread', 'heard', 'pressed'].some((k) => life.remembers(s, name, k)) && w.sorry !== s.day ? [{ label: '🙏 Say sorry', run: () => said(life.sorry(s, name)) }] : []),
+        ...(w.feel < 0 && life.SORE.some((k) => life.remembers(s, name, k)) && w.sorry !== s.day ? [{ label: '🙏 Say sorry', run: () => said(life.sorry(s, name)) }] : []),
         { label: '💬 Gist', small: w.gist === s.day ? '' : '+6 Social', run: () => said(life.gist(s, name)) },
         ...(life.canYab(s, name) ? [{ label: '😂 Yab them', run: () => { view = 'yab'; return { msg: 'Why are you smiling like that? What do you want to say?', keep: true }; } }] : []),
         { label: '🙋 Ask a favour', run: () => { view = 'favour'; return { msg: 'Talk. What do you need?', keep: true }; } },
@@ -58,6 +59,31 @@ export function studentLife(d) {
     const known = Object.keys(s.rel || {}).filter((n) => isStudent(n) && s.rel[n].pts >= 3), a = life.nextAsk(s, 'text', [...new Set([...known, 'Segun', 'Ifeoma'])]);
     if (a) { d.texted(a.who, life.lineNow(s)); d.changed(); }
   }
+  // ---------- Your door ----------
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  function knock() {
+    const h = d.home(), v = h && nextKnock(S(), h.kind, S().gender); if (!v) return;
+    d.changed(); d.knock(v.type === 'porter' ? `The porter: “${v.who} is downstairs for you”` : 'Somebody is knocking', () => (v.type === 'porter' ? porter(v.who) : door(v.who)));
+  }
+  function porter(name) {
+    d.dialog({ title: 'The porter', sub: 'Downstairs', cls: 'talk', accent: '#7a4a1e', line: `“${name} is here to see you. Visitors stop at the lobby, so come down.”`, closeLabel: 'Say nothing', closeSmall: '', options: [
+      { label: `Go down to ${name}`, run: () => { life.startAny(S(), name, 'meet'); setTimeout(() => meet(name), 0); return {}; } }, { label: '“Tell them I’m not around”', run: () => { life.mark(S(), name, null, -1); return { msg: 'The porter looked at you, then went to lie for you.' }; } }] });
+  }
+  function door(name) {
+    const m = who(name); let open = false;
+    d.dialog({ title: name, sub: 'At your door', appearance: m.look, cls: 'talk', accent: '#7a4a1e', line: atDoor(name), closeLabel: 'Do nothing', closeSmall: '', onClose: () => { if (open) enter(name); d.changed(); },
+      options: DOOR.map((o) => ({ label: o.label, small: o.small, run: () => { const r = answerDoor(S(), name, o.id); open = !!r.open; return r; } })) });
+  }
+  async function enter(name) {
+    const h = d.home(), guest = h?.visitor(name); if (!h) return;
+    for (let i = 0; i < 40 && guest && !guest.here; i++) await wait(150);
+    await wait(300); if (d.home()?.token !== h.token || d.talking()) return guest?.leave();
+    const s = S(); let ask = false, stay = false;
+    const intro = life.intro(s, name);
+    d.dialog({ title: name, sub: `${life.standing(s, name)} · Visiting you`, appearance: who(name).look, cls: 'talk', accent: '#7a4a1e', line: intro + seesHome(name, h.looks, s.day), closeLabel: 'Say nothing', closeSmall: '',
+      options: INSIDE(s).map((o) => ({ label: o.label, small: o.small, disabled: o.off, run: () => { const r = hostAct(s, name, o.id, h.looks); ask = !!r.ask; stay = !!r.stay; return r; } })),
+      onClose: () => { d.changed(); if (ask && life.startAny(s, name, 'meet')) meet(name); setTimeout(() => guest?.leave(), stay ? 45000 : ask ? 12000 : 900); } });
+  }
   function update(dt) {
     const s = S(); if (!s) return drop();
     if (caller && (!d.outside() || !caller.call || caller.call.wait <= 0 || caller.call.walk <= 0 || !caller.mesh.visible)) { drop(); if (life.askNow(s)?.via === 'meet') life.giveUp(s); }
@@ -66,7 +92,8 @@ export function studentLife(d) {
     if (caller || !d.free()) return;
     const age = Date.now() - born;
     if (age > FIRST_MEET && d.outside()) callNear();
+    if (age > FIRST_KNOCK && s.minutes >= 480 && s.minutes < 1320 && d.home()) knock();
     if (!life.askNow(s) && age > FIRST_TEXT && !d.phoneOff()) text();
   }
-  return { meet, update, get caller() { return caller; }, _soon: () => { callNear(); }, _text: text };
+  return { meet, update, get caller() { return caller; }, _soon: () => { callNear(); }, _text: text, _door: door, _knock: knock };
 }

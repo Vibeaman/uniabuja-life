@@ -11,7 +11,7 @@ const pick = (list, k) => list[hash(k) % list.length];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cash = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 const now = (s) => s.day * 1440 + Math.floor(s.minutes || 0);
-export const PER_DAY = { meet: 3, text: 3 }, GAP = 25, KEEP = 6, FORGET = 14, TEXT_LIFE = 480, MAX_DEBT = 5000;
+export const PER_DAY = { meet: 3, text: 3, knock: 2 }, GAP = 25, KEEP = 6, FORGET = 14, TEXT_LIFE = 480, MAX_DEBT = 5000;
 
 export function castOf(s) { const c = (s.cast ??= {}); c.who ??= {}; c.later ??= []; return c; }
 export const feelingsOf = (s, name) => (castOf(s).who[name] ??= { feel: 0, mem: [] });
@@ -21,13 +21,15 @@ function shift(s, name, n) { const w = feelingsOf(s, name); w.feel = clamp(w.fee
 // The newest memory of each kind is the one they talk about.
 function remember(s, name, k, what) { const w = feelingsOf(s, name); w.mem = [{ k, day: s.day, ...(what ? { what } : {}) }, ...w.mem.filter((m) => m.k !== k)].slice(0, KEEP); }
 export const remembers = (s, name, k) => (s.cast?.who?.[name]?.mem || []).find((m) => m.k === k);
+// For the things that happen away from a chat: music at night, a knock on the door. `k` may be null.
+export const mark = (s, name, k, n = 0) => { if (k) remember(s, name, k); return shift(s, name, n); };
 const forget = (s, name, ...ks) => { const w = feelingsOf(s, name); w.mem = w.mem.filter((m) => !ks.includes(m.k)); };
 
 // Once a day: feelings cool a little, old memories go, and anything they left unanswered counts.
 export function castDay(s) {
   const c = castOf(s); if (c.day === s.day) return;
   const passed = c.day ? Math.max(1, s.day - c.day) : 0;
-  c.day = s.day; c.meet = 0; c.text = 0;
+  c.day = s.day; c.meet = 0; c.text = 0; c.knock = 0;
   for (const w of Object.values(c.who)) { w.feel = Math.round(w.feel * .93 ** Math.min(30, passed)); w.mem = w.mem.filter((m) => s.day - m.day <= FORGET); }
 }
 
@@ -67,9 +69,14 @@ const RECALL = {
   hurt: ['What you said {ago} was a bit much, you know.', 'You think I have forgotten your mouth from {ago}?'],
   spread: ['So you carried my matter to people.', 'You have a big mouth. Everybody knows my business now.'],
   heard: ['I heard you did somebody somehow {ago}. I hope it’s not true.', 'They told me what you did {ago}. I’m watching you.'],
+  pretend: ['I knocked {ago}. I heard you breathing.', 'You were inside {ago}. I heard your TV. “Asleep” indeed.'],
+  reported: ['You reported me to the porter {ago}. Over MUSIC!', 'So it was you that reported me {ago}. I have kept it.'],
+  hosted: ['Your place is nice o. I’ve been telling people since {ago}.'],
+  danced: ['You can DANCE! I’m still talking about {ago}.'],
   pressed: ['You really chased me for that money.', 'You embarrassed me over small money {ago}.'],
 };
-const GOOD = ['helped', 'lent', 'listened', 'fed', 'kept', 'laughed', 'sorry'];
+const GOOD = ['helped', 'lent', 'listened', 'fed', 'kept', 'laughed', 'sorry', 'hosted', 'danced'];
+export const SORE = ['hurt', 'aired', 'lied', 'spread', 'heard', 'pressed', 'pretend', 'reported'];
 export function recall(s, name) {
   const m = studentBy(name), mem = s.cast?.who?.[name]?.mem || []; if (!m || !mem.length) return null;
   const x = mem.find((r) => !GOOD.includes(r.k)) && feelOf(s, name) < 0 ? mem.find((r) => !GOOD.includes(r.k)) : mem[0], set = RECALL[x.k]; if (!set) return null;
@@ -133,7 +140,7 @@ export function sorry(s, name) {
   if (w.sorry === s.day) return { say: 'I heard you the first time. Give me small time.' };
   w.sorry = s.day; w.feel = Math.min(5, w.feel + (m.temper === 'bite' ? 12 : 18));
   if (w.feel <= -8) return { say: 'I’ve heard you. I’m still vexed, but I’ve heard you.' };
-  forget(s, name, 'hurt', 'aired', 'refused', 'lied', 'spread', 'heard', 'pressed'); remember(s, name, 'sorry'); addRel(s, name, 3);
+  forget(s, name, 'refused', ...SORE); remember(s, name, 'sorry'); addRel(s, name, 3);
   return { say: m.temper === 'bite' ? 'Okay. It’s gone. Don’t do it again.' : 'It’s fine. We’re good. 🫂' };
 }
 // You ask them for something. What you owe is kept, and they will come for it.
@@ -351,7 +358,11 @@ export function nextAsk(s, via, names, rng = Math.random) {
   for (const n of names) { const w = c.who[n]; if (!w || !can(n)) continue; if (w.owes && w.owes.due <= s.day && w.owes.tried !== s.day) { w.owes.tried = s.day; return start(s, n, w.owes.will ? 'back' : 'excuse', via, {}, rng); } if (w.lent && s.day - w.lent.day >= 2 && w.lent.tried !== s.day) { w.lent.tried = s.day; return start(s, n, 'collect', via, {}, rng); } }
   const pool = names.filter((n) => can(n) && !vexed(s, n) && c.who[n]?.came !== s.day); if (!pool.length) return null;
   const weight = (n) => 1 + Math.min(4, (s.rel?.[n]?.pts || 0) / 20); let r = rng() * pool.reduce((a, n) => a + weight(n), 0);
-  const who = pool.find((n) => (r -= weight(n)) < 0) || pool[0], m = studentBy(who), w = feelingsOf(s, who);
+  return startAny(s, pool.find((n) => (r -= weight(n)) < 0) || pool[0], via, rng);
+}
+// Something this person would ask you for.
+export function startAny(s, who, via, rng = Math.random) {
+  const m = studentBy(who), w = feelingsOf(s, who);
   const list = [...m.asks.filter((id) => !(id === w.last && new Set(m.asks).size > 1)), ...(w.feel >= 12 ? ['checkin'] : [])].filter((id) => !ASKS[id].when || ASKS[id].when(s, w, who));
   return list.length ? start(s, who, list[Math.floor(rng() * list.length)], via, null, rng) : null;
 }
