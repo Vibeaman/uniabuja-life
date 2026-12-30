@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TABS, adminView, ago, doorView, mostOnline, playerView, played, readAmount, refusal, shortCash } from '../src/admin.js';
+import { TABS, payments, adminView, ago, doorView, mostOnline, playerView, played, readAmount, refusal, shortCash } from '../src/admin.js';
 import { aboutStudent } from '../src/ping.js';
 import { newState } from '../src/game.js';
 
@@ -30,4 +30,12 @@ test('the admin page stays out of search and is checked by the database', () => 
   assert.match(readFileSync(new URL('../admin.html', import.meta.url), 'utf8'), /noindex/); assert.doesNotMatch(readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8') + readFileSync(new URL('../public/sitemap.txt', import.meta.url), 'utf8'), /admin/);
   const sql = readFileSync(new URL('../supabase/migrations/202612280001_admin.sql', import.meta.url), 'utf8'), body = sql.slice(sql.indexOf('function public.campus_admin_v1')); assert.ok(body.indexOf("'not_admin'") < body.indexOf("operation='stats'")); assert.doesNotMatch(sql, /set_code\('\d/);
   assert.match(refusal({ why: 'shut', wait: 5400 }), /2 hours/); assert.match(refusal({ why: 'wrong', left: 1 }), /1 try left/); assert.doesNotMatch(doorView('<img>'), /<img/);
+});
+test('the payments page counts real money and says what happened to each payment', () => {
+  const o = (status, more = {}) => ({ ref: 'r', who: 'ada', naira: 500, cash: 50000, status, at: '2026-12-28T09:00:00Z', gift: bad, collected: false, gone: false, ...more });
+  const d = { ...data, payments: { open: true, today: 500, week: 1500, total: 11500, paid: 3, buyers: 2, list: [o('paid'), o('paid', { collected: true, who: null }), o('paid', { gone: true }), o('wrong', { who: bad }), o('waiting')] } }, html = payments(d);
+  for (const w of ['₦11,500', 'Not collected yet', 'Collected in the game', 'a deleted player', 'taken back', 'wrong amount', 'Started but not paid', 'The shop is open']) assert.ok(html.includes(w), w);
+  assert.match(adminView(d, { tab: 'gifts', span: 'today', sort: 'seen', find: '' }, now), /Bought with ₦500 real money/);
+  assert.doesNotMatch(html, /<img/); assert.match(payments(data), /not been added/); assert.match(payments({ payments: { list: [] } }), /Nobody has paid yet/);
+  const sql = readFileSync(new URL('../supabase/migrations/202612300002_payments.sql', import.meta.url), 'utf8'); assert.match(sql, /where x\.live/); assert.match(sql, /revoke all on all functions in schema campus_admin from public, anon, authenticated/);
 });
