@@ -21,8 +21,10 @@ export function createPay({ key, word, url, apikey, site = 'https://uniabujalife
   async function check(ref) {
     if (!REF.test(ref)) return 'none';
     const d = await paystack('/transaction/verify/' + ref); if (d.status !== 'success') return 'waiting';
-    if (d.reference !== ref || d.domain !== mode) return 'waiting';
-    const r = await ask('settle', { ref, kobo: d.amount, currency: d.currency });
+    if (d.reference !== ref || (d.domain && d.domain !== mode)) return 'waiting';
+    // When the customer covers Paystack's fee, `amount` is more than the price and `requested_amount` is the price.
+    const asked = Number.isInteger(d.requested_amount) ? d.requested_amount : d.amount, kobo = d.amount >= asked ? asked : d.amount;
+    const r = await ask('settle', { ref, kobo, currency: d.currency });
     if (r.status === 'wrong') log('Order ' + ref + ' was paid with the wrong amount. Look at it in Paystack.');
     return r.status;
   }

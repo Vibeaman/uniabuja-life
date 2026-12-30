@@ -20,7 +20,10 @@ test('buying opens an order first, then Paystack, with the price from the databa
 test('money only comes when Paystack says this order was paid, in the same mode', async () => {
   assert.equal((await world().pay.paid('ada', REF)).status, 'paid');
   for (const tx of [{ status: 'abandoned' }, { status: 'failed' }, { reference: 'other' }, { domain: 'live' }, { missing: true }]) { const w = world({ tx }); assert.equal((await w.pay.paid('ada', REF)).status, 'waiting', JSON.stringify(tx)); assert.ok(!w.seen.some((x) => x[0] === 'settle')); }
-  assert.equal((await world({ tx: { amount: 100 } }).pay.paid('ada', REF)).status, 'wrong'); const other = world({ look: { status: 'none' } }); assert.equal((await other.pay.paid('bola', REF)).status, 'none'); assert.ok(!other.seen.some((x) => x[0] === 'ps'), 'not their order');
+  assert.equal((await world({ tx: { amount: 100 } }).pay.paid('ada', REF)).status, 'wrong');
+  assert.equal((await world({ tx: { amount: 101523, requested_amount: 100000 } }).pay.paid('ada', REF)).status, 'paid', 'the customer paid the fee on top');
+  assert.equal((await world({ tx: { amount: 40000, requested_amount: 100000 } }).pay.paid('ada', REF)).status, 'wrong', 'paid only part');
+  const L = world({ key: 'sk_live_' + 'x1'.repeat(12), tx: { domain: 'live' } }); assert.equal((await L.pay.paid('ada', REF)).status, 'paid'); assert.equal(L.seen.at(-1)[1].live, true); const other = world({ look: { status: 'none' } }); assert.equal((await other.pay.paid('bola', REF)).status, 'none'); assert.ok(!other.seen.some((x) => x[0] === 'ps'), 'not their order');
   assert.equal((await world().pay.paid('ada', 'ual-../../x')).status, 'none');
 });
 test('the server tells the database which key it has and looks again at unfinished orders', async () => {
