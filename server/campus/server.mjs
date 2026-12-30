@@ -6,7 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { ludoTables } from './ludo.mjs';
-import { createPush } from './push.mjs';
+import { createPush, keysFrom } from './push.mjs';
+import { createPay } from './pay.mjs';
 
 const NEAR = 90, SHOWN = 16, TICK = 200, MOST = 400, PER_ADDRESS = 350, /* phones on one network share an address */ STAY = 6 * 3600e3;
 const num = (v, max) => Number.isFinite(v) && Math.abs(v) <= max;
@@ -32,7 +33,7 @@ const cleanPlace = (p) => (typeof p === 'string' && /^[a-z0-9:-]{1,40}$/.test(p)
 
 // verify(token) answers the player's username, or null when they have none; it throws when the sign-in is not good.
 // cars(token) answers the ids of the cars the bank agrees this player owns, or null when it cannot say.
-export function createCampus({ verify, cars = async () => null, origins = [], tick = TICK, joinWithin = 10000, ludo: ludoSet = {}, push = null }) {
+export function createCampus({ verify, cars = async () => null, origins = [], tick = TICK, joinWithin = 10000, ludo: ludoSet = {}, push = null, pay = null }) {
   const players = new Map(), addresses = new Map(); // username → player
   const online = () => players.size;
   const server = http.createServer((req, res) => {
@@ -91,6 +92,10 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
       } else if (m.t === 'look') { me.look = cleanLook(m.look); me.worn++; }
       else if (m.t === 'block' && Array.isArray(m.names)) me.blocked = new Set(m.names.map(cleanName).filter(Boolean).slice(0, 200));
       else if (m.t === 'cars') { if (typeof m.token === 'string' && m.token.length <= 3500 && me.mayAsk()) look4Cars(me, m.token); }
+      else if (pay && (m.t === 'buy' || m.t === 'paid') && !me.paying) { // the money shop: one question at a time
+        const who = me; who.paying = true; const [q, answer] = m.t === 'buy' ? [pay.buy(who.name, m.pack), 'pay'] : [pay.paid(who.name, typeof m.ref === 'string' ? m.ref : ''), 'paid'];
+        q.then((r) => send(who.ws, { t: answer, ...r }), () => {}).finally(() => { who.paying = false; });
+      }
       else if (m.t === 'away') me.away = m.on === true; // the game is open but not on screen
       else if (m.t === 'yabs') me.noYabs = m.on === false;
       else if (m.t === 'yab') send(ws, { t: 'yab-back', to: cleanName(m.to), n: Number(m.n) || 0, why: yab(me, m) });
@@ -186,7 +191,7 @@ export function createCampus({ verify, cars = async () => null, origins = [], ti
     }
   }, tick);
   const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
-  return { server, players, ludo, close() { push?.close(); ludo.close(); clearInterval(timer); clearInterval(pulse); for (const ws of wss.clients) ws.terminate(); server.close(); } };
+  return { server, players, ludo, close() { push?.close(); pay?.close(); ludo.close(); clearInterval(timer); clearInterval(pulse); for (const ws of wss.clients) ws.terminate(); server.close(); } };
 }
 
 // Supabase says who a sign-in belongs to. Only the username is kept.
@@ -210,11 +215,12 @@ export function supabaseCars(url, key, request = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // The live game's project and its public key, the same ones every player's browser uses. Never put a secret key here:
-  // PUSH_KEY, which turns phone notifications on, lives only in Railway's variables.
+  // PUSH_KEY (phone notifications) and PAYSTACK_KEY (the money shop) live only in Railway's variables.
   const env = process.env, { SUPABASE_URL = 'https://ydnmxtbbgbhoplbvpadv.supabase.co', SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_6uC4U6I1KaoAnw8T34D5dQ_JV0UteTI' } = env;
   const origins = (env.ORIGINS || 'https://uniabujalife.xyz,https://uniabuja-life.vercel.app').split(',').map((o) => o.trim());
   const push = createPush({ key: env.PUSH_KEY, url: SUPABASE_URL, apikey: SUPABASE_PUBLISHABLE_KEY }); push?.start();
-  const campus = createCampus({ push, verify: supabaseVerify(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), cars: supabaseCars(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), origins }), port = env.PORT || 8788;
+  const pay = createPay({ key: env.PAYSTACK_KEY, word: keysFrom(env.PUSH_KEY)?.word, url: SUPABASE_URL, apikey: SUPABASE_PUBLISHABLE_KEY }); pay?.start();
+  const campus = createCampus({ push, pay, verify: supabaseVerify(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), cars: supabaseCars(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY), origins }), port = env.PORT || 8788;
   campus.server.listen(port, () => console.log(`Campus server on :${port}`));
   process.on('SIGTERM', () => { campus.close(); process.exit(0); });
 }

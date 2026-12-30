@@ -268,7 +268,7 @@ export function walletTop(s, { residenceName = '', isHostel = false, matric = ''
   const big = (n) => (hide ? '₦ ••••' : n >= 1e6 ? `₦${(n / 1e6).toFixed(2)}M` : fmtMoney(n));
   let h = `<div class="wl-hero"><div><small>OPay balance</small><b>${big(s.money || 0)}</b><span>${hide ? '••••' : fmtMoney(s.money || 0)} · worth ${hide ? '••••' : fmtMoney(worth)} with savings</span></div>` +
     `<button class="wl-eye" data-wallet-hide="1" aria-label="${hide ? 'Show balance' : 'Hide balance'}" aria-pressed="${hide}">${hide ? '🙈' : '👁'}</button></div>`;
-  h += `<div class="wl-actions">${[['request', 'Call home', 'phone', 'data-opay-sos="1"'], ['bank', 'Bank', 'bank', 'data-app="bank"'], ['history', 'History', 'receipt', 'data-wallet-history="1"'], ['hustle', 'Top up', 'money', 'data-app="hustle"']].map(([k, t, i, attr]) => `<button ${attr}><i>${ico(i)}</i><span>${t}</span></button>`).join('')}</div>`;
+  h += `<div class="wl-actions">${[['request', 'Call home', 'phone', 'data-opay-sos="1"'], ['bank', 'Bank', 'bank', 'data-app="bank"'], ['history', 'History', 'receipt', 'data-wallet-history="1"'], ['hustle', 'Hustles', 'money', 'data-app="hustle"']].map(([k, t, i, attr]) => `<button ${attr}><i>${ico(i)}</i><span>${t}</span></button>`).join('')}</div>`;
   const fees = feesPaid(s);
   const docs = [
     { id: 'idcard', name: 'Student ID card', icon: 'idcard', have: true, g: ['#2563eb', '#1e3a8a'] },

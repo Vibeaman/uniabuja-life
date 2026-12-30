@@ -65,7 +65,7 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
   function hear(m) {
     if (m.t === 'in') { fastMail=!!m.fastMail; pushKey=typeof m.push==='string' ? m.push : ''; tables=!!m.ludo; yabs=!!m.yabs; seated=!!m.seated; joins++; joined = true; name = m.name; wait = 2000; why = ''; sentKey = ''; online = m.online; ws.send(JSON.stringify({ t: 'block', names: blocked() })); return changed(); }
     if (m.t === 'dm-back') { waiting.get(m.n)?.(m.why); return waiting.delete(m.n); }
-    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey' || m.t === 'club' || m.t === 'yab-back' || /^ludo/.test(m.t)) return heard(m);
+    if (m.t === 'mail' || m.t === 'dm' || m.t === 'hey' || m.t === 'club' || m.t === 'yab-back' || m.t === 'pay' || m.t === 'paid' || /^ludo/.test(m.t)) return heard(m);
     if (m.t === 'act') { const p = peers.get(m.id); if (p) p.act = { kind: m.kind, n: m.n, at: now() }; return; }
     if (m.place && place!==m.place) { peers.clear(); place=m.place; }
     const t = now();
@@ -98,6 +98,8 @@ export function createLive({ url, token, self, changed = () => {}, heard = () =>
     // Whether the game is on screen, so a Ludo turn can reach you elsewhere. And the key for phone notifications.
     away(on) { if (joined && ws?.readyState === 1) ws.send(JSON.stringify({ t: 'away', on })); },
     get push() { return pushKey; },
+    // The money shop's questions (src/shop.js).
+    shop(m) { if (!joined || ws?.readyState !== 1) return false; ws.send(JSON.stringify(m)); return true; },
     // Which visit to the server this is, and whether a table was still being kept for you.
     get visit() { return joins; }, get seated() { return seated; },
     get tables() { return joined && tables; },

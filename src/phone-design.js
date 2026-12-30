@@ -2,14 +2,14 @@
 const sections = [
   ['Student life', '#145749','#087868','me room house agent family health'],
   ['Campus guide','#174475','#006d89','map timetable portal courses keke'],
-  ['Money & work','#164c42','#087052','wallet bank nelfund hustle jobs biz'],
+  ['Money & work','#164c42','#087052','wallet shop bank nelfund hustle jobs biz'],
   ['Social','#672459','#a63c62','chats whatsapp friends players online unigram events'],
   ['On campus','#763313','#aa4a21','chow news gist messages sug'],
   ['Your journey','#392b70','#70419b','stories memories album wrapped missions ladder cases games'],
   ['Your style','#49316d','#98456e','wardrobe style wallpaper']
 ];
 const art = {agent:'key', love:'heart', cars:'car', family:'house', memories:'books', players:'chats', wallpaper:'camera', phonealerts:'bell'};
-export const appArt = id => art[id] || id;
+export const appArt = id => (id === 'shop' ? 'wallet' : art[id] || id);
 export function phoneHeader(screen, id, iconSrc) {
   const [section, deep, mid] = sections.find(a => a[3].split(' ').includes(id)) || sections[0];
   screen.style.setProperty('--app-deep',deep);

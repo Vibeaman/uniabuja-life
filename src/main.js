@@ -16,6 +16,7 @@ import { createAround, createAway, statusText } from './away-sims.js';
 import { collectGift, giftsFor } from './gifts.js';
 import { aboutStudent, PING_EVERY } from './ping.js';
 import { alertsPage, createPhoneAlerts, GO, mayAsk, notNow } from './push.js';
+import { createShop, shopPage, THANKS } from './shop.js';
 import { richApp, worthOf } from './rich-list.js';
 import { accountCall, accountId, accountToken, accountRequired, connectIntro, mountWallet, signedIn, signOut, walletEntry, walletReady } from './player-wallet.js';
 import { nowDoing, AWAY_ENOUGH } from './returning.js';
@@ -2638,6 +2639,7 @@ function openPhone(app = 'home') {
   if (app === 'players' && !talkTo) { phoneApp = app = 'chats'; chatSide = 'real'; }
   if (app === 'whatsapp' && roomFrom !== 'chats' && groupTab.startsWith('g:')) groupTab = 'all';
   if (app === 'bank') syncTier();
+  if ((app === 'wallet' || app === 'shop') && accountRequired() && signedIn()) moneyShop.load();
   if (app==='players' || app==='chats') syncMail();
   setDock(app === 'room' ? 'home' : app === 'map' ? 'map' : 'phone');
   const phone = $('phone');
@@ -2837,7 +2839,7 @@ function renderPhone() {
       '<p class="ph-sub">Prices and times are game estimates.</p>';
   } else if (phoneApp === 'wallet') {
     const R = locById(state.residence), A = AREAS.find((x) => x.id === state.residence);
-    h = head('OPay') + walletEntry() + walletTop(state, { residenceName: R?.name || `${houseName(state) || 'Lodge'}, ${A?.name || ''}`, isHostel: R?.actions === 'hostel', matric: matricNo(state) }) + campusApp('wallet', state, head);
+    h = head('OPay') + walletEntry() + (moneyShop.open ? '<button type="button" class="wl-add" data-app="shop">+ Add money</button>' : '') + walletTop(state, { residenceName: R?.name || `${houseName(state) || 'Lodge'}, ${A?.name || ''}`, isHostel: R?.actions === 'hostel', matric: matricNo(state) }) + campusApp('wallet', state, head);
   } else if (phoneApp === 'whatsapp') {
     groupDay = state.day;
     const tab = groupNow();
@@ -2863,6 +2865,8 @@ function renderPhone() {
         <i>${m.app === 'wallet' ? '₦' : m.app === 'whatsapp' ? '💬' : m.kind === 'warn' ? '!' : m.kind === 'good' ? '✓' : '•'}</i>
         <span>${esc(m.msg)}<small>${esc(m.t)}${m.app === 'wallet' ? ' · Wallet ›' : m.app === 'whatsapp' ? ' · Class group ›' : ''}</small></span>
         ${m.unread ? '<b aria-hidden="true"></b>' : ''}</button>`).join('') || '<p class="ph-sub">No alerts yet.</p>');
+  } else if (phoneApp === 'shop') {
+    h = shopPage(moneyShop, head);
   } else if (phoneApp === 'phonealerts') {
     h = alertsPage(phoneAlerts, head);
   } else if (phoneApp === 'wallpaper') {
@@ -3604,6 +3608,7 @@ $('phone-screen').addEventListener('click', (e) => {
     $('map-destinations').querySelector('[data-star="' + b.dataset.star + '"]')?.focus();
     return;
   }
+  if (b.dataset.shop) return void moneyShop.buy(b.dataset.shop);
   if (b.dataset.push) return void ({ start: phoneAlerts.turnOn, stop: phoneAlerts.turnOff }[b.dataset.push] || (() => phoneAlerts.choose(b.dataset.push)))();
   if (b.dataset.wall && Object.hasOwn(wallpapers, b.dataset.wall)) {
     state.wallpaper = b.dataset.wall; save(); phonePage = 0; return openPhone();
@@ -3774,6 +3779,17 @@ const live = createLive({ url: CAMPUS_URL, token: accountToken, changed: paintOn
     return {...at,hidden:!!(state.unseen || at.hidden),look:state.appearance};
   } });
 // ---------- Phone notifications ----------
+// ---------- The money shop ----------
+const moneyShop = createShop({ call: (p) => accountCall('campus_shop_v1', p), send: (m) => live.shop(m),
+  leave: (to) => { save(); Promise.race([Promise.resolve(cloud.push()).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]).then(() => location.assign(to)); },
+  changed: () => { if (phoneApp === 'shop' || phoneApp === 'wallet') { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; } } });
+{ const u = new URL(location.href), ref = u.searchParams.get('paid'); if (ref !== null) { moneyShop.returned(ref); for (const k of ['paid', 'trxref', 'reference']) u.searchParams.delete(k); history.replaceState(null, '', u); } }
+setInterval(() => { if (state && moneyShop.coming && live.joined) moneyShop.check(); }, 5000);
+function hearShop(m) {
+  const r = moneyShop.hear(m);
+  if (r === 'paid') { moneyShop.load(true); toast('✅ Payment received. Thank you!', 'good'); giftOpen = false; lookForGifts(); }
+  if (r === 'slow') toast('Your payment has not reached us yet. If you paid, the money will come by itself.', 'info');
+}
 const phoneAlerts = createPhoneAlerts({ call: (p) => accountCall('campus_push_v1', p), key: () => (accountRequired() && signedIn() && live.name ? live.push : ''), who: accountId,
   changed: () => { if (phoneApp === 'phonealerts') { const y = $('phone-screen').scrollTop; renderPhone(); $('phone-screen').scrollTop = y; } } });
 const opened = Date.now(); let noteGo = '', askAlerts = false;
@@ -4149,15 +4165,15 @@ const giftCall = (params) => accountCall('campus_gifts_v1', params);
 async function lookForGifts() {
   if (!state || giftOpen || busy || document.hidden || !accountRequired() || !signedIn() || cloud.frozen) return;
   let list; try { list = await giftCall({ operation: 'list', student_id: state.sid }); } catch { return; } // offline, or not set up yet
-  const gift = state && giftsFor(state, list).find((g) => !g.from || !isBlocked(g.from)), who = gift?.from && gift.player ? '@' + gift.from : '';
+  const gift = state && giftsFor(state, list).find((g) => !g.from || !isBlocked(g.from)), who = gift?.from && gift.player ? '@' + gift.from : '', bought = !who && gift?.note === THANKS;
   if (!gift || giftOpen || busy || phoneApp || document.getElementById('npc-dialog')) return;
   giftOpen = true;
   const later = () => { giftOpen = false; };
-  showDialog({ title: who ? '💸 Cash for you' : '🎁 A gift for you', sub: who ? `From ${who}` : 'From UniAbuja Life', accent: '#b45309', line: `${fmtMoney(gift.amount)} to spend on anything you like.${gift.note ? ` “${gift.note}”` : ''}`, closeLabel: 'Later', closeSmall: 'It will wait for you',
+  showDialog({ title: who ? '💸 Cash for you' : bought ? '✅ Payment received' : '🎁 A gift for you', sub: who ? `From ${who}` : bought ? 'Your game money is here' : 'From UniAbuja Life', accent: '#b45309', line: `${fmtMoney(gift.amount)} to spend on anything you like.${gift.note ? ` “${gift.note}”` : ''}`, closeLabel: 'Later', closeSmall: 'It will wait for you',
     options: [{ label: `Collect ${fmtMoney(gift.amount)}`, small: 'Goes into your spending cash', run: () => {
-      collectGift(gift, giftCall, () => state, (n) => { state.money += n; logTx(who ? `From ${who}` : 'Gift from UniAbuja Life', n, 'gift'); }).then((n) => {
-        if (n) { save(); cloud.push(); renderHud(); audio.sfx.bankAlert(); toast(`🎁 ${fmtMoney(n)} added to your cash. Enjoy!`, 'good'); }
-      }, () => toast('The network dropped. Your gift is safe and will come up again.', 'warn')).finally(() => { later(); setTimeout(lookForGifts, 2000); });
+      collectGift(gift, giftCall, () => state, (n) => { state.money += n; logTx(who ? `From ${who}` : bought ? 'Added with Paystack' : 'Gift from UniAbuja Life', n, 'gift'); }).then((n) => {
+        if (n) { save(); cloud.push(); renderHud(); audio.sfx.bankAlert(); toast(`${bought ? '✅' : '🎁'} ${fmtMoney(n)} added to your cash. Enjoy!`, 'good'); }
+      }, () => toast('The network dropped. Your money is safe and will come up again.', 'warn')).finally(() => { later(); setTimeout(lookForGifts, 2000); });
       return {};
     } }] });
   setTimeout(later, 600000); // after “Later”, leave them alone for ten minutes
@@ -4170,6 +4186,7 @@ const HEARD = { lol: '@ is laughing 😂', wave: '👋 @ waved at you', hi: '@ s
 function playerToast(msg, name) { toast(msg); const el = $('toasts').lastElementChild; el.style.cursor = 'pointer'; el.addEventListener('click', (e) => { if (!e.target.closest('button')) { el.remove(); openThread(name); } }); }
 function hearPlayer(m) {
   if (m.t==='mail') return syncMail();
+  if (m.t === 'pay' || m.t === 'paid') return hearShop(m);
   if (!state || isBlocked(m.from)) return;
   if (/^ludo/.test(m.t)) return ludo.hear(m);
   if (m.t === 'club') return seeClub(m);
