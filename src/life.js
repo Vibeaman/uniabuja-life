@@ -1,5 +1,6 @@
 // Semester stats for the end-of-semester "Wrapped" summary.
 // Pure game logic, testable in Node.
+import { wentToClass } from './deeds.js';
 import { clamp } from './game.js';
 
 export const SEMESTER_DAYS = 28;
@@ -16,7 +17,7 @@ const bump = (o, k, by = 1) => { o[k] = (o[k] || 0) + by; };
 // Called after every completed action. `place` is where it happened (a readable name).
 export function recordAction(s, a, moneyDelta, place) {
   const st = semStats(s);
-  if (a.lecture || /lecture/i.test(a.label || '')) st.lectures += 1;
+  if (wentToClass({ type: 'action', ...a })) st.lectures += 1;
   else if (a.fx?.knowledge > 0) st.studyMins += a.mins || 0;
   if (moneyDelta > 0) st.earned += moneyDelta; else if (moneyDelta < 0) st.spent -= moneyDelta;
   if (a.fx?.hunger > 0 && place) bump(st.food, place);

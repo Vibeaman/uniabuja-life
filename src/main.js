@@ -112,6 +112,7 @@ import { CHOW, CHOW_FEE, chowAction, GIGS, todaysGigs, gistFeed, matricNo, degre
 import { FACULTIES, courseByCode, enrolIn, facultyOf, AREAS, CAMPUS_FARE, CAMPUS_RIDE_MINS, WEEKDAYS, timetable } from './campus.js';
 import { FENCE, ROAD_SEGS, roadRoute, keepRight, nearestRoad } from './world.js';
 import { ensureDay, track, level, missionDef, STREAK_REWARDS, BONUS, CATS, MILESTONES, swapHustle, checkIn, chestReady, openChest, tomorrowReward } from './missions.js';
+import { newPay } from './deeds.js';
 import { ensureWants, trackWants, wantDef, minsLeft, swapWant, WANT_XP, WANT_CLOUT } from './wants.js';
 import { feelings, addFeeling } from './feelings.js';
 import { FEARS, NEED as FEAR_DAYS, beaten, fearOptions, fearsNow, meetFear, progress as fearProgress, scene as fearScene, seen as fearSeen, stirs, takeFear, wear } from './fears.js';
@@ -583,12 +584,13 @@ function takeWheel() {
   if (taskActive() && occupied()) return taskNag();
   if (performance.now() - wheelAt > 600000) { if (state.money < spinFuel(c)) return toast(`You need ${fmtMoney(spinFuel(c))} for fuel.`, 'warn'); payFuel(c); }
   pauseAuto(); stopTravel();
-  const at = state.carPark; riding = { mesh: makeCar(c.id, c.paint, CAR_SCALE), car: c, onboard: true, wheel: { x: at.x, z: at.z, r: at.r, v: 0 } };
+  const at = state.carPark; riding = { mesh: makeCar(c.id, c.paint, CAR_SCALE), car: c, onboard: true, from: { x: at.x, z: at.z }, wheel: { x: at.x, z: at.z, r: at.r, v: 0 } };
   player.add(riding.mesh); sitIn(); player.position.set(at.x, 0, at.z); player.rotation.y = at.r; cam.yaw = at.r + Math.PI; camTouched = -1e9; paintParked(); updateNearby(); paintHail(true);
   wheelBar.classList.remove('hidden'); document.body.classList.add('driving'); audio.sfx.door?.(); toast(isTouch ? 'Push the joystick to drive. Pull back to reverse.' : 'Drive with W A S D or the arrow keys.', 'good');
 }
 function getOut(quiet = false) {
-  if (!riding?.wheel) return; const w = { ...riding.wheel }; leaveCar();
+  if (!riding?.wheel) return; const w = { ...riding.wheel }, from = riding.from; leaveCar();
+  if (from && Math.hypot(w.x - from.x, w.z - from.z) > 40) rode(); // a real trip, not just sitting in it
   // Step out on the driver's side, or wherever there is room.
   for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) { const p = { x: w.x + Math.sin(w.r + a) * 1.9, z: w.z + Math.cos(w.r + a) * 1.9 }; if (navigator.free(p)) { player.position.set(p.x, 0, p.z); break; } }
   if (!quiet) save(); updateNearby();
@@ -1277,14 +1279,14 @@ function updatePlayer(dt, routeDt = dt) {
         $('travel-status').textContent = `${riding.car ? '🚗 Driving' : '🛺 Riding'} to ${travelLoc.name}`;
       }
       if (riding && target.dropoff) {
-        if (riding.car) { const done = riding; leaveCar(); riding = null; void done; trackAll({ type: 'ride' }); recordRide(state); $('travel-status').textContent = `Walking to ${travelLoc.name}`; continue; }
-        riding.onboard = false; player.remove(riding.mesh);
+        if (riding.car) { const done = riding; leaveCar(); riding = null; void done; rode(); $('travel-status').textContent = `Walking to ${travelLoc.name}`; continue; }
+        riding.onboard = false; player.remove(riding.mesh); if (!riding.counted) { riding.counted = true; rode(); }
         $('travel-status').textContent = `Walking to ${travelLoc.name}`;
       }
     }
     if (!travelRoute.length) {
       const L = travelLoc, person = travelPerson;
-      if (riding) { trackAll({ type: 'ride' }); recordRide(state); }
+      if (riding && !riding.counted) rode();
       stopTravel();
       if (person) chat(person);
       else if (autoPlan && L && autoPlan.place.L === L) { const p = autoPlan; autoBusy = true; setTimeout(() => autoDo(p), 250); }
@@ -1504,7 +1506,7 @@ function renderPanel(force = false) {
     appendGreeting(box, station?.line);
   }
   list.forEach((a, i) => {
-    if (homeView && !station && interior?.elsewhere(a.label)) return; // only what you can do at home
+    if (homeView && !station && !a.keep && interior?.elsewhere(a.label)) return; // only what you can do at home
     if (station && !belongs(station, a, extra)) return;
     const st = statuses[i];
     const b = document.createElement('button');
@@ -1526,7 +1528,7 @@ function renderPanel(force = false) {
     b.onclick = () => doAction(a);
     // Actions you can never do here (another student's room) are left out. On touch screens,
     // keep lecture directions visible for early arrivals alongside available activities.
-    if (!st.ok && (st.reason === "You don't live here" || st.reason === RESIDENTS_ONLY || (touchUI && !station && !a.lecture))) b.classList.add('hidden');
+    if (!st.ok && (st.reason === "You don't live here" || st.reason === RESIDENTS_ONLY || (touchUI && !station && !a.lecture && !a.keep))) b.classList.add('hidden');
     box.appendChild(b);
   });
   if (station && !box.querySelector('.action:not(.hidden)')) {
@@ -1751,6 +1753,7 @@ async function doAction(a, automatic = false) {
     afterFear(a);
     if (a.onceId) markDone(state, a.onceId);
     if (a.chat) trackAll({ type: 'chat' });
+    if (a.buys) trackAll({ type: 'buy', id: a.buys });
     if (a.friend) { recordFriend(state, a.friend); const up = addRel(state, a.friend, 5); if (up) toast(up, 'good'); }
     if (a.restyle) applyCharacterAppearance(player, state.appearance);
     recordAction(state, a, state.money - before, panelLoc?.name);
@@ -1923,7 +1926,7 @@ function startDecor() {
   if (!interior || busy || taskActive() || !atOwnHome() || guestOf(state)) return toast('Finish what you are doing first.', 'warn');
   dismissChoices(); if (phoneApp) closePhone();
   decorBar = openDecor({ state, room3d: interior, household: isOffCampus(state) ? household(state, homes.view) : null, esc, money: fmtMoney, toast,
-    paid: (label, n) => { logTx(label, n, 'other'); audio.sfx.spend(); rewardDream(); renderHud(); save(); },
+    paid: (label, n) => { logTx(label, n, 'other'); audio.sfx.spend(); if (n < 0) trackAll({ type: 'buy', id: label }); rewardDream(); renderHud(); save(); },
     onClose: (quiet) => { decorBar = null; save(); if (quiet) return; cloud.push(); homes.sync(true); renderPanel(true); } });
 }
 const endDecor = () => decorBar?.close(true);
@@ -2342,8 +2345,9 @@ function updateGuide() {
   guideArrow.rotation.y = Math.atan2(dx, dz);
 }
 
-const NEWS_VERSION = 'v78';
+const NEWS_VERSION = 'v79';
 const WHATS_NEW = [
+  ['🎯 Tasks count properly now', 'Photocopying finishes the print task, texting a friend counts as checking on them, and shifts, favours and business money count towards your hustle money. Hanging out, buying furniture and driving yourself count too. Thank you to the player who told us!'],
   ['🛏️ Tap anything', 'Beds, chairs, the TV, the cooker, the cafeteria counter: tap one and what you can do floats around it. Mama Gate has choices too. Greet her, buy her water, and one day she may let you pass.'],
   ['💭 Tap a person', 'What you can do now floats around them in little bubbles, for students and real players. First time meeting somebody? Pick a friendly, funny or rude hello. They may remember it.'],
   ['😨 Fears', 'Bad days can leave your student afraid of something: tests, the dark, Mama Gate, speaking in class, sapa, even a lizard. Face it on three days and it ends for good, with something small you keep for life. See them under Feelings.'],
@@ -3146,7 +3150,11 @@ function trackAll(e) {
     if (/rag day|matric|old school|faculty week|party|jam|club/i.test(e.label || '')) addFeeling(state, 'vibes', '🎉', 'Owambe vibes', 'That was a proper enjoyment.', 6, 5);
   }
   applyRewards([...track(state, e), ...trackWants(state, e)]);
+  if (e.type !== 'pay') countPay();
 }
+// Pay reaches your money in many ways (shifts, favours, payouts), so it is counted from the money log.
+function countPay() { const amt = newPay(state); if (amt) trackAll({ type: 'pay', amt }); }
+function rode() { trackAll({ type: 'ride' }); recordRide(state); }
 function applyRewards(list) {
   for (const r of list) { if (r.money) logTx(r.label, r.money); notify(r.msg, 'good'); }
   if (list.length) { renderHud(); renderMissionChip(); if (phoneApp) renderPhone(); save(); }
@@ -3248,7 +3256,7 @@ function goHustle(m) {
   if (d.id === 'lecture') {
     closeBigSheet();
     const next = campusNow().next;
-    return next ? classTrip(next.venue) : openPhone('timetable');
+    return next ? classTrip(next.venue) : state.minutes < 15.5 * 60 && !(state.strike > 0) ? goPlace('faculty') : openPhone('timetable'); // GST holds there every day till 4
   }
   if (d.where) return goPlace(d.where);
   closeBigSheet();
@@ -3641,8 +3649,7 @@ $('phone-screen').addEventListener('click', (e) => {
     renderPhone(); save();
     if (sr.scrollTo) $('phone-screen').querySelector(sr.scrollTo)?.scrollIntoView({ behavior: 'smooth' });
     if (sr.msg) toast(sr.msg, sr.kind === 'quiet' ? undefined : sr.kind);
-    if (sr.talked) { trackAll({ type: 'chat' }); renderHud(); }
-    if (sr.rel || sr.msg && !sr.talked) trackAll({ type: 'chat' });
+    if (sr.talked || sr.rel) { trackAll({ type: 'chat' }); trackAll({ type: 'text' }); renderHud(); }
     return;
   }
   if (b.dataset.app) { if (b.dataset.app === 'chats') { resetChat(); making = false; findText = ''; } if (b.dataset.app === 'whatsapp') { roomFrom = ''; if (groupTab.startsWith('g:')) groupTab = 'all'; } if (b.dataset.app === 'players') talkTo = null; phoneApp = b.dataset.app; if (phoneApp === 'players') { phoneApp = 'chats'; chatSide = 'real'; } renderPhone(); }
@@ -3659,7 +3666,7 @@ $('phone-screen').addEventListener('click', (e) => {
     const res = decorateRoom(state, op, id, atOwnHome() && !guestOf(state));
     if (!res.ok) return toast(res.msg, 'bad');
     rewardDream();
-    if (res.cost) logTx(`Room: ${res.label || furnitureById(id).name}`, -res.cost);
+    if (res.cost) { logTx(`Room: ${res.label || furnitureById(id).name}`, -res.cost); trackAll({ type: 'buy', id }); }
     renderHud(); renderPhone(); renderPanel(true); save();
     if (res.changed) { tidy(ensureRoom(state), homeOpts(state, isOffCampus(state) ? household(state, homes.view) : null)); toast(res.msg, 'good'); interior?.setRoom?.(ensureRoom(state)); homes.sync(true); }
   }
@@ -3719,6 +3726,7 @@ $('phone-screen').addEventListener('click', (e) => {
     if (r.photo) { closePhone(); setTimeout(() => screenTools.photo(), 350); return; }
     if (r.sound) { audio.setMuted(!audio.isMuted()); renderSoundBtn(); renderPhone(); return; }
     if (r.guide) { const L = world.locations.find((x) => x.actions === r.guide && (r.guide !== 'faculty' || x.id === state.faculty)) || world.locations.find((x) => x.actions === r.guide); if (L) { closePhone(); walkTo(L.doorPoint, L); } return; }
+    if (r.kind === 'good' && b.dataset.life.startsWith('text:')) trackAll({ type: 'text' });
     if (r.cost) { logTx(r.label || 'Payment', -r.cost); audio.sfx.spend(); }
     if (r.gain) { logTx(r.label || 'Sale', r.gain); audio.sfx.coin(); }
     rewardDream();
@@ -4256,7 +4264,7 @@ function meetPlayer(name) {
   pauseAuto(); stopTravel();
   if (!live.peers.size || ![...live.peers.values()].some((p) => p.name === name)) { if (away.people.some((p) => p.name === name)) return meetAway(name); }
   let more = false;
-  const say = (kind) => { const no = greet(kind, name); return no ? { keep: true, msg: no, kind: 'bad' } : { msg: kind === 'wave' ? `You waved at @${name}.` : `You said “${PHRASES[kind]}”` }; };
+  const say = (kind) => { const no = greet(kind, name); if (!no && !askedToday(state, `real:${name}`)) { markDone(state, `power:real:${name}`); trackAll({ type: 'chat' }); } return no ? { keep: true, msg: no, kind: 'bad' } : { msg: kind === 'wave' ? `You waved at @${name}.` : `You said “${PHRASES[kind]}”` }; };
   showDialog({ near: nearPlayer(name), title: '@' + name, sub: 'A real player', cls: 'talk', accent: '#1d4ed8', line: 'What would you like to do?', closeLabel: 'Close', closeSmall: 'Keep walking',
     options: () => (more ? Object.entries(PHRASES).map(([k, t]) => ({ label: t, small: 'Everyone nearby sees it', run: () => say(k) })) : [
       { half: true, label: '👋 Wave', run: () => say('wave') },
@@ -4388,6 +4396,7 @@ function mountPlayers(scr) {
     const re = answering(); setAnswer(null); pickedLine = '';
     const line = inbox.add(to,text,true,'',{ticket,pending:true,...(re&&{re:{id:re.id,text:re.text,mine:re.mine}})}); paintLines();
     const why = await mail.send(to,text,ticket,re?.id||null);
+    if (!why) trackAll({ type: 'text' });
     delete line.pending;
     inbox.save();
     if (talkTo===to) paintLines();
@@ -5231,7 +5240,7 @@ function loop() {
       else { audio.sfx.nepaOut(); drop('blackout', { sure: true }); toast(night ? 'NEPA has taken light! 🔦 Phone torch on. Charge your lamp next time.' : 'NEPA took light! No power for a few hours.', 'warn'); }
     }
     lastPower = power;
-    applyRewards(ensureDay(state));
+    applyRewards(ensureDay(state)); countPay();
     birthdayCheck();
     ensureWants(state);
     renderMissionChip(); paintWants(); fearTick();

@@ -434,7 +434,7 @@ const ticket = (label, cost, chance, pays) => ({ label: `Betting shop: ${label}`
     return { msg: `Ticket don cut. ${fmtMoney(cost)} gone. ${s.bets.n >= BET_LIMIT ? 'That is enough for today.' : 'Most tickets lose, so only stake what you can spare.'}`, kind: 'bad' };
   } });
 const gearBuy = (shop, id, what, hours) => { const G = GEAR.find((g) => g.id === id);
-  return { label: `${shop}: buy ${what} (${fmtMoney(G.price)})`, seconds: 15, mins: 15, hours, cond: (s) => !hasGear(s, id) && s.money >= G.price, condMsg: (s) => (hasGear(s, id) ? 'You already have one' : `Not enough money (${fmtMoney(G.price)})`), run: (s) => { const r = buyGear(s, id); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } }; };
+  return { buys: id, label: `${shop}: buy ${what} (${fmtMoney(G.price)})`, seconds: 15, mins: 15, hours, cond: (s) => !hasGear(s, id) && s.money >= G.price, condMsg: (s) => (hasGear(s, id) ? 'You already have one' : `Not enough money (${fmtMoney(G.price)})`), run: (s) => { const r = buyGear(s, id); return { msg: r.msg, kind: r.ok ? 'good' : 'bad' }; } }; };
 const quick = (label, cost, hours, fx, msg, more = {}) => ({ label, seconds: 15, mins: 15, hours, cost, fx, msg, ...more });
 // What each kind of shop sells. A town gets the actions of the places it has (see towns.js).
 const SHOPS = {

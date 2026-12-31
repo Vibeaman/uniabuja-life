@@ -46,7 +46,7 @@ test('seasons follow the real calendar and steps complete in order', () => {
   assert.equal(seasonNow(Date.UTC(2027, 4, 2)).id, 'grind');
   const s = fresh(), T = Date.UTC(2026, 11, 17);
   assert.equal(trackSeason(s, { type: 'gram' }, T), null); // step 1 is eating first
-  assert.ok(trackSeason(s, { type: 'action', label: 'Buy jollof rice' }, T));
+  assert.ok(trackSeason(s, { type: 'action', label: 'Jollof rice', fx: { hunger: 50 } }, T));
   assert.equal(s.season.step, 1);
 });
 test('parties: plan, guests come in the evening, start it in your room', () => {

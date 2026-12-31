@@ -1,27 +1,30 @@
 // Wants (LagosLife style): three small personal goals at a time, each with a two-hour timer.
 // Doing one gives XP, a little clout and a good feeling. You can swap any want for another.
 import { addFeeling } from './feelings.js';
+import { bathed, studied, wentToClass } from './deeds.js';
 
+// Some things are closed at night, so nobody should be asked for them then.
+const between = (s, a, b) => s.minutes >= a * 60 && s.minutes < b * 60;
 const isAct = (e) => e.type === 'action';
 export const WANTS = [
   { id: 'keke', icon: '🛺', title: 'Take a keke ride', desc: 'Pick keke on your next trip', vibe: 'Playful', on: (e) => e.type === 'ride' },
-  { id: 'lecture', icon: '🎓', title: 'Sit in front row', desc: 'Attend any lecture', vibe: 'Focused', on: (e) => isAct(e) && (e.lecture || /lecture/i.test(e.label)) },
+  { id: 'lecture', icon: '🎓', title: 'Sit in front row', desc: 'Attend any lecture', vibe: 'Focused', on: wentToClass, can: (s) => !(s.strike > 0) && between(s, 8, 14.5) },
   { id: 'mamaput', icon: '🍛', title: 'Eat something nice', desc: 'Buy a meal at the cafeteria or a buka', vibe: 'Hungry', on: (e) => isAct(e) && e.fx?.hunger > 0 && (e.cost || 0) > 0 },
   { id: 'gist', icon: '💬', title: 'Gist with someone', desc: 'Talk to any student', vibe: 'Social', on: (e) => e.type === 'chat' },
-  { id: 'fresh', icon: '🚿', title: 'Feel fresh', desc: 'Take a bath', vibe: 'Clean', on: (e) => isAct(e) && (e.bath || /bath/i.test(e.label)) },
-  { id: 'read', icon: '📖', title: 'Read a little', desc: 'Any study action', vibe: 'Focused', on: (e) => isAct(e) && e.fx?.knowledge > 0 && !e.lecture },
-  { id: 'ball', icon: '⚽', title: 'Play some ball', desc: 'Go to the Sports Complex', vibe: 'Energetic', on: (e) => isAct(e) && e.here === 'sports' },
+  { id: 'fresh', icon: '🚿', title: 'Feel fresh', desc: 'Take a bath', vibe: 'Clean', on: bathed },
+  { id: 'read', icon: '📖', title: 'Read a little', desc: 'Any study action', vibe: 'Focused', on: studied },
+  { id: 'ball', icon: '⚽', title: 'Play some ball', desc: 'Go to the Sports Complex', vibe: 'Energetic', on: (e) => isAct(e) && e.here === 'sports', can: (s) => between(s, 6, 19) },
   { id: 'nap', icon: '😴', title: 'Take a nap', desc: 'Any nap or sleep', vibe: 'Tired', on: (e) => isAct(e) && e.sleep },
   { id: 'fun', icon: '🎮', title: 'Catch cruise', desc: 'Do something fun', vibe: 'Playful', on: (e) => isAct(e) && (e.fx?.fun || 0) >= 10 },
-  { id: 'earn', icon: '💼', title: 'Make some money', desc: 'Any gig, shift or sale', vibe: 'Hustling', on: (e) => isAct(e) && e.earn },
-  { id: 'text', icon: '📱', title: 'Text a friend', desc: 'Phone → Friends', vibe: 'Social', on: (e) => isAct(e) && /text|call/i.test(e.label) },
+  { id: 'earn', icon: '💼', title: 'Make some money', desc: 'Any gig, shift or sale', vibe: 'Hustling', on: (e) => e.type === 'pay' && e.amt > 0, can: (s) => between(s, 8, 20.5) },
+  { id: 'text', icon: '📱', title: 'Text a friend', desc: 'Phone → Friends', vibe: 'Social', on: (e) => e.type === 'text' },
   { id: 'shop', icon: '🛍️', title: 'Treat yourself', desc: 'Buy something for your room', vibe: 'Happy', on: (e) => e.type === 'buy' },
 ];
 export const WANT_MINS = 120, WANT_XP = 15, WANT_CLOUT = 2;
 const nowAbs = (s) => s.day * 1440 + s.minutes;
 
 function pick(s, taken, rnd) {
-  const options = WANTS.filter((w) => !taken.includes(w.id));
+  const options = WANTS.filter((w) => !taken.includes(w.id) && (!w.can || w.can(s)));
   return options[Math.floor(rnd() * options.length)].id;
 }
 // Keep three wants; expired ones are replaced with new ones. Returns the list.

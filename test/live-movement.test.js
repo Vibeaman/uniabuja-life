@@ -24,8 +24,9 @@ function scene() {
     freeTarget: { x: 0, z: 0 }, clamp: (n, a, b) => Math.max(a, Math.min(n, b)),
     animateWalk: noop, resolve: noop, lerpAngle: noop, audio: { sfx: { step: noop } },
     performance: { now: () => 0 }, taskActive: () => false, pauseAuto: noop,
-    stopTravel: () => { s.travelRoute = []; }, guideTo: noop, toast: noop, save: noop,
+    stopTravel: () => { s.travelRoute = []; }, guideTo: noop, toast: noop, save: noop, trackAll: noop, recordRide: noop,
   };
+  s.rode = () => { s.trackAll({ type: 'ride' }); s.recordRide(s.state); }; // as in main.js
   return s;
 }
 

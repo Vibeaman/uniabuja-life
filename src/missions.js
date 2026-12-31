@@ -2,6 +2,7 @@
 // one Life (home and living) and one Link-up (people). Each pays money and XP (Rep); doing all
 // three pays a bonus. One free swap a day. Levels come from Rep, grouped into Bronze, Silver, Gold.
 // The check-in streak counts REAL days you come back, with freezes, milestones and a daily chest.
+import { ate, bathed, cooked, hungOut, playedSport, printed, studied, wentToClass } from './deeds.js';
 export const LEVELS = [[0, 'JJC'], [100, 'Fresher'], [300, 'Stalite'], [650, 'Big Boy / Big Girl'], [1100, 'Correct Person'], [1800, 'Final Year Legend'], [2800, 'Campus Legend'], [4200, 'Alumni Royalty']];
 export const TIERS = [['Bronze', '#cd7f32'], ['Silver', '#c0c7d0'], ['Gold', '#f6b800']];
 export const STREAK_REWARDS = [500, 700, 1000, 1200, 1500, 2000, 5000];
@@ -13,22 +14,22 @@ const isAct = (e) => e.type === 'action';
 // where: the place the Go button takes you ('home' = your residence, null = no trip).
 const POOL = [
   // Grind
-  { id: 'lecture', cat: 'grind', icon: '🎓', label: 'Attend a lecture', desc: 'Your department or GST', how: 'Check Timetable for the current venue, then tap the hall and choose Attend.', where: 'faculty', goal: 1, money: 1500, rep: 30, on: (e) => isAct(e) && (e.lecture || /lecture/i.test(e.label)) },
-  { id: 'study', cat: 'grind', icon: '📚', label: 'Study for 2 hours', desc: 'Library, faculty or hostel', how: 'Any study action counts. The library is quietest.', where: 'library', goal: 120, unit: 'm', money: 1500, rep: 30, on: (e) => isAct(e) && !e.lecture && !/lecture/i.test(e.label) && e.fx?.knowledge > 0 && e.mins },
-  { id: 'earn', cat: 'grind', icon: '💰', label: 'Make ₦3,000 hustling', desc: 'Any job, gig or side hustle', how: 'Open Hustle or Jobs on your phone, or sell at the gate.', where: null, goal: 3000, unit: '₦', money: 2000, rep: 40, on: (e) => isAct(e) && e.earn },
-  { id: 'print', cat: 'grind', icon: '🖨️', label: 'Print at the cybercafé', desc: 'Assignments or handouts', how: 'The cybercafé is in the library and by the gate.', where: 'library', goal: 1, money: 1000, rep: 25, on: (e) => isAct(e) && /print/i.test(e.label) },
+  { id: 'lecture', cat: 'grind', icon: '🎓', label: 'Attend a lecture', desc: 'Your department or GST', how: 'Check Timetable for the current venue, then tap the hall and choose Attend.', where: 'faculty', goal: 1, money: 1500, rep: 30, on: wentToClass, can: (s) => !(s.strike > 0) },
+  { id: 'study', cat: 'grind', icon: '📚', label: 'Study for 2 hours', desc: 'Library, faculty or hostel', how: 'Any study action counts. The library is quietest.', where: 'library', goal: 120, unit: 'm', money: 1500, rep: 30, on: (e) => studied(e) && e.mins },
+  { id: 'earn', cat: 'grind', icon: '💰', label: 'Make ₦3,000 hustling', desc: 'Any job, shift, gig or business', how: 'Open Hustle or Jobs on your phone, or work at the gate. Only the money you keep counts.', where: null, goal: 3000, unit: '₦', money: 2000, rep: 40, on: (e) => e.type === 'pay' && e.amt },
+  { id: 'print', cat: 'grind', icon: '🖨️', label: 'Print or photocopy something', desc: 'Handouts, past questions or an assignment', how: 'Go to the library between 8 am and 10 pm and choose “Photocopy handouts” (₦300). Printing an assignment counts too.', where: 'library', goal: 1, money: 1000, rep: 25, on: printed },
   // Life
-  { id: 'eat', cat: 'life', icon: '🍛', label: 'Chop two good meals', desc: 'Cafeteria, mama put or cook', how: 'Any meal counts: the cafeteria, a buka or your own pot.', where: 'cafeteria', goal: 2, money: 1000, rep: 20, on: (e) => isAct(e) && e.fx?.hunger > 0 },
-  { id: 'bath', cat: 'life', icon: '🚿', label: 'Stay fresh', desc: 'Take a bath at home', how: 'Go home and take a bath (bring water if the taps are dry).', where: 'home', goal: 1, money: 500, rep: 15, on: (e) => isAct(e) && (e.bath || /bath/i.test(e.label)) },
-  { id: 'cook', cat: 'life', icon: '🍲', label: 'Cook at home', desc: 'Noodles, stew, anything', how: 'You need a hotplate or gas. Buy one in My Room → Gear.', where: 'home', goal: 1, money: 1200, rep: 25, on: (e) => isAct(e) && /cook/i.test(e.label) },
+  { id: 'eat', cat: 'life', icon: '🍛', label: 'Chop two good meals', desc: 'Cafeteria, mama put or cook', how: 'Any meal counts: the cafeteria, a buka or your own pot.', where: 'cafeteria', goal: 2, money: 1000, rep: 20, on: ate },
+  { id: 'bath', cat: 'life', icon: '🚿', label: 'Stay fresh', desc: 'Take a bath at home', how: 'Go home and take a bath (bring water if the taps are dry).', where: 'home', goal: 1, money: 500, rep: 15, on: bathed },
+  { id: 'cook', cat: 'life', icon: '🍲', label: 'Cook at home', desc: 'Noodles, stew, anything', how: 'Go home and cook noodles. You need a pack of noodles: the hostel shop sells them.', where: 'home', goal: 1, money: 1200, rep: 25, on: cooked },
   { id: 'sleep', cat: 'life', icon: '😴', label: 'Get a full night\'s sleep', desc: 'Sleep properly at home', how: 'Sleep in your own bed.', where: 'home', goal: 1, money: 800, rep: 20, on: (e) => isAct(e) && e.sleep && (e.mins || 0) >= 300 },
-  { id: 'keke', cat: 'life', icon: '🛺', label: 'Take 2 rides', desc: 'Keke, okada, bus or your car', how: 'Pick a place on the Map and choose Campus keke.', where: 'keke', goal: 2, money: 600, rep: 15, on: (e) => e.type === 'ride' },
-  { id: 'gear', cat: 'life', icon: '🔦', label: 'Upgrade your room', desc: 'Buy one piece of gear', how: 'My Room → Gear: a lamp, power bank, fan or hotplate.', where: null, goal: 1, money: 1500, rep: 30, on: (e) => e.type === 'buy' },
+  { id: 'keke', cat: 'life', icon: '🛺', label: 'Take 2 rides', desc: 'Keke, okada, bus or your car', how: 'Pick a place on the Map and choose Keke. It counts when you get down.', where: 'keke', goal: 2, money: 600, rep: 15, on: (e) => e.type === 'ride' },
+  { id: 'gear', cat: 'life', icon: '🔦', label: 'Upgrade your room', desc: 'Buy furniture or gear', how: 'My Room on your phone, Decorate at home, or a shop in town. Anything you pay for counts.', where: null, goal: 1, money: 1500, rep: 30, on: (e) => e.type === 'buy' },
   // Link-up
   { id: 'chat', cat: 'link', icon: '💬', label: 'Gist with 3 students', desc: 'Walk up to anyone and talk', how: 'Walk up to any student and tap Chat (or press E).', where: 'cafeteria', goal: 3, money: 800, rep: 20, on: (e) => e.type === 'chat' },
-  { id: 'hang', cat: 'link', icon: '🫶', label: 'Hang out with friends', desc: 'Cafeteria, SUG or off campus', how: 'Choose a "Hang out" or "Gist" action at the SUG or cafeteria.', where: 'sug', goal: 1, money: 800, rep: 20, on: (e) => isAct(e) && /hang out|gist/i.test(e.label) },
-  { id: 'sport', cat: 'link', icon: '⚽', label: 'Five-a-side', desc: 'Football or the gym', how: 'Go to the Sports Complex and play.', where: 'sports', goal: 1, money: 800, rep: 20, on: (e) => isAct(e) && e.here === 'sports' && e.fx?.energy < 0 },
-  { id: 'friend', cat: 'link', icon: '📱', label: 'Check on a friend', desc: 'Text or call someone', how: 'Phone → Friends, then text or call a friend.', where: null, goal: 1, money: 600, rep: 15, on: (e) => isAct(e) && /text|call/i.test(e.label) },
+  { id: 'hang', cat: 'link', icon: '🫶', label: 'Hang out with friends', desc: 'Cafeteria, SUG, hostel or off campus', how: 'Choose “Hang out with friends” at the cafeteria. Games and events with people count too.', where: 'cafeteria', goal: 1, money: 800, rep: 20, on: hungOut },
+  { id: 'sport', cat: 'link', icon: '⚽', label: 'Five-a-side', desc: 'Football or the gym', how: 'Go to the Sports Complex and play.', where: 'sports', goal: 1, money: 800, rep: 20, on: playedSport },
+  { id: 'friend', cat: 'link', icon: '📱', label: 'Check on a friend', desc: 'Send somebody a text', how: 'Phone → Friends, then tap Text. Replying in Chats or messaging a real player counts too. No friends yet? Greet a student first.', where: null, goal: 1, money: 600, rep: 15, on: (e) => e.type === 'text' },
 ];
 
 function seeded(n) {
@@ -53,7 +54,7 @@ export function ensureDay(s) {
   s.rep ??= 0;
   if (s.ms?.day !== s.day || s.ms.list.some((m) => !missionDef(m.id))) {
     const r = seeded(s.day * 7 + (s.deptCode || 'X').charCodeAt(0));
-    const pick = (cat) => { const p = poolOf(cat); return p[Math.floor(r() * p.length)].id; };
+    const pick = (cat) => { const p = poolOf(cat).filter((d) => !d.can || d.can(s)); return p[Math.floor(r() * p.length)].id; };
     s.ms = { day: s.day, list: ['grind', 'life', 'link'].map((c) => ({ id: pick(c), prog: 0, done: false })), bonus: false, swapped: false };
   }
   return [];
@@ -64,7 +65,7 @@ export function swapHustle(s, i, rnd = Math.random) {
   const m = s.ms?.list[i];
   if (!m || m.done) return { ok: false, msg: 'You can only swap a hustle you have not finished.' };
   if (s.ms.swapped) return { ok: false, msg: 'You already used today\'s free swap.' };
-  const options = poolOf(missionDef(m.id).cat).filter((d) => !s.ms.list.some((x) => x.id === d.id));
+  const options = poolOf(missionDef(m.id).cat).filter((d) => !s.ms.list.some((x) => x.id === d.id) && (!d.can || d.can(s)));
   if (!options.length) return { ok: false, msg: 'No other hustle to swap for.' };
   const d = options[Math.floor(rnd() * options.length)];
   if (s.ms.follow === m.id) delete s.ms.follow;
@@ -83,7 +84,7 @@ export function track(s, e) {
     const d = missionDef(m.id);
     const inc = d?.on(e);
     if (!inc) continue;
-    m.prog = Math.min(d.goal, m.prog + (typeof inc === 'number' ? inc : 1));
+    m.prog = Math.max(0, Math.min(d.goal, m.prog + (typeof inc === 'number' ? inc : 1)));
     if (m.prog >= d.goal) {
       m.done = true;
       s.money += d.money;

@@ -43,7 +43,7 @@ export const storyStep = (s) => s.story && storyById(s.story.id)?.steps[s.story.
 export function storyActions(s, locId) {
   const st = storyStep(s);
   if (!st || resolveAt(s, st.at) !== locId) return [];
-  return st.options.map((o, i) => ({ ...o, label: `Story · ${o.label}`, storyOpt: i }));
+  return st.options.map((o, i) => ({ ...o, keep: true, label: `Story · ${o.label}`, storyOpt: i }));
 }
 
 export function storyAdvance(s, i) {

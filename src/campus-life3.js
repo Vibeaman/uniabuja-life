@@ -2,6 +2,7 @@
 // Pure game logic: actions here plug into building panels through extraActions(s, key).
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 import { logTx } from './ledger.js';
+import { ate, bathed, partied, studied, wentToClass } from './deeds.js';
 
 const hashS = (k) => { let h = 2166136261; for (const c of String(k)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
 const abs = (s) => (s.day - 1) * 1440 + s.minutes;
@@ -89,7 +90,7 @@ export const certs = (s) => COURSES.filter((c) => courseState(s)[c.id]?.passed);
 export function enrol(s, id) { const C = courseState(s); if (!COURSES.some((c) => c.id === id)) return null; C[id] ??= { lessons: 0, passed: false }; C.current = id; return { msg: `Enrolled in ${COURSES.find((c) => c.id === id).name}. Lessons hold at the Library from 4pm to 9pm, two a day.`, kind: 'good' }; }
 export function lessonAction(s) {
   const C = courseState(s), cur = COURSES.find((c) => c.id === C.current); if (!cur || C[cur.id].passed || C[cur.id].lessons >= LESSONS) return null;
-  return { label: `🎓 ${cur.name}: lesson ${C[cur.id].lessons + 1} of ${LESSONS}`, mins: 45, hours: [16, 21], cost: LESSON_FEE, fx: { knowledge: 3, energy: -4 },
+  return { keep: true, label: `🎓 ${cur.name}: lesson ${C[cur.id].lessons + 1} of ${LESSONS}`, mins: 45, hours: [16, 21], cost: LESSON_FEE, fx: { knowledge: 3, energy: -4 },
     cond: (st) => (courseState(st).day === st.day ? courseState(st).today || 0 : 0) < LESSONS_PER_DAY, condMsg: () => 'Two lessons a day. Come back tomorrow.',
     run: (st) => { const K = courseState(st); if (K.day !== st.day) { K.day = st.day; K.today = 0; } K.today++; K[cur.id].lessons++; xp(st, 15);
       const left = LESSONS - K[cur.id].lessons;
@@ -145,11 +146,11 @@ export function cure(s, how) {
 const ON = (type, re) => (e) => e.type === type && (!re || re.test(e.label || e.id || ''));
 export const SEASONS = [
   { id: 'xmas', name: 'Christmas on Campus', icon: '🎄', from: [12, 10], to: [1, 6], prize: 25000, card: 'season-xmas',
-    steps: [['Eat at the cafeteria', ON('action', /eat|buy|jollof|rice|food|swallow|chops/i)], ['Take a selfie for UniGram', ON('gram')], ['Visit Gwagwalada for Christmas shopping', ON('area', /gwagwalada/i)], ['Gist with 3 people', ON('chat'), 3], ['Play a hostel game', ON('game')], ['Throw or join a party', ON('party')], ['Attend a lecture before the break', ON('action', /lecture/i)]] },
+    steps: [['Eat something nice', ate], ['Take a selfie for UniGram', ON('gram')], ['Visit Gwagwalada for Christmas shopping', (e) => (e.type === 'area' && e.id === 'gwagwalada') || (e.type === 'action' && e.here === 'gwagwalada')], ['Gist with 3 people', ON('chat'), 3], ['Play a hostel game', ON('game')], ['Throw or join a party', partied], ['Attend a lecture before the break', wentToClass]] },
   { id: 'harmattan', name: 'Harmattan Week', icon: '🌬️', from: [1, 7], to: [2, 28], prize: 20000, card: 'season-harmattan',
-    steps: [['Take a bath (dust everywhere!)', ON('action', /bath/i)], ['Study at the library twice', ON('action', /study/i), 2], ['Eat a hot meal', ON('action', /eat|buy|cook/i)], ['Solve a campus mystery', ON('case')], ['Play a hostel game', ON('game')], ['Post on UniGram', ON('gram')], ['Attend 2 lectures', ON('action', /lecture/i), 2]] },
+    steps: [['Take a bath (dust everywhere!)', bathed], ['Study twice', studied, 2], ['Eat a hot meal', ate], ['Solve a campus mystery', ON('case')], ['Play a hostel game', ON('game')], ['Post on UniGram', ON('gram')], ['Attend 2 lectures', wentToClass, 2]] },
   { id: 'grind', name: 'Exam Grind Season', icon: '📚', from: [3, 1], to: [12, 9], prize: 20000, card: 'season-grind',
-    steps: [['Attend a lecture', ON('action', /lecture/i)], ['Study at the library', ON('action', /study/i)], ['Do a lesson for a certificate', ON('action', /lesson/i)], ['Gist with 2 people', ON('chat'), 2], ['Solve a campus mystery', ON('case')], ['Play a hostel game', ON('game')], ['Throw or join a party', ON('party')]] },
+    steps: [['Attend a lecture', wentToClass], ['Study or read', studied], ['Do a lesson for a certificate', ON('action', /lesson/i)], ['Gist with 2 people', ON('chat'), 2], ['Solve a campus mystery', ON('case')], ['Play a hostel game', ON('game')], ['Throw or join a party', partied]] },
 ];
 const inRange = (m, d, [fm, fd], [tm, td]) => { const v = m * 100 + d, a = fm * 100 + fd, b = tm * 100 + td; return a <= b ? v >= a && v <= b : v >= a || v <= b; };
 export function seasonNow(ms = Date.now()) {
@@ -161,11 +162,13 @@ export function seasonNow(ms = Date.now()) {
   return { ...S, endsIn: Math.max(0, end - ms) };
 }
 export function seasonState(s, ms) { const S = seasonNow(ms); if (s.season?.id !== S.id) s.season = { id: S.id, step: 0, n: 0, done: false }; return { S, st: s.season }; }
+// Every mystery solved, or every course passed: there is none left to do, so the step passes by itself.
+const nothingLeft = (s, label) => (/mystery/i.test(label) && caseState(s).solved.length >= CASES.length) || (/certificate/i.test(label) && certs(s).length >= COURSES.length);
 // Feed every game event in. Returns a message when a step (or the season) is completed.
 export function trackSeason(s, e, ms) {
   const { S, st } = seasonState(s, ms); if (st.done) return null;
   const [label, test, need = 1] = S.steps[st.step];
-  if (!test(e)) return null;
+  if (!test(e) && !nothingLeft(s, label)) return null;
   st.n++;
   if (st.n < need) return { msg: `${S.icon} ${label}: ${st.n}/${need}`, kind: 'good' };
   st.step++; st.n = 0;
@@ -205,7 +208,7 @@ export function partyAction(s) {
 export function extraActions(s, key) {
   const out = [];
   const S = caseState(s), C = caseById(S.active), i = nextClue(s);
-  if (C && i >= 0 && C.clues[i][0] === key) out.push({ label: `🔍 Look for clues: ${C.title}`, mins: 30, fx: { energy: -3 },
+  if (C && i >= 0 && C.clues[i][0] === key) out.push({ keep: true, label: `🔍 Look for clues: ${C.title}`, mins: 30, fx: { energy: -3 },
     run: (st) => { const K = caseState(st); K.found.push(i); xp(st, 10); const n = nextClue(st);
       return { msg: `Clue found: "${C.clues[i][1]}" ${n >= 0 ? `Next: search ${placeName(C.clues[n][0])}.` : 'That was the last clue. Open Mysteries and name the culprit.'}`, kind: 'good' }; } });
   if (key === 'library') { const L = lessonAction(s); if (L) out.push(L); }

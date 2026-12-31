@@ -237,7 +237,7 @@ export const DREAM_GROUPS = {
     goal('collector', 'Memory Keeper', '🃏', 'Collect 15 different album cards.', 15, s => Object.keys(s.album?.cards || {}).length, 'unique cards'),
     goal('explorer', 'Campus Explorer', '🗺️', 'Complete activities at 12 different places.', 12, s => distinct(s, 'places'), 'places'),
     goal('influence', 'Campus Influencer', '📣', 'Reach 80 Clout.', 80, s => s.clout || 0, 'Clout'),
-    goal('decor', 'Dream Room', '🛋️', 'Buy 6 different furnishings for one room.', 6, s => Math.max(0, ...Object.values(s.rooms || {}).map(r => (r.owned || []).filter(id => furnitureById(id)?.price > 0).length)), 'furnishings'),
+    goal('decor', 'Dream Room', '🛋️', 'Buy 6 different furnishings for one room.', 6, s => Math.max(0, ...Object.values(s.rooms || {}).map(r => (r.owned || []).filter(id => furnitureById(id)?.price > 0).length + new Set(Object.values(r.things || {})).size)), 'furnishings'),
   ],
 };
 export const DREAMS = Object.values(DREAM_GROUPS).flat();
